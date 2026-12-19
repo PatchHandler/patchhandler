@@ -3,7 +3,7 @@ use crate::{PRODUCTS, numeric};
 use serde::{Deserialize, Serialize};
 use std::{fs, io::Write, path::Path};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Match {
     All,
@@ -11,7 +11,7 @@ pub enum Match {
     Minor,
     Version,
 }
-#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Rule {
     pub id: String,
@@ -44,6 +44,20 @@ impl Rule {
                 _ => self.target.as_deref().and_then(numeric).is_some(),
             }
     }
+    pub fn description(&self) -> String {
+        let v = self.target.as_deref().unwrap_or_default();
+        let parts = numeric(v).unwrap_or_default();
+        match self.kind {
+            Match::All => "All versions".into(),
+            Match::Major => format!("{}.*", parts[0]),
+            Match::Minor => format!("{}.{}.*", parts[0], parts[1]),
+            Match::Version => format!("Version {v}"),
+        }
+    }
+    pub fn equivalent(&self, other: &Self) -> bool {
+        self.kind == other.kind
+            && self.matches(&other.id, other.target.as_deref().unwrap_or_default())
+    }
     fn matches(&self, id: &str, v: &str) -> bool {
         if self.id != id {
             return false;
@@ -64,26 +78,71 @@ impl Rule {
         }
     }
 }
+#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Source {
+    Cli,
+    Desktop,
+}
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Change {
+    pub event: u64,
+    pub timestamp: u64,
+    pub source: Source,
+    pub removed: bool,
+    pub rule: Rule,
+}
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Policy {
     schema: u8,
     pub rules: Vec<Rule>,
+    #[serde(default)]
+    pub changes: Vec<Change>,
 }
 impl Policy {
     pub fn load(dir: &Path) -> Result<Self> {
         let p = dir.join("exclusions.json");
         if !p.try_exists()? {
             return Ok(Self {
-                schema: 1,
+                schema: 2,
                 rules: vec![],
+                changes: vec![],
             });
         }
-        if p.metadata()?.len() > 65536 {
+        if p.metadata()?.len() > 131072 {
             return Err("oversized exclusions".into());
         }
-        let policy: Self = serde_json::from_slice(&fs::read(p)?)?;
-        if policy.schema != 1 || policy.rules.len() > 256 || !policy.rules.iter().all(Rule::valid) {
+        let mut policy: Self = serde_json::from_slice(&fs::read(p)?)?;
+        if policy.schema == 1 && policy.changes.is_empty() && policy.rules.len() <= 256 {
+            policy.schema = 2;
+            let mut unique: Vec<Rule> = vec![];
+            for r in policy.rules {
+                if !r.valid() {
+                    return Err("invalid legacy exclusion".into());
+                }
+                if !unique.iter().any(|x| x.equivalent(&r)) {
+                    unique.push(r)
+                }
+            }
+            policy.rules = unique;
+        }
+        if policy.schema != 2
+            || policy.rules.len() > 256
+            || !policy.rules.iter().all(Rule::valid)
+            || policy.changes.len() > 100
+            || policy
+                .changes
+                .iter()
+                .any(|c| c.event == 0 || !c.rule.valid())
+            || policy.changes.windows(2).any(|w| w[0].event >= w[1].event)
+            || policy
+                .rules
+                .iter()
+                .enumerate()
+                .any(|(i, r)| policy.rules[..i].iter().any(|x| x.equivalent(r)))
+        {
             return Err("invalid exclusions".into());
         }
         Ok(policy)
@@ -92,6 +151,9 @@ impl Policy {
         self.rules.iter().any(|r| r.matches(id, candidate))
     }
     pub fn edit(dir: &Path, rule: Rule, remove: bool) -> Result<Self> {
+        Self::change(dir, rule, remove, Source::Cli)
+    }
+    pub fn change(dir: &Path, rule: Rule, remove: bool, source: Source) -> Result<Self> {
         if !rule.valid() {
             return Err("invalid exclusion".into());
         }
@@ -101,18 +163,46 @@ impl Policy {
             .create(true)
             .truncate(false)
             .open(dir.join("exclusions.lock"))?;
-        lock.lock()?;
+        lock.try_lock().map_err(|_| "exclusion settings busy")?;
         let mut policy = Self::load(dir)?;
-        if remove {
-            policy.rules.retain(|r| r != &rule)
-        } else if !policy.rules.contains(&rule) {
-            if policy.rules.len() >= 256 {
-                return Err("exclusion limit reached".into());
+        let existing = policy.rules.iter().position(|r| r.equivalent(&rule));
+        let changed = match (existing, remove) {
+            (Some(i), true) => policy.rules.remove(i),
+            (None, false) => {
+                if policy.rules.len() >= 256 {
+                    return Err("exclusion limit reached".into());
+                }
+                policy.rules.push(rule.clone());
+                rule
             }
-            policy.rules.push(rule)
+            _ => return Ok(policy),
+        };
+        let event = policy
+            .changes
+            .last()
+            .map_or(0, |c| c.event)
+            .checked_add(1)
+            .ok_or("history counter exhausted")?;
+        let timestamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_secs();
+        policy.changes.push(Change {
+            event,
+            timestamp,
+            source,
+            removed: remove,
+            rule: changed,
+        });
+        if policy.changes.len() > 100 {
+            policy.changes.remove(0);
         }
+
         let mut output = tempfile::NamedTempFile::new_in(dir)?;
-        output.write_all(&serde_json::to_vec_pretty(&policy)?)?;
+        let bytes = serde_json::to_vec(&policy)?;
+        if bytes.len() > 131072 {
+            return Err("oversized exclusions".into());
+        }
+        output.write_all(&bytes)?;
         output.as_file().sync_all()?;
         output.persist(dir.join("exclusions.json"))?;
         Ok(policy)
@@ -153,5 +243,60 @@ fn roundtrip() -> Result<()> {
     }
     fs::write(dir.path().join("exclusions.json"), "{}")?;
     assert!(Policy::load(dir.path()).is_err());
+    Ok(())
+}
+
+#[test]
+fn migrate_and_preserve_effective_rules() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("exclusions.json");
+    let old = r#"{"schema":1,"rules":[{"id":"mozilla.firefox","kind":"major","target":"162.0.1"},{"id":"mozilla.firefox","kind":"major","target":"162.1.0"}]}"#;
+    fs::write(&path, old)?;
+    let loaded = Policy::load(dir.path())?;
+    assert_eq!(loaded.rules.len(), 1);
+    assert!(loaded.excluded("mozilla.firefox", "162.9"));
+    assert!(loaded.changes.is_empty());
+    assert_eq!(fs::read_to_string(&path)?, old);
+    let rule = Rule::new("mozilla.firefox", "major", Some("162.8"))?;
+    let changed = Policy::change(dir.path(), rule.clone(), true, Source::Desktop)?;
+    assert!(changed.rules.is_empty());
+    assert_eq!(changed.changes[0].source, Source::Desktop);
+    assert_eq!(changed.changes[0].rule.description(), "162.*");
+    assert!(changed.changes[0].removed);
+    Policy::edit(dir.path(), rule.clone(), true)?;
+    Policy::edit(dir.path(), rule, false)?;
+    let saved = Policy::load(dir.path())?;
+    assert_eq!(saved.changes.len(), 2);
+    assert_eq!(saved.changes[1].event, 2);
+    assert_eq!(saved.changes[1].source, Source::Cli);
+    assert!(!saved.changes[1].removed);
+    Ok(())
+}
+
+#[test]
+fn retention_and_invalid_history() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("exclusions.json");
+    let rule = Rule::new("videolan.vlc", "all", None)?;
+    let mut p = Policy::load(dir.path())?;
+    for event in 1..=100 {
+        p.changes.push(Change {
+            event,
+            timestamp: event,
+            source: Source::Cli,
+            removed: event % 2 == 0,
+            rule: rule.clone(),
+        });
+    }
+    fs::write(&path, serde_json::to_vec(&p)?)?;
+    let mut changed = Policy::edit(dir.path(), rule.clone(), false)?;
+    assert_eq!(changed.changes.len(), 100);
+    assert_eq!(changed.changes[0].event, 2);
+    assert_eq!(changed.changes.last().unwrap().event, 101);
+    changed.changes[1].event = 2;
+    let invalid = serde_json::to_vec(&changed)?;
+    fs::write(&path, &invalid)?;
+    assert!(Policy::edit(dir.path(), rule, true).is_err());
+    assert_eq!(fs::read(&path)?, invalid);
     Ok(())
 }

@@ -1,5 +1,6 @@
 use crate::model::{self, Data, TABS};
 use gpui::{Context, FocusHandle, FontWeight, KeyDownEvent, Window, div, prelude::*, px, rgb};
+use patchhandler::exclusions::{Policy, Rule, Source};
 use std::collections::BTreeSet;
 
 pub struct Desktop {
@@ -13,6 +14,7 @@ pub struct Desktop {
     query: String,
     queue: BTreeSet<&'static str>,
     details: Option<String>,
+    update_target: Option<(&'static str, String)>,
     offset: usize,
 }
 impl Desktop {
@@ -48,6 +50,7 @@ impl Desktop {
             query: String::new(),
             queue: BTreeSet::new(),
             details: None,
+            update_target: None,
             offset: 0,
         };
         result.reload(cx);
@@ -62,6 +65,7 @@ impl Desktop {
         self.busy = true;
         self.offset = 0;
         self.details = None;
+        self.update_target = None;
         let demo = self.demo;
         let work = cx
             .background_executor()
@@ -87,6 +91,21 @@ impl Desktop {
         })
         .detach();
         cx.notify();
+    }
+    fn change_rule(&mut self, rule: Rule, remove: bool, cx: &mut Context<Self>) {
+        if self.demo || self.busy {
+            return;
+        }
+        match model::cache().and_then(|cache| {
+            Policy::change(&cache, rule, remove, Source::Desktop).map_err(|e| e.to_string())
+        }) {
+            Ok(_) => self.reload(cx),
+            Err(e) => {
+                self.update_target = None;
+                self.details = Some(format!("Cannot save exclusion. {e}"));
+                cx.notify();
+            }
+        }
     }
     fn review_updates(&mut self, cx: &mut Context<Self>) {
         if self.busy || self.demo {
@@ -119,6 +138,7 @@ impl Desktop {
         self.query.clear();
         self.offset = 0;
         self.details = None;
+        self.update_target = None;
     }
     fn copy_list(&mut self, cx: &mut Context<Self>) {
         let list = if self.tab == 0 {
@@ -242,7 +262,7 @@ fn colors(light: bool) -> Palette {
     }
 }
 fn button(
-    id: &'static str,
+    id: impl Into<gpui::ElementId>,
     label: impl Into<gpui::SharedString>,
     c: Palette,
 ) -> gpui::Stateful<gpui::Div> {
@@ -371,6 +391,7 @@ impl Render for Desktop {
                 .child(
                     button("back", "Back to list   ·   Esc", c).on_click(cx.listener(
                         |this, _, _, cx| {
+                            this.update_target = None;
                             this.details = None;
                             cx.notify()
                         },
@@ -386,9 +407,88 @@ impl Render for Desktop {
                         .rounded_md()
                         .child(details.clone()),
                 );
+            if self.tab == 1
+                && !self.demo
+                && !self.busy
+                && let Some((id, v)) = &self.update_target
+            {
+                content=content.child(div().text_sm().child("Exclude updates for this app. Security alerts stay on. Remove rules in Settings."));
+                let mut choices = div().flex().flex_wrap().gap_2();
+                for kind in ["version", "minor", "major", "all"] {
+                    if let Ok(rule) = Rule::new(id, kind, (kind != "all").then_some(v.as_str())) {
+                        if self
+                            .data
+                            .exclusions
+                            .as_ref()
+                            .is_some_and(|items| items.iter().any(|r| r.equivalent(&rule)))
+                        {
+                            choices = choices.child(
+                                div()
+                                    .py_2()
+                                    .text_color(rgb(c.muted))
+                                    .child(format!("Excluded {}", rule.description())),
+                            );
+                            continue;
+                        }
+                        choices = choices.child(button(kind, rule.description(), c).on_click(
+                            cx.listener(move |this, _, _, cx| {
+                                this.change_rule(rule.clone(), false, cx)
+                            }),
+                        ));
+                    }
+                }
+                content = content.child(choices);
+            }
         } else if self.tab == 5 {
             content=content.child(button("theme",if self.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.light = !this.light;cx.notify()})))
  .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Local checks only\n\nAutomatic installs are off. Python and SDK installations are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Escape clears the filter. F5 rescans."));
+            if !self.demo {
+                let mut rules = div()
+                    .id("exclusion-list")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .p_4()
+                    .bg(rgb(c.panel))
+                    .rounded_md()
+                    .child("Update exclusions");
+                match &self.data.exclusions {
+                    None => {
+                        rules = rules.child(if self.busy {
+                            "Loading..."
+                        } else {
+                            "Exclusions unavailable"
+                        })
+                    }
+                    Some(items) if items.is_empty() => {
+                        rules = rules.child(
+                            div()
+                                .text_sm()
+                                .text_color(rgb(c.muted))
+                                .child("Select an app in Updates to exclude a version or series."),
+                        )
+                    }
+                    Some(items) => {
+                        for (i, r) in items.iter().enumerate() {
+                            let rule = r.clone();
+                            rules = rules.child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .py_2()
+                                    .child(format!("{}   /   {}", r.id, r.description()))
+                                    .child(button(("remove-rule", i), "Remove", c).on_click(
+                                        cx.listener(move |this, _, _, cx| {
+                                            this.change_rule(rule.clone(), true, cx)
+                                        }),
+                                    )),
+                            );
+                        }
+                    }
+                }
+                content = content.child(rules);
+            }
         } else {
             let rows: Vec<_> = self.data.sections[self.tab]
                 .iter()
@@ -467,6 +567,7 @@ impl Render for Desktop {
             }
             for (ix, r) in rows.iter().enumerate().skip(self.offset).take(30) {
                 let id = r.id;
+                let update_target = id.zip(r.target.clone());
                 let selectable = self.tab == 3 && id.is_some();
                 let picked = id.is_some_and(|key| self.queue.contains(key)) && selectable;
                 let detail = format!("{}\n{}\n\n{}", r.name, r.meta, r.detail);
@@ -525,6 +626,7 @@ impl Render for Desktop {
                                     this.queue.insert(key);
                                 }
                             } else {
+                                this.update_target = update_target.clone();
                                 this.details = Some(detail.clone())
                             }
                             cx.notify()
@@ -579,6 +681,7 @@ impl Render for Desktop {
                     "tab" => this.select((this.tab + if k.modifiers.shift { 5 } else { 1 }) % 6),
                     "f5" => this.reload(cx),
                     "escape" => {
+                        this.update_target = None;
                         if this.details.take().is_none() {
                             this.query.clear();
                             this.offset = 0

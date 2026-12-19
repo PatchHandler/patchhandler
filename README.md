@@ -119,3 +119,11 @@ Run `patchhandler verification-history` for newest entries first or `patchhandle
 An approved batch acquires a per-profile lock and persists pending entries before any transfer. Concurrent batches are rejected. Results are saved together when the batch returns. If completion cannot be recorded, the next history read or batch marks outstanding entries interrupted once the lock is free. Inspect the network and disk before authorizing another check. No automatic repeat occurs. Invalid logs block new checks and are left intact. Back up the profile before recovery.
 
 Run `cargo test --locked --lib download::audit` for offline interruption, concurrent access, invalid history, mixed outcomes and retention tests.
+
+## Manage update exclusions
+
+Select an entry under Updates in the desktop application to exclude the listed version, a numeric prefix or all updates for that product. Settings lists active rules and lets you remove each one. Rules cover all mapped copies of a product. The demo inventory cannot change preferences. Security findings stay visible, including in the status icon. History shows additions and removals. Use `patchhandler exclusion-history --json` for a chronological export.
+
+Major and minor mean one and two leading numeric components respectively. For calendar-style 2026.11.2, minor matches 2026.11.*. For 159.0.8154.113, minor matches 159.0.*. These prefixes make no compatibility claims. Only two to four unsigned decimal components are accepted. Exact comparison pads missing trailing components with zeros. Invalid or nonnumeric targets fail validation. Repeating an equivalent rule has no effect. To change scope remove the prior rule and add a new one.
+
+Run `cargo test --locked exclusions::` for exclusion comparison, migration and retention tests.

@@ -125,6 +125,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         {
             mcp::serve(folder, &cache, !options.is_empty())?
         }
+        [op] if op == "exclusion-history" => {
+            let changes = patchhandler::exclusions::Policy::load(&cache)?.changes;
+            if json {
+                println!("{}", serde_json::to_string(&changes)?)
+            } else {
+                for c in changes.iter().rev() {
+                    println!(
+                        "#{} {} {:?} | {} | {} | {}",
+                        c.event,
+                        c.timestamp,
+                        c.source,
+                        if c.removed { "Removed" } else { "Excluded" },
+                        c.rule.id,
+                        c.rule.description()
+                    )
+                }
+            }
+        }
         [op, rest @ ..] if matches!(op.as_str(), "exclude" | "unexclude" | "exclusions") => {
             use patchhandler::exclusions::{Policy, Rule};
             let policy =
@@ -140,7 +158,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ),
                 };
             if json {
-                println!("{}", serde_json::to_string(&policy)?)
+                println!("{}", serde_json::json!({"schema":1,"rules":policy.rules}))
             } else {
                 println!("{} update exclusions", policy.rules.len());
                 for r in policy.rules {
@@ -390,7 +408,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         _ => {
             return Err(concat!(
-                "usage: patchhandler scan|check|vulnerabilities|history|verification-history|runtimes",
+                "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|runtimes",
                 " OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());

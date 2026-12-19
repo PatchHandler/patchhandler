@@ -19,6 +19,7 @@ pub struct Row {
     pub detail: String,
     pub id: Option<&'static str>,
     pub alert: bool,
+    pub target: Option<String>,
 }
 impl Row {
     fn new(name: &str, meta: String, status: &str, detail: String) -> Self {
@@ -29,6 +30,7 @@ impl Row {
             detail,
             id: None,
             alert: false,
+            target: None,
         }
     }
     pub fn matches(&self, query: &str) -> bool {
@@ -41,6 +43,7 @@ impl Row {
 #[derive(Default)]
 pub struct Data {
     pub badge: crate::badge::Badge,
+    pub exclusions: Option<Vec<patchhandler::exclusions::Rule>>,
     pub sections: [Vec<Row>; 6],
     pub summary: String,
 }
@@ -153,6 +156,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
         row.id = item.id;
         if matches!(a.status, "newer_version_listed" | "update_excluded") {
             let mut update = row.clone();
+            update.target = a.latest.clone();
             update.meta = format!(
                 "{}  →  {}    /    {}",
                 v,
@@ -224,6 +228,19 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     data.sections[3].sort_by_key(|r| (r.id.is_none(), r.name.clone()));
     let saved = demo || report::record(&cache, "check", time, &report).is_ok();
     if !demo {
+        if let Ok(policy) = patchhandler::exclusions::Policy::load(&cache) {
+            for change in policy.changes.iter().rev() {
+                let action = if change.removed {
+                    "Removed exclusion"
+                } else {
+                    "Excluded"
+                };
+                let name = format!("{} {}", action, change.rule.id);
+                data.sections[4].push(Row::new(&name,change.rule.description(),&format!("{} min ago",time.saturating_sub(change.timestamp)/60),
+ format!("Change #{} by {:?}\n{}\n{}\nUTC epoch {}\nSecurity advisories remain visible.",change.event,change.source,name,change.rule.description(),change.timestamp)));
+            }
+            data.exclusions = Some(policy.rules);
+        }
         match patchhandler::download::audit::history(&cache) {
             Ok(receipts) => {
                 for e in receipts.into_iter().rev() {

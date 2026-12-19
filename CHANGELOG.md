@@ -1,4 +1,5 @@
 # Unreleased
+Manage exclusions in Updates and Settings, merge equivalent version families and record local changes.
 Record approved download checks and their outcomes in local desktop and CLI history with interrupted-job recovery.
 Add a scan-driven notification area icon on Windows and menu bar status on macOS.
 Add explicit native publisher checks after signed SHA-256 validation, with temporary staging and expiry checks.
