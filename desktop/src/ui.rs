@@ -3,6 +3,7 @@ use gpui::{Context, FocusHandle, FontWeight, KeyDownEvent, Window, div, prelude:
 use std::collections::BTreeSet;
 
 pub struct Desktop {
+    tray: crate::badge::Tray,
     focus: FocusHandle,
     data: Data,
     tab: usize,
@@ -18,11 +19,30 @@ impl Desktop {
     pub fn open(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
+        let demo = std::env::args().any(|s| s == "--demo");
+        let (tray, rx) = crate::badge::Tray::new(demo);
+        cx.spawn_in(window, async move |this, cx| {
+            while rx.recv().await.is_ok() {
+                if this
+                    .update_in(cx, |view, window, cx| {
+                        view.select(view.data.badge.tab());
+                        cx.activate(true);
+                        window.activate_window();
+                        cx.notify();
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
         let mut result = Self {
+            tray,
             focus,
             data: Data::default(),
             tab: 0,
-            demo: std::env::args().any(|s| s == "--demo"),
+            demo,
             busy: false,
             light: false,
             query: String::new(),
@@ -37,6 +57,8 @@ impl Desktop {
         if self.busy {
             return;
         }
+        self.data.badge = crate::badge::Badge::Unknown;
+        self.tray.show(self.data.badge);
         self.busy = true;
         self.offset = 0;
         self.details = None;
@@ -57,6 +79,9 @@ impl Desktop {
                         }
                     }
                 };
+                if !view.tray.show(view.data.badge) {
+                    view.data.summary.push_str(" | Tray unavailable");
+                }
                 cx.notify()
             });
         })
@@ -293,6 +318,7 @@ impl Render for Desktop {
         }
         nav = nav
             .child(div().flex_1())
+            .child(div().text_sm().child(self.data.badge.label()))
             .child(
                 div()
                     .text_xs()

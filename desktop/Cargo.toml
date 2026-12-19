@@ -5,6 +5,8 @@ edition="2024"
 publish=false
 
 [dependencies]
+tray-icon={version="=0.28.0",default-features=false}
+async-channel="2.5"
 patchhandler={path=".."}
 gpui={version="=0.3.0",default-features=false,features=["windows-manifest"]}
 gpui_platform={version="=0.3.0",default-features=false}

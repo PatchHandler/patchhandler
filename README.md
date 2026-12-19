@@ -105,3 +105,9 @@ Run `cargo test --locked updates::` for offline decision and process parsing fix
 Run `patchhandler verify-publisher windows x64 1 0 mozilla.firefox` or `patchhandler verify-publisher macos arm64 1 0 mozilla.firefox videolan.vlc` on the matching platform. Review the listed identities, URLs and hashes before typing the requested confirmation. These are live temporary downloads. OS trust checks may contact certificate services. Redirects, unknown publishers and unsupported targets fail closed. No installer is launched or image mounted. Existing verify-download remains digest-only.
 
 Offline fixtures run with `cargo test --locked --lib download::`. For an optional Windows trust check, set PATCHHANDLER_TEST_GH to the absolute path of an installed GitHub CLI signed by GitHub, Inc. and run `cargo test --locked --lib installed_signed_fixture -- --ignored`. This checks the expected signer and a mismatch without executing the fixture.
+
+## Desktop status
+
+While the desktop is running, check the Windows notification area or macOS menu bar. The icon reflects the last scan. Press F5 to refresh. Green means mapped versions match, gray indicates an incomplete comparison, amber shows the app count needing attention, and red flags at least one high-risk or known-exploited finding. The number counts distinct apps across updates and confirmed findings. Click to review. Unmapped software remains outside the comparison and advisory coverage is partial.
+
+Run `cargo test --locked --manifest-path desktop/Cargo.toml badge::` for status tests and `cargo run --locked --manifest-path desktop/Cargo.toml -- --demo` to try the sample inventory.

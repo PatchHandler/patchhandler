@@ -40,6 +40,7 @@ impl Row {
 }
 #[derive(Default)]
 pub struct Data {
+    pub badge: crate::badge::Badge,
     pub sections: [Vec<Row>; 6],
     pub summary: String,
 }
@@ -121,7 +122,10 @@ pub fn scan(demo: bool) -> Result<Data, String> {
         inventory::scan().map_err(|_| "Inventory unavailable")?
     };
     let report = report::check(inventory, &folder, &cache, os, time);
-    let mut data = Data::default();
+    let mut data = Data {
+        badge: crate::badge::Badge::from_report(&report),
+        ..Default::default()
+    };
     let mut mapped = 0;
     let mut checked = 0;
     for (item, a) in report.inventory.instances.iter().zip(&report.assessments) {
