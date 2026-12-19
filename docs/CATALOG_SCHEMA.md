@@ -6,3 +6,7 @@ Advisories use disjoint dotted numeric ranges with independent inclusive endpoin
 Clients validate the requested files within a bounded signed manifest. Unknown entries are never opened. This permits adding new products without breaking known product lookups. The repository tests separately require complete coverage of the compiled identity table.
 Installer artifacts are separate per-platform and per-architecture records. Reconstruct the exact publisher URL, checksum URL and format locally from a known stable ID and numeric version. Reject additional fields. A record does not authorize execution.
 releases/windows.json carries signed WinGet release dates with exact product, version and installer-manifest source. These dates only describe the Windows builds. Missing date evidence is omitted.
+
+## Cross-platform identity
+
+The shared Source::identity resolver maps an exact reviewed alias to its stable PatchHandler ID. Other Windows and Mac listings receive separate platform-prefixed IDs. Identical names and similar version strings cannot merge apps. WinGet histories are read in bulk only after each shard passes its digest and membership checks. An identity is never permission to install. Test with `cargo test --locked aliases_are_explicit`.

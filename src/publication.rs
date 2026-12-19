@@ -380,3 +380,5 @@ mod tests {
     }
 }
 pub mod cask;
+
+pub mod catalog;

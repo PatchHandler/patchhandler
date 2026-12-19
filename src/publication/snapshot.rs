@@ -177,9 +177,7 @@ fn merge(
     }
     if let Some(m) = mac {
         for (token, (_, tags)) in &m.casks {
-            let id = crate::known_products()
-                .find(|x| x.2 == token)
-                .map_or_else(|| format!("mac:{token}"), |p| p.0.to_owned());
+            let id = super::catalog::Source::Homebrew.identity(token);
             apps.insert(id.clone());
             for v in tags.values().flatten() {
                 keys.insert((id.clone(), v.clone()));

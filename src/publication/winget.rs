@@ -141,7 +141,7 @@ impl Directory {
     pub fn version_count(&self) -> usize {
         self.index.versions
     }
-    fn part(&self, part: usize) -> Result<BTreeMap<String, Vec<String>>> {
+    pub(super) fn part(&self, part: usize) -> Result<BTreeMap<String, Vec<String>>> {
         let bytes = member(
             &self.root,
             &self.index,
@@ -233,6 +233,7 @@ mod tests {
         assert!(Directory::verified(root.to_owned(), sig.as_ref(), &PILOT).is_err());
         let d = load()?;
         d.verify_all()?;
+        assert_eq!(d.histories()?[id], d.versions(id)?);
         assert_eq!(d.search("python 3.12", 1)[0]["listing_only"], true);
         assert_eq!(d.versions(id)?, ["3.12.0", "3.12.1"]);
         assert!(d.versions("Python.Python.3.11").is_err());
@@ -270,6 +271,7 @@ mod tests {
         assert!(ambiguous.local_matches(&items)?.is_empty());
         fs::write(root.join(format!("versions-{n:02}.json")), b"[]")?;
         assert!(d.versions(id).is_err());
+        assert!(d.histories().is_err());
         assert!(d.local_matches(&items).is_err());
         fs::write(root.join("packages.json"), b"[]")?;
         assert!(load().is_err());

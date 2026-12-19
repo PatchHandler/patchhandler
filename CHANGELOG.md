@@ -1,4 +1,5 @@
 # Unreleased
+Share canonical app IDs across sources and verify complete package histories for bulk import.
 Unify GitHub, desktop, CLI and MCP counts. Previous top-level JSON totals now live under reviewed.
 Discover common CLI tools on PATH, preserve separate locations and read metadata without running the tools.
 Choose local portable app folders in Settings or the CLI for bounded, read-only Windows and macOS inventory.
