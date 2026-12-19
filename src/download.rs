@@ -123,7 +123,27 @@ fn status(code: &[u8]) -> Result<(), Failure> {
         _ => Err(Failure::Http),
     }
 }
-fn transfer(a: &Artifact, rate: u64, file: &mut File) -> Result<(), Failure> {
+// curl interprets a zero timeout as unlimited. Round down and refuse to
+// start if less than one whole second remains after any planned delay.
+fn transfer_budget(expires: u64, elapsed: Duration, delay: Duration) -> Result<u64, Failure> {
+    let left = Duration::from_secs(expires)
+        .saturating_sub(elapsed)
+        .saturating_sub(delay)
+        .as_secs();
+    if left == 0 {
+        Err(Failure::Expired)
+    } else {
+        Ok(left.min(600))
+    }
+}
+fn remaining(expires: u64, delay: Duration) -> Result<u64, Failure> {
+    let elapsed = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| Failure::Expired)?;
+    transfer_budget(expires, elapsed, delay)
+}
+fn transfer(a: &Artifact, rate: u64, file: &mut File, expires: u64) -> Result<(), Failure> {
+    let seconds = remaining(expires, Duration::ZERO)?;
     #[cfg(windows)]
     let curl = std::path::PathBuf::from(std::env::var_os("SystemRoot").ok_or(Failure::Transport)?)
         .join("System32/curl.exe");
@@ -138,9 +158,9 @@ fn transfer(a: &Artifact, rate: u64, file: &mut File) -> Result<(), Failure> {
         "--max-redirs",
         "0",
         "--connect-timeout",
-        "12",
+        &seconds.min(12).to_string(),
         "--max-time",
-        "600",
+        &seconds.to_string(),
         "--max-filesize",
         &LIMIT.to_string(),
         "-A",
@@ -168,6 +188,7 @@ fn transfer(a: &Artifact, rate: u64, file: &mut File) -> Result<(), Failure> {
     if written.map_err(|_| Failure::Storage)? > LIMIT || out.status.code() == Some(63) {
         return Err(Failure::TooLarge);
     }
+    fresh(expires)?;
     if !out.status.success() {
         return Err(Failure::Transport);
     }
@@ -201,7 +222,9 @@ fn stage(
         match fetch(a, rate, &mut file) {
             Err(Failure::Transport) if attempt < 2 => {
                 drop(file);
-                sleep(Duration::from_secs(1 << attempt));
+                let delay = Duration::from_secs(1 << attempt);
+                remaining(expires, delay)?;
+                sleep(delay);
                 continue;
             }
             Err(e) => return Err(e),
@@ -429,7 +452,7 @@ impl Review {
                             approval.expires(),
                             &|a, rate, file| {
                                 current()?;
-                                transfer(a, rate, file)
+                                transfer(a, rate, file, approval.expires())
                             },
                             thread::sleep,
                         )
@@ -525,6 +548,18 @@ mod tests {
         .unwrap();
         assert!(pending.approve(&fingerprint, issued, cache).is_err());
         assert!(!cache.join("verification.json").exists());
+    }
+    #[test]
+    fn retries_share_the_original_deadline() {
+        let seconds = Duration::from_secs;
+        let budget = |ms, delay| transfer_budget(1000, Duration::from_millis(ms), seconds(delay));
+        assert_eq!(budget(0, 0), Ok(600));
+        assert_eq!(budget(991_800, 0), Ok(8));
+        assert_eq!(budget(991_800, 2), Ok(6));
+        assert_eq!(budget(997_000, 2), Ok(1));
+        for (ms, delay) in [(997_001, 2), (999_001, 0), (1_000_000, 0), (1_001_000, 0)] {
+            assert_eq!(budget(ms, delay), Err(Failure::Expired));
+        }
     }
     #[test]
     fn isolated_retries() {

@@ -1,4 +1,5 @@
 # Unreleased
+Limit download timeouts and retry delays to the remaining batch approval window.
 Check for possible parallel editions, Store conflicts and incomplete scans before recommending direct updates.
 Show verified cross-platform catalog counts in Discover and verify-catalog. Hide totals if the full local publication cannot be verified.
 Support an optional build-time daily schedule panel with whole-hour selection and explicit on/off controls.

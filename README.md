@@ -148,6 +148,8 @@ While the desktop is running, check the Windows notification area or macOS menu 
 Run `cargo test --locked --manifest-path desktop/Cargo.toml badge::` for status tests and `cargo run --locked --manifest-path desktop/Cargo.toml -- --demo` to try the sample inventory.
 
 ## Download verification history
+Download attempts share the original approval deadline. Connection and transfer timeouts shrink with the remaining time. Automatic retries stop when the delay would leave less than a second to download. Test with `cargo test --locked retries_share_the_original_deadline`.
+
 Choose Review retry after a recoverable download failure or open a failed publisher check in History. Only the app ID carries forward. Review the current version, source and settings before choosing Download and verify only. No previous approval is reused. A batch retry excludes successful checks, identity failures and checksum mismatches. Close the results to defer. Run `cargo test --locked --manifest-path desktop/Cargo.toml retries_require` for the selection rules.
 
 Run `patchhandler verification-history` for newest entries first or `patchhandler verification-history --json` for a chronological export. The desktop History page shows verification entries above scan summaries after a refresh. Search by product ID or result. Passed means the requested checks succeeded. Installation is a separate operation.
