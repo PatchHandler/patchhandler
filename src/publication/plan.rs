@@ -3,7 +3,7 @@ use crate::installer::Artifact;
 use serde::Serialize;
 use std::{collections::BTreeSet, fs, path::Path};
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, Clone)]
 pub struct Selection {
     pub id: String,
     pub name: String,
@@ -13,7 +13,7 @@ pub struct Selection {
     pub interaction: &'static str,
     pub status: &'static str,
 }
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, Clone)]
 pub struct Plan {
     sequence: u64,
     publication: String,
@@ -24,6 +24,10 @@ pub struct Plan {
     items: Vec<Selection>,
 }
 impl Plan {
+    #[cfg(all(windows, target_arch = "x86_64", feature = "firefox-pilot"))]
+    pub(crate) fn deadline(&self) -> u64 {
+        self.expires
+    }
     pub fn items(&self) -> &[Selection] {
         &self.items
     }

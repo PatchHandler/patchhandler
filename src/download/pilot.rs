@@ -1,0 +1,209 @@
+//! Opt-in fresh Firefox pilot. No path, switch or package can be supplied by a caller.
+use super::{Artifact, Failure};
+use std::{path::Path, process::Command};
+
+const OPTIONS: [&str; 4] = [
+    "/norestart",
+    "PREVENT_REBOOT_REQUIRED=true",
+    "REMOVE_DISTRIBUTION_DIR=false",
+    "OPTIONAL_EXTENSIONS=false",
+];
+
+fn command(system: &Path, path: &Path) -> Command {
+    let mut cmd = Command::new(system.join("msiexec.exe"));
+    cmd.current_dir(system)
+        .arg("/i")
+        .arg(path)
+        .args(OPTIONS)
+        .stdin(std::process::Stdio::null());
+    cmd
+}
+
+fn handoff(
+    artifact: &Artifact,
+    staged: &mut std::fs::File,
+    verify: impl FnOnce(&Artifact, &Path) -> Result<(), Failure>,
+    recheck: impl FnOnce() -> Result<(), Failure>,
+    run: impl FnOnce(&Path),
+) -> Result<(), Failure> {
+    if artifact.id != "mozilla.firefox"
+        || artifact.architecture != "x64"
+        || super::publisher::expected(artifact).is_err()
+    {
+        return Err(Failure::UnsupportedPublisher);
+    }
+    super::inspect(artifact, staged, |a, path| {
+        verify(a, path)?;
+        recheck()?;
+        run(path);
+        Ok(())
+    })
+}
+
+#[cfg(feature = "firefox-pilot")]
+fn system_directory() -> std::io::Result<std::path::PathBuf> {
+    use std::{ffi::OsString, os::windows::ffi::OsStringExt, path::PathBuf};
+    let mut buf = [0u16; 32768];
+    // SAFETY: the Windows binding receives the entire writable slice and its length.
+    let n =
+        unsafe { windows::Win32::System::SystemInformation::GetSystemDirectoryW(Some(&mut buf)) }
+            as usize;
+    if n == 0 || n >= buf.len() {
+        return Err(std::io::Error::other("system directory unavailable"));
+    }
+    let system = PathBuf::from(OsString::from_wide(&buf[..n]));
+    let root = std::env::var_os("SystemRoot")
+        .ok_or_else(|| std::io::Error::other("missing system root"))?;
+    if !system.is_absolute()
+        || system.canonicalize()? != Path::new(&root).join("System32").canonicalize()?
+        || !system.join("msiexec.exe").is_file()
+    {
+        return Err(std::io::Error::other("unexpected system directory"));
+    }
+    Ok(system)
+}
+
+#[cfg(feature = "firefox-pilot")]
+pub fn interactive(folder: &Path, cache: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    use crate::{
+        preferences::Preferences,
+        updates::{self, InstallState, results},
+    };
+    use std::{
+        io::IsTerminal,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+    if !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
+        return Err("interactive terminal required".into());
+    }
+    let system = system_directory()?;
+    let review = updates::install_preview(folder, cache, &["mozilla.firefox".into()])?;
+    if review.states != [InstallState::NoCopyDetected] {
+        return Err("fresh install unavailable. Check install-plan mozilla.firefox".into());
+    }
+    let id = review.review_id().ok_or("missing review")?.to_owned();
+    let a = review.plan.items()[0]
+        .artifact
+        .as_ref()
+        .ok_or("missing Firefox MSI")?
+        .clone();
+    let deadline = review.plan.deadline();
+    let limits = Preferences::load(cache)?.limits();
+    let (_, rate) = limits.slots(1)?;
+    let fingerprint = ring::digest::digest(
+        &ring::digest::SHA256,
+        &serde_json::to_vec(&("firefox-fresh-install-v1", &id, OPTIONS, rate))?,
+    );
+    let token: String = fingerprint.as_ref()[..8]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    eprintln!(
+        "Install Mozilla Firefox {} stable x64 en-US for all users in Program Files. Administrator consent may be required.\n{}\nSHA-256 {}\nExpected signer Mozilla Corporation. Temporary download, rate limit {} bytes/s (0 unlimited).\nThe MSI runs a silent installer with shortcuts, Mozilla Maintenance Service and default browser agent. No optional extensions, distribution cleanup or forced restart. No automatic rollback.\nType INSTALL FIREFOX {token} to download, verify and install.",
+        a.version, a.url, a.sha256, rate
+    );
+    let mut input = String::new();
+    std::io::stdin().read_line(&mut input)?;
+    if input.trim() != format!("INSTALL FIREFOX {token}") {
+        return Err("cancelled before download".into());
+    }
+    let _guard = crate::schedule::guard(cache)?;
+    results::history(cache)?;
+    if Preferences::load(cache)?.limits().slots(1)?.1 != rate {
+        return Err("transfer settings changed".into());
+    }
+    review.recheck_locked(cache, &id)?;
+    let mut staged = super::stage(
+        &a,
+        rate,
+        deadline,
+        &|a, r, file| super::transfer(a, r, file, deadline),
+        std::thread::sleep,
+    )
+    .map_err(Failure::guidance)?;
+    let mut outcome = None;
+    let checked = handoff(
+        &a,
+        &mut staged.file,
+        |artifact, path| {
+            super::fresh(deadline)?;
+            super::publisher::check(artifact, path)
+        },
+        || {
+            review
+                .recheck_locked(cache, &id)
+                .map_err(|_| Failure::Expired)
+        },
+        |path| outcome = Some(command(&system, path).status()),
+    );
+    if let Some(exit) = outcome {
+        let code = exit.as_ref().ok().and_then(|status| status.code());
+        let at = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+        results::record_exit(cache,&a,at,code).map_err(|_|format!("installer attempted, exit {code:?}, result could not be saved. Check installed apps before retrying"))?;
+        eprintln!(
+            "Installer exit {code:?}. Check installation history and the next scan before retrying."
+        );
+        checked.map_err(|_| "installer attempted but temporary package cleanup failed")?;
+        exit?;
+        if !matches!(code, Some(0 | 3010 | 1641)) {
+            return Err("installer did not report success".into());
+        }
+    } else {
+        checked.map_err(Failure::guidance)?;
+        return Err("installer was not started".into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    #[test]
+    fn guarded_handoff_never_executes_in_tests() {
+        let mut a = Artifact::expected("mozilla.firefox", "162.0.1", "windows", "x64").unwrap();
+        a.sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".into();
+        let mut f = tempfile::tempfile().unwrap();
+        f.write_all(b"abc").unwrap();
+        let never = |_: &Path| panic!("unexpected launch");
+        assert_eq!(
+            handoff(
+                &a,
+                &mut f,
+                |_, _| Err(Failure::PublisherRejected),
+                || panic!(),
+                never
+            ),
+            Err(Failure::PublisherRejected)
+        );
+        assert_eq!(
+            handoff(&a, &mut f, |_, _| Ok(()), || Err(Failure::Expired), never),
+            Err(Failure::Expired)
+        );
+        let mut seen = None;
+        handoff(
+            &a,
+            &mut f,
+            |_, _| Ok(()),
+            || Ok(()),
+            |path| {
+                assert!(std::fs::OpenOptions::new().write(true).open(path).is_err());
+                let system = Path::new(r"C:\Windows\System32");
+                let cmd = command(system, path);
+                assert_eq!(cmd.get_program(), system.join("msiexec.exe"));
+                let args: Vec<_> = cmd.get_args().collect();
+                assert_eq!(args[0], "/i");
+                assert_eq!(args[1], path);
+                assert_eq!(args[2..], OPTIONS);
+                seen = Some(path.to_owned());
+            },
+        )
+        .unwrap();
+        assert!(!seen.unwrap().exists());
+        f.write_all(b"x").unwrap();
+        assert_eq!(
+            handoff(&a, &mut f, |_, _| panic!(), || panic!(), never),
+            Err(Failure::DigestMismatch)
+        );
+    }
+}

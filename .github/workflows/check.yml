@@ -15,6 +15,9 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+      - name: Check opt-in Firefox runner without installing
+        if: runner.os == 'Windows'
+        run: cargo test --locked --features firefox-pilot guarded_handoff
       - name: Repeat lock recovery with concurrent fixtures
         if: runner.os == 'macOS'
         run: |

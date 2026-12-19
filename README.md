@@ -199,8 +199,15 @@ On Windows run `cargo test --locked --lib inspect_synthetic_msi` to test a gener
 
 The desktop library accepts an optional compiled daily scheduling control. The public executable supplies none. It contains no operator backend or dynamic plugin loader. Demo mode disables that control. Run cargo test --locked --manifest-path desktop/Cargo.toml for desktop checks.
 
+## Windows x64 installer pilot
+The standard build and desktop keep installation disabled. Only a separate Windows x64 CLI build with the `firefox-pilot` feature exposes `install-firefox`. This is a real machine-wide install command. Live validation and rollback are outstanding. Do not use on a production machine. Existing or ambiguous copies block it. The prompt discloses shortcuts, maintenance service, agent, target, hash, signer, download settings and elevation. A typed, single-review response is required. Download-only consent cannot authorize installation.
+
+The pilot repeats local preflight before transfer and launch. It checks the signed catalog, SHA-256, Authenticode and MSI properties before using the Windows system installer. It holds a write-denying handle until process exit. System consent may still be needed. A new process could start after preflight. An interruption before recording the exit can leave the result unknown. Check installed apps before any retry.
+
+Use `cargo test --locked --features firefox-pilot guarded_handoff` on Windows x64 for a simulated process with synthetic bytes. This test never runs an MSI.
+
 ## Installer results
-Desktop History and `patchhandler install-history --json` show up to 100 local installer results. Download verification has a separate history. No live installer runner is wired in yet, so an empty list is expected.
+Desktop History and `patchhandler install-history --json` show up to 100 local installer results. Download verification has a separate history. An empty list is expected unless the separate installer pilot has run.
 
 A successful exit, including an MSI success requesting restart, stays pending until a later complete inventory scan. Verification requires one matching machine installation with the exact target version, expected source, edition and native executable checks. Ambiguous or mismatched scans leave the result unconfirmed. A later attempt supersedes a pending one. Missing exit codes remain unknown. The local journal contains artifact metadata, exit status and timestamps. It provides no authorization and cannot establish which process caused a version change.
 

@@ -3,6 +3,8 @@ name="patchhandler"
 version="0.1.0"
 edition="2024"
 publish=false
+[features]
+firefox-pilot = ["windows/Win32_System_SystemInformation"]
 [dependencies]
 ring = "0.17.14"
 serde={version="1",features=["derive"]}

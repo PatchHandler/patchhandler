@@ -1,5 +1,7 @@
 //! Approved, non-executing download checks. Never return an installer path.
 pub mod audit;
+#[cfg(all(windows, target_arch = "x86_64", any(feature = "firefox-pilot", test)))]
+pub mod pilot;
 pub mod publisher;
 use crate::{
     installer::Artifact,

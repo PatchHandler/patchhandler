@@ -18,3 +18,6 @@ The Windows core uses Microsoft windows 0.62.2 with ApplicationModel and Managem
 Node.js inventory enables Win32_Storage_FileSystem in the existing Windows binding. A narrow version-resource reader bounds allocations, validates returned offsets and checks product name and original filename before accepting a numeric version. This metadata cannot authorize replacement. macOS reads adjacent release headers without running Node or a package manager.
 
 Use the existing windows binding with Win32_System_ApplicationInstallationAndServicing for read-only MSI conflict checks. Avoid Win32_Product, repair calls and installer sessions.
+
+### Opt-in Firefox MSI runner
+Use the existing Windows bindings with Win32_System_SystemInformation to locate the system installer without PATH lookup. The pilot uses fixed arguments and a temporary package under a read guard. Mozilla documents the options for preserving distribution files, declining extensions and preventing reboot-dependent work in [Firefox MSI deployment](https://support.mozilla.org/en-US/kb/deploy-firefox-msi-installers). Request no restart through [Windows Installer](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/msiexec). No unattended or elevated helper is added. Live behavior is unverified.

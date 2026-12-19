@@ -404,8 +404,8 @@ impl InstallState {
 }
 #[derive(Serialize)]
 pub struct InstallPreview {
-    plan: plan::Plan,
-    states: Vec<InstallState>,
+    pub(crate) plan: plan::Plan,
+    pub(crate) states: Vec<InstallState>,
     review_id: Option<String>,
 }
 
@@ -429,8 +429,11 @@ impl InstallPreview {
             return Err("local review changed".into());
         }
         let _guard = crate::schedule::guard(cache)?;
+        self.recheck_locked(cache, reviewed)
+    }
+    pub(crate) fn recheck_locked(&self, cache: &Path, reviewed: &str) -> Result<()> {
         let inv = inventory::scan()?;
-        let fresh = local_review(self.plan, cache, &inv)?;
+        let fresh = local_review(self.plan.clone(), cache, &inv)?;
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)?
             .as_secs();
