@@ -1,4 +1,5 @@
 # Unreleased
+Protect PHP installations using Windows file resources and Homebrew version headers. Reuse the Windows version reader across Node.js and PHP.
 Protect rustup toolchains independently and keep nightly suffixes in optional version snapshots.
 Protect separate Node.js installations identified from Windows file metadata or macOS release headers.
 Recognize side-by-side Java installations on Windows and macOS using local release metadata and protect them from general updates.

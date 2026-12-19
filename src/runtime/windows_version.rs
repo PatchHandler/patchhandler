@@ -1,0 +1,54 @@
+use std::path::Path;
+pub(super) fn resource(exe: &Path, product: &str, filename_expected: &str) -> Option<String> {
+    use ::windows::{
+        Win32::Storage::FileSystem::{
+            GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
+        },
+        core::{HSTRING, PCWSTR, w},
+    };
+    let filename = HSTRING::from(exe.as_os_str());
+    let path = PCWSTR(filename.as_ptr());
+    // SAFETY: filename is a live nul-terminated HSTRING for both calls.
+    let size = unsafe { GetFileVersionInfoSizeW(path, None) };
+    if !(1..=1048576).contains(&size) {
+        return None;
+    }
+    let mut data = vec![0u32; (size as usize).div_ceil(4)];
+    // SAFETY: the initialized DWORD buffer has at least size bytes.
+    unsafe { GetFileVersionInfoW(path, None, size, data.as_mut_ptr().cast()) }.ok()?;
+    let mut query = |key: PCWSTR, wide: bool| {
+        let mut ptr = std::ptr::null_mut();
+        let mut len = 0;
+        // SAFETY: data holds the native version block, keys are live wide strings.
+        // Treat the result only as an offset into our own allocation.
+        if !unsafe { VerQueryValueW(data.as_mut_ptr().cast(), key, &mut ptr, &mut len) }.as_bool() {
+            return None;
+        }
+        let offset = (ptr as usize).checked_sub(data.as_ptr() as usize)?;
+        let end = offset.checked_add((len as usize).checked_mul(if wide { 2 } else { 1 })?)?;
+        if end > size as usize || offset % 2 != 0 || end % 2 != 0 {
+            return None;
+        }
+        Some(
+            (offset..end)
+                .step_by(2)
+                .map(|i| (data[i / 4] >> (8 * (i % 4))) as u16)
+                .collect::<Vec<_>>(),
+        )
+    };
+    let translations = query(w!("\\VarFileInfo\\Translation"), false)?;
+    let [lang, cp] = translations.as_slice() else {
+        return None;
+    };
+    let mut field = |name: &str| {
+        let key = HSTRING::from(format!("\\StringFileInfo\\{lang:04x}{cp:04x}\\{name}"));
+        let units = query(PCWSTR(key.as_ptr()), true)?;
+        String::from_utf16(units.strip_suffix(&[0])?).ok()
+    };
+    if field("ProductName")? != product
+        || !field("OriginalFilename")?.eq_ignore_ascii_case(filename_expected)
+    {
+        return None;
+    }
+    field("ProductVersion")
+}

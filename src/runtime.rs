@@ -2,7 +2,11 @@
 use crate::numeric;
 #[cfg(any(windows, target_os = "macos", test))]
 mod node;
+#[cfg(any(windows, target_os = "macos", test))]
+mod php;
 mod rustup;
+#[cfg(windows)]
+mod windows_version;
 use serde::Serialize;
 use std::{
     io,
@@ -219,6 +223,7 @@ pub(crate) fn family(source: &str) -> Option<&'static str> {
         "sdk-directory" => Some("dotnet-sdk"),
         "java-release" => Some("java"),
         "rustup-toolchain" => Some("rust"),
+        "php-resource" | "php-header" => Some("php"),
         "node-resource" | "node-header" => Some("nodejs"),
         _ => None,
     }
@@ -309,10 +314,24 @@ pub fn scan() -> Runtimes {
     #[cfg(windows)]
     {
         python(&mut out);
+        if let Some(drive) = std::env::var_os("SystemDrive") {
+            let mut base = PathBuf::from(drive);
+            base.push(std::path::MAIN_SEPARATOR_STR);
+            if base.is_absolute() {
+                for path in ["php", "xampp/php", "tools/php"] {
+                    php::windows(&base.join(path), &mut out);
+                }
+            }
+        }
         for key in ["ProgramFiles", "ProgramFiles(x86)"] {
             if let Some(dir) = std::env::var_os(key) {
                 let dir = PathBuf::from(dir);
                 node::windows(&dir.join("nodejs"), "machine", &mut out);
+                let php = dir.join("PHP");
+                php::windows(&php, &mut out);
+                for path in directories(&php, &mut out) {
+                    php::windows(&path, &mut out);
+                }
                 for vendor in [
                     "Java",
                     "Microsoft",
@@ -332,6 +351,7 @@ pub fn scan() -> Runtimes {
         node::unix(Path::new("/usr/local"), "machine", &mut out);
         for cellar in ["/opt/homebrew/Cellar", "/usr/local/Cellar"] {
             node::brew(Path::new(cellar), &mut out);
+            php::brew(Path::new(cellar), &mut out);
         }
         java(
             Path::new("/Library/Java/JavaVirtualMachines"),
