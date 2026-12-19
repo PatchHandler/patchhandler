@@ -1,0 +1,100 @@
+use serde::{Deserialize, Serialize};
+pub const PRODUCTS: [(&str, &str, &str, &str); 3] = [
+    ("mozilla.firefox", "Mozilla.Firefox", "firefox", "Firefox"),
+    (
+        "obsidian.obsidian",
+        "Obsidian.Obsidian",
+        "obsidian",
+        "Obsidian",
+    ),
+    ("videolan.vlc", "VideoLAN.VLC", "vlc", "VLC"),
+];
+pub fn numeric(s: &str) -> Option<[u32; 4]> {
+    let mut a = [0; 4];
+    if !(2..=4).contains(&s.split('.').count()) {
+        return None;
+    }
+    for (i, p) in s.split('.').enumerate() {
+        if !p.bytes().all(|b| b.is_ascii_digit()) || (p.starts_with('0') && p.len() > 1) {
+            return None;
+        }
+        *a.get_mut(i)? = p.parse().ok()?;
+    }
+    Some(a)
+}
+pub fn source(alias: &str, v: &str) -> String {
+    if let Some((publisher, app)) = alias.split_once('.') {
+        format!(
+            "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/{}/{publisher}/{app}/{v}/{alias}.yaml",
+            publisher
+                .chars()
+                .take(1)
+                .collect::<String>()
+                .to_ascii_lowercase()
+        )
+    } else {
+        format!("https://formulae.brew.sh/api/cask/{alias}.json")
+    }
+}
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Record {
+    pub schema: u8,
+    pub id: String,
+    pub name: String,
+    pub platform: String,
+    pub alias: String,
+    pub version: String,
+    pub channel: String,
+    pub url: String,
+    pub retrieved_unix: u64,
+}
+impl Record {
+    pub fn valid(&self) -> bool {
+        self.schema == 1
+            && self.channel == "stable"
+            && self.retrieved_unix > 0
+            && numeric(&self.version).is_some()
+            && PRODUCTS.iter().any(|&(id, w, m, n)| {
+                self.id == id
+                    && self.name == n
+                    && matches!((self.platform.as_str(),self.alias.as_str()),("windows",x) if x==w)
+                    || (self.id == id
+                        && self.name == n
+                        && self.platform == "macos"
+                        && self.alias == m)
+            })
+            && self.url == source(&self.alias, &self.version)
+    }
+    pub fn path(&self) -> String {
+        format!("indexes/{}/{}.json", self.platform, self.id)
+    }
+}
+#[test]
+fn versions() {
+    assert!(numeric("1.10") > numeric("1.9.9"));
+    assert_eq!(numeric("1.0"), numeric("1.0.0"));
+    for v in ["1.2-beta", "1.02", "1..2", "1.2.3.4.5", "1.+2"] {
+        assert!(numeric(v).is_none())
+    }
+}
+#[test]
+fn schema() {
+    let mut r = Record {
+        schema: 1,
+        id: "mozilla.firefox".into(),
+        name: "Firefox".into(),
+        platform: "macos".into(),
+        alias: "firefox".into(),
+        version: "1.2".into(),
+        channel: "stable".into(),
+        url: source("firefox", "1.2"),
+        retrieved_unix: 1,
+    };
+    assert!(r.valid());
+    r.platform = "windows".into();
+    assert!(!r.valid());
+    r.platform = "macos".into();
+    r.url.push('x');
+    assert!(!r.valid());
+}
