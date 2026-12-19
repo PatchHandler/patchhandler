@@ -1,0 +1,293 @@
+//! Local installer results are historical evidence only. They never grant approval.
+use crate::{
+    installer::Artifact,
+    inventory::{Instance, Inventory},
+};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs::File,
+    io::{self, Read, Write},
+    path::Path,
+};
+
+const NAME: &str = "install-results.json";
+const KEEP: usize = 100;
+
+#[derive(Clone, Copy, Serialize, Deserialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    Pending,
+    Verified,
+    Failed,
+    Unknown,
+}
+impl State {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Pending => "Pending verification",
+            Self::Verified => "Version verified",
+            Self::Failed => "Installer failed",
+            Self::Unknown => "Unconfirmed",
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Receipt {
+    pub artifact: Artifact,
+    pub finished: u64,
+    pub exit_code: Option<i32>,
+    pub checked: Option<u64>,
+    pub state: State,
+}
+fn initial(a: &Artifact, code: Option<i32>) -> State {
+    match code {
+        Some(0) => State::Pending,
+        Some(3010 | 1641) if a.format == "msi" => State::Pending,
+        Some(_) => State::Failed,
+        None => State::Unknown,
+    }
+}
+impl Receipt {
+    pub fn description(&self) -> String {
+        format!(
+            "{} {} | {} | exit {} | finished {} UTC epoch | checked {}",
+            self.artifact.id,
+            self.artifact.version,
+            self.state.label(),
+            self.exit_code
+                .map_or_else(|| "unknown".into(), |c| c.to_string()),
+            self.finished,
+            self.checked
+                .map_or_else(|| "never".into(), |v| v.to_string())
+        )
+    }
+    fn valid(&self) -> bool {
+        let start = initial(&self.artifact, self.exit_code);
+        self.artifact.valid()
+            && match self.checked {
+                None => {
+                    self.state == start || (start == State::Pending && self.state == State::Unknown)
+                }
+                Some(at) => {
+                    at > self.finished
+                        && start == State::Pending
+                        && matches!(self.state, State::Verified | State::Unknown)
+                }
+            }
+    }
+}
+pub fn history(dir: &Path) -> io::Result<Vec<Receipt>> {
+    let file = match File::open(dir.join(NAME)) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(vec![]),
+        other => other?,
+    };
+    let mut data = vec![];
+    file.take(1024 * 1024 + 1).read_to_end(&mut data)?;
+    if data.len() > 1024 * 1024 {
+        return Err(io::Error::other("oversized installer history"));
+    }
+    let rows: Vec<Receipt> = serde_json::from_slice(&data)?;
+    if rows.len() > KEEP || !rows.iter().all(Receipt::valid) {
+        return Err(io::Error::other("invalid installer history"));
+    }
+    Ok(rows)
+}
+fn change(dir: &Path, edit: impl FnOnce(&mut Vec<Receipt>) -> io::Result<bool>) -> io::Result<()> {
+    let file = File::options()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(dir.join("install-results.lock"))?;
+    file.lock()?;
+    let _guard = crate::ProfileLock(file);
+    let mut rows = history(dir)?;
+    if edit(&mut rows)? {
+        let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+        tmp.write_all(&serde_json::to_vec(&rows)?)?;
+        tmp.as_file().sync_all()?;
+        tmp.persist(dir.join(NAME))?;
+    }
+    Ok(())
+}
+/// For the native runner after process completion. No command-line import.
+pub fn record_exit(
+    dir: &Path,
+    artifact: &Artifact,
+    finished: u64,
+    code: Option<i32>,
+) -> io::Result<()> {
+    if !artifact.valid() {
+        return Err(io::Error::other("invalid artifact"));
+    }
+    change(dir, |rows| {
+        for r in rows
+            .iter_mut()
+            .filter(|r| r.artifact.id == artifact.id && r.state == State::Pending)
+        {
+            r.state = State::Unknown;
+        }
+        if rows.len() == KEEP {
+            let i = rows
+                .iter()
+                .position(|r| r.state != State::Pending)
+                .ok_or_else(|| io::Error::other("too many pending results"))?;
+            rows.remove(i);
+        }
+        rows.push(Receipt {
+            artifact: artifact.clone(),
+            finished,
+            exit_code: code,
+            checked: None,
+            state: initial(artifact, code),
+        });
+        Ok(true)
+    })
+}
+fn observed(
+    a: &Artifact,
+    inv: &Inventory,
+    compatible: impl FnOnce(&Instance, &Artifact) -> Option<bool>,
+) -> bool {
+    let Some((_, _, _, title)) = crate::PRODUCTS.iter().find(|p| p.0 == a.id) else {
+        return false;
+    };
+    if inv.unreadable != 0 || super::conflicting_copy(&a.id, title, inv).is_some() {
+        return false;
+    }
+    let mut exact = inv.instances.iter().filter(|i| i.id == Some(a.id.as_str()));
+    let Some(i) = exact.next() else { return false };
+    exact.next().is_none()
+        && i.scope == "machine"
+        && i.version.as_deref() == Some(a.version.as_str())
+        && match a.platform.as_str() {
+            "windows" => {
+                i.source == "registry64"
+                    && (a.id != "mozilla.firefox" || i.name == "Mozilla Firefox (x64 en-US)")
+            }
+            "macos" => i.source == "Info.plist",
+            _ => false,
+        }
+        && compatible(i, a) == Some(true)
+}
+pub(crate) fn reconcile(dir: &Path, inv: &Inventory, now: u64) -> io::Result<()> {
+    reconcile_with(dir, inv, now, std::env::consts::OS, super::compatible)
+}
+fn reconcile_with(
+    dir: &Path,
+    inv: &Inventory,
+    now: u64,
+    platform: &str,
+    compatible: impl Fn(&Instance, &Artifact) -> Option<bool>,
+) -> io::Result<()> {
+    if inv.unreadable != 0 || !dir.join(NAME).try_exists()? {
+        return Ok(());
+    }
+    change(dir, |rows| {
+        let mut changed = false;
+        for r in rows
+            .iter_mut()
+            .filter(|r| r.state == State::Pending && now > r.finished)
+        {
+            let verified =
+                r.artifact.platform == platform && observed(&r.artifact, inv, &compatible);
+            r.state = if verified {
+                State::Verified
+            } else {
+                State::Unknown
+            };
+            r.checked = Some(now);
+            changed = true;
+        }
+        Ok(changed)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn fixture(platform: &str) -> (Artifact, Inventory) {
+        let mut a = Artifact::expected("mozilla.firefox", "162.0", platform, "x64").unwrap();
+        a.sha256 = "ab".repeat(32);
+        let i = Instance {
+            name: "Mozilla Firefox (x64 en-US)".into(),
+            publisher: None,
+            version: Some(a.version.clone()),
+            id: Some("mozilla.firefox"),
+            scope: "machine",
+            source: if platform == "windows" {
+                "registry64"
+            } else {
+                "Info.plist"
+            },
+            identity: "firefox".into(),
+            location: None,
+        };
+        (
+            a,
+            Inventory {
+                instances: vec![i],
+                unreadable: 0,
+            },
+        )
+    }
+    #[test]
+    fn only_later_complete_scans_verify() -> io::Result<()> {
+        for platform in ["windows", "macos"] {
+            let tmp = tempfile::tempdir()?;
+            let dir = tmp.path();
+            let (a, mut inv) = fixture(platform);
+            record_exit(dir, &a, 10, Some(0))?;
+            reconcile_with(dir, &inv, 10, platform, |_, _| panic!())?;
+            inv.unreadable = 1;
+            reconcile_with(dir, &inv, 11, platform, |_, _| panic!())?;
+            assert_eq!(history(dir)?[0].state, State::Pending);
+            inv.unreadable = 0;
+            reconcile_with(dir, &inv, 12, platform, |_, _| Some(true))?;
+            let rows = history(dir)?;
+            assert_eq!(rows[0].state, State::Verified);
+            assert_eq!(rows[0].checked, Some(12));
+            record_exit(dir, &a, 13, Some(0))?;
+            record_exit(dir, &a, 14, Some(1603))?;
+            record_exit(dir, &a, 15, None)?;
+            reconcile_with(dir, &inv, 16, platform, |_, _| panic!())?;
+            let states: Vec<_> = history(dir)?.iter().map(|r| r.state).collect();
+            assert_eq!(
+                states,
+                [
+                    State::Verified,
+                    State::Unknown,
+                    State::Failed,
+                    State::Unknown
+                ]
+            );
+        }
+        Ok(())
+    }
+    #[test]
+    fn ambiguous_evidence_never_confirms() -> io::Result<()> {
+        let (a, mut inv) = fixture("windows");
+        let good = |_: &Instance, _: &Artifact| Some(true);
+        assert!(!observed(&a, &inv, |_, _| None));
+        inv.instances[0].scope = "user";
+        assert!(!observed(&a, &inv, good));
+        inv.instances[0].scope = "machine";
+        inv.instances[0].version = Some("163.0".into());
+        assert!(!observed(&a, &inv, good));
+        inv.instances[0].version = Some(a.version.clone());
+        inv.instances.push(fixture("windows").1.instances.remove(0));
+        assert!(!observed(&a, &inv, good));
+        inv.instances[1].id = None;
+        inv.instances[1].name = "Firefox ESR".into();
+        let tmp = tempfile::tempdir()?;
+        record_exit(tmp.path(), &a, 10, Some(3010))?;
+        assert_eq!(history(tmp.path())?[0].state, State::Pending);
+        reconcile_with(tmp.path(), &inv, 11, "windows", good)?;
+        assert_eq!(history(tmp.path())?[0].state, State::Unknown);
+        std::fs::write(tmp.path().join(NAME), b"bad")?;
+        assert!(record_exit(tmp.path(), &a, 12, Some(0)).is_err());
+        assert_eq!(std::fs::read(tmp.path().join(NAME))?, b"bad");
+        Ok(())
+    }
+}

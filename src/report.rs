@@ -258,6 +258,7 @@ pub fn record(dir: &Path, operation: &str, now: u64, report: &Report) -> Result<
     file.sync_all()?;
     drop(file);
     fs::rename(tmp, dir.join("history.json"))?;
+    crate::updates::results::reconcile(dir, &report.inventory, now)?;
     crate::observations::observe(dir, &report.inventory, now)?;
     Ok(())
 }

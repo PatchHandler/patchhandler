@@ -293,6 +293,24 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     data.sections[3].sort_by_key(|r| (r.id.is_none(), r.name.clone()));
     let saved = demo || report::record(&cache, "check", time, &report).is_ok();
     if !demo {
+        match patchhandler::updates::results::history(&cache) {
+            Ok(rows) => {
+                for row in rows.iter().rev() {
+                    data.sections[4].push(Row::new(
+                        &row.artifact.id,
+                        format!("Installer for {}", row.artifact.version),
+                        row.state.label(),
+                        row.description(),
+                    ));
+                }
+            }
+            Err(_) => data.sections[4].push(Row::new(
+                "Installation history",
+                "Could not read local results".into(),
+                "Unavailable",
+                "Installation results could not be verified.".into(),
+            )),
+        }
         if let Ok(v) = patchhandler::observations::view(&cache) {
             data.snapshots = Some(v.enabled);
             if let Some(at) = v.incomplete {

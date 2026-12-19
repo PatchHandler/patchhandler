@@ -1,4 +1,5 @@
 //! Local update review. This type deliberately has no execution or approval capability.
+pub mod results;
 use crate::{
     exclusions::Policy,
     inventory::{self, Instance},
@@ -512,23 +513,23 @@ fn destination(id: &str) -> Clear {
 fn destination(_: &str) -> Clear {
     Err(InstallState::DestinationUnknown)
 }
-fn conflicting_copy(t: &plan::Selection, inv: &inventory::Inventory) -> Option<InstallState> {
+fn conflicting_copy(id: &str, title: &str, inv: &inventory::Inventory) -> Option<InstallState> {
     use InstallState::*;
     let mut conflict = None;
     for item in &inv.instances {
-        if item.id == Some(&t.id) {
+        if item.id == Some(id) {
             continue;
         }
         // Similar names can veto a proposed new copy, never prove an identity.
         let name = item.name.to_ascii_lowercase();
-        let similar = match t.id.as_str() {
+        let similar = match id {
             "mozilla.firefox" => {
                 name.contains("firefox") || item.identity.to_ascii_lowercase().contains("firefox")
             }
             "videolan.vlc" => {
                 name.contains("vlc") || item.identity.to_ascii_lowercase().contains("vlc")
             }
-            _ => item.name.eq_ignore_ascii_case(&t.name),
+            _ => item.name.eq_ignore_ascii_case(title),
         };
         if similar {
             if item.source == "msix-store" {
@@ -547,7 +548,7 @@ fn update_guard(
     if !matches!(initial, "preview_only" | "unsupported_installer") {
         return initial;
     }
-    match conflicting_copy(t, inv) {
+    match conflicting_copy(&t.id, &t.name, inv) {
         Some(InstallState::StoreManaged) => "store_conflict",
         Some(_) => "possible_conflict",
         None if inv.unreadable != 0 => "incomplete_scan",
@@ -565,7 +566,7 @@ fn classify_install(
     if inv.unreadable != 0 {
         return IncompleteScan;
     }
-    if let Some(conflict) = conflicting_copy(t, inv) {
+    if let Some(conflict) = conflicting_copy(&t.id, &t.name, inv) {
         return conflict;
     }
     let exact: Vec<_> = inv
