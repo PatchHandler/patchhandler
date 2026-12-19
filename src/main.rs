@@ -113,7 +113,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 patchhandler::publication::snapshot::verify_snapshot(folder, &cache, now)?;
             println!(
                 "Verified catalog {} | {} records | {} artifacts | {}",
-                snapshot.sequence,
+                snapshot.revision,
                 snapshot.records.len(),
                 snapshot.artifacts.len(),
                 snapshot.digest

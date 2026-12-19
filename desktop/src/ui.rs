@@ -971,8 +971,8 @@ impl Render for Desktop {
         if let Some(counts) = self.data.coverage {
             catalog = catalog.child(div().text_color(rgb(c.muted)).child(
                 counts.platform.map_or_else(
-                    || "Catalog coverage".to_owned(),
-                    |os| format!("Catalog ({os})"),
+                    || format!("Catalog {}", counts.revision),
+                    |os| format!("{os} {}", counts.revision),
                 ),
             ));
             for (name, value) in [

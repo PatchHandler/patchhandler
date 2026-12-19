@@ -1,6 +1,6 @@
 # PatchHandler
 
-**Catalog 7 | 10 apps | 12 versions | 15 vulnerabilities**
+**Catalog 2026.12.19.7 | 10 apps | 12 versions | 15 vulnerabilities**
 
 The desktop can read future signed index pairs for Edge, Brave, Slack, Zoom and HandBrake. They appear in Discover only after verification. Index support alone does not enable installed-app detection or installation. Test with `cargo test --locked optional_products` and `cargo test --locked immutable_fetch`.
 
@@ -28,8 +28,10 @@ Compare a known stable version with a small, local Windows or macOS catalog. Fro
 
 The version is supplied by you. Local comparisons read one product record and any corresponding advisory data. Refresh and explicitly approved download checks use the network. This signed development sample cannot establish security status or authorize an update. See docs/CATALOG_SCHEMA.md for accepted inputs.
 
+Catalog revisions use YYYY.MM.DD.update in UTC, starting at 1 each day. The signed sequence remains the replay protection counter. Clients built before this change must be updated before the first publication with a separate daily counter. Run `cargo test --locked revision`.
+
 The pilot requires a current signed publication. Expired snapshots fail closed. The CLI keeps verified records and a shared sequence checkpoint under .patchhandler/pilot-v1 in LOCALAPPDATA or HOME. It can reuse a cached record only while its signature, sequence and expiry remain valid.
-Try cargo run --locked -- windows mozilla.firefox 131.0.1 to see a known match and a separate uncertain assessment. Catalog 7 includes twelve Firefox and three Chrome advisories. Try `cargo run --locked -- windows google.chrome 158.0.8127.108`. Versions below the documented Chrome fix 159.0.8154.112 remain unverified because the affected range is unknown. No ESR support.
+Try cargo run --locked -- windows mozilla.firefox 131.0.1 to see a known match and a separate uncertain assessment. Catalog 2026.12.19.7 includes twelve Firefox and three Chrome advisories. Try `cargo run --locked -- windows google.chrome 158.0.8127.108`. Versions below the documented Chrome fix 159.0.8154.112 remain unverified because the affected range is unknown. No ESR support.
 
 
 ## Vulnerability evidence
@@ -213,7 +215,7 @@ On Windows run `cargo test --locked --lib inspect_synthetic_msi` to test a gener
 The desktop library accepts an optional compiled daily scheduling control. The public executable supplies none. It contains no operator backend or dynamic plugin loader. Demo mode disables that control. Run cargo test --locked --manifest-path desktop/Cargo.toml for desktop checks.
 
 ## VS Code download evidence
-When included in a signed catalog, VS Code metadata identifies the Windows per-user EXE or macOS architecture-specific ZIP. Only the stable Microsoft release URL, matching build ID, exact package name and SHA-256 are accepted. Hash verification is available through the CLI. Native signer checks and installation remain unavailable for VS Code. Use its built-in updater. Catalog 7 predates these records. Test with `cargo test --locked code_updates_bind`.
+When included in a signed catalog, VS Code metadata identifies the Windows per-user EXE or macOS architecture-specific ZIP. Only the stable Microsoft release URL, matching build ID, exact package name and SHA-256 are accepted. Hash verification is available through the CLI. Native signer checks and installation remain unavailable for VS Code. Use its built-in updater. Catalog 2026.12.19.7 predates these records. Test with `cargo test --locked code_updates_bind`.
 
 ## Desktop installer pilot
 Standard desktop builds keep installation disabled. The optional `firefox-pilot` desktop feature adds a separate **Review Firefox installation** action in Discover for a single eligible fresh Firefox selection. **Download and verify only** retains its existing behavior. The installation action creates a fresh local review and displays the actual destination, publisher checks, privileges and side effects. Only **Install Firefox** on that screen starts a real installation. Back, Escape, tab changes and rescans discard pending consent. Leaving the screen after approval does not stop the operation. Check the next scan for version confirmation. The desktop pilot supports fresh installations only.

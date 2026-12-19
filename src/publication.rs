@@ -36,10 +36,16 @@ struct Manifest {
     schema: u8,
     sequence: u64,
     issued: u64,
+    daily_update: Option<u64>,
     expires: u64,
     files: BTreeMap<String, String>,
 }
+mod revision;
+pub use revision::Revision;
 impl Manifest {
+    fn revision(&self) -> Result<Revision> {
+        Revision::from_manifest(self.issued, self.sequence, self.daily_update)
+    }
     fn products(&self) -> Result<Vec<&'static str>> {
         let mut ids: Vec<_> = PRODUCTS.map(|p| p.0).into();
         for (id, ..) in crate::EXPANSION {
@@ -131,6 +137,7 @@ impl Bundle {
         prior: Option<&Checkpoint>,
     ) -> Result<(Record, Checkpoint, Option<Feed>)> {
         let m = Self::authenticate(&self.manifest, &self.signature)?;
+        m.revision()?;
         m.products()?;
         if m.schema != 1
             || m.sequence < 2

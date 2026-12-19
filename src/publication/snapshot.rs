@@ -13,6 +13,7 @@ pub struct Release {
 }
 pub struct Snapshot {
     pub releases: Vec<Release>,
+    pub revision: super::Revision,
     pub sequence: u64,
     pub issued: u64,
     pub expires: u64,
@@ -23,11 +24,19 @@ pub struct Snapshot {
 }
 impl Snapshot {
     pub fn coverage(&self) -> String {
-        count(self.sequence, None, &self.records, &self.advisories).totals()
+        count(
+            self.sequence,
+            self.revision,
+            None,
+            &self.records,
+            &self.advisories,
+        )
+        .totals()
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Coverage {
+    pub revision: super::Revision,
     pub sequence: u64,
     pub platform: Option<&'static str>,
     pub apps: usize,
@@ -40,7 +49,7 @@ impl Coverage {
             .platform
             .map(|name| format!(" ({name})"))
             .unwrap_or_default();
-        format!("Catalog {}{suffix}", self.sequence)
+        format!("Catalog {}{suffix}", self.revision)
     }
     pub fn totals(&self) -> String {
         format!(
@@ -51,6 +60,7 @@ impl Coverage {
 }
 fn count(
     sequence: u64,
+    revision: super::Revision,
     platform: Option<&'static str>,
     records: &[Record],
     advisories: &[Feed],
@@ -67,6 +77,7 @@ fn count(
         .collect::<BTreeSet<_>>();
     Coverage {
         sequence,
+        revision,
         platform,
         apps: apps.len(),
         versions: versions.len(),
@@ -89,6 +100,7 @@ pub fn catalog_counts(folder: &Path, state: &Path, platform: &str, now: u64) -> 
     if let Ok(snapshot) = verify_snapshot(folder, state, now) {
         return Ok(count(
             snapshot.sequence,
+            snapshot.revision,
             None,
             &snapshot.records,
             &snapshot.advisories,
@@ -138,7 +150,13 @@ pub fn catalog_counts(folder: &Path, state: &Path, platform: &str, now: u64) -> 
     } else {
         Some(label)
     };
-    Ok(count(point.sequence, scope, &records, &feeds))
+    Ok(count(
+        point.sequence,
+        active.revision()?,
+        scope,
+        &records,
+        &feeds,
+    ))
 }
 pub fn verify_snapshot(folder: &Path, state: &Path, now: u64) -> Result<Snapshot> {
     fs::create_dir_all(state)?;
@@ -160,6 +178,7 @@ pub fn verify_snapshot(folder: &Path, state: &Path, now: u64) -> Result<Snapshot
     let m = Bundle::authenticate(&manifest, &sig)?;
     let mut snapshot = Snapshot {
         releases: vec![],
+        revision: m.revision()?,
         sequence: m.sequence,
         issued: m.issued,
         expires: m.expires,
@@ -256,7 +275,7 @@ fn index_whole_publication() -> Result<()> {
     let snapshot = verify_snapshot(catalog, dir.path(), meta.issued)?;
     assert!(include_str!("../../README.md").contains(&format!(
         "**Catalog {} | {}**",
-        snapshot.sequence,
+        snapshot.revision,
         snapshot.coverage()
     )));
     assert_eq!(snapshot.records.len(), meta.products()?.len() * 2);
