@@ -1,4 +1,12 @@
 # PatchHandler
+## Native build checks
+On Windows or macOS with stable Rust and Python 3.11+, run `python scripts/bundle.py --debug` from the repository root. Omit `--debug` for optimized builds. Use a native toolchain with default target settings. The script stages a Windows ZIP or macOS app in a tar.gz under target/bundles with a SHA-256 sidecar. Only a current signed catalog passes. A manual run of the check workflow exercises debug staging on both platforms without uploading the archives.
+
+After extraction, run `PatchHandler/patchhandler.exe verify-catalog` on Windows or `PatchHandler.app/Contents/MacOS/patchhandler verify-catalog` on macOS. The CLI prefers the catalog beside the executable, checks the full snapshot offline and advances the local profile checkpoint on success. The build test uses an isolated profile and also checks rejection of an altered signature on a disposable copy.
+
+These unsigned builds are for local testing. Checksums detect corruption. Publisher signing, macOS notarization and desktop launch checks are separate release steps.
+
+## Local comparison
 Compare a known stable version with a small, local Windows or macOS catalog. From the checkout with stable Rust, run
 
     cargo test --locked

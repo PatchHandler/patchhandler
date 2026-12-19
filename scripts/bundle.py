@@ -1,0 +1,108 @@
+"""Stage and test an unsigned native build. No upload or signing."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def version(folder):
+    return tomllib.loads((folder / "Cargo.toml").read_text())["package"]["version"]
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def build(profile):
+    mac = sys.platform == "darwin"
+    if not mac and sys.platform != "win32":
+        raise SystemExit("Build on Windows or macOS")
+    desktop = ROOT / "desktop"
+    v = version(ROOT)
+    if v != version(desktop):
+        raise ValueError("CLI and desktop versions differ")
+    host = next(line.split()[1] for line in subprocess.check_output(
+        ["rustc", "-vV"], text=True).splitlines() if line.startswith("host:"))
+    label = f"PatchHandler-{v}-{host}-{profile}-unsigned"
+    if os.environ.get("CARGO_BUILD_TARGET"):
+        raise ValueError("Native builds only")
+    for folder in (ROOT, desktop):
+        subprocess.run(["cargo", "build", "--locked"]
+                       + (["--release"] if profile == "release" else []),
+                       cwd=folder, check=True, env={**os.environ,
+                       "CARGO_TARGET_DIR": str(folder / "target")})
+    out = ROOT / "target" / "bundles"
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out) as temp:
+        work = Path(temp)
+        name = "PatchHandler.app" if mac else "PatchHandler"
+        relative = Path(name) / "Contents/MacOS" if mac else Path(name)
+        stage = work / "stage"
+        binaries = stage / relative
+        binaries.mkdir(parents=True)
+        cli = "patchhandler" if mac else "patchhandler.exe"
+        gui = "patchhandler-desktop" if mac else "patchhandler-desktop.exe"
+        for folder, exe in ((ROOT, cli), (desktop, gui)):
+            shutil.copy2(folder / "target" / profile / exe, binaries / exe)
+        if mac:
+            (binaries.parent / "Info.plist").write_bytes(plistlib.dumps(dict(
+                CFBundleExecutable=gui, CFBundleIdentifier="com.patchhandler.desktop",
+                CFBundleName="PatchHandler", CFBundlePackageType="APPL",
+                CFBundleShortVersionString=v, CFBundleVersion=v,
+                NSHighResolutionCapable=True)))
+        shutil.copyfile(ROOT / "LICENSE", binaries / "LICENSE")
+        catalog = ROOT / "catalog"
+        manifest = (catalog / "publication.json").read_bytes()
+        for key in ["publication.json", "publication.sig", *json.loads(manifest)["files"]]:
+            src = catalog / key
+            if (not src.resolve().is_relative_to(catalog.resolve())
+                    or key != src.relative_to(catalog).as_posix() or ".." in src.parts
+                    or ":" in key or src.is_symlink()):
+                raise ValueError("Invalid catalog path")
+            dest = binaries / "catalog" / key
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dest)
+        archive = Path(shutil.make_archive(str(work / label), "gztar" if mac else "zip",
+                                           stage, name))
+        unpack = work / "unpacked"
+        shutil.unpack_archive(archive, unpack)
+        extracted = unpack / relative
+        for item in stage.rglob("*"):
+            if item.is_file() and digest(item) != digest(unpack / item.relative_to(stage)):
+                raise ValueError("Archive content mismatch")
+        if mac:
+            subprocess.run(["plutil", "-lint", extracted.parent / "Info.plist"], check=True)
+        env = {**os.environ, "LOCALAPPDATA": temp, "HOME": temp}
+        def verify():
+            return subprocess.run([extracted / cli, "verify-catalog"], cwd=work,
+                                  env=env, capture_output=True, text=True)
+        result = verify()
+        if result.returncode or hashlib.sha256(manifest).hexdigest() not in result.stdout:
+            raise RuntimeError(result.stderr or "Unexpected catalog")
+        print(result.stdout.strip())
+        (extracted / "catalog/publication.sig").write_bytes(bytes(64))
+        rejection = verify()
+        if not rejection.returncode or "untrusted catalog signature" not in rejection.stderr:
+            raise RuntimeError("Expected signature rejection")
+        checksum = digest(archive)
+        receipt = work / (archive.name + ".sha256")
+        receipt.write_text(f"{checksum}  {archive.name}\n", encoding="ascii")
+        archive.replace(out / archive.name)
+        receipt.replace(out / receipt.name)
+        print(out / archive.name, checksum)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--debug", action="store_true")
+    build("debug" if parser.parse_args().debug else "release")

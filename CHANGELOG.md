@@ -1,4 +1,5 @@
 # Unreleased
+Stage unsigned native archives and verify their extracted catalog with the bundled CLI.
 Add desktop download review with mandatory publisher checks, session transfer limits and local receipts. Bind CLI and desktop approvals to the requested checks and limits.
 Validate inner Firefox and VLC bundles on macOS after disk image trust checks. Record requested bundle verification separately.
 Check Firefox MSI properties and architecture after Authenticode and record the requested check in local history.

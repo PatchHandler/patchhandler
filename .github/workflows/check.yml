@@ -1,5 +1,5 @@
 name: check
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -37,3 +37,6 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+      - name: Check extracted native package with current signed catalog
+        if: github.event_name == 'workflow_dispatch'
+        run: python ../scripts/bundle.py --debug

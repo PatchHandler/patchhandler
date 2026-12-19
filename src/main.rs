@@ -47,7 +47,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if json {
         args.pop();
     }
-    let folder = Path::new("catalog");
+    let executable = std::env::current_exe()?;
+    let bundled = executable
+        .parent()
+        .ok_or("missing executable directory")?
+        .join("catalog");
+    let folder = if bundled.try_exists()? {
+        bundled.as_path()
+    } else {
+        Path::new("catalog")
+    };
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_secs();
@@ -57,6 +66,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cache = std::path::PathBuf::from(base).join(".patchhandler/pilot-v1");
 
     match args.as_slice() {
+        [op] if op == "verify-catalog" && !json => {
+            let snapshot =
+                patchhandler::publication::snapshot::verify_snapshot(folder, &cache, now)?;
+            println!(
+                "Verified catalog {} | {} records | {} artifacts | {}",
+                snapshot.sequence,
+                snapshot.records.len(),
+                snapshot.artifacts.len(),
+                snapshot.digest
+            );
+        }
         [op, rest @ ..] if op == "schedule" && !json => {
             use patchhandler::schedule::{Calendar, native};
             use std::io::IsTerminal;
@@ -554,7 +574,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|runtimes",
-                " OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }
