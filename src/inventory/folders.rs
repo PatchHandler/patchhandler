@@ -16,23 +16,19 @@ fn clean(s: &str) -> bool {
             .any(|c| c.is_control() || matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
 }
 fn valid(path: &Path) -> bool {
-    if !path.is_absolute()
-        || path.parent().is_none()
-        || !path.to_str().is_some_and(clean)
-        || path
-            .components()
-            .any(|p| p == std::path::Component::ParentDir)
-    {
-        return false;
-    }
     #[cfg(windows)]
     if !matches!(path.components().next(),Some(std::path::Component::Prefix(p)) if matches!(p.kind(),std::path::Prefix::Disk(_)))
     {
         return false;
     }
-    true
+    path.is_absolute()
+        && path.parent().is_some()
+        && path.to_str().is_some_and(clean)
+        && !path
+            .components()
+            .any(|p| p == std::path::Component::ParentDir)
 }
-fn ordinary(m: &fs::Metadata) -> bool {
+pub(super) fn ordinary(m: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
@@ -42,7 +38,7 @@ fn ordinary(m: &fs::Metadata) -> bool {
     }
     !m.is_symlink()
 }
-fn accessible(path: &Path) -> bool {
+pub(super) fn accessible(path: &Path) -> bool {
     valid(path)
         && path
             .ancestors()

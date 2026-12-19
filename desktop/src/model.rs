@@ -327,6 +327,14 @@ pub fn scan(demo: bool) -> Result<Data, String> {
             row.detail
                 .push_str(&format!("\nPossible match: {}", d.packages[p].id));
         }
+        if item.source == "path-command" {
+            row.status = "CLI tool".into();
+            row.detail = format!(
+                "{}\nVersion {v}\n{}\n\nFound on PATH. Updates unavailable.",
+                item.identity,
+                item.location.as_deref().unwrap_or_default()
+            );
+        }
         if item.source == "portable-folder" {
             row.status = "Portable".into();
             row.detail = format!(

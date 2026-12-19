@@ -308,3 +308,7 @@ These checks cover recognized IDs and detected installations only. An external i
 Open Settings > Portable apps > Add folder, or use `patchhandler folders add PATH` with an absolute path. List configured paths with `patchhandler folders --json`. Remove one with `patchhandler folders remove PATH`. Removing a folder only changes the local scan list.
 
 The scanner examines the first 256 direct entries per selected folder (up to 12 folders). It skips links, Windows reparse points and nested directories. Windows reads EXE version resources and macOS reads app bundle version metadata. Files are never launched. A name or version alone cannot establish identity, so portable entries receive no update permission. Unavailable folders and truncated scans count as incomplete. Test with `cargo test --locked explicit_roots_only`.
+
+### Command-line tools
+
+The Installed view and `patchhandler scan --json` include path-command entries for known tool names on the process PATH. The scanner checks at most 96 path entries, skips relative paths and does not run discovered programs. Windows checks fixed-drive EXEs, PE architecture and available file version resources. macOS recognizes executable scripts and Mach-O headers. A standard relative link from a Homebrew bin directory into its Cellar can provide a formula release. Other links and unsupported wrappers may be missed. File metadata and formula releases may differ from upstream versions. These entries have no update permissions. Test with `cargo test --locked inventory::commands`.

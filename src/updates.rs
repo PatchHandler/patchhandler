@@ -203,7 +203,12 @@ fn processes() -> Option<BTreeSet<&'static str>> {
 }
 
 #[cfg(any(windows, test))]
-fn x64_executable(mut file: impl std::io::Read + std::io::Seek) -> Option<bool> {
+fn x64_executable(file: impl std::io::Read + std::io::Seek) -> Option<bool> {
+    pe_arch(file).map(|arch| arch == "x64")
+}
+
+#[cfg(any(windows, test))]
+pub(crate) fn pe_arch(mut file: impl std::io::Read + std::io::Seek) -> Option<&'static str> {
     let mut dos = [0u8; 64];
     file.read_exact(&mut dos).ok()?;
     if &dos[..2] != b"MZ" {
@@ -224,8 +229,9 @@ fn x64_executable(mut file: impl std::io::Read + std::io::Seek) -> Option<bool> 
         u16::from_le_bytes([pe[4], pe[5]]),
         u16::from_le_bytes([pe[24], pe[25]]),
     ) {
-        (0x8664, 0x20b) => Some(true),
-        (0x14c, 0x10b) | (0xaa64, 0x20b) => Some(false),
+        (0x8664, 0x20b) => Some("x64"),
+        (0x14c, 0x10b) => Some("x86"),
+        (0xaa64, 0x20b) => Some("arm64"),
         _ => None,
     }
 }

@@ -1,3 +1,4 @@
+mod commands;
 pub mod folders;
 pub mod receipts;
 use serde::Serialize;
@@ -393,5 +394,6 @@ pub fn scan() -> io::Result<Inventory> {
         });
     }
     folders::append(&mut inventory);
+    commands::append(&mut inventory);
     Ok(inventory)
 }
