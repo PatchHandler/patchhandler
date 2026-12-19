@@ -5,7 +5,7 @@
 
 # PatchHandler
 
-[Light icon](desktop/mark.svg) · [Dark icon](desktop/mark-dark.svg)
+[Light icon](desktop/mark.svg) · [Dark icon](desktop/mark-dark.svg) · [App icons and credits](icons/)
 
 This revision adds Windows and macOS listings for Edge, Brave, Slack, Zoom and HandBrake. They appear in Discover only after verification. Windows inventory recognizes the exact Microsoft Edge registry identity separately from WebView2. macOS inventory recognizes the five stable bundle IDs. These mappings authorize no installs. Scheduled refresh skips optional IDs absent from a verified manifest so other installed apps still refresh. Test with `cargo test --locked identity_constraints`, `cargo test --locked optional_products` and `cargo test --locked immutable_fetch`.
 

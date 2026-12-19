@@ -1,4 +1,5 @@
 mod badge;
+mod icons;
 mod model;
 mod ui;
 use gpui::{App, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size};

@@ -70,6 +70,7 @@ def build(profile):
                 CFBundleShortVersionString=v, CFBundleVersion=v,
                 NSHighResolutionCapable=True)))
         shutil.copyfile(ROOT / "LICENSE", binaries / "LICENSE")
+        shutil.copyfile(ROOT / "icons/README.md", binaries / "ICON-CREDITS.md")
         catalog = ROOT / "catalog"
         manifest = (catalog / "publication.json").read_bytes()
         for key in ["publication.json", "publication.sig", *json.loads(manifest)["files"]]:

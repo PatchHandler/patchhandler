@@ -60,6 +60,7 @@ struct Pending {
 
 pub struct Desktop {
     brand: std::sync::Arc<gpui::Image>,
+    icons: crate::icons::Icons,
     dark_brand: std::sync::Arc<gpui::Image>,
     pending: Option<Pending>,
     #[cfg(all(
@@ -164,6 +165,7 @@ impl Desktop {
             model::cache().and_then(|dir| Preferences::load(&dir).map_err(|e| e.to_string()))
         };
         let mut result = Self {
+            icons: crate::icons::Icons::new(),
             dark_brand: std::sync::Arc::new(gpui::Image::from_bytes(
                 gpui::ImageFormat::Svg,
                 dark_mark().into_bytes(),
@@ -1760,6 +1762,27 @@ impl Render for Desktop {
                 let selectable = self.tab == 3 && id.is_some();
                 let picked = id.is_some_and(|key| self.queue.contains(key)) && selectable;
                 let winget_index = r.winget_index;
+                let app_icon = matches!(self.tab, 0 | 1 | 3).then(|| {
+                    let listing =
+                        winget_index.and_then(|i| self.data.winget.as_ref()?.packages.get(i));
+                    let image = listing.and_then(|p| self.icons.get(&p.id));
+                    let tile = div()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(30.))
+                        .flex_shrink_0();
+                    if let Some(icon) = image {
+                        tile.child(gpui::img(icon).size(px(28.)))
+                    } else {
+                        tile.rounded_md()
+                            .bg(rgb(c.chosen))
+                            .text_color(rgb(c.accent))
+                            .text_sm()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(crate::icons::initial(&r.name))
+                    }
+                });
                 let detail = format!("{}\n{}\n\n{}", r.name, r.meta, r.detail);
                 list = list.child(
                     div()
@@ -1822,6 +1845,7 @@ impl Render for Desktop {
                                 )),
                             )
                         })
+                        .when_some(app_icon, |row, icon| row.child(icon))
                         .child(
                             div()
                                 .flex_1()
