@@ -97,6 +97,8 @@ pub struct Desktop {
     queue: BTreeSet<&'static str>,
     details: Option<String>,
     update_target: Option<(&'static str, String)>,
+    cursor: Option<usize>,
+    scroll: gpui::ScrollHandle,
     offset: usize,
 }
 impl Desktop {
@@ -197,6 +199,8 @@ impl Desktop {
             queue: BTreeSet::new(),
             details: None,
             update_target: None,
+            cursor: None,
+            scroll: gpui::ScrollHandle::new(),
             offset: 0,
         };
         result.reload(cx);
@@ -291,7 +295,7 @@ impl Desktop {
         self.data.badge = crate::badge::Badge::Unknown;
         self.tray.show(self.data.badge);
         self.busy = true;
-        self.offset = 0;
+        self.reset_list();
         self.chosen_updates.clear();
         self.pending = None;
         #[cfg(all(
@@ -394,12 +398,54 @@ impl Desktop {
         .detach();
         cx.notify();
     }
+    fn reset_list(&mut self) {
+        self.offset = 0;
+        self.cursor = None;
+        self.scroll.scroll_to_item(0);
+    }
+
+    fn list_key(&mut self, key: &str, cx: &mut Context<Self>) {
+        let rows: Vec<_> = self
+            .packages
+            .as_ref()
+            .unwrap_or(&self.data.sections[self.tab])
+            .iter()
+            .filter(|r| r.matches(&self.query))
+            .collect();
+        if matches!(key, "enter" | "space") {
+            let Some(row) = self.cursor.and_then(|i| rows.get(i)) else {
+                return;
+            };
+            if key == "space" {
+                let Some(id) = row.id else { return };
+                let set = match self.tab {
+                    1 if row.available && !self.demo => &mut self.chosen_updates,
+                    3 => &mut self.queue,
+                    _ => return,
+                };
+                if !set.remove(id) {
+                    set.insert(id);
+                }
+            } else if self.packages.is_some() {
+                self.package_history(Some(row.name.clone()), cx);
+            } else {
+                self.retry = row.retry.into_iter().collect();
+                self.update_target = row.id.zip(row.target.clone());
+                self.details = Some(format!("{}\n{}\n\n{}", row.name, row.meta, row.detail));
+            }
+        } else if let Some(ix) = move_cursor(self.cursor, self.offset, rows.len(), key) {
+            self.cursor = Some(ix);
+            self.offset = ix / 30 * 30;
+            self.scroll.scroll_to_item(ix - self.offset);
+        }
+    }
+
     fn select(&mut self, tab: usize) {
         self.packages = None;
         self.preflight = false;
         self.tab = tab;
         self.query.clear();
-        self.offset = 0;
+        self.reset_list();
         self.chosen_updates.clear();
         self.pending = None;
         #[cfg(all(
@@ -1135,7 +1181,7 @@ impl Render for Desktop {
         } else if self.tab == 5 {
             let mut settings = div().flex().flex_col().gap_3();
             settings=settings.child(button("theme",if self.prefs.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.preference(Change::Theme,cx)})))
- .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Escape clears the filter. F5 checks for updates."));
+ .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Use arrows to move, Enter for details and Space to select updates or apps. Escape goes back or clears the filter. F5 checks for updates."));
             if !self.demo {
                 if !self.reports.is_empty() {
                     let mut actions = div().flex().flex_wrap().gap_2();
@@ -1479,6 +1525,7 @@ impl Render for Desktop {
             );
             let mut list = div()
                 .id(("list", self.tab))
+                .track_scroll(&self.scroll)
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
@@ -1513,6 +1560,11 @@ impl Render for Desktop {
                 list = list.child(
                     div()
                         .id(("row", ix))
+                        .when(self.cursor == Some(ix), |row| {
+                            row.bg(rgb(c.chosen))
+                                .border_l_4()
+                                .border_color(rgb(c.accent))
+                        })
                         .cursor_pointer()
                         .flex()
                         .gap_3()
@@ -1521,7 +1573,11 @@ impl Render for Desktop {
                         .py_3()
                         .px_4()
                         .border_b_1()
-                        .border_color(rgb(c.line))
+                        .border_color(rgb(if self.cursor == Some(ix) {
+                            c.accent
+                        } else {
+                            c.line
+                        }))
                         .hover(move |s| s.bg(rgb(c.line)))
                         .when_some(update_choice, |row, key| {
                             row.child(
@@ -1533,6 +1589,7 @@ impl Render for Desktop {
                                 .on_click(cx.listener(
                                     move |this, _, _, cx| {
                                         cx.stop_propagation();
+                                        this.cursor = Some(ix);
                                         if !this.busy && !this.chosen_updates.remove(key) {
                                             this.chosen_updates.insert(key);
                                         }
@@ -1578,6 +1635,7 @@ impl Render for Desktop {
                                 }),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
+                            this.cursor = Some(ix);
                             if let Some(package) = &package {
                                 this.package_history(Some(package.clone()), cx);
                             } else if selectable && let Some(key) = id {
@@ -1604,6 +1662,8 @@ impl Render for Desktop {
                         .child(button("prev", "Previous", c).on_click(cx.listener(
                             |this, _, _, cx| {
                                 this.offset = this.offset.saturating_sub(30);
+                                this.cursor = None;
+                                this.scroll.scroll_to_item(0);
                                 cx.notify()
                             },
                         )))
@@ -1617,6 +1677,8 @@ impl Render for Desktop {
                             move |this, _, _, cx| {
                                 if this.offset + 30 < count {
                                     this.offset += 30;
+                                    this.cursor = None;
+                                    this.scroll.scroll_to_item(0);
                                     cx.notify()
                                 }
                             },
@@ -1644,6 +1706,18 @@ impl Render for Desktop {
                             this.daily_action(crate::DailyAction::Status, cx);
                         }
                     }
+                    key @ ("down" | "up" | "home" | "end" | "pageup" | "pagedown" | "enter"
+                    | "space")
+                        if this.tab != 5
+                            && !this.busy
+                            && this.details.is_none()
+                            && !k.modifiers.control
+                            && !k.modifiers.platform
+                            && !k.modifiers.alt
+                            && (key != "space" || this.cursor.is_some()) =>
+                    {
+                        this.list_key(key, cx)
+                    }
                     "f5" => this.rescan(true, cx),
                     "escape" => {
                         this.update_target = None;
@@ -1660,15 +1734,16 @@ impl Render for Desktop {
                         if this.details.take().is_none() {
                             this.chosen_updates.clear();
                             this.query.clear();
-                            this.offset = 0
+                            this.reset_list()
                         }
                     }
-                    "backspace" if this.details.is_none() => {
+                    "backspace" if this.tab != 5 && this.details.is_none() => {
                         this.chosen_updates.clear();
                         this.query.pop();
-                        this.offset = 0
+                        this.reset_list()
                     }
-                    _ if this.details.is_none()
+                    _ if this.tab != 5
+                        && this.details.is_none()
                         && !k.modifiers.control
                         && !k.modifiers.platform
                         && this.query.len() < 100 =>
@@ -1676,7 +1751,7 @@ impl Render for Desktop {
                         if let Some(text) = &k.key_char {
                             this.chosen_updates.clear();
                             this.query.push_str(&text.to_lowercase());
-                            this.offset = 0
+                            this.reset_list()
                         }
                     }
                     _ => {}
@@ -1703,4 +1778,32 @@ fn dark_sidebar_preserves_mark_with_high_contrast_check() {
     assert!(svg.contains("fill=\"#eaf5ff\""));
     assert!(svg.contains("stroke=\"#39e2bd\""));
     assert_eq!(svg.matches("fill=\"#102744\"").count(), 2);
+}
+
+fn move_cursor(cursor: Option<usize>, offset: usize, len: usize, key: &str) -> Option<usize> {
+    let last = len.checked_sub(1)?;
+    let start = cursor.unwrap_or(offset).min(last);
+    Some(match key {
+        "down" if cursor.is_some() => (start + 1).min(last),
+        "up" if cursor.is_some() => start.saturating_sub(1),
+        "up" | "down" => start,
+        "home" => 0,
+        "end" => last,
+        "pageup" => start.saturating_sub(30),
+        "pagedown" => start.saturating_add(30).min(last),
+        _ => return None,
+    })
+}
+
+#[test]
+fn keyboard_traverses_filtered_pages_without_wrapping() {
+    assert_eq!(move_cursor(None, 0, 0, "down"), None);
+    assert_eq!(move_cursor(None, 30, 39, "down"), Some(30));
+    assert_eq!(move_cursor(Some(29), 0, 39, "down"), Some(30));
+    assert_eq!(move_cursor(Some(30), 30, 39, "up"), Some(29));
+    assert_eq!(move_cursor(Some(9), 0, 39, "pagedown"), Some(38));
+    assert_eq!(move_cursor(Some(2), 0, 39, "pageup"), Some(0));
+    assert_eq!(move_cursor(None, 0, 39, "end"), Some(38));
+    assert_eq!(move_cursor(Some(38), 30, 39, "home"), Some(0));
+    assert_eq!(move_cursor(Some(38), 30, 39, "down"), Some(38));
 }

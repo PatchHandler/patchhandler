@@ -243,3 +243,5 @@ A successful exit, including an MSI success requesting restart, stays pending un
 Run `cargo test --locked updates::results` for offline Windows and macOS fixtures with simulated native checks.
 
 The sidebar uses the official mark in light mode and a high-contrast version in dark mode. Switch themes in Settings to check both without restarting. Run `cargo test --locked --manifest-path desktop/Cargo.toml dark_sidebar`.
+
+Use Tab or Shift+Tab to change sections. Type to filter, then use Up and Down, Page Up and Page Down, Home or End to move through the results. Enter opens details. Space on a focused row toggles selection in Updates or Discover. Escape returns from details or clears the filter and update selection. Review and confirmation buttons still require a pointer. Test with `cargo test --locked --manifest-path desktop/Cargo.toml keyboard_traverses`.
