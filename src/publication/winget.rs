@@ -11,6 +11,7 @@ use std::{
 };
 mod matches;
 mod refresh;
+pub mod results;
 const DOMAIN: &[u8] = b"PatchHandler WinGet directory v1\n";
 
 #[derive(Deserialize)]

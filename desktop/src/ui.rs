@@ -456,15 +456,19 @@ impl Desktop {
         self.busy = true;
         self.select(3);
         self.details = Some(title.into());
+        enum Outcome {
+            Review(Box<patchhandler::publication::winget::handoff::Review>),
+            Finished(patchhandler::publication::winget::results::State),
+        }
         let job = cx.background_executor().spawn(async move {
             if let Some(id) = offer {
                 patchhandler::publication::winget::handoff::Review::prepare(&folder, &cache, &id)
-                    .map(Some)
+                    .map(|r| Outcome::Review(Box::new(r)))
                     .map_err(|e| e.to_string())
             } else if let Some((review, text)) = approval {
                 review
                     .install(&folder, &cache, &text)
-                    .map(|_| None)
+                    .map(Outcome::Finished)
                     .map_err(|e| e.to_string())
             } else {
                 Err("Review unavailable".into())
@@ -476,15 +480,13 @@ impl Desktop {
                 view.busy = false;
                 let active = view.tab == 3 && view.details.as_deref() == Some(title);
                 let message = match result {
-                    Ok(Some(review)) if active => {
+                    Ok(Outcome::Review(review)) if active => {
                         let summary = review.summary().to_owned();
-                        view.manager_review = Some(review);
+                        view.manager_review = Some(*review);
                         summary
                     }
-                    Ok(Some(_)) => "Review cancelled".into(),
-                    Ok(None) => {
-                        "Installer finished. Rescan to verify the installed version.".into()
-                    }
+                    Ok(Outcome::Review(_)) => "Review cancelled".into(),
+                    Ok(Outcome::Finished(state)) => state.label().into(),
                     Err(e) => e,
                 };
                 if active {

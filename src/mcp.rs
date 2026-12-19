@@ -213,7 +213,13 @@ fn call(
                 "architecture":r.artifact.architecture,"finished":r.finished,"checked":r.checked,
                 "exit_code":r.exit_code,"state":r.state
             })).collect::<Vec<_>>();
-            Ok(json!({"results":results}))
+            let manager = publication::winget::results::history(cache)?
+                .into_iter()
+                .rev()
+                .take(100)
+                .map(|e| json!({"id":e.id,"version":e.version,"at":e.at,"state":e.state}))
+                .collect::<Vec<_>>();
+            Ok(json!({"results":results,"manager_results":manager}))
         }
         #[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
         "prepare_rollback" if arg("id") == "mozilla.firefox" => {

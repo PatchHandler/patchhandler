@@ -14,6 +14,7 @@ fn run(local: bool) -> Vec<Value> {
     for (time, code) in [(10, 1), (20, 0)] {
         patchhandler::updates::results::record_exit(&cache, &a, time, Some(code)).unwrap();
     }
+    std::fs::write(cache.join("manager-actions.jsonl"),json!({"id":"Example.App","version":"1.0","at":32,"state":"version_observed","sha256":"a".repeat(64)}).to_string()).unwrap();
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_patchhandler"));
     cmd.env("LOCALAPPDATA", dir.path()).arg("mcp");
     if local {
@@ -111,6 +112,10 @@ fn stdio_boundaries() {
             local && cfg!(all(target_os = "macos", feature = "firefox-pilot"))
         );
         if local {
+            let manager = &r[16]["result"]["structuredContent"]["manager_results"][0];
+            assert_eq!(manager["state"], "version_observed");
+            assert_eq!(manager["id"], "Example.App");
+            assert!(manager.get("sha256").is_none());
             let results = &r[16]["result"]["structuredContent"]["results"];
             assert_eq!(results[0]["state"], "pending");
             assert_eq!(results[1]["state"], "failed");

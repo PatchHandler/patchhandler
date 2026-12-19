@@ -1,5 +1,8 @@
 //! Optional Windows package manager handoff. No shell interpolation or automatic upgrades.
-use super::Directory;
+use super::{
+    Directory,
+    results::{self, State},
+};
 use std::{
     path::{Path, PathBuf},
     process::Command,
@@ -136,8 +139,8 @@ impl Review {
     pub fn summary(&self) -> &str {
         &self.summary
     }
-    pub fn install(self, folder: &Path, cache: &Path, displayed: &str) -> Result<()> {
-        use std::{io::Write, os::windows::process::CommandExt};
+    pub fn install(self, folder: &Path, cache: &Path, displayed: &str) -> Result<State> {
+        use std::os::windows::process::CommandExt;
         if displayed != self.summary || !(1..300).contains(&self.shown.elapsed().as_secs()) {
             return Err("Review the package again before installing.".into());
         }
@@ -146,33 +149,53 @@ impl Review {
         if offer(folder, cache, &o.id)? != o {
             return Err("Package changed. Review again.".into());
         }
-        let mut log = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(cache.join("manager-actions.jsonl"))?;
-        let mut record = |state: &str| -> std::io::Result<()> {
-            let now = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs();
-            writeln!(
-                log,
-                "{}",
-                serde_json::json!({"at":now,"id":o.id,"version":o.version,"sha256":o.sha,"state":state})
-            )?;
-            log.sync_data()
+        let record = |state| results::record(cache, &o.id, &o.version, &o.sha, state);
+        let list = || {
+            Command::new(&o.exe)
+                .args([
+                    "list",
+                    "--id",
+                    &o.id,
+                    "--exact",
+                    "--source",
+                    "winget",
+                    "--disable-interactivity",
+                ])
+                .creation_flags(0x08000000)
+                .output()
         };
-        record("approved")?;
+        let before = list()?;
+        if before.status.success() {
+            record(State::ExistingCopy)?;
+            return Ok(State::ExistingCopy);
+        }
+        // APPINSTALLER_CLI_ERROR_NO_APPLICATIONS_FOUND
+        if before.status.code() != Some(0x8a150014_u32 as i32) {
+            return Err("Unable to check for an existing installation.".into());
+        }
+        record(State::Approved)?;
         let status = Command::new(&o.exe)
             .args(o.args())
             .creation_flags(0x08000000)
             .status();
         if !status.is_ok_and(|s| s.success()) {
-            record("failed")?;
+            record(State::Failed)?;
             return Err("Windows could not complete the installation. Check for an existing copy or required agreements.".into());
         }
-        record("verification_pending")?;
-        Ok(())
+        record(State::VerificationPending)?;
+        let detected = list().is_ok_and(|p| {
+            p.status.success()
+                && p.stdout.len() <= 1024 * 1024
+                && std::str::from_utf8(&p.stdout)
+                    .is_ok_and(|text| results::observed(text, &o.id, &o.version))
+        });
+        let outcome = if detected {
+            State::VersionObserved
+        } else {
+            State::Unconfirmed
+        };
+        record(outcome)?;
+        Ok(outcome)
     }
 }
 #[test]

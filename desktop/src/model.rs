@@ -423,6 +423,30 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     data.sections[3].sort_by_cached_key(|r| (r.id.is_none(), r.name.to_lowercase()));
     let saved = demo || report::record(&cache, "check", time, &report).is_ok();
     if !demo {
+        match publication::winget::results::history(&cache) {
+            Ok(events) => {
+                for e in events.into_iter().rev() {
+                    data.sections[4].push(Row::new(
+                        &e.id,
+                        format!("{} · {} min ago", e.version, time.saturating_sub(e.at) / 60),
+                        e.state.label(),
+                        format!(
+                            "{} {}\n{}\nReviewed SHA-256 {}",
+                            e.id,
+                            e.version,
+                            e.state.label(),
+                            e.sha256
+                        ),
+                    ));
+                }
+            }
+            Err(_) => data.sections[4].push(Row::new(
+                "Windows installations",
+                String::new(),
+                "Unavailable",
+                "Local results could not be read.".into(),
+            )),
+        }
         match patchhandler::updates::results::history(&cache) {
             Ok(rows) => {
                 for row in rows.iter().rev() {

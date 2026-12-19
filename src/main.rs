@@ -745,6 +745,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         }
+        [op] if op == "manager-history" => {
+            let events = patchhandler::publication::winget::results::history(&cache)?;
+            if json {
+                println!("{}", serde_json::to_string(&events)?)
+            } else {
+                for e in events.iter().rev() {
+                    println!("{} {} | {}", e.id, e.version, e.state.label());
+                }
+            }
+        }
         [op] if op == "install-history" => {
             let rows = patchhandler::updates::results::history(&cache)?;
             if json {
@@ -853,7 +863,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         _ => {
             return Err(concat!(
-                "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|install-history|runtimes",
+                "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|install-history|manager-history|runtimes",
                 " OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-winget OR verify-cask OR cask-versions TOKEN OR review-winget ID OR verify-winget OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
