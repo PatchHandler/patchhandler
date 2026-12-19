@@ -153,7 +153,7 @@ pub fn preview(
                 if platform == "windows" {
                     "current user only"
                 } else {
-                    "universal app archive"
+                    "architecture-specific app archive"
                 },
                 "Hash verification only. Use VS Code to update.",
                 "hash_only",

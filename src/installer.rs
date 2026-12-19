@@ -17,7 +17,8 @@ impl Artifact {
         let target = match (platform, arch) {
             ("windows", "x64") => "win32-x64-user",
             ("windows", "arm64") => "win32-arm64-user",
-            ("macos", "x64" | "arm64") => "darwin-universal",
+            ("macos", "x64") => "darwin",
+            ("macos", "arm64") => "darwin-arm64",
             _ => return None,
         };
         Some(format!(
@@ -39,7 +40,15 @@ impl Artifact {
         let (file, format) = if platform == "windows" {
             (format!("VSCodeUserSetup-{arch}-{version}.exe"), "exe")
         } else {
-            ("VSCode-darwin-universal.zip".into(), "zip")
+            (
+                if arch == "x64" {
+                    "VSCode-darwin.zip"
+                } else {
+                    "VSCode-darwin-arm64.zip"
+                }
+                .into(),
+                "zip",
+            )
         };
         Some(Self {
             id: "microsoft.visualstudiocode".into(),
@@ -245,6 +254,8 @@ fn code_updates_bind_publisher_build_and_scope() {
         let json = serde_json::json!({"name":version,"productVersion":version,"url":a.url,"version":commit,"sha256hash":a.sha256});
         let parse = |s: &str| Artifact::code_update(version, platform, arch, s);
         assert_eq!(parse(&json.to_string()), Some(a.clone()));
+        let other_arch = if arch == "x64" { "arm64" } else { "x64" };
+        assert!(Artifact::code_update(version, platform, other_arch, &json.to_string()).is_none());
         for (key, value) in [
             ("name", "1.0"),
             ("productVersion", "1.151.2"),
