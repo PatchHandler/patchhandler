@@ -19,6 +19,7 @@ pub struct Desktop {
     tray: crate::badge::Tray,
     focus: FocusHandle,
     data: Data,
+    packages: Option<Vec<model::Row>>,
     tab: usize,
     demo: bool,
     busy: bool,
@@ -95,6 +96,7 @@ impl Desktop {
             tray,
             focus,
             data: Data::default(),
+            packages: None,
             tab: 1,
             demo,
             busy: false,
@@ -135,6 +137,7 @@ impl Desktop {
         if self.busy {
             return;
         }
+        self.packages = None;
         self.data.badge = crate::badge::Badge::Unknown;
         self.tray.show(self.data.badge);
         self.busy = true;
@@ -235,6 +238,7 @@ impl Desktop {
         cx.notify();
     }
     fn select(&mut self, tab: usize) {
+        self.packages = None;
         self.tab = tab;
         self.query.clear();
         self.offset = 0;
@@ -243,6 +247,50 @@ impl Desktop {
         self.retry.clear();
         self.details = None;
         self.update_target = None;
+    }
+    fn package_history(&mut self, id: Option<String>, cx: &mut Context<Self>) {
+        if self.busy || self.demo || self.tab != 4 || !cfg!(target_os = "macos") {
+            return;
+        }
+        if id.is_none() && self.packages.take().is_some() {
+            self.select(4);
+            cx.notify();
+            return;
+        }
+        self.busy = true;
+        let work=cx.background_executor().spawn(async move {
+            use patchhandler::inventory::receipts;
+            if let Some(id)=id{
+                let record=receipts::read(&id)?;
+                let age=record.installed.filter(|t|*t<=model::now()).map(|t|match model::now().saturating_sub(t)/86400{0=>"less than a day ago".into(),1=>"one day ago".into(),d=>format!("{d} days ago")}).unwrap_or_else(||"unknown".into());
+                Ok::<_,std::io::Error>((None,Some(format!("{}\n\nRecorded version {}\nInstalled {}\n\nThis receipt can remain after removal. It does not confirm the app is still installed.",id,record.version.as_deref().unwrap_or("unknown"),age))))
+            }else{
+                let rows=receipts::list()?.into_iter().map(|id|model::Row::new(&id,"Installer receipt".into(),"Details",String::new())).collect();
+                Ok((Some(rows),None))
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            let result = work.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                if view.tab == 4 && view.details.is_none() {
+                    match result {
+                        Ok((Some(rows), _)) => {
+                            view.select(4);
+                            view.packages = Some(rows);
+                        }
+                        Ok((None, details)) if view.packages.is_some() => view.details = details,
+                        Err(_) => {
+                            view.details = Some("Could not read macOS installer history.".into())
+                        }
+                        _ => {}
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
     }
     fn copy_list(&mut self, cx: &mut Context<Self>) {
         let list = if self.tab == 0 {
@@ -782,7 +830,10 @@ impl Render for Desktop {
                 content = content.child(rules);
             }
         } else {
-            let rows: Vec<_> = self.data.sections[self.tab]
+            let rows: Vec<_> = self
+                .packages
+                .as_ref()
+                .unwrap_or(&self.data.sections[self.tab])
                 .iter()
                 .filter(|r| r.matches(&self.query))
                 .collect();
@@ -801,6 +852,7 @@ impl Render for Desktop {
                 self.data.sections[2].len() - confirmed
             );
             let hint = match self.tab {
+                4 if self.packages.is_some() => "Installer receipts may include removed apps.",
                 1 if !self.demo && count > 0 => {
                     "Select apps or review all. Click a name for details."
                 }
@@ -808,61 +860,82 @@ impl Render for Desktop {
                 3 => "Select apps to review or copy.",
                 _ => "Type to filter   ·   Esc to clear",
             };
-            content =
-                content.child(
-                    div()
-                        .flex()
-                        .justify_between()
-                        .items_center()
-                        .gap_2()
-                        .child(div().text_sm().text_color(rgb(c.muted)).child(
-                            if self.query.is_empty() {
-                                hint.to_string()
-                            } else {
-                                format!(
-                                    "{}    ·    {} {}",
-                                    self.query,
-                                    rows.len(),
-                                    if rows.len() == 1 { "match" } else { "matches" }
-                                )
-                            },
-                        ))
-                        .when(
-                            self.tab == 1 && !self.demo && !self.busy && count > 0,
-                            |el| {
-                                el.child(button("review-updates", review_label, c).on_click(
+            content = content.child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .items_center()
+                    .gap_2()
+                    .child(div().text_sm().text_color(rgb(c.muted)).child(
+                        if self.query.is_empty() {
+                            hint.to_string()
+                        } else {
+                            format!(
+                                "{}    ·    {} {}",
+                                self.query,
+                                rows.len(),
+                                if rows.len() == 1 { "match" } else { "matches" }
+                            )
+                        },
+                    ))
+                    .when(
+                        self.tab == 1 && !self.demo && !self.busy && count > 0,
+                        |el| {
+                            el.child(
+                                button("review-updates", review_label, c).on_click(
                                     cx.listener(|this, _, _, cx| this.review_updates(cx)),
-                                ))
-                            },
+                                ),
+                            )
+                        },
+                    )
+                    .when(
+                        self.tab == 4 && cfg!(target_os = "macos") && !self.demo && !self.busy,
+                        |el| {
+                            el.child(
+                                button(
+                                    "receipts",
+                                    if self.packages.is_some() {
+                                        "Scan history"
+                                    } else {
+                                        "Installer receipts"
+                                    },
+                                    c,
+                                )
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.package_history(None, cx)),
+                                ),
+                            )
+                        },
+                    )
+                    .when(self.tab == 0, |el| {
+                        el.child(
+                            button("copy-installed", "Copy app list", c)
+                                .on_click(cx.listener(|this, _, _, cx| this.copy_list(cx))),
                         )
-                        .when(self.tab == 0, |el| {
-                            el.child(
-                                button("copy-installed", "Copy app list", c)
-                                    .on_click(cx.listener(|this, _, _, cx| this.copy_list(cx))),
-                            )
-                        })
-                        .when(self.tab == 3, |el| {
-                            el.child(
-                                button("paste-list", "Import app list", c)
-                                    .on_click(cx.listener(|this, _, _, cx| this.paste_list(cx))),
-                            )
-                        })
-                        .when(self.tab == 3 && !self.queue.is_empty(), |el| {
-                            el.child(
-                                button("copy-list", "Copy list", c)
-                                    .on_click(cx.listener(|this, _, _, cx| this.copy_list(cx))),
-                            )
-                        })
-                        .when(self.tab == 3 && !self.queue.is_empty(), |el| {
-                            el.child(
-                                button("review", format!("Review ({})", self.queue.len()), c)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.review();
-                                        cx.notify()
-                                    })),
-                            )
-                        }),
-                );
+                    })
+                    .when(self.tab == 3, |el| {
+                        el.child(
+                            button("paste-list", "Import app list", c)
+                                .on_click(cx.listener(|this, _, _, cx| this.paste_list(cx))),
+                        )
+                    })
+                    .when(self.tab == 3 && !self.queue.is_empty(), |el| {
+                        el.child(
+                            button("copy-list", "Copy list", c)
+                                .on_click(cx.listener(|this, _, _, cx| this.copy_list(cx))),
+                        )
+                    })
+                    .when(self.tab == 3 && !self.queue.is_empty(), |el| {
+                        el.child(
+                            button("review", format!("Review ({})", self.queue.len()), c).on_click(
+                                cx.listener(|this, _, _, cx| {
+                                    this.review();
+                                    cx.notify()
+                                }),
+                            ),
+                        )
+                    }),
+            );
             let mut list = div()
                 .id(("list", self.tab))
                 .flex_1()
@@ -887,6 +960,7 @@ impl Render for Desktop {
             }
             for (ix, r) in rows.iter().enumerate().skip(self.offset).take(30) {
                 let id = r.id;
+                let package = self.packages.as_ref().map(|_| r.name.clone());
                 let retry = r.retry;
                 let update_target = id.zip(r.target.clone());
                 let update_choice =
@@ -963,7 +1037,9 @@ impl Render for Desktop {
                                 }),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            if selectable && let Some(key) = id {
+                            if let Some(package) = &package {
+                                this.package_history(Some(package.clone()), cx);
+                            } else if selectable && let Some(key) = id {
                                 if !this.queue.remove(key) {
                                     this.queue.insert(key);
                                 }

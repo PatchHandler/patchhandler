@@ -17,3 +17,5 @@ Version snapshots are disabled by default. When enabled, observations.json store
 Desktop preferences.json stores a schema number, theme, simultaneous download count and aggregate speed limit in the local profile. Four-hour online checks reset to off when the app closes. Demo mode ignores this file.
 
 Windows current-user Store package metadata is part of local inventory. Raw scan JSON can include package identities and installation paths. No Store account lookup is requested. Store items have no catalog ID and are excluded from selective refreshes, portable package lists and local version snapshots.
+
+On macOS, installer receipt IDs, recorded versions and install times may reveal previously installed software. These on-demand queries use local pkgutil and temporary output. They are excluded from snapshots, portable exports, catalog refreshes and MCP.

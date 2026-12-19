@@ -1,3 +1,4 @@
+pub mod receipts;
 use serde::Serialize;
 use std::io;
 

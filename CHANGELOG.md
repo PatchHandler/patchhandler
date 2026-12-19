@@ -1,4 +1,5 @@
 # Unreleased
+Browse macOS installer receipts on demand from History or the CLI, separate from installed app scans.
 List current-user Microsoft Store packages separately from direct updates on Windows. Show package architecture and management source in Installed.
 Separate possible and confirmed vulnerability findings and expose signed evidence, CVSS, discovery credits and fix guidance in the desktop.
 Publish signed catalog 7 with Chrome CVE-2026-155242, CVE-2026-155243 and CVE-2026-155244 for Windows and macOS and refreshed Firefox evidence.

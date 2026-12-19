@@ -24,7 +24,7 @@ pub struct Row {
     pub target: Option<String>,
 }
 impl Row {
-    fn new(name: &str, meta: String, status: &str, detail: String) -> Self {
+    pub(crate) fn new(name: &str, meta: String, status: &str, detail: String) -> Self {
         Self {
             name: name.into(),
             meta,
