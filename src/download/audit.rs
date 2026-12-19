@@ -64,7 +64,7 @@ impl Receipt {
             State::Approved => "Approved, outcome pending".into(),
             State::Interrupted => "Interrupted, outcome unknown".into(),
             State::Passed { bytes } => format!("Passed ({bytes} bytes)"),
-            State::Failed(reason) => format!("Failed ({reason:?})"),
+            State::Failed(reason) => format!("Failed | {}", reason.guidance()),
         };
         format!("{check} | {state}")
     }

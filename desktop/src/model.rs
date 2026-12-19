@@ -20,6 +20,7 @@ pub struct Row {
     pub id: Option<&'static str>,
     pub alert: bool,
     pub available: bool,
+    pub retry: Option<&'static str>,
     pub target: Option<String>,
 }
 impl Row {
@@ -32,6 +33,7 @@ impl Row {
             id: None,
             alert: false,
             available: false,
+            retry: None,
             target: None,
         }
     }
@@ -321,20 +323,30 @@ pub fn refresh_receipts(data: &mut Data, time: u64) {
     match patchhandler::download::audit::history(&cache) {
         Ok(receipts) => {
             for e in receipts.into_iter().rev() {
-                let title = format!("Verify {} {}", e.artifact.id, e.artifact.version);
+                let title = format!(
+                    "Verify {} {}",
+                    product_name(&e.artifact.id),
+                    e.artifact.version
+                );
                 let age = format!("{} min ago", time.saturating_sub(e.timestamp) / 60);
                 let detail = format!(
-                    "{:?} verification #{}\n{}\n{} {}\n{}\nSHA-256 {}\nPlan {}\nNo installation requested.",
+                    "{:?} verification #{}\n{} {}\n{}\nSHA-256 {}\nPlan {}\nNo installation requested.",
                     e.source,
                     e.event,
-                    e.summary(),
                     e.artifact.platform,
                     e.artifact.architecture,
                     e.artifact.url,
                     e.artifact.sha256,
                     e.plan
                 );
-                data.sections[4].push(Row::new(&title, e.summary(), &age, detail));
+                let mut row = Row::new(&title, e.summary(), &age, detail);
+                if let patchhandler::download::audit::State::Failed(reason) = e.state
+                    && e.publisher
+                    && e.artifact.platform == std::env::consts::OS
+                {
+                    row.retry = retry_id(&e.artifact.id, reason);
+                }
+                data.sections[4].push(row);
             }
         }
         Err(_) => data.sections[4].push(Row::new(
@@ -346,17 +358,33 @@ pub fn refresh_receipts(data: &mut Data, time: u64) {
     }
     data.sections[4].append(&mut rest);
 }
+fn product_name(id: &str) -> &str {
+    PRODUCTS.iter().find(|p| p.0 == id).map_or(id, |p| p.3)
+}
+fn retry_id(id: &str, reason: patchhandler::download::Failure) -> Option<&'static str> {
+    PRODUCTS
+        .iter()
+        .find(|p| p.0 == id && reason.retryable())
+        .map(|p| p.0)
+}
+pub fn retry_ids(results: &[patchhandler::download::Outcome]) -> Vec<&'static str> {
+    results
+        .iter()
+        .filter_map(|item| retry_id(&item.id, item.result.err()?))
+        .collect()
+}
 pub fn verification_summary(results: &[patchhandler::download::Outcome]) -> String {
     let passed = results.iter().filter(|r| r.result.is_ok()).count();
     let mut text = format!("{passed} of {} verified. No apps installed.", results.len());
     for outcome in results {
         let state = match outcome.result {
             Ok(bytes) => format!("Verified ({bytes} bytes)"),
-            Err(e) => format!("Failed: {e:?}"),
+            Err(e) => format!("Failed\n{}", e.guidance()),
         };
         text.push_str(&format!(
             "\n\n{} {}    /    {state}",
-            outcome.id, outcome.version
+            product_name(&outcome.id),
+            outcome.version
         ));
     }
     text
@@ -378,7 +406,7 @@ fn mixed_verification_results() {
         },
     ]);
     assert!(result.starts_with("1 of 2 verified. No apps installed."));
-    assert!(result.contains("DigestMismatch") && result.contains("100 bytes"));
+    assert!(result.contains("checksum") && result.contains("100 bytes"));
 }
 
 pub fn review_ids(
@@ -419,4 +447,33 @@ fn review_only_visible_available_products() {
     assert_eq!(review_ids(&rows, "", &selected), ["google.chrome"]);
     assert!(review_ids(&rows, "fire", &selected).is_empty());
     assert!(review_ids(&rows, "", &BTreeSet::from(["videolan.vlc"])).is_empty());
+}
+
+#[test]
+fn retries_require_known_products_and_recoverable_failures() {
+    use patchhandler::download::{Failure, Outcome};
+    let item = |id: &str, result| Outcome {
+        id: id.into(),
+        version: "1".into(),
+        result,
+    };
+    let results = [
+        item("mozilla.firefox", Err(Failure::Transport)),
+        item("videolan.vlc", Ok(12)),
+        item("unknown", Err(Failure::Storage)),
+    ];
+    assert_eq!(retry_ids(&results), ["mozilla.firefox"]);
+    let text = verification_summary(&results);
+    assert!(text.contains("Firefox") && text.contains("Check your connection"));
+    for failure in [
+        Failure::PublisherRejected,
+        Failure::DigestMismatch,
+        Failure::InvalidSource,
+        Failure::PackageMismatch,
+        Failure::Expired,
+        Failure::Redirect,
+        Failure::DetachFailed,
+    ] {
+        assert!(retry_id("mozilla.firefox", failure).is_none());
+    }
 }

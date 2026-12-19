@@ -54,6 +54,62 @@ pub enum Failure {
     DetachFailed,
     Worker,
 }
+impl Failure {
+    pub fn retryable(self) -> bool {
+        matches!(
+            self,
+            Self::Transport | Self::Http | Self::Storage | Self::Worker | Self::VerifierUnavailable
+        )
+    }
+    pub fn guidance(self) -> &'static str {
+        match self {
+            Self::Transport => "Download interrupted. Check your connection and try again.",
+            Self::Http => "The publisher's server did not provide the file. Try again later.",
+            Self::Expired => {
+                "The review expired or the update information changed. Check for updates and review again."
+            }
+            Self::Storage => {
+                "Could not use temporary storage. Check available space and permissions."
+            }
+            Self::Worker => {
+                "The check stopped unexpectedly. Try again or contact support if it happens again."
+            }
+            Self::VerifierUnavailable => {
+                "The system verification tool was unavailable. Check your system and try again."
+            }
+            Self::Redirect => {
+                "The download moved to another address. Check for updates before continuing."
+            }
+            Self::TooLarge => {
+                "The file exceeded the download limit. Check the publisher's release information."
+            }
+            Self::DigestMismatch => {
+                "The file did not match the expected checksum. Do not install it. Report this to support."
+            }
+            Self::PublisherRejected => {
+                "The publisher signature could not be trusted. Do not install this file."
+            }
+            Self::PackageMismatch => {
+                "The package did not match the expected app or version. Do not install this file."
+            }
+            Self::PackageUnreadable => {
+                "The package could not be inspected. Check for updates before continuing."
+            }
+            Self::InvalidSource => {
+                "The download source could not be verified. Check for updates before continuing."
+            }
+            Self::UnsupportedPublisher => {
+                "Publisher verification is unavailable for this app. Check the publisher's website."
+            }
+            Self::AttachFailed => {
+                "The disk image could not be opened. Check the disk image and available space."
+            }
+            Self::DetachFailed => {
+                "The disk image may still be mounted. Eject it in Finder before continuing."
+            }
+        }
+    }
+}
 #[derive(Debug, Serialize)]
 pub struct Outcome {
     pub id: String,

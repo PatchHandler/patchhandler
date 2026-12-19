@@ -381,7 +381,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 for item in &results {
                     match item.result {
                         Ok(n) => println!("{} | {checks} passed | {n} bytes", item.id),
-                        Err(e) => println!("{} | failed | {e:?}", item.id),
+                        Err(e) => println!("{} | failed | {}", item.id, e.guidance()),
                     }
                 }
             }

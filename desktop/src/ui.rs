@@ -12,6 +12,7 @@ struct Pending {
 pub struct Desktop {
     brand: std::sync::Arc<gpui::Image>,
     pending: Option<Pending>,
+    retry: Vec<&'static str>,
     verifying: bool,
     prefs: Preferences,
     prefs_error: bool,
@@ -87,6 +88,7 @@ impl Desktop {
                 include_bytes!("../mark.svg").to_vec(),
             )),
             pending: None,
+            retry: Vec::new(),
             verifying: false,
             prefs_error: prefs.is_err(),
             prefs: prefs.unwrap_or_default(),
@@ -110,6 +112,7 @@ impl Desktop {
     }
     fn preference(&mut self, change: Change, cx: &mut Context<Self>) {
         self.pending = None;
+        self.retry.clear();
         if self.demo {
             self.prefs = self.prefs.changed(change);
         } else {
@@ -138,6 +141,7 @@ impl Desktop {
         self.offset = 0;
         self.chosen_updates.clear();
         self.pending = None;
+        self.retry.clear();
         self.details = None;
         self.update_target = None;
         let demo = self.demo;
@@ -236,6 +240,7 @@ impl Desktop {
         self.offset = 0;
         self.chosen_updates.clear();
         self.pending = None;
+        self.retry.clear();
         self.details = None;
         self.update_target = None;
     }
@@ -299,15 +304,20 @@ impl Desktop {
                 .request
                 .verify(&path, &pending.fingerprint)
                 .map_err(|e| e.to_string())?;
-            Ok::<_, String>(model::verification_summary(&results))
+            Ok::<_, String>((
+                model::verification_summary(&results),
+                model::retry_ids(&results),
+            ))
         });
         cx.spawn(async move |this, cx| {
             let result = work.await;
             let _ = this.update(cx, |view, cx| {
                 view.verifying = false;
                 view.busy = false;
-                let text = result.unwrap_or_else(|e| format!("Verification incomplete. {e}"));
+                let (text, retry) = result
+                    .unwrap_or_else(|e| (format!("Verification incomplete. {e}"), Vec::new()));
                 if view.tab == 3 && view.details.is_some() {
+                    view.retry = retry;
                     view.details = Some(text)
                 } else {
                     view.data.summary = text
@@ -327,8 +337,14 @@ impl Desktop {
         if self.busy {
             return;
         }
+        self.review_ids(self.queue.iter().map(|s| s.to_string()).collect());
+    }
+    fn review_ids(&mut self, ids: Vec<String>) {
+        if ids.is_empty() || self.busy {
+            return;
+        }
         self.pending = None;
-        let ids = self.queue.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        self.retry.clear();
         let arch = match std::env::consts::ARCH {
             "aarch64" => "arm64",
             "x86_64" => "x64",
@@ -573,6 +589,7 @@ impl Render for Desktop {
                         |this, _, _, cx| {
                             this.update_target = None;
                             this.pending = None;
+                            this.retry.clear();
                             this.details = None;
                             cx.notify()
                         },
@@ -588,6 +605,21 @@ impl Render for Desktop {
                         .rounded_md()
                         .child(details.clone()),
                 );
+            if !self.retry.is_empty() && !self.busy && !self.demo && !self.prefs_error {
+                content = content.child(
+                    button(
+                        "review-retry",
+                        format!("Review retry ({})", self.retry.len()),
+                        c,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let ids = this.retry.iter().map(|id| id.to_string()).collect();
+                        this.select(3);
+                        this.review_ids(ids);
+                        cx.notify();
+                    })),
+                );
+            }
             if self.tab == 3
                 && self.pending.is_some()
                 && !self.prefs_error
@@ -849,6 +881,7 @@ impl Render for Desktop {
             }
             for (ix, r) in rows.iter().enumerate().skip(self.offset).take(30) {
                 let id = r.id;
+                let retry = r.retry;
                 let update_target = id.zip(r.target.clone());
                 let update_choice =
                     id.filter(|_| self.tab == 1 && r.available && !self.demo && !self.busy);
@@ -929,6 +962,7 @@ impl Render for Desktop {
                                     this.queue.insert(key);
                                 }
                             } else {
+                                this.retry = retry.into_iter().collect();
                                 this.update_target = update_target.clone();
                                 this.details = Some(detail.clone())
                             }
@@ -986,6 +1020,7 @@ impl Render for Desktop {
                     "escape" => {
                         this.update_target = None;
                         this.pending = None;
+                        this.retry.clear();
                         if this.details.take().is_none() {
                             this.chosen_updates.clear();
                             this.query.clear();
