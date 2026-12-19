@@ -9,6 +9,7 @@ struct Pending {
 }
 
 pub struct Desktop {
+    brand: std::sync::Arc<gpui::Image>,
     pending: Option<Pending>,
     verifying: bool,
     limits: Limits,
@@ -45,7 +46,7 @@ impl Desktop {
                         if view.busy || view.details.is_some() {
                             return 900;
                         }
-                        view.reload(cx);
+                        view.rescan(true, cx);
                         14400
                     }) else {
                         break;
@@ -73,6 +74,10 @@ impl Desktop {
         })
         .detach();
         let mut result = Self {
+            brand: std::sync::Arc::new(gpui::Image::from_bytes(
+                gpui::ImageFormat::Svg,
+                include_bytes!("../mark.svg").to_vec(),
+            )),
             pending: None,
             verifying: false,
             limits: Limits {
@@ -82,7 +87,7 @@ impl Desktop {
             tray,
             focus,
             data: Data::default(),
-            tab: 0,
+            tab: 1,
             demo,
             busy: false,
             refresh: false,
@@ -113,10 +118,10 @@ impl Desktop {
         let demo = self.demo;
         let online = online && !demo;
         if online {
-            self.data.summary = "Checking signed catalog on GitHub...".into();
+            self.data.summary = "Checking for updates...".into();
         }
         let work = cx.background_executor().spawn(async move {
-            let status = online.then(model::sync_catalog);
+            let status = online.then(model::sync_catalog).flatten();
             let mut data = model::scan(demo)?;
             if let Some(message) = status {
                 data.summary = format!("{message}   |   {}", data.summary);
@@ -168,7 +173,7 @@ impl Desktop {
         let work = cx.background_executor().spawn(async move {
             model::cache().and_then(|cache| {
                 patchhandler::updates::prepare(&model::catalog(), &cache, &[])
-                    .map(|r| r.summary())
+                    .map(|r| r.desktop_summary())
                     .map_err(|e| e.to_string())
             })
         });
@@ -418,7 +423,7 @@ impl Render for Desktop {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = colors(self.light);
         let mut nav = div()
-            .w(px(208.))
+            .w(px(222.))
             .flex_shrink_0()
             .h_full()
             .p_4()
@@ -436,7 +441,7 @@ impl Render for Desktop {
                     .gap_2()
                     .items_center()
                     .mb_5()
-                    .child(div().text_color(rgb(c.accent)).child("✓"))
+                    .child(gpui::img(self.brand.clone()).size(px(36.)).flex_shrink_0())
                     .child("PatchHandler"),
             );
         for (i, &name) in TABS.iter().enumerate() {
@@ -474,16 +479,7 @@ impl Render for Desktop {
         nav = nav
             .child(div().flex_1())
             .child(div().text_sm().child(self.data.badge.label()))
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(rgb(c.muted))
-                    .child(if self.demo {
-                        "DEMO   /   Test inventory"
-                    } else {
-                        "LOCAL"
-                    }),
-            );
+            .when(self.demo, |nav| nav.child("Demo inventory"));
         let mut content = div()
             .flex()
             .flex_col()
@@ -502,15 +498,6 @@ impl Render for Desktop {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(TABS[self.tab]),
                     )
-                    .when(
-                        !self.demo && !self.busy && self.details.is_none(),
-                        |header| {
-                            header.child(
-                                button("sync-catalog", "Update catalog from GitHub", c)
-                                    .on_click(cx.listener(|this, _, _, cx| this.rescan(true, cx))),
-                            )
-                        },
-                    )
                     .child(
                         button(
                             "scan",
@@ -519,11 +506,11 @@ impl Render for Desktop {
                             } else if self.busy {
                                 "Scanning…"
                             } else {
-                                "Scan again"
+                                "Check for updates"
                             },
                             c,
                         )
-                        .on_click(cx.listener(|this, _, _, cx| this.reload(cx))),
+                        .on_click(cx.listener(|this, _, _, cx| this.rescan(true, cx))),
                     ),
             )
             .child(
@@ -594,7 +581,7 @@ impl Render for Desktop {
             }
         } else if self.tab == 5 {
             content=content.child(button("theme",if self.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.light = !this.light;cx.notify()})))
- .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Local scans by default\n\nAutomatic installs are off. Python and SDK installations are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Escape clears the filter. F5 rescans."));
+ .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Python and SDK installations are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Escape clears the filter. F5 checks for updates."));
             if !self.demo {
                 content = content.child(
                     button(
@@ -602,7 +589,7 @@ impl Render for Desktop {
                         if self.refresh {
                             "Four-hour checks on for this session. Turn off"
                         } else {
-                            "Enable four-hour checks for this session"
+                            "Check online every four hours while open"
                         },
                         c,
                     )
@@ -732,54 +719,59 @@ impl Render for Desktop {
                 3 => "Select apps to review or copy.",
                 _ => "Type to filter   ·   Esc to clear",
             };
-            content = content.child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_center()
-                    .gap_2()
-                    .child(div().text_sm().text_color(rgb(c.muted)).child(
-                        if self.query.is_empty() {
-                            hint.to_string()
-                        } else {
-                            format!("Filter: {}    ·    {} rows", self.query, rows.len())
-                        },
-                    ))
-                    .when(self.tab == 1 && !self.demo && !self.busy, |el| {
-                        el.child(
-                            button("review-updates", "Review all", c)
-                                .on_click(cx.listener(|this, _, _, cx| this.review_updates(cx))),
+            content =
+                content.child(
+                    div()
+                        .flex()
+                        .justify_between()
+                        .items_center()
+                        .gap_2()
+                        .child(div().text_sm().text_color(rgb(c.muted)).child(
+                            if self.query.is_empty() {
+                                hint.to_string()
+                            } else {
+                                format!("Filter: {}    ·    {} rows", self.query, rows.len())
+                            },
+                        ))
+                        .when(
+                            self.tab == 1
+                                && !self.demo
+                                && !self.busy
+                                && !self.data.sections[1].is_empty(),
+                            |el| {
+                                el.child(button("review-updates", "Review all", c).on_click(
+                                    cx.listener(|this, _, _, cx| this.review_updates(cx)),
+                                ))
+                            },
                         )
-                    })
-                    .when(self.tab == 0, |el| {
-                        el.child(
-                            button("copy-installed", "Copy mapped IDs", c)
-                                .on_click(cx.listener(|this, _, _, cx| this.copy_list(cx))),
-                        )
-                    })
-                    .when(self.tab == 3, |el| {
-                        el.child(
-                            button("paste-list", "Preview clipboard", c)
-                                .on_click(cx.listener(|this, _, _, cx| this.paste_list(cx))),
-                        )
-                    })
-                    .when(self.tab == 3 && !self.queue.is_empty(), |el| {
-                        el.child(
-                            button("copy-list", "Copy list", c)
-                                .on_click(cx.listener(|this, _, _, cx| this.copy_list(cx))),
-                        )
-                    })
-                    .when(self.tab == 3 && !self.queue.is_empty(), |el| {
-                        el.child(
-                            button("review", format!("Review ({})", self.queue.len()), c).on_click(
-                                cx.listener(|this, _, _, cx| {
-                                    this.review();
-                                    cx.notify()
-                                }),
-                            ),
-                        )
-                    }),
-            );
+                        .when(self.tab == 0, |el| {
+                            el.child(
+                                button("copy-installed", "Copy app list", c)
+                                    .on_click(cx.listener(|this, _, _, cx| this.copy_list(cx))),
+                            )
+                        })
+                        .when(self.tab == 3, |el| {
+                            el.child(
+                                button("paste-list", "Import app list", c)
+                                    .on_click(cx.listener(|this, _, _, cx| this.paste_list(cx))),
+                            )
+                        })
+                        .when(self.tab == 3 && !self.queue.is_empty(), |el| {
+                            el.child(
+                                button("copy-list", "Copy list", c)
+                                    .on_click(cx.listener(|this, _, _, cx| this.copy_list(cx))),
+                            )
+                        })
+                        .when(self.tab == 3 && !self.queue.is_empty(), |el| {
+                            el.child(
+                                button("review", format!("Review ({})", self.queue.len()), c)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.review();
+                                        cx.notify()
+                                    })),
+                            )
+                        }),
+                );
             let mut list = div()
                 .id(("list", self.tab))
                 .flex_1()
@@ -791,9 +783,11 @@ impl Render for Desktop {
                 .border_color(rgb(c.line));
             if rows.is_empty() {
                 list = list.child(div().p_5().text_color(rgb(c.muted)).child(if self.busy {
-                    "Checking local metadata…"
+                    "Checking apps…"
                 } else if self.tab == 2 {
-                    "No matching findings. Coverage is incomplete."
+                    "No known issues found in the apps we could check."
+                } else if self.tab == 1 && self.query.is_empty() {
+                    "No updates found for supported apps."
                 } else {
                     "No entries in this view."
                 }));
@@ -840,7 +834,7 @@ impl Render for Desktop {
                                 .text_sm()
                                 .text_color(rgb(if r.alert {
                                     c.warn
-                                } else if selectable || r.status == "Update listed" {
+                                } else if selectable || r.status == "Update available" {
                                     c.accent
                                 } else {
                                     c.muted
@@ -912,7 +906,7 @@ impl Render for Desktop {
                 let k = &event.keystroke;
                 match k.key.as_str() {
                     "tab" => this.select((this.tab + if k.modifiers.shift { 5 } else { 1 }) % 6),
-                    "f5" => this.reload(cx),
+                    "f5" => this.rescan(true, cx),
                     "escape" => {
                         this.update_target = None;
                         this.pending = None;

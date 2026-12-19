@@ -31,6 +31,53 @@ impl Review {
         let hash = ring::digest::digest(&ring::digest::SHA256, &serde_json::to_vec(self)?);
         Ok(hash.as_ref().iter().map(|b| format!("{b:02x}")).collect())
     }
+    pub fn desktop_summary(&self) -> String {
+        let mut text = String::from("Update review");
+        let mut count = 0;
+        if let Some(plan) = &self.targets {
+            for (d, t) in self.decisions.iter().zip(plan.items()) {
+                let advice = match d.status {
+                    "current" | "ahead_of_catalog" | "not_installed" => continue,
+                    "running" => "Close the app before updating.",
+                    "running_state_unknown" => "Could not check whether this app is open.",
+                    "multiple_installations" => {
+                        "Multiple copies found. Update each copy separately."
+                    }
+                    "update_excluded" => "Skipped by your update settings.",
+                    "architecture_mismatch"
+                    | "architecture_unverified"
+                    | "variant_unverified"
+                    | "scope_mismatch" => "Use the app's own updater to keep your current edition.",
+                    "unsupported_installer" if d.id == "google.chrome" => {
+                        "In Chrome, open Help > About Google Chrome to update."
+                    }
+                    "unsupported_installer" if d.id == "microsoft.visualstudiocode" => {
+                        "In VS Code, open Help > Check for Updates on Windows or Code > Check for Updates on Mac."
+                    }
+                    "unsupported_installer" => "Use the app's own updater or its official website.",
+                    "preview_only" => {
+                        "Open Discover to review the download. Installation is manual."
+                    }
+                    _ => "Could not confirm the installed version.",
+                };
+                count += 1;
+                text.push_str(&format!(
+                    "\n\n{}    {}  \u{2192}  {}\n{}",
+                    t.name,
+                    d.installed.as_deref().unwrap_or("Unknown"),
+                    t.version,
+                    advice
+                ));
+            }
+        }
+        if count == 0 {
+            text.push_str("\n\nNo updates found for supported apps.");
+        }
+        if self.unreadable > 0 {
+            text.push_str("\n\nSome apps could not be checked.");
+        }
+        text
+    }
     pub fn summary(&self) -> String {
         let mut text = format!(
             "Update preview only. No changes made.\n{} protected runtimes | {} unmapped | {} unreadable",

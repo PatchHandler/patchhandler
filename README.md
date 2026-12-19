@@ -41,7 +41,7 @@ Run from a current checkout. These commands are read-only with respect to instal
     cargo run --locked -- plan windows x64 mozilla.firefox videolan.vlc
     cargo run --locked -- plan macos arm64 videolan.vlc --json
 
-The pilot supports Firefox en-US and VLC metadata for Windows x64 and macOS x64 or arm64. A preview does not download, authorize or launch an installer. Use **Update catalog from GitHub** in the desktop to refresh the supported products for this platform. Scans stay local unless you request a refresh. The CLI and desktop cache signed comparison, advisory and installer metadata together. If the bundled catalog falls behind, plans can use the current verified cache. A new product identity still requires client support.
+The pilot supports Firefox en-US and VLC metadata for Windows x64 and macOS x64 or arm64. A preview does not download, authorize or launch an installer. Use **Check for updates** or F5 in the desktop to refresh the supported products for this platform. Scans stay local unless you request a refresh. The CLI and desktop cache signed comparison, advisory and installer metadata together. If the bundled catalog falls behind, plans can use the current verified cache. A new product identity still requires client support.
 Interactive verify-download PLATFORM ARCH WORKERS BYTES_PER_SECOND ID... checks signed-plan hashes and discards the temporary files. Use 1-8 workers and 0 for unlimited speed or at least 1024 bytes per second. The aggregate average limit is divided across active slots. Approval requires a terminal. This command never installs.
 
 
@@ -147,7 +147,7 @@ Scheduling is off by default. Use a trusted stable executable location and a dir
 - `patchhandler schedule remove` asks before removing the current user's PatchHandler job. Remove before changing schedules.
 - `patchhandler scheduled-check --json` runs once, returning aggregate counts and recording a local summary. It never registers a job. Review results in History.
 
-Checks run in the signed-in user's context without requiring an open desktop. They use local catalog and cache data by default. They cannot install updates or notify outside the app yet. OS calendar handling governs missed runs. Concurrent scans and verification batches fail busy instead of overlapping. Automatic retries remain open. Settings also offers a separate four-hour refresh while the desktop is open, off by default for each session. It defers during an active review.
+Checks run in the signed-in user's context without requiring an open desktop. They use local catalog and cache data by default. They cannot install updates or notify outside the app yet. OS calendar handling governs missed runs. Concurrent scans and verification batches fail busy instead of overlapping. Automatic retries remain open. Settings also offers a separate four-hour online refresh while the desktop is open, off by default for each session. It defers during an active review.
 
 Run `cargo test --locked --lib schedule::` for cross-platform job fixtures and overlap tests. Actual OS registration and removal need an approved test profile.
 

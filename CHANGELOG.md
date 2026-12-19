@@ -1,4 +1,5 @@
 # Unreleased
+Open on Updates with one Check for updates button, plain-language review guidance and the PatchHandler checkmark in the sidebar and Windows executable.
 Check installed Firefox and VLC binary architecture before listing update candidates.
 Refresh platform data directly from GitHub in the desktop and use verified cached installer metadata for offline reviews.
 Stage unsigned native archives and verify their extracted catalog with the bundled CLI.

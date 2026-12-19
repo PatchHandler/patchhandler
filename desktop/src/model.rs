@@ -74,25 +74,25 @@ pub fn now() -> u64 {
 fn label(status: &str) -> &str {
     match status {
         "preserve_side_by_side" => "Protected runtime",
-        "newer_version_listed" => "Update listed",
-        "matches_catalog" => "Matches catalog",
+        "newer_version_listed" => "Update available",
+        "matches_catalog" => "Up to date",
         "update_excluded" => "Excluded",
-        "unmapped" => "Not mapped",
+        "unmapped" => "Not supported",
         "version_missing" => "Version unknown",
         "policy_unavailable" => "Policy unavailable",
-        "ahead_of_catalog" => "Ahead of catalog",
-        "catalog_unavailable" => "Catalog unavailable",
+        "ahead_of_catalog" => "Newer version installed",
+        "catalog_unavailable" => "Check unavailable",
         _ => "Unverified",
     }
 }
-pub fn sync_catalog() -> String {
+pub fn sync_catalog() -> Option<String> {
     let Ok(dir) = cache() else {
-        return "Profile unavailable".into();
+        return Some("Profile unavailable".into());
     };
     let ids = PRODUCTS.map(|(id, ..)| id);
     match publication::refresh_many(&dir, std::env::consts::OS, &ids) {
-        Ok(records) => format!("GitHub verified {} apps", records.len()),
-        Err(_) => "GitHub refresh failed. Checking local data".into(),
+        Ok(_) => None,
+        Err(_) => Some("Could not refresh. Using saved data.".into()),
     }
 }
 pub fn scan(demo: bool) -> Result<Data, String> {
@@ -146,18 +146,16 @@ pub fn scan(demo: bool) -> Result<Data, String> {
         ..Default::default()
     };
     let mut mapped = 0;
-    let mut checked = 0;
+
     for (item, a) in report.inventory.instances.iter().zip(&report.assessments) {
         let v = item.version.as_deref().unwrap_or("unknown");
         if item.id.is_some() {
             mapped += 1
         }
-        if a.coverage == "partial" {
-            checked += 1
-        }
+
         let mut row = Row::new(
             &item.name,
-            format!("{}   /   {}   /   {}", v, item.scope, item.source),
+            format!("Version {v}"),
             label(a.status),
             format!(
                 "Publisher: {}\nInstalled: {}    Catalog: {}\nLocation: {}\nIdentity: {}\nAdvisory coverage: {}",
@@ -173,12 +171,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
         if matches!(a.status, "newer_version_listed" | "update_excluded") {
             let mut update = row.clone();
             update.target = a.latest.clone();
-            update.meta = format!(
-                "{}  →  {}    /    {}",
-                v,
-                a.latest.as_deref().unwrap_or("?"),
-                item.scope
-            );
+            update.meta = format!("{}  →  {}", v, a.latest.as_deref().unwrap_or("?"));
             data.sections[1].push(update);
         }
         for f in &a.findings {
@@ -293,12 +286,16 @@ pub fn scan(demo: bool) -> Result<Data, String> {
             ));
         }
     }
+    let unreadable = report.inventory.unreadable;
     data.summary = format!(
-        "{} entries   ·   {} mapped   ·   {} with advisory coverage   ·   {} unreadable{}",
-        data.sections[0].len(),
+        "{} supported apps out of {} installed entries{}{}",
         mapped,
-        checked,
-        report.inventory.unreadable,
+        data.sections[0].len(),
+        if unreadable == 0 {
+            String::new()
+        } else {
+            format!("  /  {unreadable} unreadable")
+        },
         if saved {
             ""
         } else {

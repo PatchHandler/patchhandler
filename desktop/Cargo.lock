@@ -3342,9 +3342,11 @@ name = "patchhandler-desktop"
 version = "0.1.0"
 dependencies = [
  "async-channel",
+ "embed-resource",
  "gpui",
  "gpui_platform",
  "patchhandler",
+ "resvg",
  "tray-icon",
 ]
 

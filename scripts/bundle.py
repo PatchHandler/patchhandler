@@ -36,10 +36,15 @@ def build(profile):
     label = f"PatchHandler-{v}-{host}-{profile}-unsigned"
     if os.environ.get("CARGO_BUILD_TARGET"):
         raise ValueError("Native builds only")
+    build_env = os.environ.copy()
+    if mac:
+        icons = desktop / "target" / "PatchHandler.iconset"
+        icons.mkdir(parents=True, exist_ok=True)
+        build_env["PATCHHANDLER_ICONSET"] = str(icons)
     for folder in (ROOT, desktop):
         subprocess.run(["cargo", "build", "--locked"]
                        + (["--release"] if profile == "release" else []),
-                       cwd=folder, check=True, env={**os.environ,
+                       cwd=folder, check=True, env={**build_env,
                        "CARGO_TARGET_DIR": str(folder / "target")})
     out = ROOT / "target" / "bundles"
     out.mkdir(parents=True, exist_ok=True)
@@ -55,9 +60,13 @@ def build(profile):
         for folder, exe in ((ROOT, cli), (desktop, gui)):
             shutil.copy2(folder / "target" / profile / exe, binaries / exe)
         if mac:
+            resources = binaries.parent / "Resources"
+            resources.mkdir()
+            subprocess.run(["/usr/bin/iconutil", "-c", "icns", icons, "-o",
+                            resources / "PatchHandler.icns"], check=True)
             (binaries.parent / "Info.plist").write_bytes(plistlib.dumps(dict(
                 CFBundleExecutable=gui, CFBundleIdentifier="com.patchhandler.desktop",
-                CFBundleName="PatchHandler", CFBundlePackageType="APPL",
+                CFBundleIconFile="PatchHandler.icns", CFBundleName="PatchHandler", CFBundlePackageType="APPL",
                 CFBundleShortVersionString=v, CFBundleVersion=v,
                 NSHighResolutionCapable=True)))
         shutil.copyfile(ROOT / "LICENSE", binaries / "LICENSE")
