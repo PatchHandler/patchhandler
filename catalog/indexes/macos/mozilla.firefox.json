@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "mozilla.firefox",
+  "name": "Firefox",
+  "platform": "macos",
+  "alias": "firefox",
+  "version": "162.0.1",
+  "channel": "stable",
+  "url": "https://formulae.brew.sh/api/cask/firefox.json",
+  "retrieved_unix": 1797702826
+}

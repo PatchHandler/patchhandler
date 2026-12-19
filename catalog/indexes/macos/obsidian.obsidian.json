@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "obsidian.obsidian",
+  "name": "Obsidian",
+  "platform": "macos",
+  "alias": "obsidian",
+  "version": "1.15.1",
+  "channel": "stable",
+  "url": "https://formulae.brew.sh/api/cask/obsidian.json",
+  "retrieved_unix": 1797702826
+}

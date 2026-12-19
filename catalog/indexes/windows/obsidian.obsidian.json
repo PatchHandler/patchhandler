@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "obsidian.obsidian",
+  "name": "Obsidian",
+  "platform": "windows",
+  "alias": "Obsidian.Obsidian",
+  "version": "1.15.1",
+  "channel": "stable",
+  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/o/Obsidian/Obsidian/1.15.1/Obsidian.Obsidian.yaml",
+  "retrieved_unix": 1797702826
+}

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "videolan.vlc",
+  "name": "VLC",
+  "platform": "windows",
+  "alias": "VideoLAN.VLC",
+  "version": "3.0.24",
+  "channel": "stable",
+  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/v/VideoLAN/VLC/3.0.24/VideoLAN.VLC.yaml",
+  "retrieved_unix": 1797702826
+}

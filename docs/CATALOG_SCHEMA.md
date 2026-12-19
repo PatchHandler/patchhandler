@@ -1,0 +1,2 @@
+# Schema 1
+catalog/indexes/{platform}/{id}.json holds one stable observation. Required fields are integer schema 1, canonical id, display name, platform (windows or macos), exact alias, version, channel (stable), evidence url and positive retrieved_unix seconds. Unknown fields fail. See the public Record::valid and PRODUCTS table. Compare two to four unsigned decimal u32 parts padded on the right with zeros. Reject suffixes and leading zeros. These rules are scoped to the pilot. No architecture, installation or vulnerability claims.

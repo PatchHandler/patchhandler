@@ -1,0 +1,2 @@
+# Trust boundaries
+A compromised feed can lie about versions. Exact source and alias validation constrain input but do not authenticate facts. Current JSON is informational only. Before remote use, pin a root key, verify signed sequence, expiry and shard digests, persist the highest accepted sequence and reject replay. Roll back by signing prior content at a higher sequence. Require independent installer hash and publisher verification. No signing keys belong in Git.

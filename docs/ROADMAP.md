@@ -1,0 +1,2 @@
+# Milestones
+Foundation and a three-product pilot are in progress. Next implement signed publication, conditional refresh and review history. Then add evidenced advisory ranges, paired platform inventory and local audit. Gate installation on verified publisher artifacts and approval. Follow with GPUI, scheduling, MCP, website, operator workflows and signed platform releases. Defer enterprise and Linux.
