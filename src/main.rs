@@ -43,6 +43,52 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cache = std::path::PathBuf::from(base).join(".patchhandler/pilot-v1");
 
     match args.as_slice() {
+        [op, query] if op == "search" => {
+            let q = query.to_lowercase();
+            let matches: Vec<_> = patchhandler::PRODUCTS
+                .iter()
+                .filter(|(id, w, m, name)| {
+                    [id, w, m, name]
+                        .iter()
+                        .any(|s| s.to_lowercase().contains(&q))
+                })
+                .map(|(id, _, _, name)| serde_json::json!({"id":id,"name":name}))
+                .collect();
+            if json {
+                println!("{}", serde_json::to_string(&matches)?)
+            } else {
+                for row in matches {
+                    println!(
+                        "{} | {}",
+                        row["id"].as_str().unwrap(),
+                        row["name"].as_str().unwrap()
+                    );
+                }
+            }
+        }
+        [op, platform, arch, ids @ ..] if op == "plan" => {
+            let plan =
+                patchhandler::publication::plan::preview(folder, &cache, platform, arch, ids, now)?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::json!({"plan":plan,"fingerprint":plan.fingerprint()?})
+                )
+            } else {
+                println!("Preview only | {platform} {arch} | no changes");
+                for item in plan.items() {
+                    println!("{} {} | {}", item.name, item.version, item.status);
+                    if let Some(a) = &item.artifact {
+                        println!(
+                            "  {} | {} | {} | {}",
+                            a.format, a.architecture, item.privileges, item.interaction
+                        );
+                        println!("  {}\n  SHA-256 {}", a.url, a.sha256);
+                    }
+                }
+                println!("Review fingerprint {}", plan.fingerprint()?);
+            }
+        }
         [op, platform, id] if op == "refresh" => {
             let r = patchhandler::publication::refresh(&cache, platform, id)?;
             if json {
@@ -129,7 +175,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history",
-                " OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR search QUERY OR plan PLATFORM ARCH ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

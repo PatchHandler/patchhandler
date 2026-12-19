@@ -1,0 +1,10 @@
+{
+  "id": "videolan.vlc",
+  "version": "3.0.24",
+  "platform": "macos",
+  "architecture": "arm64",
+  "format": "dmg",
+  "url": "https://download.videolan.org/pub/videolan/vlc/3.0.24/macosx/vlc-3.0.24-arm64.dmg",
+  "checksum_source": "https://download.videolan.org/pub/videolan/vlc/3.0.24/macosx/vlc-3.0.24-arm64.dmg.sha256",
+  "sha256": "64a89d93cdd30b0e97131743e246373db82d6826ea882d265d46d74b136da2b7"
+}

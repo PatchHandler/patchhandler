@@ -1,0 +1,10 @@
+{
+  "id": "mozilla.firefox",
+  "version": "162.0.1",
+  "platform": "windows",
+  "architecture": "x64",
+  "format": "msi",
+  "url": "https://archive.mozilla.org/pub/firefox/releases/162.0.1/win64/en-US/Firefox%20Setup%20162.0.1.msi",
+  "checksum_source": "https://archive.mozilla.org/pub/firefox/releases/162.0.1/SHA256SUMS",
+  "sha256": "5ef75945897424f9d7a1f69f2f5a60776594e34a6916d70572f040687907c37a"
+}

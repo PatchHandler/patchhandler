@@ -24,3 +24,13 @@ Scan enumerates registry or application bundle metadata. Check evaluates exact p
 
 ## Refresh one product
 Run cargo run --locked -- refresh macos mozilla.firefox to request signed metadata at the current public main commit. Replace the platform and ID to select a different known product. Refresh stores verified metadata in the user cache. It does not update the checkout. Older sequences are refused across products, so refresh other IDs as needed when a newer publication becomes available.
+
+
+## Preview an installation
+Run from a current checkout. These commands are read-only with respect to installed software.
+
+    cargo run --locked -- search firefox
+    cargo run --locked -- plan windows x64 mozilla.firefox videolan.vlc
+    cargo run --locked -- plan macos arm64 videolan.vlc --json
+
+The pilot supports Firefox en-US and VLC metadata for Windows x64 and macOS x64 or arm64. A preview does not download, authorize or launch an installer. Refresh currently covers comparison data only. Plans require the signed installer files in the checkout.

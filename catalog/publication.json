@@ -1,5 +1,5 @@
 {
-  "expires": 1798308534,
+  "expires": 1798308755,
   "files": {
     "indexes/macos/blenderfoundation.blender.json": "9488778cee147a35830d8cf599ba73c67c3d3007badd9f5bdc39ffec0d7414bd",
     "indexes/macos/discord.discord.json": "0bb487e1faad794aa7f8a5d1cbf437b92d4d07eabf488c73bb389a05a07b4025",
@@ -17,9 +17,15 @@
     "indexes/windows/obsidian.obsidian.json": "8bc49a158fb32bf7104bcdb469eb4245a06f9777ca0743b959aa0558d7458da1",
     "indexes/windows/obsproject.obsstudio.json": "0b38bda89feabd419fae70ce1ac56c6eda3c7d5ef52685d953310ec31a153398",
     "indexes/windows/videolan.vlc.json": "2e92cb39f711ec3adf485928ff4a968728c40aa265126d7ca2df38fd4aa2758e",
+    "installers/macos/arm64/mozilla.firefox.json": "d318bd574f02b67e1b3ad269ecf78fe0ab09925d0ea8edab6fc070db10e16f3b",
+    "installers/macos/arm64/videolan.vlc.json": "ef89ea9cc5bc726f5cf556c227e4d31d4a9c5fd79380f07a652de886d8928560",
+    "installers/macos/x64/mozilla.firefox.json": "4a4ce7c80b54be8c9e3a655eefd720af069b0c09093135c80e8bd45f27089314",
+    "installers/macos/x64/videolan.vlc.json": "4ad9f7cef2e7a036b9b1dfc275df93a6ab5f811ca3f6211f62b7a2f3fa9a6d63",
+    "installers/windows/x64/mozilla.firefox.json": "2626d55ae9742e10c5f9bd2f5f20472b87a2dc73622a7101d85482cd787ac78c",
+    "installers/windows/x64/videolan.vlc.json": "488a700a1821d49b2f921484ca08e2f55d7623a06328899b8a62e8bfc4f55cb3",
     "vulnerabilities/mozilla.firefox.json": "79799732b82b3cf5b8be51ffe0cca9f9b75e3bdc4a95774f95b2002cdef5c49b"
   },
-  "issued": 1797703734,
+  "issued": 1797703955,
   "schema": 1,
-  "sequence": 3
+  "sequence": 4
 }

@@ -60,6 +60,7 @@ fn path(platform: &str, id: &str) -> Result<String> {
     }
     Ok(format!("indexes/{platform}/{id}.json"))
 }
+pub mod plan;
 mod remote;
 pub use remote::refresh;
 impl Bundle {

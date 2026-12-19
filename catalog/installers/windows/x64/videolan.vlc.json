@@ -1,0 +1,10 @@
+{
+  "id": "videolan.vlc",
+  "version": "3.0.24",
+  "platform": "windows",
+  "architecture": "x64",
+  "format": "msi",
+  "url": "https://download.videolan.org/pub/videolan/vlc/3.0.24/win64/vlc-3.0.24-win64.msi",
+  "checksum_source": "https://download.videolan.org/pub/videolan/vlc/3.0.24/win64/vlc-3.0.24-win64.msi.sha256",
+  "sha256": "22172095ce4c2d5f5b600bb4c142d78105db29a77fa59a931941876f3b20f6d0"
+}
