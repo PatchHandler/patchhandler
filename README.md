@@ -8,7 +8,7 @@ Count each current version once per app across Windows and macOS, and each CVE o
 
 ## Windows directory
 
-When a separately signed WinGet directory is included, Discover searches Windows package IDs, display names and publishers alongside the reviewed catalog. Select a directory row to see historical versions. On reviewed rows use Enter for details. Separate package IDs preserve runtime series. The directory does not grant installation, update or advisory coverage. Package counts overlap with the reviewed catalog and must not be added together.
+The signed [WinGet directory](winget/) includes 17,470 Windows package IDs and 213,155 versions from [Microsoft's WinGet snapshot](https://github.com/microsoft/winget-pkgs/tree/055aa44157260776cc233910f66b291380a3c877) under its [MIT license](winget/LICENSE.txt). Discover searches Windows package IDs, display names and publishers alongside the reviewed catalog. Select a directory row to see historical versions. On reviewed rows use Enter for details. Separate package IDs preserve runtime series. The directory does not grant installation, update or advisory coverage. Package counts overlap with the reviewed catalog and must not be added together.
 
 Run `patchhandler verify-winget`, `patchhandler search Python.Python` or `patchhandler winget-versions Python.Python.3.12`. MCP search_catalog returns up to 50 source listings under winget_listings. IDs from that list are never accepted as executable commands. Counts appear under winget in the JSON totals. Test with `cargo test --locked winget_directory`.
 

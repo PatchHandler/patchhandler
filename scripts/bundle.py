@@ -103,14 +103,14 @@ def build(profile):
         env = {**os.environ, "LOCALAPPDATA": temp, "HOME": temp}
         def verify():
             return subprocess.run([extracted / cli, "verify-catalog"], cwd=work,
-                                  env=env, capture_output=True, text=True)
+                                  env=env, capture_output=True, encoding="utf-8")
         result = verify()
         if result.returncode or hashlib.sha256(manifest).hexdigest() not in result.stdout:
             raise RuntimeError(result.stderr or "Unexpected catalog")
         print(result.stdout.strip())
         def query(*args):
             probe = subprocess.run([extracted / cli, *args, "--json"], cwd=work,
-                                   env=env, capture_output=True, text=True, check=True)
+                                   env=env, capture_output=True, encoding="utf-8", check=True)
             if probe.stderr:
                 raise RuntimeError(probe.stderr)
             return json.loads(probe.stdout)

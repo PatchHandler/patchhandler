@@ -2,3 +2,4 @@ catalog/**/*.json text eol=lf
 catalog/*.json text eol=lf
 *.sig binary
 winget/* -text
+winget/LICENSE.txt whitespace=cr-at-eol

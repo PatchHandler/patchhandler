@@ -1,5 +1,5 @@
 # Unreleased
-Support a separate signed WinGet directory in Discover, CLI, MCP and native packages. Load historical versions by shard.
+Include 17,470 Windows package IDs and 213,155 versions in a separate signed WinGet directory in Discover, CLI, MCP and native packages. Load historical versions by shard.
 Track per-app download verification stages and reopen progress or unread results with F6.
 Review eligible downloads alongside skipped selections and report EXE and ZIP publisher checks accurately in history.
 Verify macOS VS Code app identity and signature inside a bounded temporary ZIP extraction. Installation remains disabled.
