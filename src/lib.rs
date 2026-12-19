@@ -98,3 +98,4 @@ fn schema() {
     r.url.push('x');
     assert!(!r.valid());
 }
+pub mod publication;

@@ -1,0 +1,14 @@
+{
+  "expires": 1798307928,
+  "files": {
+    "indexes/macos/mozilla.firefox.json": "689a5d9dddb3eecd86e05c89db264a8c6c90899363a45a71b27f76b524faab1e",
+    "indexes/macos/obsidian.obsidian.json": "0222ae70882388b4f6a55c667783822453bc614e3287bb9a6ab95dd6666d2db3",
+    "indexes/macos/videolan.vlc.json": "12be5d253fa20683b9492be353da902f059186621575427bb3e1c40cca949cbf",
+    "indexes/windows/mozilla.firefox.json": "268ffbf8afa028adf76843d4d6297a402cefef9f5bb3af0f15e0dfcf1b61a732",
+    "indexes/windows/obsidian.obsidian.json": "8bc49a158fb32bf7104bcdb469eb4245a06f9777ca0743b959aa0558d7458da1",
+    "indexes/windows/videolan.vlc.json": "2e92cb39f711ec3adf485928ff4a968728c40aa265126d7ca2df38fd4aa2758e"
+  },
+  "issued": 1797703128,
+  "schema": 1,
+  "sequence": 1
+}

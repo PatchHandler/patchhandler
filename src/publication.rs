@@ -1,0 +1,213 @@
+use crate::{PRODUCTS, Record};
+use ring::{
+    digest::{SHA256, digest},
+    signature::{ED25519, UnparsedPublicKey},
+};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::{Read, Write},
+    path::Path,
+};
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+const PILOT: [u8; 32] = [
+    199, 68, 227, 186, 227, 252, 175, 33, 238, 19, 246, 245, 235, 169, 199, 62, 200, 127, 161, 14,
+    90, 193, 175, 181, 116, 72, 30, 209, 218, 44, 232, 2,
+];
+fn hash(bytes: &[u8]) -> String {
+    digest(&SHA256, bytes)
+        .as_ref()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Manifest {
+    schema: u8,
+    sequence: u64,
+    issued: u64,
+    expires: u64,
+    files: BTreeMap<String, String>,
+}
+#[derive(Serialize, Deserialize)]
+struct Checkpoint {
+    sequence: u64,
+    hash: String,
+}
+#[derive(Serialize, Deserialize)]
+pub struct Bundle {
+    manifest: Vec<u8>,
+    signature: Vec<u8>,
+    shard: Vec<u8>,
+}
+fn read(path: &Path, limit: u64) -> Result<Vec<u8>> {
+    let mut data = Vec::new();
+    fs::File::open(path)?
+        .take(limit + 1)
+        .read_to_end(&mut data)?;
+    if data.len() as u64 > limit {
+        return Err("oversized metadata".into());
+    }
+    Ok(data)
+}
+fn path(platform: &str, id: &str) -> Result<String> {
+    if !matches!(platform, "windows" | "macos") || !PRODUCTS.iter().any(|p| p.0 == id) {
+        return Err("unknown product or platform".into());
+    }
+    Ok(format!("indexes/{platform}/{id}.json"))
+}
+impl Bundle {
+    pub fn local(folder: &Path, platform: &str, id: &str) -> Result<Self> {
+        let name = path(platform, id)?;
+        Ok(Self {
+            manifest: read(&folder.join("publication.json"), 65536)?,
+            signature: read(&folder.join("publication.sig"), 64)?,
+            shard: read(&folder.join(name), 8192)?,
+        })
+    }
+    fn verify(
+        &self,
+        name: &str,
+        now: u64,
+        prior: Option<&Checkpoint>,
+    ) -> Result<(Record, Checkpoint)> {
+        UnparsedPublicKey::new(&ED25519, PILOT)
+            .verify(&self.manifest, &self.signature)
+            .map_err(|_| "untrusted catalog signature")?;
+        let m: Manifest = serde_json::from_slice(&self.manifest)?;
+        if m.schema != 1
+            || m.sequence == 0
+            || m.issued > now
+            || m.expires <= now
+            || m.expires - m.issued > 604800
+            || m.files.len() != PRODUCTS.len() * 2
+        {
+            return Err("invalid or expired publication".into());
+        }
+        let checkpoint = Checkpoint {
+            sequence: m.sequence,
+            hash: hash(&self.manifest),
+        };
+        if prior.is_some_and(|p| {
+            p.sequence > m.sequence || (p.sequence == m.sequence && p.hash != checkpoint.hash)
+        }) {
+            return Err("catalog replay or conflicting sequence".into());
+        }
+        if m.files.get(name) != Some(&hash(&self.shard)) {
+            return Err("catalog digest mismatch".into());
+        }
+        let r: Record = serde_json::from_slice(&self.shard)?;
+        if !r.valid() || r.path() != name || r.retrieved_unix > m.issued {
+            return Err("invalid shard identity or timestamp".into());
+        }
+        Ok((r, checkpoint))
+    }
+}
+fn atomic(dir: &Path, name: &str, data: &[u8]) -> Result<()> {
+    let tmp = dir.join(format!("{name}.{}.tmp", std::process::id()));
+    let mut f = fs::File::create_new(&tmp)?;
+    f.write_all(data)?;
+    f.sync_all()?;
+    drop(f);
+    fs::rename(tmp, dir.join(name))?;
+    Ok(())
+}
+pub fn lookup(
+    folder: &Path,
+    cache: &Path,
+    platform: &str,
+    id: &str,
+    now: u64,
+) -> Result<(Record, bool)> {
+    let name = path(platform, id)?;
+    fs::create_dir_all(cache)?;
+    let lock = fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(cache.join("lock"))?;
+    lock.lock()?;
+    let file = cache.join("checkpoint");
+    let prior = if file.try_exists()? {
+        Some(serde_json::from_slice(&read(&file, 512)?)?)
+    } else {
+        None
+    };
+    let cached = format!("{platform}-{id}.json");
+    let candidate = Bundle::local(folder, platform, id).and_then(|b| {
+        let (r, c) = b.verify(&name, now, prior.as_ref())?;
+        Ok((b, r, c))
+    });
+    match candidate {
+        Ok((b, r, c)) => {
+            atomic(cache, "checkpoint", &serde_json::to_vec(&c)?)?;
+            atomic(cache, &cached, &serde_json::to_vec(&b)?)?;
+            Ok((r, false))
+        }
+        Err(e) => {
+            if prior.is_none() || !cache.join(&cached).try_exists()? {
+                return Err(e);
+            }
+            eprintln!("Catalog unavailable: {e}");
+            let backup: Bundle = serde_json::from_slice(&read(&cache.join(cached), 320000)?)?;
+            let (r, _) = backup.verify(&name, now, prior.as_ref())?;
+            Ok((r, true))
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cached_fallback() -> Result<()> {
+        let folder = Path::new("catalog");
+        let m: Manifest = serde_json::from_slice(&fs::read(folder.join("publication.json"))?)?;
+        let temp = std::env::temp_dir().join(format!(
+            "patchhandler-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_nanos()
+        ));
+        fs::create_dir(&temp)?;
+        let missing = temp.join("absent");
+        let get = |dir: &Path, now| lookup(dir, &temp, "windows", "mozilla.firefox", now);
+        assert!(!get(folder, m.issued)?.1);
+        assert!(!get(folder, m.issued)?.1);
+        assert!(get(&missing, m.issued)?.1);
+        assert!(get(&missing, m.expires).is_err());
+        fs::write(temp.join("windows-mozilla.firefox.json"), "{}")?;
+        assert!(get(&missing, m.issued).is_err());
+        fs::remove_dir_all(temp)?;
+        Ok(())
+    }
+    #[test]
+    fn signed_catalog() -> Result<()> {
+        for (id, ..) in PRODUCTS {
+            for platform in ["windows", "macos"] {
+                let mut b = Bundle::local(Path::new("catalog"), platform, id)?;
+                let name = path(platform, id)?;
+                let m: Manifest = serde_json::from_slice(&b.manifest)?;
+                let (_, mut point) = b.verify(&name, m.issued, None)?;
+                b.verify(&name, m.expires - 1, Some(&point))?;
+                assert!(b.verify(&name, m.expires, None).is_err());
+                assert!(b.verify(&name, m.issued - 1, None).is_err());
+                point.hash.clear();
+                assert!(b.verify(&name, m.issued, Some(&point)).is_err());
+                point.sequence += 1;
+                assert!(b.verify(&name, m.issued, Some(&point)).is_err());
+                b.shard.push(32);
+                assert!(b.verify(&name, m.issued, None).is_err());
+                b.shard.pop();
+                b.signature[0] ^= 1;
+                assert!(b.verify(&name, m.issued, None).is_err());
+                b.signature[0] ^= 1;
+                b.manifest.push(32);
+                assert!(b.verify(&name, m.issued, None).is_err());
+            }
+        }
+        Ok(())
+    }
+}
