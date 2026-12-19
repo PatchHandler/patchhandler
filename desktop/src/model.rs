@@ -69,10 +69,9 @@ impl Data {
         };
         match d.versions(&p.id) {
             Ok(versions) => format!(
-                "{detail}\n\nWindows directory    /    {} versions\nHistorical entries, not update recommendations.\n\n{}\n\nMicrosoft WinGet source revision {}",
+                "{detail}\n\nWindows · {} versions\n{}",
                 p.count,
-                versions.join("    "),
-                d.revision()
+                versions.join("    ")
             ),
             Err(_) => format!("{detail}\n\nVersion history could not be verified."),
         }
@@ -268,8 +267,18 @@ pub fn scan(demo: bool) -> Result<Data, String> {
         inventory::scan().map_err(|_| "Inventory unavailable")?
     };
     let report = report::check(inventory, &folder, &cache, os, time);
+    let directory = publication::winget::Directory::current(&folder, &cache).ok();
+    let mac = publication::cask::Directory::open(&folder).ok();
     let mut data = Data {
-        coverage: publication::snapshot::catalog_counts(&folder, &cache, os, time).ok(),
+        coverage: publication::snapshot::combined_counts(
+            &folder,
+            &cache,
+            os,
+            time,
+            directory.as_ref(),
+            mac.as_ref(),
+        )
+        .ok(),
         badge: crate::badge::Badge::from_report(&report),
         ..Default::default()
     };
@@ -277,7 +286,6 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     let mut store = 0;
     let mut notices = Vec::new();
 
-    let directory = publication::winget::Directory::current(&folder, &cache).ok();
     let hints = directory
         .as_ref()
         .and_then(|d| d.local_matches(&report.inventory.instances).ok())
@@ -312,7 +320,8 @@ pub fn scan(demo: bool) -> Result<Data, String> {
             && let Some(d) = &directory
         {
             row.winget_index = Some(p);
-            row.detail.push_str(&format!("\nPossible WinGet match: {} (name, publisher and version only). Installation source unknown.",d.packages[p].id));
+            row.detail
+                .push_str(&format!("\nPossible match: {}", d.packages[p].id));
         }
         if item.source == "msix-store" {
             store += 1;
@@ -335,7 +344,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
             let mut update = row.clone();
             update.available = a.status == "newer_version_listed";
             update.target = a.latest.clone();
-            update.meta = format!("{}  →  {}", v, a.latest.as_deref().unwrap_or("?"));
+            update.meta = format!("{}  â†’  {}", v, a.latest.as_deref().unwrap_or("?"));
             data.sections[1].push(update);
         }
         for f in &a.findings {
@@ -354,14 +363,10 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     data.sections[2] = notices.into_iter().map(|(_, row)| row).collect();
     for (id, _, _, name) in patchhandler::known_products() {
         let mut row = match publication::lookup(&folder, &cache, os, id, time) {
-            Ok((record, cached, _)) => Row::new(
+            Ok((record, _, _)) => Row::new(
                 name,
                 format!("{}    /    {}    /    stable", record.version, os),
-                if cached {
-                    "Verified cache"
-                } else {
-                    "Catalog verified"
-                },
+                "Verified",
                 format!(
                     "{}\n{}\nSelect supported apps to preview an installation plan.",
                     id, record.url
@@ -382,6 +387,40 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     }
     if let Some(directory) = directory {
         data.add_winget(directory);
+    }
+    if let Some(mac) = mac {
+        for (token, (name, tags)) in mac.casks {
+            let mut groups = std::collections::BTreeMap::<String, Vec<String>>::new();
+            for (tag, v) in tags {
+                let label = if let Some(os) = tag.strip_prefix("arm64_") {
+                    format!("Apple silicon {}", os.replace('_', " "))
+                } else {
+                    format!("Intel {}", tag.replace('_', " "))
+                };
+                groups
+                    .entry(v.unwrap_or_else(|| "Unknown".into()))
+                    .or_default()
+                    .push(label);
+            }
+            let mut detail = format!("Homebrew Â· {token}");
+            for (version, systems) in groups {
+                detail.push_str(&format!("\n{version} Â· {}", systems.join(", ")));
+            }
+            if let Some(product) = patchhandler::known_products().find(|p| p.2 == token)
+                && let Some(row) = data.sections[3]
+                    .iter_mut()
+                    .find(|r| r.id == Some(product.0))
+            {
+                row.detail.push_str(&format!("\n\n{detail}"));
+                let mut keys = row.keywords.take().unwrap_or_else(|| {
+                    format!("{} {} {}", row.name, row.meta, row.status).to_lowercase()
+                });
+                keys.push_str(&format!(" {token} {}", name.to_lowercase()));
+                row.keywords = Some(keys);
+            } else {
+                data.sections[3].push(Row::new(&name, token, "macOS", detail));
+            }
+        }
     }
     data.sections[3].sort_by_cached_key(|r| (r.id.is_none(), r.name.to_lowercase()));
     let saved = demo || report::record(&cache, "check", time, &report).is_ok();
@@ -436,7 +475,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     if !demo && let Ok(events) = report::history(&cache) {
         for e in events.into_iter().rev() {
             data.sections[4].push(Row::new(
-                &format!("{}  ·  {} entries", e.operation, e.instances),
+                &format!("{}  Â·  {} entries", e.operation, e.instances),
                 format!(
                     "{} mapped    /    {} affected    /    {} unreadable",
                     e.mapped, e.affected, e.unreadable
@@ -471,7 +510,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
         if saved {
             ""
         } else {
-            "   ·   History write failed"
+            "   Â·   History write failed"
         }
     );
     Ok(data)

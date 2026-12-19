@@ -1,4 +1,6 @@
 # Unreleased
+Combine desktop totals across signed directories, deduplicate known aliases and add light and dark GitHub icons.
+Read optional signed Homebrew listings in Discover, CLI, MCP and packaged builds.
 Move the revision to a small bottom-right label and simplify the counts.
 Refresh signed Windows listings on demand, reuse unchanged files and preserve the previous snapshot on failure.
 Exercise chained VS Code framework links and reject missing or circular targets in offline ZIP tests.

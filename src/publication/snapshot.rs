@@ -116,13 +116,65 @@ pub fn directory(folder: &Path, state: &Path, platform: &str, now: u64) -> Vec<c
 
 /// Reuse local data only when authenticated by one signed publication.
 pub fn catalog_counts(folder: &Path, state: &Path, platform: &str, now: u64) -> Result<Coverage> {
+    Ok(coverage_records(folder, state, platform, now)?.0)
+}
+pub fn combined_counts(
+    folder: &Path,
+    state: &Path,
+    platform: &str,
+    now: u64,
+    windows: Option<&super::winget::Directory>,
+    mac: Option<&super::cask::Directory>,
+) -> Result<Coverage> {
+    let (mut totals, records) = coverage_records(folder, state, platform, now)?;
+    let totals_for_records = (totals.apps, totals.versions);
+    let mut keys: BTreeSet<(String, String)> =
+        records.into_iter().map(|r| (r.id, r.version)).collect();
+    let mut apps: BTreeSet<String> = keys.iter().map(|(id, _)| id.clone()).collect();
+    if let Some(w) = windows {
+        for p in &w.packages {
+            if let Some((id, ..)) = crate::known_products().find(|x| x.1 == p.id) {
+                apps.insert(id.into());
+                for v in w.versions(&p.id)? {
+                    keys.insert((id.into(), v));
+                }
+            } else {
+                totals.apps += 1;
+                totals.versions += p.count;
+            }
+        }
+    }
+    if let Some(m) = mac {
+        for (token, (_, tags)) in &m.casks {
+            let id = crate::known_products()
+                .find(|x| x.2 == token)
+                .map_or_else(|| format!("mac:{token}"), |p| p.0.to_owned());
+            apps.insert(id.clone());
+            for v in tags.values().flatten() {
+                keys.insert((id.clone(), v.clone()));
+            }
+        }
+    }
+    totals.apps += apps.len() - totals_for_records.0;
+    totals.versions += keys.len() - totals_for_records.1;
+    Ok(totals)
+}
+fn coverage_records(
+    folder: &Path,
+    state: &Path,
+    platform: &str,
+    now: u64,
+) -> Result<(Coverage, Vec<Record>)> {
     if let Ok(snapshot) = verify_snapshot(folder, state, now) {
-        return Ok(count(
-            snapshot.sequence,
-            snapshot.revision,
-            None,
-            &snapshot.records,
-            &snapshot.advisories,
+        return Ok((
+            count(
+                snapshot.sequence,
+                snapshot.revision,
+                None,
+                &snapshot.records,
+                &snapshot.advisories,
+            ),
+            snapshot.records,
         ));
     }
     let (other, label) = match platform {
@@ -174,12 +226,9 @@ pub fn catalog_counts(folder: &Path, state: &Path, platform: &str, now: u64) -> 
     } else {
         Some(label)
     };
-    Ok(count(
-        point.sequence,
-        active.revision()?,
-        scope,
-        &records,
-        &feeds,
+    Ok((
+        count(point.sequence, active.revision()?, scope, &records, &feeds),
+        records,
     ))
 }
 pub fn verify_snapshot(folder: &Path, state: &Path, now: u64) -> Result<Snapshot> {

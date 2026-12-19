@@ -1047,31 +1047,16 @@ impl Render for Desktop {
                         div()
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(rgb(c.accent))
-                            .child(value.to_string()),
+                            .child(grouped(value)),
                     ),
                 );
             }
         } else {
             catalog = catalog.child(if self.busy {
-                "Checking…"
+                "Checkingâ€¦"
             } else {
                 "Totals unavailable"
             });
-        }
-        if let Some(d) = &self.data.winget {
-            catalog = catalog.child(div().text_color(rgb(c.muted)).child("WinGet"));
-            for (name, n) in [
-                ("Packages", d.packages.len()),
-                ("Versions", d.version_count()),
-            ] {
-                catalog = catalog.child(
-                    div()
-                        .flex()
-                        .justify_between()
-                        .child(name)
-                        .child(div().text_color(rgb(c.accent)).child(n.to_string())),
-                );
-            }
         }
         nav = nav
             .child(div().flex_1())
@@ -1105,7 +1090,7 @@ impl Render for Desktop {
                             } else if let Some(progress) = &self.progress {
                                 progress.label()
                             } else if self.busy {
-                                "Scanning…".to_string()
+                                "Scanningâ€¦".to_string()
                             } else {
                                 "Check for updates".to_string()
                             },
@@ -1138,7 +1123,7 @@ impl Render for Desktop {
         if let Some(details) = &self.details {
             content = content
                 .child(
-                    button("back", "Back to list   ·   Esc", c).on_click(cx.listener(
+                    button("back", "Back to list   Â·   Esc", c).on_click(cx.listener(
                         |this, _, _, cx| {
                             this.update_target = None;
                             this.pending = None;
@@ -1560,7 +1545,7 @@ impl Render for Desktop {
                         "Select apps to review or copy. Ctrl+Enter to review."
                     }
                 }
-                _ => "Type to filter   ·   Esc to clear",
+                _ => "Type to filter   Â·   Esc to clear",
             };
             content = content.child(
                 div()
@@ -1573,7 +1558,7 @@ impl Render for Desktop {
                             hint.to_string()
                         } else {
                             format!(
-                                "{}    ·    {} {}",
+                                "{}    Â·    {} {}",
                                 self.query,
                                 rows.len(),
                                 if rows.len() == 1 { "match" } else { "matches" }
@@ -1650,7 +1635,7 @@ impl Render for Desktop {
                 .border_color(rgb(c.line));
             if rows.is_empty() {
                 list = list.child(div().p_5().text_color(rgb(c.muted)).child(if self.busy {
-                    "Checking apps…"
+                    "Checking appsâ€¦"
                 } else if !self.query.is_empty() {
                     "No matches. Press Esc to clear the filter."
                 } else if self.tab == 2 {
@@ -1785,7 +1770,7 @@ impl Render for Desktop {
                             },
                         )))
                         .child(format!(
-                            "{}–{} of {}",
+                            "{}â€“{} of {}",
                             self.offset + 1,
                             (self.offset + 30).min(count),
                             count
@@ -1921,11 +1906,7 @@ impl Render for Desktop {
 
 // Keep the silhouette and check geometry shared with the native application icon.
 fn dark_mark() -> String {
-    include_str!("../mark.svg")
-        .replace("fill=\"white\"", "fill=\"#102744\"")
-        .replacen("fill=\"#102744\"", "fill=\"#eaf5ff\"", 1)
-        .replace("#00b69d", "#39e2bd")
-        .replace("stroke=\"#102744\"", "stroke=\"#39e2bd\"")
+    include_str!("../mark-dark.svg").to_owned()
 }
 
 #[test]
@@ -1993,4 +1974,21 @@ fn keyboard_reads_long_reviews_without_overscroll() {
     assert_eq!(read("end", 0.), px(-400.));
     assert_eq!(read("home", -400.), px(0.));
     assert_eq!(reading_offset("down", px(0.), px(200.), px(0.)), px(0.));
+}
+
+fn grouped(value: usize) -> String {
+    let s = value.to_string();
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+#[test]
+fn readable_totals() {
+    assert_eq!(grouped(213155), "213,155");
+    assert_eq!(grouped(15), "15");
 }

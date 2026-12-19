@@ -81,6 +81,13 @@ def build(profile):
             dest = binaries / "catalog" / key
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dest)
+        cask = ROOT / "cask"
+        if cask.is_dir():
+            (binaries / "cask").mkdir()
+            for key in ("directory.json", "directory.sig", "LICENSE.txt"):
+                if (cask / key).is_symlink():
+                    raise ValueError("Invalid cask path")
+                shutil.copyfile(cask / key, binaries / "cask" / key)
         winget = ROOT / "winget"
         if winget.is_dir():
             directory = binaries / "winget"
@@ -115,6 +122,8 @@ def build(profile):
                 raise RuntimeError(probe.stderr)
             return json.loads(probe.stdout)
         totals = query("catalog-counts")
+        if cask.is_dir() and query("verify-cask") != totals["homebrew"]:
+            raise RuntimeError("Mac directory verification failed")
         if winget.is_dir() and query("verify-winget") != totals["winget"]:
             raise RuntimeError("WinGet verification failed")
         if totals["scope"] != "all" or totals["apps"] != sum(not r.get("listing_only") for r in query("search", ".")):

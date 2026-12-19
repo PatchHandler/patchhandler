@@ -140,6 +140,9 @@ fn call(
             if let Ok(d) = publication::winget::Directory::current(folder, cache) {
                 result["winget_listings"] = json!(d.search(arg("query"), 50));
             }
+            if let Ok(d) = publication::cask::Directory::open(folder) {
+                result["homebrew_listings"] = json!(d.search(arg("query"), 50));
+            }
             Ok(result)
         }
         "get_catalog_counts" => {
@@ -148,6 +151,9 @@ fn call(
                     .summary();
             if let Ok(d) = publication::winget::Directory::current(folder, cache) {
                 result["winget"] = d.summary();
+            }
+            if let Ok(d) = publication::cask::Directory::open(folder) {
+                result["homebrew"] = d.summary();
             }
             Ok(result)
         }

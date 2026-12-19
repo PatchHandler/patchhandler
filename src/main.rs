@@ -134,6 +134,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let d = patchhandler::publication::winget::Directory::refresh(folder, &cache)?;
             println!("{}", d.summary());
         }
+        [op] if op == "verify-cask" => println!(
+            "{}",
+            patchhandler::publication::cask::Directory::open(folder)?.summary()
+        ),
+        [op, id] if op == "cask-versions" => {
+            let d = patchhandler::publication::cask::Directory::open(folder)?;
+            let (_, tags) = d.casks.get(id).ok_or("unknown Mac listing")?;
+            if json {
+                println!("{}", serde_json::to_string(tags)?)
+            } else {
+                for (tag, v) in tags {
+                    println!("{tag} | {}", v.as_deref().unwrap_or("unknown"));
+                }
+            }
+        }
         [op] if op == "verify-winget" => {
             let d = patchhandler::publication::winget::Directory::open(folder)?;
             d.verify_all()?;
@@ -186,6 +201,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             )?;
             if json {
                 let mut summary = counts.summary();
+                if let Ok(d) = patchhandler::publication::cask::Directory::open(folder) {
+                    summary["homebrew"] = d.summary();
+                }
                 if let Ok(directory) =
                     patchhandler::publication::winget::Directory::current(folder, &cache)
                 {
@@ -194,6 +212,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("{summary}");
             } else {
                 println!("{} | {}", counts.label(), counts.totals());
+                if let Ok(d) = patchhandler::publication::cask::Directory::open(folder) {
+                    println!(
+                        "Homebrew | {} casks | {} versions",
+                        d.casks.len(),
+                        d.summary()["versions"]
+                    );
+                }
                 if let Ok(directory) =
                     patchhandler::publication::winget::Directory::current(folder, &cache)
                 {
@@ -606,6 +631,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 now,
             );
             let mut matches = search(&products, query);
+            if let Ok(d) = patchhandler::publication::cask::Directory::open(folder) {
+                matches.extend(
+                    d.search(query, usize::MAX)
+                        .into_iter()
+                        .filter(|row| !products.iter().any(|p| row["id"] == p.2)),
+                );
+            }
             if let Ok(directory) =
                 patchhandler::publication::winget::Directory::current(folder, &cache)
             {
@@ -624,7 +656,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         "{} | {}{}",
                         row["id"].as_str().unwrap(),
                         row["name"].as_str().unwrap(),
-                        if row["listing_only"] == true {
+                        if row["source"] == "homebrew" {
+                            " | Mac directory only"
+                        } else if row["listing_only"] == true {
                             " | Windows directory only"
                         } else {
                             ""
@@ -814,7 +848,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|install-history|runtimes",
-                " OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-winget OR verify-winget OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-winget OR verify-cask OR cask-versions TOKEN OR verify-winget OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

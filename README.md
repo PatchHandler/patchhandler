@@ -1,6 +1,11 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="desktop/mark-dark.svg">
+  <img src="desktop/mark.svg" width="72" height="72" alt="PatchHandler">
+</picture>
+
 # PatchHandler
 
-**Catalog 2026.12.19.8 | 15 apps | 20 versions | 15 vulnerabilities**
+[Light icon](desktop/mark.svg) · [Dark icon](desktop/mark-dark.svg)
 
 This revision adds Windows and macOS listings for Edge, Brave, Slack, Zoom and HandBrake. They appear in Discover only after verification. Windows inventory recognizes the exact Microsoft Edge registry identity separately from WebView2. macOS inventory recognizes the five stable bundle IDs. These mappings authorize no installs. Scheduled refresh skips optional IDs absent from a verified manifest so other installed apps still refresh. Test with `cargo test --locked identity_constraints`, `cargo test --locked optional_products` and `cargo test --locked immutable_fetch`.
 
@@ -46,6 +51,8 @@ Try cargo run --locked -- windows mozilla.firefox 131.0.1 to see a known match a
 The desktop counts confirmed and unverified findings separately. When every finding is unverified, the sidebar labels the total as possible. The tray uses only confirmed matches for urgent security alerts. The list orders confirmed matches first, then known exploitation, severity, availability of a fix, CVSS score and publication date. Open a row to see the sources and attribution. Assessment JSON includes advisory metadata and version intervals under findings[].details. Run `cargo test --locked --test inventory chrome_evidence_and_fix_boundary` to check the signed Chrome fix boundary and Firefox priority on both platform fixtures.
 
 ## Optional package manager evidence
+When a signed Homebrew directory is bundled, Discover and CLI search include Mac listings. Run `patchhandler verify-cask` for counts and `patchhandler cask-versions TOKEN` for per-platform labels. A null label means unknown. Casks may overlap reviewed products. These separate listings confer no installation or vulnerability coverage. Test with `cargo test --locked signed_casks`.
+
 Use `patchhandler refresh-winget` or press F5 in the desktop app. A successful manual catalog refresh also checks the Windows directory. Startup and scheduled scans stay local for this directory. Requests use a fixed GitHub commit and reuse files matching the signed hashes. A separate cache slot becomes active only after all 64 history files verify. A changed bundled index resets the selection. CLI, desktop and MCP use the same saved listings. `verify-winget` checks the bundle alone. Directory signatures authenticate a snapshot without proving it is the newest. These listings never grant installation permission. Test with `cargo test --locked refresh_keeps_verified_slot`.
 
 Run `patchhandler winget-matches --json` to see possible matches for unmapped Windows uninstall entries. The app shows these in installed app details. Name and publisher must identify one listing (ASCII case ignored), and the version must occur exactly in its verified history. Duplicate instances remain separate. This local comparison cannot establish installation source or authorize updates.
@@ -277,3 +284,9 @@ Use Tab or Shift+Tab to change sections. Type to filter, then use Up and Down, P
 ### macOS VS Code pilot
 
 Run `cargo test --locked --features code-pilot code_` on macOS for temporary-folder and receipt checks. Range reads of the 1.151.1 x64 and arm64 ZIP directories and link targets showed a single app root and 14 framework links per archive. The offline fixture exercises chained framework links, cycles and broken targets. Full archive hashes, Apple signatures and live installation remain untested on macOS. Only the macOS CLI built with `--features code-pilot` exposes `install-vscode`. This command requests explicit terminal approval for a real fresh installation into an existing, user-owned ~/Applications. It checks the signed digest, bundle identity, architecture, version, Apple team and Gatekeeper before an exclusive move. It never replaces an existing app, elevates or launches Code. There is no automatic rollback. The next complete scan checks the installed version. Inventory checks cover the standard Applications folders only.
+
+<details><summary>Reviewed update coverage</summary>
+
+**Catalog 2026.12.19.8 | 15 apps | 20 versions | 15 vulnerabilities**
+
+</details>
