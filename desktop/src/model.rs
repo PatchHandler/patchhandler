@@ -211,13 +211,14 @@ pub fn sync_catalog(manual: bool) -> Option<String> {
         return Some("Profile unavailable".into());
     };
     let ids: Vec<_> = patchhandler::known_products().map(|p| p.0).collect();
-    match publication::refresh_many(&dir, std::env::consts::OS, &ids) {
-        Ok(_) if manual && publication::winget::Directory::refresh(&catalog(), &dir).is_err() => {
-            Some("Windows directory refresh failed. Using saved listings.".into())
-        }
-        Ok(_) => None,
-        Err(_) => Some("Could not refresh. Using saved data.".into()),
+    if manual {
+        return publication::catalog::refresh(&catalog(), &dir, std::env::consts::OS, &ids)
+            .err()
+            .map(|_| "Some listings could not refresh. Using saved data.".into());
     }
+    publication::refresh_many(&dir, std::env::consts::OS, &ids)
+        .err()
+        .map(|_| "Could not refresh. Using saved data.".into())
 }
 pub fn scan(demo: bool) -> Result<Data, String> {
     let cache = cache()?;
@@ -267,7 +268,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     };
     let report = report::check(inventory, &folder, &cache, os, time);
     let directory = publication::winget::Directory::current(&folder, &cache).ok();
-    let mac = publication::cask::Directory::open(&folder).ok();
+    let mac = publication::cask::Directory::current(&folder, &cache).ok();
     let mut data = Data {
         folders: if demo {
             None

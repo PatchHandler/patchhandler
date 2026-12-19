@@ -35,7 +35,7 @@ impl Directory {
         sync(folder, cache, &PILOT, remote::get)
     }
 }
-fn sync(
+pub(in crate::publication) fn sync(
     folder: &Path,
     cache: &Path,
     key: &[u8],

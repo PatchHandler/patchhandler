@@ -143,6 +143,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 );
             }
         }
+        [op] if op == "refresh-cask" => println!(
+            "{}",
+            patchhandler::publication::cask::Directory::refresh(folder, &cache)?.summary()
+        ),
         [op] if op == "refresh-winget" => {
             let d = patchhandler::publication::winget::Directory::refresh(folder, &cache)?;
             println!("{}", d.summary());
@@ -152,7 +156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             patchhandler::publication::cask::Directory::open(folder)?.summary()
         ),
         [op, id] if op == "cask-versions" => {
-            let d = patchhandler::publication::cask::Directory::open(folder)?;
+            let d = patchhandler::publication::cask::Directory::current(folder, &cache)?;
             let (_, tags) = d.casks.get(id).ok_or("unknown Mac listing")?;
             if json {
                 println!("{}", serde_json::to_string(tags)?)
@@ -628,7 +632,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 now,
             );
             let mut matches = search(&products, query);
-            if let Ok(d) = patchhandler::publication::cask::Directory::open(folder) {
+            if let Ok(d) = patchhandler::publication::cask::Directory::current(folder, &cache) {
                 matches.extend(
                     d.search(query, usize::MAX)
                         .into_iter()
@@ -855,7 +859,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|install-history|manager-history|runtimes",
-                " OR folders [add|remove PATH] OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-winget OR verify-cask OR cask-versions TOKEN OR review-winget ID OR verify-winget OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR folders [add|remove PATH] OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-cask OR refresh-winget OR verify-cask OR cask-versions TOKEN OR review-winget ID OR verify-winget OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

@@ -1,4 +1,5 @@
 # Unreleased
+Refresh Windows and Mac listings at one GitHub commit on F5 and reuse verified Mac data offline.
 Publish 4,342 Mac software listings with separate Intel and Apple silicon versions.
 Share canonical app IDs across sources and verify complete package histories for bulk import.
 Unify GitHub, desktop, CLI and MCP counts. Previous top-level JSON totals now live under reviewed.

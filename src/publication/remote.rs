@@ -52,7 +52,7 @@ pub fn refresh_inventory(cache: &Path, platform: &str, ids: &[&str]) -> Result<V
         Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs())
     })
 }
-fn batch(
+pub(super) fn batch(
     cache: &Path,
     platform: &str,
     ids: &[&str],

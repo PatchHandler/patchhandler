@@ -140,7 +140,7 @@ fn call(
             if let Ok(d) = publication::winget::Directory::current(folder, cache) {
                 result["winget_listings"] = json!(d.search(arg("query"), 50));
             }
-            if let Ok(d) = publication::cask::Directory::open(folder) {
+            if let Ok(d) = publication::cask::Directory::current(folder, cache) {
                 result["homebrew_listings"] = json!(d.search(arg("query"), 50));
             }
             Ok(result)

@@ -139,7 +139,7 @@ pub fn directory_summary(
 ) -> Result<serde_json::Value> {
     let (reviewed, records) = coverage_records(folder, state, platform, now)?;
     let windows = super::winget::Directory::current(folder, state).ok();
-    let mac = super::cask::Directory::open(folder).ok();
+    let mac = super::cask::Directory::current(folder, state).ok();
     let mut summary = merge(reviewed, records, windows.as_ref(), mac.as_ref())?.summary();
     summary["reviewed"] = reviewed.summary();
     if let Some(d) = windows {

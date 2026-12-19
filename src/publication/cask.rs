@@ -2,6 +2,7 @@
 use super::{BTreeMap, Deserialize, ED25519, PILOT, Path, Result, UnparsedPublicKey, hash, read};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
+pub(super) mod refresh;
 const DOMAIN: &[u8] = b"PatchHandler Homebrew directory v1\n";
 type Platforms = BTreeMap<String, Option<String>>;
 #[derive(Deserialize)]

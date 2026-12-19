@@ -62,3 +62,32 @@ fn aliases_are_explicit() {
         Source::Homebrew.identity("firefox")
     );
 }
+
+/// Pin a manual refresh to one Git revision. Each component retains its own fallback.
+pub fn refresh(
+    folder: &std::path::Path,
+    cache: &std::path::Path,
+    platform: &str,
+    ids: &[&str],
+) -> Result<()> {
+    use super::remote;
+    let head = remote::get(remote::HEAD, 64)?;
+    let get = |url: &str, n: usize| {
+        if url == remote::HEAD {
+            Ok(head.clone())
+        } else {
+            remote::get(url, n)
+        }
+    };
+    let records = remote::batch(cache, platform, ids, get, || {
+        Ok(std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_secs())
+    });
+    let windows = winget::refresh::sync(folder, cache, &super::PILOT, get);
+    let mac = super::cask::refresh::sync(folder, cache, get);
+    records?;
+    windows?;
+    mac?;
+    Ok(())
+}
