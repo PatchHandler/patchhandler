@@ -201,6 +201,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
 
+        [op, ids @ ..] if op == "install-plan" && !ids.is_empty() => {
+            let preview = patchhandler::updates::install_preview(folder, &cache, ids)?;
+            if json {
+                println!("{}", serde_json::to_string(&preview)?);
+            } else {
+                println!("Local installation review only. No changes made.");
+                for (item, state) in preview.plan.items().iter().zip(&preview.states) {
+                    println!(
+                        "{} {} | {} | {} | {}",
+                        item.name,
+                        item.version,
+                        state.message(),
+                        item.privileges,
+                        item.interaction
+                    );
+                    if let Some(a) = &item.artifact {
+                        println!(
+                            "{} {} | {} | SHA-256 {}",
+                            a.platform, a.architecture, a.url, a.sha256
+                        );
+                    }
+                }
+            }
+        }
         [op, ids @ ..] if op == "update-plan" && !ids.is_empty() => {
             let requested = if ids == ["--all"] { &[][..] } else { ids };
             let review = patchhandler::updates::prepare(folder, &cache, requested)?;
@@ -599,7 +623,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|runtimes",
-                " OR receipts [PACKAGE_ID] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR receipts [PACKAGE_ID] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

@@ -14,6 +14,7 @@ pub struct Desktop {
     pending: Option<Pending>,
     retry: Vec<&'static str>,
     verifying: bool,
+    preflight: bool,
     prefs: Preferences,
     prefs_error: bool,
     tray: crate::badge::Tray,
@@ -91,6 +92,7 @@ impl Desktop {
             pending: None,
             retry: Vec::new(),
             verifying: false,
+            preflight: false,
             prefs_error: prefs.is_err(),
             prefs: prefs.unwrap_or_default(),
             tray,
@@ -239,6 +241,7 @@ impl Desktop {
     }
     fn select(&mut self, tab: usize) {
         self.packages = None;
+        self.preflight = false;
         self.tab = tab;
         self.query.clear();
         self.offset = 0;
@@ -381,13 +384,13 @@ impl Desktop {
         .detach();
         cx.notify();
     }
-    fn review(&mut self) {
+    fn review(&mut self, cx: &mut Context<Self>) {
         if self.busy {
             return;
         }
-        self.review_ids(self.queue.iter().map(|s| s.to_string()).collect());
+        self.review_ids(self.queue.iter().map(|s| s.to_string()).collect(), cx);
     }
-    fn review_ids(&mut self, ids: Vec<String>) {
+    fn review_ids(&mut self, ids: Vec<String>, cx: &mut Context<Self>) {
         if ids.is_empty() || self.busy {
             return;
         }
@@ -398,8 +401,13 @@ impl Desktop {
             "x86_64" => "x64",
             _ => "unsupported",
         };
-        self.details = Some(
-            match model::cache().and_then(|cache| {
+        let demo = self.demo;
+        self.preflight = true;
+        self.busy = true;
+        self.details = Some("Checking your selection...".into());
+        let work = cx.background_executor().spawn(async move {
+            let cache = model::cache()?;
+            if demo {
                 patchhandler::publication::plan::preview(
                     &model::catalog(),
                     &cache,
@@ -408,69 +416,99 @@ impl Desktop {
                     &ids,
                     model::now(),
                 )
+                .map(|plan| patchhandler::updates::InstallPreview {
+                    plan,
+                    states: Vec::new(),
+                })
                 .map_err(|e| e.to_string())
-            }) {
-                Ok(plan) => {
-                    let mut text = "Review downloads    /    No installation".to_string();
-                    for item in plan.items() {
-                        text.push_str(&format!(
-                            "\n\n{} {}    ·    {}\n{}\n{}",
-                            item.name, item.version, arch, item.privileges, item.interaction
-                        ));
-                        if item.artifact.is_none() {
-                            text.push_str("\nInstaller unsupported");
-                        }
-                        if let Some(a) = &item.artifact {
-                            text.push_str(&format!("\n{}\nSHA-256  {}", a.url, a.sha256));
-                            if let Ok(signer) = patchhandler::download::publisher::expected(a) {
-                                text.push_str(&format!("\nExpected publisher identity {signer}"))
-                            }
-                        }
-                    }
-                    if !self.demo {
-                        let request =
-                            Review::new(plan, self.prefs.limits(), true, audit::Source::Desktop);
-                        let pending = request.and_then(|request| {
-                            let fingerprint = request.fingerprint()?;
-                            Ok(Pending {
-                                fingerprint,
-                                request,
-                            })
-                        });
-                        match pending {
-                            Ok(pending) => {
-                                let bandwidth = if self.prefs.limits().bytes_per_second == 0 {
-                                    "Unlimited".to_string()
-                                } else {
-                                    format!(
-                                        "{} MiB/s",
-                                        self.prefs.limits().bytes_per_second / 1048576
-                                    )
-                                };
-                                let workers = self.prefs.limits().workers;
-                                text.push_str(&format!("\n\nTemporary downloads only. Up to {workers} at once. Bandwidth: {bandwidth}."));
-                                text.push_str("\nSHA-256, publisher and package identity checks. Local receipts are saved. OS trust services may use the network.");
-                                if cfg!(target_os = "macos") {
-                                    text.push_str(
-                                        "\nDisk images will be mounted read-only for inspection.",
-                                    )
-                                }
-                                text.push_str(&format!(
-                                    "\nReview reference {}",
-                                    &pending.fingerprint[..12]
-                                ));
-                                self.pending = Some(pending);
-                            }
-                            Err(e) => {
-                                text.push_str(&format!("\n\nVerification unavailable: {e}. Remove unsupported selections and review again."));
-                            }
-                        }
-                    }
-                    text
+            } else {
+                patchhandler::updates::install_preview(&model::catalog(), &cache, &ids)
+                    .map_err(|e| e.to_string())
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            let result = work.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                if view.preflight && view.tab == 3 {
+                    view.preflight = false;
+                    view.show_preview(arch, result);
                 }
-                Err(e) => format!("Cannot preview: {e}"),
-            },
-        );
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+    fn show_preview(
+        &mut self,
+        arch: &str,
+        result: Result<patchhandler::updates::InstallPreview, String>,
+    ) {
+        self.details = Some(match result {
+            Ok(patchhandler::updates::InstallPreview { plan, states }) => {
+                let mut text = "Review downloads    /    No installation".to_string();
+                for (index, item) in plan.items().iter().enumerate() {
+                    text.push_str(&format!("\n\n{} {}", item.name, item.version));
+                    if item.artifact.is_some() {
+                        text.push_str(&format!(
+                            "    /    {arch}\n{}\n{}",
+                            item.privileges, item.interaction
+                        ));
+                    }
+                    if let Some(state) = states.get(index) {
+                        text.push('\n');
+                        text.push_str(state.message());
+                    }
+                    if item.artifact.is_none() {
+                        text.push_str("\nNo verified download available.");
+                    }
+                    if let Some(a) = &item.artifact {
+                        text.push_str(&format!("\n{}\nSHA-256  {}", a.url, a.sha256));
+                        if let Ok(signer) = patchhandler::download::publisher::expected(a) {
+                            text.push_str(&format!("\nExpected publisher identity {signer}"))
+                        }
+                    }
+                }
+                if !self.demo {
+                    let request =
+                        Review::new(plan, self.prefs.limits(), true, audit::Source::Desktop);
+                    let pending = request.and_then(|request| {
+                        let fingerprint = request.fingerprint()?;
+                        Ok(Pending {
+                            fingerprint,
+                            request,
+                        })
+                    });
+                    match pending {
+                        Ok(pending) => {
+                            let bandwidth = if self.prefs.limits().bytes_per_second == 0 {
+                                "Unlimited".to_string()
+                            } else {
+                                format!("{} MiB/s", self.prefs.limits().bytes_per_second / 1048576)
+                            };
+                            let workers = self.prefs.limits().workers;
+                            text.push_str(&format!("\n\nTemporary downloads only. Up to {workers} at once. Bandwidth: {bandwidth}."));
+                            text.push_str("\nSHA-256, publisher and package identity checks. Local receipts are saved. OS trust services may use the network.");
+                            if cfg!(target_os = "macos") {
+                                text.push_str(
+                                    "\nDisk images will be mounted read-only for inspection.",
+                                )
+                            }
+                            text.push_str(&format!(
+                                "\nReview reference {}",
+                                &pending.fingerprint[..12]
+                            ));
+                            self.pending = Some(pending);
+                        }
+                        Err(e) => {
+                            text.push_str(&format!("\n\nVerification unavailable: {e}. Remove unsupported selections and review again."));
+                        }
+                    }
+                }
+                text
+            }
+            Err(e) => format!("Cannot preview: {e}"),
+        });
     }
 }
 #[derive(Clone, Copy)]
@@ -638,6 +676,7 @@ impl Render for Desktop {
                         |this, _, _, cx| {
                             this.update_target = None;
                             this.pending = None;
+                            this.preflight = false;
                             this.retry.clear();
                             this.details = None;
                             cx.notify()
@@ -664,7 +703,7 @@ impl Render for Desktop {
                     .on_click(cx.listener(|this, _, _, cx| {
                         let ids = this.retry.iter().map(|id| id.to_string()).collect();
                         this.select(3);
-                        this.review_ids(ids);
+                        this.review_ids(ids, cx);
                         cx.notify();
                     })),
                 );
@@ -929,7 +968,7 @@ impl Render for Desktop {
                         el.child(
                             button("review", format!("Review ({})", self.queue.len()), c).on_click(
                                 cx.listener(|this, _, _, cx| {
-                                    this.review();
+                                    this.review(cx);
                                     cx.notify()
                                 }),
                             ),
@@ -1102,6 +1141,7 @@ impl Render for Desktop {
                     "escape" => {
                         this.update_target = None;
                         this.pending = None;
+                        this.preflight = false;
                         this.retry.clear();
                         if this.details.take().is_none() {
                             this.chosen_updates.clear();

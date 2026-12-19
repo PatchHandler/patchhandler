@@ -69,6 +69,8 @@ Windows reads PythonCore registrations in both registry views. macOS checks Pyth
 Use exclusions to list preferences and exclude ID all to ignore all updates for one mapped product. For numeric versions use exclude ID major 162.0.1, exclude ID minor 162.0.1 or exclude ID version 162.0.1. The first matches 162.x, the second 162.0.x, and the third the exact numeric version with optional trailing zeros. Use unexclude with the same arguments to remove a rule. Preferences apply to update assessments only. They do not hide advisories or prevent an explicit installation preview. No automatic updates are enabled.
 
 ## Desktop
+Run `patchhandler install-plan mozilla.firefox videolan.vlc --json` for a read-only review on the current computer. Discover and retry reviews run the same local checks in the background. Each state corresponds to the same position in plan.items. Checks include exact registrations, potential conflicting editions, exclusions, running processes for supported apps, destination occupancy and incomplete inventory. A similar name can warn of a conflict but never establish identity. No copy detected refers only to checked locations. Verification downloads remain separate and require confirmation. Run `cargo test --locked installation_preflight` for offline decision tests.
+
 In Discover, select Firefox and choose Review to inspect the source, hash, publisher and transfer limits. Choosing **Download and verify only** starts a temporary transfer. All selected packages must support native publisher checks. Theme, simultaneous download count and speed limits are saved locally. Demo changes stay in memory. Escape cancels the review. Installation is disabled.
 
 

@@ -311,6 +311,178 @@ fn status(
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InstallState {
+    NoCopyDetected,
+    ExistingCopy,
+    MultipleCopies,
+    PossibleConflict,
+    StoreManaged,
+    IncompleteScan,
+    Running,
+    UnknownProcessState,
+    DestinationOccupied,
+    DestinationUnknown,
+    Excluded,
+    Unsupported,
+    AlreadyCurrent,
+    NewerInstalled,
+    ReviewRequired,
+}
+impl InstallState {
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::NoCopyDetected => "No existing copy detected in the checked locations.",
+            Self::ExistingCopy => {
+                "An existing installation would be replaced. Review it under Updates."
+            }
+            Self::MultipleCopies => {
+                "Multiple installations found. Choose the right copy in the original installer."
+            }
+            Self::PossibleConflict => {
+                "A similar app is present. Check its edition and installation source first."
+            }
+            Self::StoreManaged => {
+                "A matching Store entry was found. Check Microsoft Store before installing another copy."
+            }
+            Self::IncompleteScan => {
+                "Some installations could not be read. A new installation cannot be confirmed."
+            }
+            Self::Running => "The app is open. Close it before making changes.",
+            Self::UnknownProcessState => "Could not check whether the app is running.",
+            Self::DestinationOccupied => {
+                "The expected install folder already exists. Check its contents first."
+            }
+            Self::DestinationUnknown => "The expected install location could not be checked.",
+            Self::Excluded => "This version is excluded in Settings.",
+            Self::Unsupported => "PatchHandler cannot install this package.",
+            Self::AlreadyCurrent => "This version is already installed.",
+            Self::NewerInstalled => "A newer version is installed. Keep the newer version.",
+            Self::ReviewRequired => {
+                "An existing copy needs manual review. Use its original update source."
+            }
+        }
+    }
+}
+#[derive(Serialize)]
+pub struct InstallPreview {
+    pub plan: plan::Plan,
+    pub states: Vec<InstallState>,
+}
+fn destination(id: &str) -> Option<bool> {
+    #[cfg(windows)]
+    let root = std::path::PathBuf::from(std::env::var_os("ProgramFiles")?).join(match id {
+        "mozilla.firefox" => "Mozilla Firefox",
+        "videolan.vlc" => r"VideoLAN\VLC",
+        _ => return None,
+    });
+    #[cfg(target_os = "macos")]
+    let root = std::path::PathBuf::from(match id {
+        "mozilla.firefox" => "/Applications/Firefox.app",
+        "videolan.vlc" => "/Applications/VLC.app",
+        _ => return None,
+    });
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = id;
+        None
+    }
+    #[cfg(any(windows, target_os = "macos"))]
+    match root.symlink_metadata() {
+        Ok(_) => Some(true),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(false),
+        Err(_) => None,
+    }
+}
+fn classify_install(
+    t: &plan::Selection,
+    inv: &inventory::Inventory,
+    policy: &Policy,
+    active: Option<&BTreeSet<&str>>,
+    occupied: impl FnOnce(&str) -> Option<bool>,
+) -> InstallState {
+    use InstallState::*;
+    if inv.unreadable != 0 {
+        return IncompleteScan;
+    }
+    let mut exact = Vec::new();
+    for item in &inv.instances {
+        if item.id == Some(&t.id) {
+            exact.push(item);
+            continue;
+        }
+        // Similar names can veto a proposed new copy, never prove an identity.
+        let name = item.name.to_ascii_lowercase();
+        let similar = match t.id.as_str() {
+            "mozilla.firefox" => {
+                name.contains("firefox") || item.identity.to_ascii_lowercase().contains("firefox")
+            }
+            "videolan.vlc" => {
+                name.contains("vlc") || item.identity.to_ascii_lowercase().contains("vlc")
+            }
+            _ => item.name.eq_ignore_ascii_case(&t.name),
+        };
+        if similar {
+            return if item.source == "msix-store" {
+                StoreManaged
+            } else {
+                PossibleConflict
+            };
+        }
+    }
+    if !exact.is_empty() {
+        return match status(t, &exact, policy, active) {
+            "multiple_installations" => MultipleCopies,
+            "current" => AlreadyCurrent,
+            "ahead_of_catalog" => NewerInstalled,
+            "running" => Running,
+            "running_state_unknown" => UnknownProcessState,
+            "update_excluded" => Excluded,
+            "preview_only" => ExistingCopy,
+            _ => ReviewRequired,
+        };
+    }
+    if policy.excluded(&t.id, &t.version) {
+        return Excluded;
+    }
+    let Some(artifact) = &t.artifact else {
+        return Unsupported;
+    };
+    let Some(active) = active else {
+        return UnknownProcessState;
+    };
+    if active.contains(t.id.as_str()) {
+        return Running;
+    }
+    match occupied(&t.id) {
+        Some(true) => DestinationOccupied,
+        None => DestinationUnknown,
+        Some(false) if crate::download::publisher::expected(artifact).is_err() => Unsupported,
+        Some(false) => NoCopyDetected,
+    }
+}
+pub fn install_preview(folder: &Path, cache: &Path, ids: &[String]) -> Result<InstallPreview> {
+    let _activity = crate::schedule::guard(cache)?;
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        _ => return Err("unsupported architecture".into()),
+    };
+    let inv = inventory::scan()?;
+    let active = processes();
+    let policy = Policy::load(cache)?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_secs();
+    let plan = plan::preview(folder, cache, std::env::consts::OS, arch, ids, now)?;
+    let states = plan
+        .items()
+        .iter()
+        .map(|t| classify_install(t, &inv, &policy, active.as_ref(), destination))
+        .collect();
+    Ok(InstallPreview { plan, states })
+}
 pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Review> {
     let _activity = crate::schedule::guard(cache)?;
     let inv = inventory::scan()?;
@@ -532,4 +704,69 @@ fn native_mach_architecture() {
     assert_eq!(mac_arch(&binary, arch), Some(true));
     assert_eq!(mac_arch(&binary, "unsupported"), Some(false));
     assert_eq!(mac_arch(Path::new("Cargo.toml"), arch), None);
+}
+
+#[test]
+fn installation_preflight_never_promotes_ambiguous_copies() {
+    use InstallState::*;
+    let dir = tempfile::tempdir().unwrap();
+    let policy = Policy::load(dir.path()).unwrap();
+    let id = "mozilla.firefox";
+    let target = plan::Selection {
+        id: id.into(),
+        name: "Firefox".into(),
+        version: "162.0".into(),
+        artifact: crate::installer::Artifact::expected(id, "162.0", "windows", "x64"),
+        privileges: "machine",
+        interaction: "interactive",
+        status: "preview_only",
+    };
+    let mut inv = inventory::Inventory::default();
+    let stopped = BTreeSet::new();
+    let active = Some(&stopped);
+    let inspect = |inv: &inventory::Inventory| {
+        classify_install(&target, inv, &policy, active, |_| Some(false))
+    };
+    assert_eq!(
+        classify_install(&target, &inv, &policy, None, |_| None),
+        UnknownProcessState
+    );
+    assert_eq!(
+        classify_install(&target, &inv, &policy, Some(&BTreeSet::from([id])), |_| {
+            None
+        }),
+        Running
+    );
+    assert_eq!(
+        classify_install(&target, &inv, &policy, active, |_| None),
+        DestinationUnknown
+    );
+    assert_eq!(
+        classify_install(&target, &inv, &policy, active, |_| Some(true)),
+        DestinationOccupied
+    );
+    inv.unreadable = 1;
+    assert_eq!(inspect(&inv), IncompleteScan);
+    inv.unreadable = 0;
+    let item = || Instance {
+        name: "Firefox".into(),
+        publisher: None,
+        version: Some("162.0".into()),
+        id: Some(id),
+        scope: "machine",
+        source: "registry64",
+        identity: "fixture".into(),
+        location: None,
+    };
+    inv.instances.push(item());
+    assert_eq!(inspect(&inv), AlreadyCurrent);
+    inv.instances[0].version = Some("163.0".into());
+    assert_eq!(inspect(&inv), NewerInstalled);
+    inv.instances.push(item());
+    assert_eq!(inspect(&inv), MultipleCopies);
+    inv.instances[0].id = None;
+    inv.instances[0].name = "Firefox ESR".into();
+    assert_eq!(inspect(&inv), PossibleConflict);
+    inv.instances[0].source = "msix-store";
+    assert_eq!(inspect(&inv), StoreManaged);
 }
