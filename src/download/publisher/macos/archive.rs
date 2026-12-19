@@ -1,4 +1,4 @@
-//! Verification-only extraction. The app is never launched or copied to Applications.
+//! Extract only into a private staging directory. Placement requires a separate review.
 use super::Failure;
 use Failure::{PackageMismatch as Invalid, PackageUnreadable as Unreadable};
 use std::{
@@ -152,6 +152,33 @@ mod tests {
             .unwrap();
         }
         z.finish().unwrap()
+    }
+
+    #[test]
+    fn code_framework_chain_is_resolved_only_after_extraction() {
+        let base = "Visual Studio Code.app/Contents/Frameworks/Electron Framework.framework";
+        for target in ["A", "Missing", "Current"] {
+            let mut z = ZipWriter::new(Cursor::new(vec![]));
+            let options = SimpleFileOptions::default().unix_permissions(0o755);
+            z.add_symlink(
+                format!("{base}/Electron Framework"),
+                "Versions/Current/Electron Framework",
+                options,
+            )
+            .unwrap();
+            z.add_symlink(format!("{base}/Versions/Current"), target, options)
+                .unwrap();
+            z.start_file(format!("{base}/Versions/A/Electron Framework"), options)
+                .unwrap();
+            z.write_all(b"fixture").unwrap();
+            let result = inspect_zip(z.finish().unwrap(), |root| {
+                assert_eq!(target, "A");
+                let file = root.join(base).join("Electron Framework");
+                assert_eq!(fs::read(file).unwrap(), b"fixture");
+                Ok(())
+            });
+            assert_eq!(result.is_ok(), cfg!(unix) && target == "A");
+        }
     }
 
     #[test]
