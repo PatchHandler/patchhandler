@@ -404,8 +404,80 @@ impl InstallState {
 }
 #[derive(Serialize)]
 pub struct InstallPreview {
-    pub plan: plan::Plan,
-    pub states: Vec<InstallState>,
+    plan: plan::Plan,
+    states: Vec<InstallState>,
+    review_id: Option<String>,
+}
+
+impl InstallPreview {
+    pub fn demo(plan: plan::Plan) -> Self {
+        Self {
+            plan,
+            states: vec![],
+            review_id: None,
+        }
+    }
+    pub fn into_parts(self) -> (plan::Plan, Vec<InstallState>) {
+        (self.plan, self.states)
+    }
+    pub fn review_id(&self) -> Option<&str> {
+        self.review_id.as_deref()
+    }
+    /// Read-only final check. This cannot launch an installer or grant download consent.
+    pub fn recheck(self, cache: &Path, reviewed: &str) -> Result<()> {
+        if self.review_id() != Some(reviewed) {
+            return Err("local review changed".into());
+        }
+        let _guard = crate::schedule::guard(cache)?;
+        let inv = inventory::scan()?;
+        let fresh = local_review(self.plan, cache, &inv)?;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_secs();
+        fresh.validate(cache, reviewed, now)
+    }
+    fn validate(self, cache: &Path, reviewed: &str, now: u64) -> Result<()> {
+        if self.review_id() != Some(reviewed)
+            || self.states.len() != self.plan.items().len()
+            || !self
+                .states
+                .iter()
+                .all(|s| matches!(s, InstallState::NoCopyDetected | InstallState::ExistingCopy))
+        {
+            return Err("installation target unavailable or changed, review again".into());
+        }
+        let key = self.plan.fingerprint()?;
+        self.plan.confirm(&key, now)?.ensure_current(cache)
+    }
+}
+
+fn bind_review(
+    plan: plan::Plan,
+    states: Vec<InstallState>,
+    inv: &inventory::Inventory,
+    limits: crate::download::Limits,
+) -> Result<InstallPreview> {
+    let selected: Vec<_> = inv
+        .instances
+        .iter()
+        .filter(|i| plan.items().iter().any(|t| i.id == Some(&t.id)))
+        .collect();
+    let roots: Vec<_> = match std::env::consts::OS {
+        "windows" => vec!["ProgramFiles", "ProgramFiles(x86)"],
+        "macos" => vec!["HOME"],
+        _ => vec![],
+    }
+    .into_iter()
+    .map(|k| std::env::var_os(k).map(|s| s.as_encoded_bytes().to_vec()))
+    .collect();
+    let bytes = serde_json::to_vec(&("local-install-v1", &plan, &states, selected, roots, limits))?;
+    let digest = ring::digest::digest(&ring::digest::SHA256, &bytes);
+    let review_id = Some(digest.as_ref().iter().map(|b| format!("{b:02x}")).collect());
+    Ok(InstallPreview {
+        plan,
+        states,
+        review_id,
+    })
 }
 
 type Clear = std::result::Result<(), InstallState>;
@@ -582,7 +654,14 @@ fn classify_install(
             "running" => Running,
             "running_state_unknown" => UnknownProcessState,
             "update_excluded" => Excluded,
-            "preview_only" => ExistingCopy,
+            "preview_only"
+                if t.artifact
+                    .as_ref()
+                    .is_some_and(|a| crate::download::publisher::expected(a).is_ok()) =>
+            {
+                ExistingCopy
+            }
+            "preview_only" => Unsupported,
             _ => ReviewRequired,
         };
     }
@@ -633,13 +712,20 @@ pub fn install_preview(folder: &Path, cache: &Path, ids: &[String]) -> Result<In
         _ => return Err("unsupported architecture".into()),
     };
     let inv = inventory::scan()?;
-    let managers = crate::managers::scan();
-    let active = processes();
-    let policy = Policy::load(cache)?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_secs();
     let plan = plan::preview(folder, cache, std::env::consts::OS, arch, ids, now)?;
+    local_review(plan, cache, &inv)
+}
+fn local_review(
+    plan: plan::Plan,
+    cache: &Path,
+    inv: &inventory::Inventory,
+) -> Result<InstallPreview> {
+    let managers = crate::managers::scan();
+    let active = processes();
+    let policy = Policy::load(cache)?;
     let states = plan
         .items()
         .iter()
@@ -647,11 +733,16 @@ pub fn install_preview(folder: &Path, cache: &Path, ids: &[String]) -> Result<In
             review_source(
                 &managers,
                 &t.id,
-                classify_install(t, &inv, &policy, active.as_ref(), destination),
+                classify_install(t, inv, &policy, active.as_ref(), destination),
             )
         })
         .collect();
-    Ok(InstallPreview { plan, states })
+    bind_review(
+        plan,
+        states,
+        inv,
+        crate::preferences::Preferences::load(cache)?.limits(),
+    )
 }
 pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Review> {
     let _activity = crate::schedule::guard(cache)?;
@@ -1042,4 +1133,83 @@ fn package_evidence_can_only_restrict() {
     ] {
         assert_eq!(review_source(&evidence, id, state), state);
     }
+}
+
+#[test]
+fn local_binding_rejects_changed_target() -> Result<()> {
+    use InstallState::*;
+    let folder = Path::new("catalog");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(folder.join("publication.json"))?)?;
+    let now = manifest["issued"].as_u64().unwrap();
+    let d = tempfile::tempdir()?;
+    let dir = d.path();
+    let make = |inv: &inventory::Inventory, state, workers| {
+        let plan = plan::preview(
+            folder,
+            dir,
+            "windows",
+            "x64",
+            &["mozilla.firefox".to_string()],
+            now,
+        )?;
+        bind_review(
+            plan,
+            vec![state],
+            inv,
+            crate::download::Limits {
+                workers,
+                bytes_per_second: 0,
+            },
+        )
+    };
+    let mut inv = inventory::Inventory::default();
+    let original = make(&inv, NoCopyDetected, 1)?;
+    let key = original.review_id().unwrap().to_owned();
+    assert_ne!(key, original.plan.fingerprint()?);
+    original.validate(dir, &key, now)?;
+    assert!(
+        make(&inv, NoCopyDetected, 1)?
+            .validate(dir, &key, now + 600)
+            .is_err()
+    );
+    assert!(
+        make(&inv, NoCopyDetected, 2)?
+            .validate(dir, &key, now)
+            .is_err()
+    );
+    for state in [
+        Running,
+        Excluded,
+        PossibleConflict,
+        UnknownProcessState,
+        ManagerConflict,
+    ] {
+        let blocked = make(&inv, state, 1)?;
+        let own = blocked.review_id().unwrap().to_owned();
+        assert_ne!(own, key);
+        assert!(blocked.validate(dir, &own, now).is_err());
+    }
+    inv.instances.push(Instance {
+        name: "Firefox".into(),
+        publisher: None,
+        version: Some("150.0".into()),
+        id: Some("mozilla.firefox"),
+        scope: "machine",
+        source: "registry64",
+        identity: "private-registration".into(),
+        location: Some("private-location".into()),
+    });
+    let existing = make(&inv, ExistingCopy, 1)?;
+    assert!(!serde_json::to_string(&existing)?.contains("private-"));
+    let prior = existing.review_id().unwrap().to_owned();
+    inv.instances[0].location = Some("other-location".into());
+    assert!(
+        make(&inv, ExistingCopy, 1)?
+            .validate(dir, &prior, now)
+            .is_err()
+    );
+    std::fs::write(dir.join("checkpoint"), b"{}")?;
+    assert!(existing.validate(dir, &prior, now).is_err());
+    Ok(())
 }

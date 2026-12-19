@@ -1,4 +1,5 @@
 # Unreleased
+Bind local installation reviews to target evidence and recheck changes before any future execution.
 Add local installer exit history and verify pending versions on later complete scans. No live installation enabled.
 Limit download timeouts and retry delays to the remaining batch approval window.
 Check for possible parallel editions, Store conflicts and incomplete scans before recommending direct updates.

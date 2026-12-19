@@ -222,7 +222,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("{}", serde_json::to_string(&preview)?);
             } else {
                 println!("Local installation review only. No changes made.");
-                for (item, state) in preview.plan.items().iter().zip(&preview.states) {
+                if let Some(key) = preview.review_id() {
+                    println!("Local review {key}");
+                }
+                let (plan, states) = preview.into_parts();
+                for (item, state) in plan.items().iter().zip(&states) {
                     println!(
                         "{} {} | {} | {} | {}",
                         item.name,

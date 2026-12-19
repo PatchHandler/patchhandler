@@ -452,10 +452,7 @@ impl Desktop {
                     &ids,
                     model::now(),
                 )
-                .map(|plan| patchhandler::updates::InstallPreview {
-                    plan,
-                    states: Vec::new(),
-                })
+                .map(patchhandler::updates::InstallPreview::demo)
                 .map_err(|e| e.to_string())
             } else {
                 patchhandler::updates::install_preview(&model::catalog(), &cache, &ids)
@@ -481,7 +478,8 @@ impl Desktop {
         result: Result<patchhandler::updates::InstallPreview, String>,
     ) {
         self.details = Some(match result {
-            Ok(patchhandler::updates::InstallPreview { plan, states }) => {
+            Ok(preview) => {
+                let (plan, states) = preview.into_parts();
                 let mut text = "Review downloads    /    No installation".to_string();
                 for (index, item) in plan.items().iter().enumerate() {
                     text.push_str(&format!("\n\n{} {}", item.name, item.version));
