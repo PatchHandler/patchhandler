@@ -189,7 +189,6 @@ impl Desktop {
             offset: 0,
         };
         result.reload(cx);
-        result.daily_action(crate::DailyAction::Status, cx);
         result
     }
     fn daily_action(&mut self, action: crate::DailyAction, cx: &mut Context<Self>) {
@@ -849,6 +848,9 @@ impl Render for Desktop {
                     }))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.select(i);
+                        if i == 5 {
+                            this.daily_action(crate::DailyAction::Status, cx);
+                        }
                         cx.notify()
                     })),
             );
@@ -1475,7 +1477,12 @@ impl Render for Desktop {
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
                 let k = &event.keystroke;
                 match k.key.as_str() {
-                    "tab" => this.select((this.tab + if k.modifiers.shift { 5 } else { 1 }) % 6),
+                    "tab" => {
+                        this.select((this.tab + if k.modifiers.shift { 5 } else { 1 }) % 6);
+                        if this.tab == 5 {
+                            this.daily_action(crate::DailyAction::Status, cx);
+                        }
+                    }
                     "f5" => this.rescan(true, cx),
                     "escape" => {
                         this.update_target = None;

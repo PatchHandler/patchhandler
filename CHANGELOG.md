@@ -1,4 +1,5 @@
 # Unreleased
+Expose optional daily online checks in bundled desktop Settings. Check native job identity and use the adjacent CLI on Windows and macOS.
 Keep Discover counts current after a platform refresh without fetching additional data. Label platform-only totals.
 Validate optional signed VS Code per-user Windows and architecture-specific macOS download metadata. Keep installation disabled.
 Separate the review and final installation button positions. Clarify the difference between checking a file and installing Firefox.

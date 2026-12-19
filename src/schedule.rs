@@ -131,12 +131,24 @@ fn xml(value: &str) -> Result<String> {
         .replace('>', "&gt;"))
 }
 
-#[cfg(windows)]
+pub mod daily;
+#[cfg(any(windows, target_os = "macos"))]
 pub fn native(job: Option<&Calendar>, apply: bool) -> Result<String> {
+    native_for(
+        job,
+        apply,
+        &std::env::current_exe()?,
+        &std::env::current_dir()?,
+    )
+}
+#[cfg(windows)]
+fn native_for(job: Option<&Calendar>, apply: bool, exe: &Path, work: &Path) -> Result<String> {
+    use std::os::windows::process::CommandExt;
     let system =
         std::path::PathBuf::from(std::env::var_os("SystemRoot").ok_or("missing Windows folder")?)
             .join("System32");
     let user = Command::new(system.join("whoami.exe"))
+        .creation_flags(0x08000000)
         .args(["/user", "/fo", "csv", "/nh"])
         .output()?;
     if !user.status.success() {
@@ -151,15 +163,12 @@ pub fn native(job: Option<&Calendar>, apply: bool) -> Result<String> {
         .trim_matches('"');
     let name = format!("PatchHandler-Check-{sid}");
     let mut cmd = Command::new(system.join("schtasks.exe"));
-    cmd.stdin(std::process::Stdio::null());
+    cmd.creation_flags(0x08000000)
+        .stdin(std::process::Stdio::null());
     if let Some(calendar) = job {
         let body = calendar.windows(
-            std::env::current_exe()?
-                .to_str()
-                .ok_or("invalid executable path")?,
-            std::env::current_dir()?
-                .to_str()
-                .ok_or("invalid working directory")?,
+            exe.to_str().ok_or("invalid executable path")?,
+            work.to_str().ok_or("invalid working directory")?,
             sid,
         )?;
         if !apply {
@@ -196,7 +205,7 @@ pub fn native(job: Option<&Calendar>, apply: bool) -> Result<String> {
     }
 }
 #[cfg(target_os = "macos")]
-pub fn native(job: Option<&Calendar>, apply: bool) -> Result<String> {
+fn native_for(job: Option<&Calendar>, apply: bool, exe: &Path, work: &Path) -> Result<String> {
     let root = std::path::PathBuf::from(std::env::var_os("HOME").ok_or("missing home")?)
         .join("Library/LaunchAgents");
     let path = root.join("com.patchhandler.check.plist");
@@ -212,12 +221,8 @@ pub fn native(job: Option<&Calendar>, apply: bool) -> Result<String> {
     let mut cmd = Command::new("/bin/launchctl");
     if let Some(calendar) = job {
         let body = calendar.mac(
-            std::env::current_exe()?
-                .to_str()
-                .ok_or("invalid executable path")?,
-            std::env::current_dir()?
-                .to_str()
-                .ok_or("invalid working directory")?,
+            exe.to_str().ok_or("invalid executable path")?,
+            work.to_str().ok_or("invalid working directory")?,
         )?;
         if !apply {
             return Ok(body);

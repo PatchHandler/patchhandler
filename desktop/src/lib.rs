@@ -2,12 +2,20 @@ mod badge;
 mod model;
 mod ui;
 use gpui::{App, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size};
-/// Optional locally compiled settings integration. Public builds pass None.
-#[derive(Clone, Copy)]
-pub enum DailyAction {
-    Status,
-    Enable(u8),
-    Disable,
+pub use patchhandler::schedule::daily::Action as DailyAction;
+
+fn bundled_control() -> Option<DailyControl> {
+    let cli = std::env::current_exe()
+        .ok()?
+        .with_file_name(if cfg!(windows) {
+            "patchhandler.exe"
+        } else {
+            "patchhandler"
+        });
+    cli.is_file().then_some(DailyControl{
+        title:"Daily update check  ·  Checks online while signed in, even when PatchHandler is closed. GitHub receives the platform and supported app IDs. No automatic installs.",
+        apply:patchhandler::schedule::daily::apply,
+    })
 }
 #[derive(Clone, Copy)]
 pub struct DailyControl {
@@ -15,6 +23,7 @@ pub struct DailyControl {
     pub apply: fn(DailyAction) -> Result<Option<u8>, String>,
 }
 pub fn run(daily: Option<DailyControl>) {
+    let daily = daily.or_else(bundled_control);
     gpui_platform::application().run(move |cx: &mut App| {
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
