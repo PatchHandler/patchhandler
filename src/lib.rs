@@ -46,6 +46,33 @@ pub const PRODUCTS: [(&str, &str, &str, &str); 10] = [
     ),
     ("videolan.vlc", "VideoLAN.VLC", "vlc", "VLC"),
 ];
+pub type Product = (&'static str, &'static str, &'static str, &'static str);
+/// Accepted identities only. Availability must come from the signed publication.
+pub const EXPANSION: [Product; 5] = [
+    (
+        "microsoft.edge",
+        "Microsoft.Edge",
+        "microsoft-edge",
+        "Microsoft Edge",
+    ),
+    ("brave.brave", "Brave.Brave", "brave-browser", "Brave"),
+    (
+        "slacktechnologies.slack",
+        "SlackTechnologies.Slack",
+        "slack",
+        "Slack",
+    ),
+    ("zoom.zoom", "Zoom.Zoom", "zoom", "Zoom"),
+    (
+        "handbrake.handbrake",
+        "HandBrake.HandBrake",
+        "handbrake-app",
+        "HandBrake",
+    ),
+];
+pub fn known_products() -> impl Iterator<Item = Product> {
+    PRODUCTS.into_iter().chain(EXPANSION)
+}
 pub fn numeric(s: &str) -> Option<[u32; 4]> {
     let mut a = [0; 4];
     if !(2..=4).contains(&s.split('.').count()) {
@@ -92,7 +119,7 @@ impl Record {
             && self.channel == "stable"
             && self.retrieved_unix > 0
             && numeric(&self.version).is_some()
-            && PRODUCTS.iter().any(|&(id, w, m, n)| {
+            && known_products().any(|(id, w, m, n)| {
                 self.id == id
                     && self.name == n
                     && matches!((self.platform.as_str(),self.alias.as_str()),("windows",x) if x==w)

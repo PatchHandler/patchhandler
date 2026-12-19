@@ -39,6 +39,38 @@ struct Manifest {
     expires: u64,
     files: BTreeMap<String, String>,
 }
+impl Manifest {
+    fn products(&self) -> Result<Vec<&'static str>> {
+        let mut ids: Vec<_> = PRODUCTS.map(|p| p.0).into();
+        for (id, ..) in crate::EXPANSION {
+            match (
+                self.files.contains_key(&path("windows", id)?),
+                self.files.contains_key(&path("macos", id)?),
+            ) {
+                (true, true) => ids.push(id),
+                (false, false) => {}
+                _ => return Err("incomplete platform pair".into()),
+            }
+        }
+        Ok(ids)
+    }
+}
+#[test]
+fn optional_products_require_complete_pairs() -> Result<()> {
+    let mut m: Manifest = serde_json::from_slice(include_bytes!("../catalog/publication.json"))?;
+    for (id, ..) in crate::EXPANSION {
+        let windows = path("windows", id)?;
+        let mac = path("macos", id)?;
+        m.files.remove(&windows);
+        m.files.remove(&mac);
+        assert!(!m.products()?.contains(&id));
+        m.files.insert(windows, "fixture".into());
+        assert!(m.products().is_err());
+        m.files.insert(mac, "fixture".into());
+        assert!(m.products()?.contains(&id));
+    }
+    Ok(())
+}
 #[derive(Serialize, Deserialize)]
 struct Checkpoint {
     sequence: u64,
@@ -62,7 +94,7 @@ fn read(path: &Path, limit: u64) -> Result<Vec<u8>> {
     Ok(data)
 }
 fn path(platform: &str, id: &str) -> Result<String> {
-    if !matches!(platform, "windows" | "macos") || !PRODUCTS.iter().any(|p| p.0 == id) {
+    if !matches!(platform, "windows" | "macos") || !crate::known_products().any(|p| p.0 == id) {
         return Err("unknown product or platform".into());
     }
     Ok(format!("indexes/{platform}/{id}.json"))
@@ -99,6 +131,7 @@ impl Bundle {
         prior: Option<&Checkpoint>,
     ) -> Result<(Record, Checkpoint, Option<Feed>)> {
         let m = Self::authenticate(&self.manifest, &self.signature)?;
+        m.products()?;
         if m.schema != 1
             || m.sequence < 2
             || m.issued > now

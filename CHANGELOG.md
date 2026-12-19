@@ -1,4 +1,5 @@
 # Unreleased
+Allow signed catalog expansion in complete Windows/macOS pairs while preserving older catalog totals and Discover results.
 Label sidebar totals as catalog coverage and open read-only reviews with Ctrl+Enter or Cmd+Enter. Allow keyboard scrolling in details.
 Navigate filtered desktop lists by keyboard across pages, inspect details and select apps for review.
 Use a pale frame and mint check for the dark desktop sidebar.

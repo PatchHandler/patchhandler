@@ -107,7 +107,9 @@ pub fn catalog_counts(folder: &Path, state: &Path, platform: &str, now: u64) -> 
     let mut records = Vec::new();
     let mut opposite = Vec::new();
     let mut feeds = Vec::new();
-    for (id, ..) in PRODUCTS {
+    let first = cached(platform, PRODUCTS[0].0)?;
+    let active = Bundle::authenticate(&first.manifest, &first.signature)?;
+    for id in active.products()? {
         let mut bundle = cached(platform, id)?;
         let (row, verified, feed) = bundle.verify(&path(platform, id)?, now, Some(&point))?;
         if verified.hash != point.hash || verified.sequence != point.sequence {
@@ -167,7 +169,7 @@ pub fn verify_snapshot(folder: &Path, state: &Path, now: u64) -> Result<Snapshot
         artifacts: vec![],
     };
     let mut seen = BTreeSet::new();
-    for (id, ..) in PRODUCTS {
+    for id in m.products()? {
         for platform in ["windows", "macos"] {
             let key = path(platform, id)?;
             let bundle = Bundle::local(folder, platform, id)?;
@@ -257,7 +259,7 @@ fn index_whole_publication() -> Result<()> {
         snapshot.sequence,
         snapshot.coverage()
     )));
-    assert_eq!(snapshot.records.len(), PRODUCTS.len() * 2);
+    assert_eq!(snapshot.records.len(), meta.products()?.len() * 2);
     assert_eq!(
         snapshot
             .artifacts
@@ -295,7 +297,7 @@ fn refreshed_coverage_requires_one_signed_revision() -> Result<()> {
     let full = discover_coverage(catalog, cache, "windows", now)?;
     assert!(discover_coverage(&missing, cache, "windows", now).is_err());
     for (os, label) in [("windows", "Windows"), ("macos", "macOS")] {
-        for (id, ..) in PRODUCTS {
+        for id in meta.products()? {
             super::lookup(catalog, cache, os, id, now)?;
         }
         let text = discover_coverage(&missing, cache, os, now)?;
@@ -303,8 +305,8 @@ fn refreshed_coverage_requires_one_signed_revision() -> Result<()> {
             assert!(text.contains(&format!("({label})")));
             assert!(text.contains(&format!(
                 "{} apps | {} versions",
-                PRODUCTS.len(),
-                PRODUCTS.len()
+                meta.products()?.len(),
+                meta.products()?.len()
             )));
             assert_eq!(text.split('|').next_back(), full.split('|').next_back());
             // One locally matching shard must not inflate platform-only totals.
@@ -312,7 +314,7 @@ fn refreshed_coverage_requires_one_signed_revision() -> Result<()> {
             fs::create_dir_all(missing.join("indexes/macos"))?;
             fs::copy(catalog.join(&key), missing.join(&key))?;
             assert_eq!(discover_coverage(&missing, cache, os, now)?, text);
-            for (id, ..) in PRODUCTS {
+            for id in meta.products()? {
                 let key = path("macos", id)?;
                 fs::copy(catalog.join(&key), missing.join(&key))?;
             }

@@ -74,6 +74,16 @@ fn batch(
     let manifest = fetch(&format!("{prefix}publication.json"), 65536)?;
     let signature = fetch(&format!("{prefix}publication.sig"), 64)?;
     let verified = Bundle::authenticate(&manifest, &signature)?;
+    let published = verified.products()?;
+    let ids = if ids
+        == crate::known_products()
+            .map(|p| p.0)
+            .collect::<std::collections::BTreeSet<_>>()
+    {
+        published.into_iter().collect()
+    } else {
+        ids
+    };
     let now = clock()?;
     if verified.issued > now || verified.expires <= now {
         return Err("invalid publication time".into());
@@ -245,6 +255,14 @@ fn immutable_fetch() -> Result<()> {
             plan.items()[0].artifact.as_ref().unwrap().architecture,
             arch
         );
+    }
+    let all: Vec<_> = crate::known_products().map(|p| p.0).collect();
+    let published = manifest.products()?;
+    let full = batch(dir, "windows", &all, fetch, now)?;
+    assert_eq!(full.len(), published.len());
+    assert!(full.iter().all(|r| published.contains(&r.id.as_str())));
+    for id in all.iter().filter(|id| !published.contains(id)) {
+        assert!(batch(dir, "windows", &[id], fetch, now).is_err());
     }
     fs::remove_file(dir.join("checkpoint"))?;
     assert!(preview().is_err());

@@ -157,7 +157,7 @@ pub fn sync_catalog() -> Option<String> {
     let Ok(dir) = cache() else {
         return Some("Profile unavailable".into());
     };
-    let ids = PRODUCTS.map(|(id, ..)| id);
+    let ids: Vec<_> = patchhandler::known_products().map(|p| p.0).collect();
     match publication::refresh_many(&dir, std::env::consts::OS, &ids) {
         Ok(_) => None,
         Err(_) => Some("Could not refresh. Using saved data.".into()),
@@ -277,7 +277,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     });
     notices.sort_by(|(a, _), (b, _)| a.priority().cmp(&b.priority()));
     data.sections[2] = notices.into_iter().map(|(_, row)| row).collect();
-    for (id, _, _, name) in PRODUCTS {
+    for (id, _, _, name) in patchhandler::known_products() {
         let mut row = match publication::lookup(&folder, &cache, os, id, time) {
             Ok((record, cached, _)) => Row::new(
                 name,
@@ -292,6 +292,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
                     id, record.url
                 ),
             ),
+            Err(_) if !PRODUCTS.iter().any(|p| p.0 == id) => continue,
             Err(_) => Row::new(
                 name,
                 id.into(),
@@ -447,7 +448,9 @@ pub fn refresh_receipts(data: &mut Data, time: u64) {
     data.sections[4].append(&mut rest);
 }
 fn product_name(id: &str) -> &str {
-    PRODUCTS.iter().find(|p| p.0 == id).map_or(id, |p| p.3)
+    patchhandler::known_products()
+        .find(|p| p.0 == id)
+        .map_or(id, |p| p.3)
 }
 fn retry_id(id: &str, reason: patchhandler::download::Failure) -> Option<&'static str> {
     PRODUCTS
