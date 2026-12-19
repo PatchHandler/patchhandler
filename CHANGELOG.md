@@ -12,3 +12,4 @@ Signed sequence 4 includes six artifacts. Added search, batch preview, review fi
 Added approval-gated temporary download verification with bounded workers, bandwidth and retries.
 
 Added protected Python and .NET SDK inventory, a runtimes command, and tests for parallel series and duplicate versions in separate scopes.
+Added whole-publication verification for offline indexing.
