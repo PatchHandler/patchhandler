@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "id": "google.chrome",
+  "channel": "stable",
+  "verified": 1797708669,
+  "kev_source": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+  "entries": [
+    {
+      "cve": "CVE-2026-155242",
+      "vendor_advisory": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "159.0.8154.112",
+      "severity": "critical",
+      "published": "2026-12-17T19:56:39.186Z",
+      "updated": "2026-12-18T04:55:52.872Z",
+      "reporter": "Xinyang Ge (Anthropic)",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H",
+      "score": 9.6,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-155242"
+    },
+    {
+      "cve": "CVE-2026-155243",
+      "vendor_advisory": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "159.0.8154.112",
+      "severity": "high",
+      "published": "2026-12-17T19:56:39.296Z",
+      "updated": "2026-12-18T04:55:53.774Z",
+      "reporter": "Xinyang Ge (Anthropic)",
+      "discovery": "ai_assisted",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+      "score": 8.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-155243"
+    },
+    {
+      "cve": "CVE-2026-155244",
+      "vendor_advisory": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "159.0.8154.112",
+      "severity": "high",
+      "published": "2026-12-17T19:56:39.413Z",
+      "updated": "2026-12-18T20:36:27.952Z",
+      "reporter": "Xinyang Ge",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N",
+      "score": 6.5,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-155244"
+    }
+  ]
+}

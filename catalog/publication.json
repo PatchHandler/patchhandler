@@ -1,5 +1,5 @@
 {
-  "expires": 1798310366,
+  "expires": 1798316275,
   "files": {
     "indexes/macos/audacity.audacity.json": "a94c2847fdbd2d5f016b9278698eef4f63cde55d3b6e411ec980678421d4434f",
     "indexes/macos/bitwarden.bitwarden.json": "bcdbe44f41c2242ade3c9eb71707ebe3df1f06eaa57ea0d9cad85806e88a4108",
@@ -28,9 +28,10 @@
     "installers/windows/x64/mozilla.firefox.json": "2626d55ae9742e10c5f9bd2f5f20472b87a2dc73622a7101d85482cd787ac78c",
     "installers/windows/x64/videolan.vlc.json": "488a700a1821d49b2f921484ca08e2f55d7623a06328899b8a62e8bfc4f55cb3",
     "releases/windows.json": "a775a57788421eb4851e652d6a69745c2bf8b3ce688f73c99671f7b6d9dbf585",
-    "vulnerabilities/mozilla.firefox.json": "32d6ae1d22bf792f2e2de6ab2700929ca34a73f3b06e0ca69975552c993136dd"
+    "vulnerabilities/google.chrome.json": "073511f21e3fa2583ed0868a46ec88a245b9baac8b4b2a63816ae72085fd4438",
+    "vulnerabilities/mozilla.firefox.json": "c5e801e27521ce30cc34c1af4acf52e0f9d04931cc22ceb428ffd990c752cd6e"
   },
-  "issued": 1797705566,
+  "issued": 1797711475,
   "schema": 1,
-  "sequence": 6
+  "sequence": 7
 }

@@ -1,4 +1,5 @@
 # Unreleased
+Publish signed catalog 7 with Chrome CVE-2026-155242, CVE-2026-155243 and CVE-2026-155244 for Windows and macOS and refreshed Firefox evidence.
 Explain verification failures and offer a fresh review for recoverable failures from desktop results or local history.
 Serialize native package inspections while retaining concurrent transfers. Recheck approval time and catalog checkpoint before each transfer attempt, inspection and success.
 Review individual updates or a filtered group from the desktop. Excluded products stay out of the selection.
