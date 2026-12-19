@@ -1,7 +1,7 @@
 mod mcp;
-fn search(query: &str) -> Vec<serde_json::Value> {
+fn search(products: &[patchhandler::Product], query: &str) -> Vec<serde_json::Value> {
     let q = query.to_lowercase();
-    let matches: Vec<_> = patchhandler::PRODUCTS
+    let matches: Vec<_> = products
         .iter()
         .filter(|(id, w, m, name)| {
             [id, w, m, name]
@@ -106,6 +106,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .map(|t| t.to_string())
                         .unwrap_or_else(|| "unknown".into())
                 );
+            }
+        }
+        [op] if op == "catalog-counts" => {
+            let counts = patchhandler::publication::snapshot::catalog_counts(
+                folder,
+                &cache,
+                std::env::consts::OS,
+                now,
+            )?;
+            if json {
+                println!("{}", counts.summary());
+            } else {
+                println!("{} | {}", counts.label(), counts.totals());
             }
         }
         [op] if op == "verify-catalog" && !json => {
@@ -481,7 +494,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         [op, query] if op == "search" => {
-            let matches = search(query);
+            let products = patchhandler::publication::snapshot::directory(
+                folder,
+                &cache,
+                std::env::consts::OS,
+                now,
+            );
+            let matches = search(&products, query);
             if json {
                 println!("{}", serde_json::to_string(&matches)?)
             } else {
@@ -675,7 +694,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|install-history|runtimes",
-                " OR manager-evidence OR receipts [PACKAGE_ID] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR manager-evidence OR receipts [PACKAGE_ID] OR catalog-counts [--json] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

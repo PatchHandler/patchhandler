@@ -44,6 +44,10 @@ pub struct Coverage {
     pub vulnerabilities: usize,
 }
 impl Coverage {
+    pub fn summary(&self) -> serde_json::Value {
+        serde_json::json!({"revision":self.revision.to_string(),"scope":self.platform.unwrap_or("all"),"apps":self.apps,"versions":self.versions,"vulnerabilities":self.vulnerabilities})
+    }
+
     pub fn label(&self) -> String {
         let suffix = self
             .platform
@@ -88,6 +92,18 @@ fn count(
 pub fn discover_coverage(folder: &Path, state: &Path, platform: &str, now: u64) -> Result<String> {
     let counts = catalog_counts(folder, state, platform, now)?;
     Ok(format!("{}   |   {}", counts.label(), counts.totals()))
+}
+
+/// The original identities are available offline. Expansion identities require
+/// a current local signed listing. This never authorizes a version or action.
+pub fn directory(folder: &Path, state: &Path, platform: &str, now: u64) -> Vec<crate::Product> {
+    let mut products = PRODUCTS.to_vec();
+    products.extend(
+        crate::EXPANSION
+            .into_iter()
+            .filter(|(id, ..)| super::lookup(folder, state, platform, id, now).is_ok()),
+    );
+    products
 }
 
 /// Reuse local data only when authenticated by one signed publication.
@@ -279,6 +295,18 @@ fn index_whole_publication() -> Result<()> {
         snapshot.coverage()
     )));
     assert_eq!(snapshot.records.len(), meta.products()?.len() * 2);
+    for os in ["windows", "macos"] {
+        let ids: Vec<_> = directory(catalog, dir.path(), os, meta.issued)
+            .into_iter()
+            .map(|p| p.0)
+            .collect();
+        assert_eq!(ids, meta.products()?);
+        assert_eq!(directory(catalog, dir.path(), os, meta.expires), PRODUCTS);
+        let summary = catalog_counts(catalog, dir.path(), os, meta.issued)?.summary();
+        assert_eq!(summary["revision"], snapshot.revision.to_string());
+        assert_eq!(summary["apps"], ids.len());
+        assert!(catalog_counts(catalog, dir.path(), os, meta.expires).is_err());
+    }
     assert_eq!(
         snapshot
             .artifacts

@@ -1,4 +1,5 @@
 # Unreleased
+Share signed expansion identities across CLI search and MCP schemas. Expose verified catalog counts and scope through both interfaces.
 Recognize Edge on Windows and five additional macOS bundle IDs. Count supported entries only with a verified comparison.
 Show UTC date and daily publication number in desktop catalog totals and CLI verification. Preserve signed sequence checks.
 Allow signed catalog expansion in complete Windows/macOS pairs while preserving older catalog totals and Discover results.

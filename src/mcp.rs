@@ -9,9 +9,9 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const VERSION: &str = "2025-11-25";
 const LIMIT: u64 = 65536;
 
-fn tools(local: bool) -> Vec<Value> {
+fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
     let platform = json!({"type":"string","enum":["windows","macos"]});
-    let id = json!({"type":"string","enum":patchhandler::PRODUCTS.map(|p|p.0)});
+    let id = json!({"type":"string","enum":products.iter().map(|p|p.0).collect::<Vec<_>>()});
     let mut list = vec![];
     let mut add = |name: &str, description: &str, props: Value| {
         let required: Vec<_> = props.as_object().unwrap().keys().collect();
@@ -22,6 +22,11 @@ fn tools(local: bool) -> Vec<Value> {
         "search_catalog",
         "Find supported names and IDs in the local directory.",
         json!({"query":{"type":"string","minLength":1,"maxLength":128}}),
+    );
+    add(
+        "get_catalog_counts",
+        "Read the verified catalog revision, scope and distinct app, version and CVE counts. These are not device findings.",
+        json!({}),
     );
     add(
         "get_software_details",
@@ -109,11 +114,23 @@ fn valid(schema: &Value, args: &Value) -> bool {
         })
 }
 
-fn call(name: &str, a: &Value, folder: &Path, cache: &Path) -> Result<Value> {
+fn call(
+    products: &[patchhandler::Product],
+    name: &str,
+    a: &Value,
+    folder: &Path,
+    cache: &Path,
+) -> Result<Value> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
     let arg = |k: &str| a[k].as_str().unwrap_or_default();
     match name {
-        "search_catalog" => Ok(json!({"matches":super::search(arg("query"))})),
+        "search_catalog" => Ok(json!({"matches":super::search(products,arg("query"))})),
+        "get_catalog_counts" => {
+            Ok(
+                publication::snapshot::catalog_counts(folder, cache, std::env::consts::OS, now)?
+                    .summary(),
+            )
+        }
         "get_software_details" => {
             let (record, cached, _) =
                 publication::lookup(folder, cache, arg("platform"), arg("id"), now)?;
@@ -214,6 +231,7 @@ enum Phase {
 }
 struct Session<'a> {
     phase: Phase,
+    products: Vec<patchhandler::Product>,
     tools: Vec<Value>,
     folder: &'a Path,
     cache: &'a Path,
@@ -270,7 +288,13 @@ impl Session<'_> {
                 if !valid(&tool["inputSchema"], args) {
                     return invalid();
                 }
-                match call(tool["name"].as_str()?, args, self.folder, self.cache) {
+                match call(
+                    &self.products,
+                    tool["name"].as_str()?,
+                    args,
+                    self.folder,
+                    self.cache,
+                ) {
                     Ok(data) => {
                         json!({"content":[{"type":"text","text":data.to_string()}],"structuredContent":data})
                     }
@@ -285,9 +309,15 @@ impl Session<'_> {
     }
 }
 pub fn serve(folder: &Path, cache: &Path, local: bool) -> io::Result<()> {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(io::Error::other)?
+        .as_secs();
+    let products = publication::snapshot::directory(folder, cache, std::env::consts::OS, now);
     let mut session = Session {
         phase: Phase::Start,
-        tools: tools(local),
+        tools: tools(local, &products),
+        products,
         folder,
         cache,
     };

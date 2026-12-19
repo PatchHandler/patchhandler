@@ -31,7 +31,9 @@ fn run(local: bool) -> Vec<Value> {
  ("ping",json!({})),
  ("tools/call",json!({"name":"export_software_list","arguments":{"ids":["mozilla.firefox"]}})),
  ("tools/call",json!({"name":"import_software_list","arguments":{"text":"# PatchHandler package list v1\nunknown.app","platform":"macos","architecture":"arm64"}})),
-
+ ("tools/call",json!({"name":"get_catalog_counts","arguments":{}})),
+ ("tools/call",json!({"name":"get_catalog_counts","arguments":{"inventory":true}})),
+ ("tools/call",json!({"name":"search_catalog","arguments":{"query":"Microsoft.Edge"}})),
  ].into_iter().enumerate(){
  let mut request=json!({"jsonrpc":"2.0","method":method,"params":params});
  if i!=3{request["id"]=json!(i)}
@@ -50,14 +52,14 @@ fn run(local: bool) -> Vec<Value> {
 fn stdio_boundaries() {
     for local in [false, true] {
         let r = run(local);
-        assert_eq!(r.len(), 13);
+        assert_eq!(r.len(), 16);
         assert_eq!(r[0]["error"]["code"], -32700);
         assert_eq!(r[1]["error"]["code"], -32002);
         assert_eq!(r[2]["result"]["protocolVersion"], "2025-11-25");
         assert_eq!(r[3]["error"]["code"], -32002);
         assert_eq!(
             r[4]["result"]["tools"].as_array().unwrap().len(),
-            if local { 12 } else { 6 }
+            if local { 13 } else { 7 }
         );
         assert_eq!(
             r[5]["result"]["structuredContent"]["matches"][0]["id"],
@@ -80,5 +82,32 @@ fn stdio_boundaries() {
             json!(["unknown.app"])
         );
         assert_eq!(r[10]["result"], json!({}));
+        assert_eq!(r[14]["error"]["code"], -32602);
+        let tools = r[4]["result"]["tools"].as_array().unwrap();
+        let ids = tools
+            .iter()
+            .find(|t| t["name"] == "get_software_details")
+            .unwrap()["inputSchema"]["properties"]["id"]["enum"]
+            .as_array()
+            .unwrap();
+        let edge = r[15]["result"]["structuredContent"]["matches"]
+            .as_array()
+            .unwrap();
+        assert_eq!(!edge.is_empty(), ids.contains(&json!("microsoft.edge")));
+        let meta: Value =
+            serde_json::from_str(include_str!("../catalog/publication.json")).unwrap();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        if (meta["issued"].as_u64().unwrap()..meta["expires"].as_u64().unwrap()).contains(&now) {
+            assert_ne!(r[13]["result"]["isError"], true);
+            let counts = &r[13]["result"]["structuredContent"];
+            assert_eq!(counts["apps"], ids.len());
+            assert_eq!(counts["scope"], "all");
+            assert!(counts["versions"].as_u64().unwrap() >= ids.len() as u64);
+            assert!(counts["vulnerabilities"].is_u64());
+            assert_eq!(counts["revision"].as_str().unwrap().split('.').count(), 4);
+        }
     }
 }
