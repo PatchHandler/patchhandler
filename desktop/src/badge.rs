@@ -190,6 +190,7 @@ mod tests {
     };
     fn sample() -> Report {
         let app = Instance {
+            staged_version: None,
             name: "Firefox".into(),
             id: Some("mozilla.firefox"),
             publisher: None,

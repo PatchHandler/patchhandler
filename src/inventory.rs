@@ -7,6 +7,8 @@ pub struct Instance {
     pub name: String,
     pub publisher: Option<String>,
     pub version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub staged_version: Option<String>,
     pub id: Option<&'static str>,
     pub scope: &'static str,
     pub source: &'static str,
@@ -98,6 +100,8 @@ fn windows_id(name: &str, publisher: &str, key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+#[cfg(any(windows, test))]
+mod chrome;
 #[cfg(windows)]
 mod store;
 
@@ -155,7 +159,17 @@ fn native_apps() -> io::Result<Inventory> {
                     continue;
                 }
                 let id = windows_id(&name, publisher.as_deref().unwrap_or_default(), &key);
+                let staged = if id == Some("google.chrome") {
+                    chrome::detect(scope, location.as_deref(), version.as_deref())
+                } else {
+                    None
+                };
+                let (version, staged_version) = match staged {
+                    Some((live, next)) => (Some(live), Some(next)),
+                    None => (version, None),
+                };
                 result.instances.push(Instance {
+                    staged_version,
                     name,
                     publisher,
                     version,
@@ -240,6 +254,7 @@ fn native_apps() -> io::Result<Inventory> {
                 });
             let id = mac_id(&identity, release);
             result.instances.push(Instance {
+                staged_version: None,
                 name: get("CFBundleName")
                     .unwrap_or_else(|| file.file_name().to_string_lossy().into_owned()),
                 publisher: None,
@@ -325,6 +340,7 @@ pub fn scan() -> io::Result<Inventory> {
     inventory.unreadable += runtimes.unreadable;
     for r in runtimes.instances {
         inventory.instances.push(Instance {
+            staged_version: None,
             name: format!("{} ({})", r.family, r.tag),
             publisher: None,
             version: r.version,

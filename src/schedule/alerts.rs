@@ -200,6 +200,7 @@ mod tests {
             inventory: Inventory {
                 instances: (0..3)
                     .map(|_| Instance {
+                        staged_version: None,
                         id: Some("mozilla.firefox"),
                         name: "private application".into(),
                         scope: "user",

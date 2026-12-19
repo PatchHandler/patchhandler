@@ -176,6 +176,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
         ]
         .into_iter()
         .map(|(name, v, id)| inventory::Instance {
+            staged_version: None,
             name: name.into(),
             publisher: None,
             id,
@@ -238,6 +239,10 @@ pub fn scan(demo: bool) -> Result<Data, String> {
                 item.identity,
                 item.location.as_deref().unwrap_or("not recorded")
             );
+        }
+        if let Some(staged) = &item.staged_version {
+            row.detail.push_str(&format!("\n\nChrome has staged {staged}. The main executable still reports {v}. Open Help > About Google Chrome to finish updating, then check again. The running browser version is unknown."));
+            row.status = "Update staged".into();
         }
         row.id = item.id;
         if matches!(a.status, "newer_version_listed" | "update_excluded") {

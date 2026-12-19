@@ -28,6 +28,7 @@ fn instance(package: &Package) -> Result<Option<Instance>> {
         .and_then(label)
         .unwrap_or(label(id.Name()?).ok_or_else(windows::core::Error::empty)?);
     Ok(Some(Instance {
+        staged_version: None,
         name,
         publisher: package.PublisherDisplayName().ok().and_then(label),
         version: Some(format!(

@@ -896,6 +896,7 @@ fn decisions_are_conservative() {
         status: "preview_only",
     };
     let mut app = Instance {
+        staged_version: None,
         name: "Mozilla Firefox (x64 en-US)".into(),
         version: Some("161.0".into()),
         scope: "machine",
@@ -1052,6 +1053,7 @@ fn installation_preflight_never_promotes_ambiguous_copies() {
     assert_eq!(inspect(&inv), IncompleteScan);
     inv.unreadable = 0;
     let item = || Instance {
+        staged_version: None,
         name: "Firefox".into(),
         publisher: None,
         version: Some("162.0".into()),
@@ -1222,6 +1224,7 @@ fn local_binding_rejects_changed_target() -> Result<()> {
         assert!(blocked.validate(dir, &own, now).is_err());
     }
     inv.instances.push(Instance {
+        staged_version: None,
         name: "Firefox".into(),
         publisher: None,
         version: Some("150.0".into()),

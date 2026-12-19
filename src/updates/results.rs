@@ -211,6 +211,7 @@ mod tests {
         let mut a = Artifact::expected("mozilla.firefox", "162.0", platform, "x64").unwrap();
         a.sha256 = "ab".repeat(32);
         let i = Instance {
+            staged_version: None,
             name: "Mozilla Firefox (x64 en-US)".into(),
             publisher: None,
             version: Some(a.version.clone()),

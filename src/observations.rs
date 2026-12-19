@@ -253,6 +253,7 @@ fn separate_instances_and_incomplete_scans() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let p = dir.path();
     let item = |v: &str| Instance {
+        staged_version: None,
         name: "private name".into(),
         publisher: None,
         id: None,
@@ -307,6 +308,7 @@ fn java_is_never_recorded_as_python() -> Result<()> {
         instances: ["a", "b"]
             .into_iter()
             .map(|root| Instance {
+                staged_version: None,
                 name: "Java".into(),
                 publisher: None,
                 id: None,

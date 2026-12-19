@@ -5,6 +5,7 @@ use patchhandler::{
 use std::{fs, path::Path};
 fn instance(version: &str, id: Option<&'static str>) -> Instance {
     Instance {
+        staged_version: None,
         name: "Fixture".into(),
         id,
         version: Some(version.into()),

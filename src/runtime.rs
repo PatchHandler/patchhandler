@@ -6,7 +6,7 @@ mod node;
 mod php;
 mod rustup;
 #[cfg(windows)]
-mod windows_version;
+pub(crate) mod windows_version;
 use serde::Serialize;
 use std::{
     io,

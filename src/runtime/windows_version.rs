@@ -1,5 +1,5 @@
 use std::path::Path;
-pub(super) fn resource(exe: &Path, product: &str, filename_expected: &str) -> Option<String> {
+pub(crate) fn resource(exe: &Path, product: &str, filename_expected: &str) -> Option<String> {
     use ::windows::{
         Win32::Storage::FileSystem::{
             GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
