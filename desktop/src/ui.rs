@@ -24,6 +24,7 @@ pub struct Desktop {
     refresh: bool,
 
     query: String,
+    chosen_updates: BTreeSet<&'static str>,
     queue: BTreeSet<&'static str>,
     details: Option<String>,
     update_target: Option<(&'static str, String)>,
@@ -98,6 +99,7 @@ impl Desktop {
             refresh: false,
 
             query: String::new(),
+            chosen_updates: BTreeSet::new(),
             queue: BTreeSet::new(),
             details: None,
             update_target: None,
@@ -134,6 +136,7 @@ impl Desktop {
         self.tray.show(self.data.badge);
         self.busy = true;
         self.offset = 0;
+        self.chosen_updates.clear();
         self.pending = None;
         self.details = None;
         self.update_target = None;
@@ -191,10 +194,16 @@ impl Desktop {
         if self.busy || self.demo {
             return;
         }
+        let ids = model::review_ids(&self.data.sections[1], &self.query, &self.chosen_updates);
+        // The core interprets an empty request as all installed products.
+        if ids.is_empty() || self.tab != 1 {
+            return;
+        }
+        let reviewed = ids.clone();
         self.busy = true;
         let work = cx.background_executor().spawn(async move {
             model::cache().and_then(|cache| {
-                patchhandler::updates::prepare(&model::catalog(), &cache, &[])
+                patchhandler::updates::prepare(&model::catalog(), &cache, &ids)
                     .map(|r| r.desktop_summary())
                     .map_err(|e| e.to_string())
             })
@@ -203,7 +212,15 @@ impl Desktop {
             let result = work.await;
             let _ = this.update(cx, |view, cx| {
                 view.busy = false;
-                if view.tab == 1 && view.details.is_none() {
+                if view.tab == 1
+                    && view.details.is_none()
+                    && reviewed
+                        == model::review_ids(
+                            &view.data.sections[1],
+                            &view.query,
+                            &view.chosen_updates,
+                        )
+                {
                     view.details =
                         Some(result.unwrap_or_else(|e| format!("Update review unavailable. {e}")));
                 }
@@ -217,6 +234,7 @@ impl Desktop {
         self.tab = tab;
         self.query.clear();
         self.offset = 0;
+        self.chosen_updates.clear();
         self.pending = None;
         self.details = None;
         self.update_target = None;
@@ -735,7 +753,19 @@ impl Render for Desktop {
                 .iter()
                 .filter(|r| r.matches(&self.query))
                 .collect();
+            let count =
+                model::review_ids(&self.data.sections[1], &self.query, &self.chosen_updates).len();
+            let review_label = if !self.chosen_updates.is_empty() {
+                format!("Review selected ({count})")
+            } else if !self.query.is_empty() {
+                format!("Review matches ({count})")
+            } else {
+                "Review all".into()
+            };
             let hint = match self.tab {
+                1 if !self.demo && count > 0 => {
+                    "Select apps or review all. Click a name for details."
+                }
                 2 => "Count shows affected entries only. Coverage is partial.",
                 3 => "Select apps to review or copy.",
                 _ => "Type to filter   ·   Esc to clear",
@@ -751,16 +781,18 @@ impl Render for Desktop {
                             if self.query.is_empty() {
                                 hint.to_string()
                             } else {
-                                format!("Filter: {}    ·    {} rows", self.query, rows.len())
+                                format!(
+                                    "{}    ·    {} {}",
+                                    self.query,
+                                    rows.len(),
+                                    if rows.len() == 1 { "match" } else { "matches" }
+                                )
                             },
                         ))
                         .when(
-                            self.tab == 1
-                                && !self.demo
-                                && !self.busy
-                                && !self.data.sections[1].is_empty(),
+                            self.tab == 1 && !self.demo && !self.busy && count > 0,
                             |el| {
-                                el.child(button("review-updates", "Review all", c).on_click(
+                                el.child(button("review-updates", review_label, c).on_click(
                                     cx.listener(|this, _, _, cx| this.review_updates(cx)),
                                 ))
                             },
@@ -805,6 +837,8 @@ impl Render for Desktop {
             if rows.is_empty() {
                 list = list.child(div().p_5().text_color(rgb(c.muted)).child(if self.busy {
                     "Checking apps…"
+                } else if !self.query.is_empty() {
+                    "No matches. Press Esc to clear the filter."
                 } else if self.tab == 2 {
                     "No known issues found in the apps we could check."
                 } else if self.tab == 1 && self.query.is_empty() {
@@ -816,6 +850,9 @@ impl Render for Desktop {
             for (ix, r) in rows.iter().enumerate().skip(self.offset).take(30) {
                 let id = r.id;
                 let update_target = id.zip(r.target.clone());
+                let update_choice =
+                    id.filter(|_| self.tab == 1 && r.available && !self.demo && !self.busy);
+                let chosen = update_choice.is_some_and(|key| self.chosen_updates.contains(key));
                 let selectable = self.tab == 3 && id.is_some();
                 let picked = id.is_some_and(|key| self.queue.contains(key)) && selectable;
                 let detail = format!("{}\n{}\n\n{}", r.name, r.meta, r.detail);
@@ -832,6 +869,24 @@ impl Render for Desktop {
                         .border_b_1()
                         .border_color(rgb(c.line))
                         .hover(move |s| s.bg(rgb(c.line)))
+                        .when_some(update_choice, |row, key| {
+                            row.child(
+                                button(
+                                    ("choose-update", ix),
+                                    if chosen { "Selected" } else { "Select" },
+                                    c,
+                                )
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        if !this.busy && !this.chosen_updates.remove(key) {
+                                            this.chosen_updates.insert(key);
+                                        }
+                                        cx.notify();
+                                    },
+                                )),
+                            )
+                        })
                         .child(
                             div()
                                 .flex_1()
@@ -932,11 +987,13 @@ impl Render for Desktop {
                         this.update_target = None;
                         this.pending = None;
                         if this.details.take().is_none() {
+                            this.chosen_updates.clear();
                             this.query.clear();
                             this.offset = 0
                         }
                     }
-                    "backspace" => {
+                    "backspace" if this.details.is_none() => {
+                        this.chosen_updates.clear();
                         this.query.pop();
                         this.offset = 0
                     }
@@ -946,6 +1003,7 @@ impl Render for Desktop {
                         && this.query.len() < 100 =>
                     {
                         if let Some(text) = &k.key_char {
+                            this.chosen_updates.clear();
                             this.query.push_str(&text.to_lowercase());
                             this.offset = 0
                         }

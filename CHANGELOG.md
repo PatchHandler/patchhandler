@@ -1,4 +1,5 @@
 # Unreleased
+Review individual updates or a filtered group from the desktop. Excluded products stay out of the selection.
 Remember desktop theme and transfer limits across launches. Preserve unsupported settings files and pause new desktop downloads on preference errors.
 Open on Updates with one Check for updates button, plain-language review guidance and the PatchHandler checkmark in the sidebar and Windows executable.
 Check installed Firefox and VLC binary architecture before listing update candidates.

@@ -19,6 +19,7 @@ pub struct Row {
     pub detail: String,
     pub id: Option<&'static str>,
     pub alert: bool,
+    pub available: bool,
     pub target: Option<String>,
 }
 impl Row {
@@ -30,6 +31,7 @@ impl Row {
             detail,
             id: None,
             alert: false,
+            available: false,
             target: None,
         }
     }
@@ -170,6 +172,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
         row.id = item.id;
         if matches!(a.status, "newer_version_listed" | "update_excluded") {
             let mut update = row.clone();
+            update.available = a.status == "newer_version_listed";
             update.target = a.latest.clone();
             update.meta = format!("{}  →  {}", v, a.latest.as_deref().unwrap_or("?"));
             data.sections[1].push(update);
@@ -376,4 +379,44 @@ fn mixed_verification_results() {
     ]);
     assert!(result.starts_with("1 of 2 verified. No apps installed."));
     assert!(result.contains("DigestMismatch") && result.contains("100 bytes"));
+}
+
+pub fn review_ids(
+    rows: &[Row],
+    query: &str,
+    selected: &std::collections::BTreeSet<&str>,
+) -> Vec<String> {
+    rows.iter()
+        .filter(|row| row.available && row.matches(query))
+        .filter_map(|row| row.id)
+        .filter(|id| selected.is_empty() || selected.contains(id))
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .map(String::from)
+        .collect()
+}
+
+#[test]
+fn review_only_visible_available_products() {
+    use std::collections::BTreeSet;
+    let mut chrome = Row::new("Chrome", String::new(), "", String::new());
+    chrome.id = Some("google.chrome");
+    chrome.available = true;
+    let mut firefox = Row::new("Firefox", String::new(), "", String::new());
+    firefox.id = Some("mozilla.firefox");
+    firefox.available = true;
+    let mut excluded = chrome.clone();
+    excluded.id = Some("videolan.vlc");
+    excluded.available = false;
+    let rows = [chrome.clone(), chrome, firefox, excluded];
+    let empty = BTreeSet::new();
+    assert_eq!(
+        review_ids(&rows, "", &empty),
+        ["google.chrome", "mozilla.firefox"]
+    );
+    assert_eq!(review_ids(&rows, "fire", &empty), ["mozilla.firefox"]);
+    let selected = BTreeSet::from(["google.chrome"]);
+    assert_eq!(review_ids(&rows, "", &selected), ["google.chrome"]);
+    assert!(review_ids(&rows, "fire", &selected).is_empty());
+    assert!(review_ids(&rows, "", &BTreeSet::from(["videolan.vlc"])).is_empty());
 }

@@ -102,7 +102,7 @@ Run `cargo test --locked --test portable --test mcp` to check signed cross-platf
 
 ## Review installed updates
 
-Run `patchhandler update-plan --all` or `patchhandler update-plan mozilla.firefox videolan.vlc --json`. In the native desktop use Updates > Review all. MCP clients launched with --inventory can call prepare_update with selected IDs.
+Run `patchhandler update-plan --all` or `patchhandler update-plan mozilla.firefox videolan.vlc --json`. In Updates choose Select beside one or more apps and then Review selected. With no selection, Review all covers available updates and Review matches covers the current filter. Excluded apps stay out of the review. Changing the filter, rescanning or changing sections clears selections. Click an app name for details and exclusions. A review makes no changes. MCP clients launched with --inventory can call prepare_update with selected IDs.
 
 Review rescans the local machine. The signed target list includes skipped products for comparison. Read decisions for each ID before interpreting a target. The JSON fingerprint covers the review, including the signed plan and its expiry when targets exist. It grants no permissions. No installation or download occurs. Missing versions, ambiguous copies, exclusions, unsupported targets and newer local versions do not become update candidates. Protected runtimes are counted separately.
 
