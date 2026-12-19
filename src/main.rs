@@ -224,7 +224,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             feature = "firefox-pilot"
         ))]
         [op] if op == "install-firefox" && !json => {
-            patchhandler::download::pilot::interactive(folder, &cache)?;
+            patchhandler::download::pilot::interactive(folder, &cache, false)?;
+        }
+        #[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
+        [op] if op == "update-firefox" && !json => {
+            patchhandler::download::pilot::interactive(folder, &cache, true)?;
         }
         [op, ids @ ..] if op == "install-plan" && !ids.is_empty() => {
             let preview = patchhandler::updates::install_preview(folder, &cache, ids)?;

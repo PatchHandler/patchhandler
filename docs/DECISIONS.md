@@ -27,3 +27,6 @@ Use the existing transitive libc crate directly only for the macOS pilot to call
 
 ### Scheduled alerts
 Enable SystemInformation in the existing Windows bindings for local time. Use the system [Windows Forms notification icon](https://learn.microsoft.com/en-us/dotnet/api/system.windows.forms.notifyicon.showballoontip) through a fixed script and [AppleScript display notification](https://developer.apple.com/library/archive/documentation/LanguagesUtilities/Conceptual/MacAutomationScriptingGuide/DisplayNotifications.html) on macOS. Pass only count summaries as data. These adapters provide best-effort delivery without a resident agent. Native appearance and OS permission behavior still require live validation.
+
+### Existing Firefox bundle on macOS
+Use RENAME_SWAP for the separately approved update path. Move staging into an exclusive recovery folder before exchanging names so temporary directory cleanup cannot delete the previous bundle. Recheck directory identities before and after the swap. Require the release channel in [Firefox channel preferences](https://firefox-source-docs.mozilla.org/browser/extensions/newtab/docs/v2-system-addon/geo_locale.html) and exact locale evidence. Do not infer compatibility from the display name. The exchange can still race concurrent changes and is limited to the opt-in pilot.

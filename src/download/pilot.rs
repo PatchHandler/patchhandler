@@ -72,20 +72,25 @@ fn system_directory() -> std::io::Result<std::path::PathBuf> {
 }
 
 #[cfg(feature = "firefox-pilot")]
-pub fn interactive(folder: &Path, cache: &Path) -> Result<(), Box<dyn std::error::Error>> {
+pub fn interactive(
+    folder: &Path,
+    cache: &Path,
+    update: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
     use std::io::IsTerminal;
     if !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
         return Err("interactive terminal required".into());
     }
-    let request = InstallRequest::prepare(folder, cache)?;
+    let request = InstallRequest::prepare_action(folder, cache, update)?;
+    let verb = if update { "UPDATE" } else { "INSTALL" };
     let token = request.token().to_owned();
     eprintln!(
-        "{}\nType INSTALL FIREFOX {token} to download, verify and install.",
+        "{}\nType {verb} FIREFOX {token} to proceed.",
         request.summary()
     );
     let mut input = String::new();
     std::io::stdin().read_line(&mut input)?;
-    if input.trim() != format!("INSTALL FIREFOX {token}") {
+    if input.trim() != format!("{verb} FIREFOX {token}") {
         return Err("cancelled before download".into());
     }
     request.install(&token)?;
@@ -95,6 +100,8 @@ pub fn interactive(folder: &Path, cache: &Path) -> Result<(), Box<dyn std::error
 
 #[cfg(feature = "firefox-pilot")]
 pub struct InstallRequest {
+    #[cfg(target_os = "macos")]
+    previous: Option<super::publisher::macos::update::Existing>,
     review: crate::updates::InstallPreview,
     cache: std::path::PathBuf,
     token: String,
@@ -110,6 +117,13 @@ impl InstallRequest {
         &self.token
     }
     pub fn prepare(folder: &Path, cache: &Path) -> Result<Self, Box<dyn std::error::Error>> {
+        Self::prepare_action(folder, cache, false)
+    }
+    fn prepare_action(
+        folder: &Path,
+        cache: &Path,
+        update: bool,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
         use crate::{
             preferences::Preferences,
             updates::{self, InstallState},
@@ -117,7 +131,11 @@ impl InstallRequest {
         #[cfg(windows)]
         system_directory()?;
         let review = updates::install_preview(folder, cache, &["mozilla.firefox".into()])?;
-        if review.states != [InstallState::NoCopyDetected] {
+        if update {
+            if !cfg!(target_os = "macos") || review.states != [InstallState::ExistingCopy] {
+                return Err("no eligible update. Check install-plan mozilla.firefox".into());
+            }
+        } else if review.states != [InstallState::NoCopyDetected] {
             return Err("fresh install unavailable. Check install-plan mozilla.firefox".into());
         }
         let id = review.review_id().ok_or("missing review")?.to_owned();
@@ -130,12 +148,18 @@ impl InstallRequest {
         let limits = Preferences::load(cache)?.limits();
         let (_, rate) = limits.slots(1)?;
         #[cfg(target_os = "macos")]
-        let options = ["/Applications/Firefox.app", "exclusive-copy", "43AQ936H96"];
+        let previous = if update {
+            Some(super::publisher::macos::update::existing(&a).map_err(Failure::guidance)?)
+        } else {
+            None
+        };
+        #[cfg(target_os = "macos")]
+        let options = ("/Applications/Firefox.app", &previous, "43AQ936H96");
         #[cfg(windows)]
         let options = OPTIONS;
         let fingerprint = ring::digest::digest(
             &ring::digest::SHA256,
-            &serde_json::to_vec(&("firefox-fresh-install-v1", &id, options, rate))?,
+            &serde_json::to_vec(&("firefox-action-v2", update, &id, options, rate))?,
         );
         let token: String = fingerprint.as_ref()[..8]
             .iter()
@@ -150,6 +174,15 @@ impl InstallRequest {
         let impact = "All users in Program Files. Windows may ask for administrator approval.\n\nThe silent installer adds shortcuts, Mozilla Maintenance Service and the default browser agent. Optional extensions are disabled. Distribution files are preserved. No forced restart or automatic rollback.";
         #[cfg(target_os = "macos")]
         let impact = "All users at /Applications/Firefox.app. Write access is required.\n\nPatchHandler checks the app before and after copying it. It will not request elevation, replace an existing copy or launch Firefox. No automatic rollback.";
+        #[cfg(target_os = "macos")]
+        let impact = if let Some(old) = &previous {
+            format!(
+                "Update Firefox {} in /Applications for all users. The app must stay closed. The previous bundle will remain in /Applications/.patchhandler-firefox-previous. Settings and profiles are not backed up. Restoring older software can expose vulnerabilities or incompatible profile data. No automatic rollback.",
+                old.version
+            )
+        } else {
+            impact.to_owned()
+        };
         let signer = super::publisher::expected(&a).map_err(Failure::guidance)?;
         let summary = format!(
             "Mozilla Firefox {}   /   Stable   /   {}   /   en-US\n{impact}\n\nExpected signer   {signer}\nTemporary download speed limit   {speed}\n{}\nSHA-256   {}",
@@ -157,6 +190,8 @@ impl InstallRequest {
         );
 
         Ok(Self {
+            #[cfg(target_os = "macos")]
+            previous,
             review,
             cache: cache.to_owned(),
             token,
@@ -201,11 +236,16 @@ impl InstallRequest {
             let mut copied = false;
             let checked = super::inspect(&a, &mut staged.file, |artifact, path| {
                 super::fresh(deadline)?;
-                super::publisher::macos::install_firefox(artifact, path, || {
-                    review
-                        .recheck_locked(cache, &id)
-                        .map_err(|_| Failure::Expired)
-                })?;
+                super::publisher::macos::install_firefox(
+                    self.previous.as_ref(),
+                    artifact,
+                    path,
+                    || {
+                        review
+                            .recheck_locked(cache, &id)
+                            .map_err(|_| Failure::Expired)
+                    },
+                )?;
                 copied = true;
                 Ok(())
             });

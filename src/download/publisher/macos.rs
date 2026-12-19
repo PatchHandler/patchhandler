@@ -1,3 +1,8 @@
+#[cfg(any(
+    all(target_os = "macos", feature = "firefox-pilot"),
+    all(test, not(target_os = "macos"))
+))]
+pub(in crate::download) mod update;
 use super::{Artifact, Failure};
 #[cfg(target_os = "macos")]
 use super::{Command, run};
@@ -210,6 +215,7 @@ fn copy_bundle(source: &Path, staged: &Path) -> Result<(), Failure> {
 
 #[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
 pub(in crate::download) fn install_firefox(
+    previous: Option<&update::Existing>,
     a: &Artifact,
     path: &Path,
     recheck: impl FnOnce() -> Result<(), Failure>,
@@ -241,6 +247,9 @@ pub(in crate::download) fn install_firefox(
         copy_bundle(&mount.join(spec.folder), &staged)
     })?;
     inspect(dir.path(), &spec, team)?;
+    if let Some(old) = previous {
+        return update::replace(a, old, dir, recheck);
+    }
     recheck()?;
     exclusive_move(&staged, &apps.join(spec.folder))
 }

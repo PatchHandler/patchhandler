@@ -1,4 +1,5 @@
 # Unreleased
+Add a gated macOS CLI Firefox update review and preserve the old bundle during atomic exchange.
 Add opt-in scheduled update and security alerts with quiet nights, duplicate suppression and scrollable Settings.
 Expose optional daily online checks in bundled desktop Settings. Check native job identity and use the adjacent CLI on Windows and macOS.
 Keep Discover counts current after a platform refresh without fetching additional data. Label platform-only totals.
