@@ -43,6 +43,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cache = std::path::PathBuf::from(base).join(".patchhandler/pilot-v1");
 
     match args.as_slice() {
+        [op] if op == "runtimes" => {
+            let data = patchhandler::runtime::scan();
+            if json {
+                println!("{}", serde_json::to_string(&data)?)
+            } else {
+                println!(
+                    "{} runtime installations | {} unreadable registrations",
+                    data.instances.len(),
+                    data.unreadable
+                );
+                for r in data.instances {
+                    println!(
+                        "{} {} | {} | {} | {} | {} | preserve",
+                        r.family,
+                        r.version.as_deref().unwrap_or("unknown").escape_debug(),
+                        r.architecture
+                            .as_deref()
+                            .unwrap_or("unknown")
+                            .escape_debug(),
+                        r.scope,
+                        r.source,
+                        r.location.to_string_lossy().escape_debug()
+                    );
+                }
+            }
+        }
         [op, platform, arch, workers, rate, ids @ ..] if op == "verify-download" => {
             use std::io::IsTerminal;
             if !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
@@ -224,7 +250,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         _ => {
             return Err(concat!(
-                "usage: patchhandler scan|check|vulnerabilities|history",
+                "usage: patchhandler scan|check|vulnerabilities|history|runtimes",
                 " OR search QUERY OR plan PLATFORM ARCH ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());

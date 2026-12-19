@@ -9,3 +9,5 @@ Require explicit approval for risky live installs, destructive operations, purch
 Run cargo fmt --check, cargo clippy --locked --all-targets -- -D warnings and cargo test --locked in each changed project. Use offline fixtures in CI. Update docs and changelog with tested behavior, limitations and reproduction commands. Commit small reviewed changes.
 
 Public client and reviewed catalog only. Keep operator code out.
+
+Preserve side-by-side runtimes. Never prune older versions or change PATH, launchers or default interpreters as a side effect of installing another series. Python patch proposals stay within the explicitly selected installation and major.minor series. Require separate review for any replacement.

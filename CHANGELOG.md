@@ -10,3 +10,5 @@ Added opt-in single-product refresh using immutable GitHub commit URLs and signe
 Added a constrained artifact contract for Firefox en-US and VLC MSI and DMG releases.
 Signed sequence 4 includes six artifacts. Added search, batch preview, review fingerprint checks and bounded SHA-256 stream validation.
 Added approval-gated temporary download verification with bounded workers, bandwidth and retries.
+
+Added protected Python and .NET SDK inventory, a runtimes command, and tests for parallel series and duplicate versions in separate scopes.

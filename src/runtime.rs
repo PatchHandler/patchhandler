@@ -1,0 +1,286 @@
+//! Side-by-side installations are independently addressable and protected by default.
+use crate::numeric;
+use serde::Serialize;
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
+#[derive(Serialize, Debug, PartialEq, Eq, Clone)]
+pub struct Runtime {
+    pub family: &'static str,
+    pub version: Option<String>,
+    pub architecture: Option<String>,
+    pub source: &'static str,
+    pub scope: &'static str,
+    pub tag: String,
+    pub location: PathBuf,
+    pub policy: &'static str,
+}
+#[derive(Debug, PartialEq)]
+pub enum Decision {
+    Keep,
+    SeparateInstall,
+    ReviewPatch,
+    Unknown,
+}
+impl Runtime {
+    /// A proposal never grants permission to replace an existing interpreter.
+    pub fn proposal(&self, candidate: &str) -> Decision {
+        let Some(current) = self.version.as_deref() else {
+            return Decision::Unknown;
+        };
+        let (Some(a), Some(b)) = (numeric(current), numeric(candidate)) else {
+            return Decision::Unknown;
+        };
+        if current.split('.').count() != 3 || candidate.split('.').count() != 3 {
+            return Decision::Unknown;
+        }
+        if a == b {
+            return Decision::Keep;
+        }
+        if self.family != "python" || a[..2] != b[..2] {
+            return Decision::SeparateInstall;
+        }
+        if b < a {
+            return Decision::Keep;
+        }
+        Decision::ReviewPatch
+    }
+}
+#[derive(Serialize, Default)]
+pub struct Runtimes {
+    pub instances: Vec<Runtime>,
+    pub unreadable: usize,
+}
+fn directories(root: &Path, out: &mut Runtimes) -> Vec<PathBuf> {
+    let mut paths = vec![];
+    match root.read_dir() {
+        Ok(entries) => {
+            for entry in entries {
+                match entry {
+                    Ok(e) => match e.file_type() {
+                        Ok(t) if t.is_dir() => paths.push(e.path()),
+                        Err(_) => out.unreadable += 1,
+                        _ => {}
+                    },
+                    Err(_) => out.unreadable += 1,
+                }
+            }
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+        Err(_) => out.unreadable += 1,
+    }
+    paths
+}
+fn sdks(root: &Path, scope: &'static str, out: &mut Runtimes) {
+    for location in directories(&root.join("sdk"), out) {
+        let Some(v) = location.file_name().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if numeric(v).is_none() || !location.join("dotnet.dll").is_file() {
+            continue;
+        }
+        out.instances.push(Runtime {
+            family: "dotnet-sdk",
+            version: Some(v.into()),
+            architecture: None,
+            source: "sdk-directory",
+            scope,
+            tag: v.into(),
+            location,
+            policy: "preserve",
+        });
+    }
+}
+#[cfg(windows)]
+fn python(out: &mut Runtimes) {
+    use winreg::{RegKey, enums::*};
+    for (root, scope) in [(HKEY_CURRENT_USER, "user"), (HKEY_LOCAL_MACHINE, "machine")] {
+        for (flag, source) in [
+            (KEY_WOW64_64KEY, "pep514-64"),
+            (KEY_WOW64_32KEY, "pep514-32"),
+        ] {
+            let tags = match RegKey::predef(root)
+                .open_subkey_with_flags(r"Software\Python\PythonCore", KEY_READ | flag)
+            {
+                Ok(t) => t,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                Err(_) => {
+                    out.unreadable += 1;
+                    continue;
+                }
+            };
+            for tag in tags.enum_keys() {
+                let Ok(tag) = tag else {
+                    out.unreadable += 1;
+                    continue;
+                };
+                let Ok(entry) = tags.open_subkey_with_flags(&tag, KEY_READ | flag) else {
+                    out.unreadable += 1;
+                    continue;
+                };
+                let Ok(install) = entry.open_subkey_with_flags("InstallPath", KEY_READ | flag)
+                else {
+                    out.unreadable += 1;
+                    continue;
+                };
+                let location = install
+                    .get_value::<String, _>("ExecutablePath")
+                    .map(PathBuf::from)
+                    .or_else(|_| {
+                        install
+                            .get_value::<String, _>("")
+                            .map(|p| PathBuf::from(p).join("python.exe"))
+                    });
+                let Ok(location) = location else {
+                    out.unreadable += 1;
+                    continue;
+                };
+                if !location.is_absolute() || location.starts_with(r"\\") || !location.is_file() {
+                    out.unreadable += 1;
+                    continue;
+                }
+                let version = entry
+                    .get_value::<String, _>("Version")
+                    .ok()
+                    .filter(|v| !v.is_empty());
+                let architecture = entry.get_value::<String, _>("SysArchitecture").ok();
+                let item = Runtime {
+                    family: "python",
+                    version,
+                    architecture,
+                    source,
+                    scope,
+                    tag,
+                    location,
+                    policy: "preserve",
+                };
+                // HKCU Software can be shared between views. Collapse only identical observations.
+                if !out.instances.iter().any(|r| {
+                    r.scope == item.scope
+                        && r.tag == item.tag
+                        && r.location == item.location
+                        && r.version == item.version
+                        && r.architecture == item.architecture
+                }) {
+                    out.instances.push(item)
+                }
+            }
+        }
+    }
+}
+#[cfg(any(target_os = "macos", test))]
+fn frameworks(root: &Path, scope: &'static str, out: &mut Runtimes) {
+    for location in directories(root, out) {
+        let Some(tag) = location.file_name().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if numeric(tag).is_none() || !location.join("Python").is_file() {
+            continue;
+        }
+        let version = std::fs::read_to_string(location.join("Headers/patchlevel.h"))
+            .ok()
+            .and_then(|text| {
+                text.lines().find_map(|l| {
+                    let mut fields = l.split_whitespace();
+                    if fields.next() != Some("#define") || fields.next() != Some("PY_VERSION") {
+                        return None;
+                    }
+                    let v = fields.next()?.trim_matches('"');
+                    v.starts_with(&format!("{tag}.")).then(|| v.to_string())
+                })
+            });
+        out.instances.push(Runtime {
+            family: "python",
+            version,
+            architecture: None,
+            source: "python-framework",
+            scope,
+            tag: tag.into(),
+            location,
+            policy: "preserve",
+        });
+    }
+}
+pub fn scan() -> Runtimes {
+    let mut out = Runtimes::default();
+    #[cfg(windows)]
+    {
+        python(&mut out);
+        for key in ["ProgramFiles", "ProgramFiles(x86)"] {
+            if let Some(dir) = std::env::var_os(key) {
+                sdks(&PathBuf::from(dir).join("dotnet"), "machine", &mut out)
+            }
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        frameworks(
+            Path::new("/Library/Frameworks/Python.framework/Versions"),
+            "machine",
+            &mut out,
+        );
+        sdks(Path::new("/usr/local/share/dotnet"), "machine", &mut out);
+        sdks(
+            Path::new("/usr/local/share/dotnet/x64"),
+            "machine",
+            &mut out,
+        );
+    }
+    if let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
+        let home = PathBuf::from(home);
+        #[cfg(target_os = "macos")]
+        frameworks(
+            &home.join("Library/Frameworks/Python.framework/Versions"),
+            "user",
+            &mut out,
+        );
+        sdks(&home.join(".dotnet"), "user", &mut out);
+    }
+    out.instances.sort_by(|a, b| {
+        a.family
+            .cmp(b.family)
+            .then_with(|| a.location.cmp(&b.location))
+    });
+    out
+}
+#[test]
+fn preserve_parallel_installations() -> io::Result<()> {
+    use std::fs;
+    let dir = tempfile::tempdir()?;
+    let mut out = Runtimes::default();
+    for (root, scope) in [("system", "machine"), ("profile", "user")] {
+        let path = dir.path().join(root);
+        for tag in ["3.10", "3.11", "3.12", "3.14"] {
+            let p = path.join(tag);
+            fs::create_dir_all(p.join("Headers"))?;
+            fs::write(p.join("Python"), "fixture")?;
+            fs::write(
+                p.join("Headers/patchlevel.h"),
+                format!("#define PY_VERSION \"{tag}.1\""),
+            )?;
+        }
+        frameworks(&path, scope, &mut out);
+    }
+    assert_eq!(out.instances.len(), 8);
+    let initial = out.instances.clone();
+    let py = out.instances.iter().find(|r| r.tag == "3.11").unwrap();
+    assert_eq!(py.proposal("3.11.2"), Decision::ReviewPatch);
+    assert_eq!(py.proposal("3.11.0"), Decision::Keep);
+    assert_eq!(py.proposal("3.12.0"), Decision::SeparateInstall);
+    assert_eq!(py.proposal("4.0.0"), Decision::SeparateInstall);
+    assert_eq!(py.proposal("3.11.2rc1"), Decision::Unknown);
+    assert_eq!(out.instances, initial);
+    for v in ["8.0.100", "8.0.200", "9.0.100"] {
+        let p = dir.path().join("sdk").join(v);
+        fs::create_dir_all(&p)?;
+        fs::write(p.join("dotnet.dll"), "fixture")?;
+    }
+    sdks(dir.path(), "machine", &mut out);
+    assert_eq!(out.instances.len(), 11);
+    assert_eq!(
+        out.instances.last().unwrap().proposal("10.0.100"),
+        Decision::SeparateInstall
+    );
+    Ok(())
+}

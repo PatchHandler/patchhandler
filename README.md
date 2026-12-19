@@ -35,3 +35,10 @@ Run from a current checkout. These commands are read-only with respect to instal
 
 The pilot supports Firefox en-US and VLC metadata for Windows x64 and macOS x64 or arm64. A preview does not download, authorize or launch an installer. Refresh currently covers comparison data only. Plans require the signed installer files in the checkout.
 Interactive verify-download PLATFORM ARCH WORKERS BYTES_PER_SECOND ID... checks signed-plan hashes and discards the temporary files. Use 1â€“8 workers and 0 for unlimited speed or at least 1024 bytes per second. The aggregate average limit is divided across active slots. Approval requires a terminal. This command never installs.
+
+
+
+## Side-by-side runtimes
+Run cargo run --locked -- runtimes or add --json to see individual installations. All detected copies are protected. Python 3.11 and 3.12 are independent, as are two copies of 3.11 in different directories. The tool does not run interpreters, uninstall older versions, or change PATH or launcher defaults. Python and .NET SDK installation are currently unsupported.
+
+Windows reads PythonCore registrations in both registry views. macOS checks Python frameworks under the system and user Library directories. Both inspect standard .NET SDK roots. General scan results can include a runtime registration as well as its separate uninstall entry. Virtual environments, version managers and custom roots may be missing.

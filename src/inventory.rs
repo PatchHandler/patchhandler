@@ -69,7 +69,7 @@ fn windows_id(name: &str, publisher: &str, key: &str) -> Option<&'static str> {
     }
 }
 #[cfg(windows)]
-pub fn scan() -> io::Result<Inventory> {
+fn native_apps() -> io::Result<Inventory> {
     use winreg::{RegKey, enums::*};
     let mut result = Inventory::default();
     for (root, scope) in [(HKEY_CURRENT_USER, "user"), (HKEY_LOCAL_MACHINE, "machine")] {
@@ -152,7 +152,7 @@ fn mac_id(bundle: &str, release: bool) -> Option<&'static str> {
     }
 }
 #[cfg(target_os = "macos")]
-pub fn scan() -> io::Result<Inventory> {
+fn native_apps() -> io::Result<Inventory> {
     use std::path::PathBuf;
     let home = std::env::var_os("HOME").ok_or_else(|| io::Error::other("HOME missing"))?;
     let mut result = Inventory::default();
@@ -220,7 +220,7 @@ pub fn scan() -> io::Result<Inventory> {
     Ok(result)
 }
 #[cfg(not(any(windows, target_os = "macos")))]
-pub fn scan() -> io::Result<Inventory> {
+fn native_apps() -> io::Result<Inventory> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
         "inventory supports Windows and macOS",
@@ -278,4 +278,23 @@ fn identity_constraints() {
 fn native_read() {
     let result = scan().unwrap();
     assert!(result.instances.iter().all(|r| !r.name.is_empty()));
+}
+
+pub fn scan() -> io::Result<Inventory> {
+    let mut inventory = native_apps()?;
+    let runtimes = crate::runtime::scan();
+    inventory.unreadable += runtimes.unreadable;
+    for r in runtimes.instances {
+        inventory.instances.push(Instance {
+            name: format!("{} ({})", r.family, r.tag),
+            publisher: None,
+            version: r.version,
+            id: None,
+            scope: r.scope,
+            source: r.source,
+            identity: r.tag,
+            location: Some(r.location.to_string_lossy().into_owned()),
+        });
+    }
+    Ok(inventory)
 }

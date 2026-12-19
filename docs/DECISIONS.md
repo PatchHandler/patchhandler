@@ -3,3 +3,5 @@ Use serde and serde_json for typed JSON and a committed Cargo.lock for reviewabl
 Use ring for Ed25519 and SHA-256. Sign exact LF JSON bytes. Detached binary signatures avoid self-referential hashes and escaping differences.
 Use winreg on Windows for typed read-only registry views. macOS reads plist fields through the system plutil utility. Never launch inventory targets. Registry view alone cannot establish binary architecture.
 Use tempfile for automatically cleaned temporary file handles. Stream downloads through system curl with fixed HTTPS sources, a 512 MiB per-file limit and at most two transport retries. Bounded batches split the requested average rate across slots.
+
+Python patch candidates must match both major and minor components and require explicit review. Do not offer in-place replacement across series. Keep SDK versions side by side even between feature bands. Unknown or incomplete versions cannot be updated. Runtime records remain outside the generic installer queue.
