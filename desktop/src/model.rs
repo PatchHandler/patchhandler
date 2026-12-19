@@ -208,12 +208,15 @@ fn notice_row(f: &report::Notice, name: &str, version: &str, time: u64) -> Row {
     row.alert = affected;
     row
 }
-pub fn sync_catalog() -> Option<String> {
+pub fn sync_catalog(manual: bool) -> Option<String> {
     let Ok(dir) = cache() else {
         return Some("Profile unavailable".into());
     };
     let ids: Vec<_> = patchhandler::known_products().map(|p| p.0).collect();
     match publication::refresh_many(&dir, std::env::consts::OS, &ids) {
+        Ok(_) if manual && publication::winget::Directory::refresh(&catalog(), &dir).is_err() => {
+            Some("Windows directory refresh failed. Using saved listings.".into())
+        }
         Ok(_) => None,
         Err(_) => Some("Could not refresh. Using saved data.".into()),
     }
@@ -274,7 +277,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     let mut store = 0;
     let mut notices = Vec::new();
 
-    let directory = publication::winget::Directory::open(&folder).ok();
+    let directory = publication::winget::Directory::current(&folder, &cache).ok();
     let hints = directory
         .as_ref()
         .and_then(|d| d.local_matches(&report.inventory.instances).ok())

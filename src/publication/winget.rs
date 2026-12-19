@@ -10,6 +10,7 @@ use std::{
     path::{Path, PathBuf},
 };
 mod matches;
+mod refresh;
 const DOMAIN: &[u8] = b"PatchHandler WinGet directory v1\n";
 
 #[derive(Deserialize)]

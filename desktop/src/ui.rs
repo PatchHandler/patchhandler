@@ -129,7 +129,7 @@ impl Desktop {
                         if view.busy || view.details.is_some() {
                             return 900;
                         }
-                        view.rescan(true, cx);
+                        view.rescan(false, cx);
                         14400
                     }) else {
                         break;
@@ -291,9 +291,12 @@ impl Desktop {
         cx.notify();
     }
     fn reload(&mut self, cx: &mut Context<Self>) {
-        self.rescan(false, cx);
+        self.scan_mode(false, false, cx);
     }
-    fn rescan(&mut self, online: bool, cx: &mut Context<Self>) {
+    fn rescan(&mut self, manual: bool, cx: &mut Context<Self>) {
+        self.scan_mode(true, manual, cx)
+    }
+    fn scan_mode(&mut self, online: bool, manual: bool, cx: &mut Context<Self>) {
         if self.busy {
             return;
         }
@@ -320,7 +323,7 @@ impl Desktop {
             self.data.summary = "Checking for updates...".into();
         }
         let work = cx.background_executor().spawn(async move {
-            let status = online.then(model::sync_catalog).flatten();
+            let status = online.then(|| model::sync_catalog(manual)).flatten();
             let mut data = model::scan(demo)?;
             if let Some(message) = status {
                 data.summary = format!("{message}   |   {}", data.summary);

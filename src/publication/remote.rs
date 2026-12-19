@@ -6,8 +6,8 @@ use std::{
     process::Command,
     time::{SystemTime, UNIX_EPOCH},
 };
-const HEAD: &str = "https://api.github.com/repos/PatchHandler/patchhandler/commits/main";
-fn get(url: &str, limit: usize) -> Result<Vec<u8>> {
+pub(super) const HEAD: &str = "https://api.github.com/repos/PatchHandler/patchhandler/commits/main";
+pub(super) fn get(url: &str, limit: usize) -> Result<Vec<u8>> {
     #[cfg(windows)]
     let curl = std::path::PathBuf::from(std::env::var_os("SystemRoot").ok_or("no system root")?)
         .join("System32/curl.exe");

@@ -137,7 +137,7 @@ fn call(
     match name {
         "search_catalog" => {
             let mut result = json!({"matches":super::search(products,arg("query"))});
-            if let Ok(d) = publication::winget::Directory::open(folder) {
+            if let Ok(d) = publication::winget::Directory::current(folder, cache) {
                 result["winget_listings"] = json!(d.search(arg("query"), 50));
             }
             Ok(result)
@@ -146,7 +146,7 @@ fn call(
             let mut result =
                 publication::snapshot::catalog_counts(folder, cache, std::env::consts::OS, now)?
                     .summary();
-            if let Ok(d) = publication::winget::Directory::open(folder) {
+            if let Ok(d) = publication::winget::Directory::current(folder, cache) {
                 result["winget"] = d.summary();
             }
             Ok(result)
