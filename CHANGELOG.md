@@ -1,4 +1,5 @@
 # Unreleased
+Require structured CVE IDs and exact Mozilla bulletin paths.
 Read optional signed Chrome advisory data and route MCP evidence by product.
 Batch signed metadata refresh for opt-in scheduled checks and explicitly release profile locks after writes.
 Add opt-in local calendar scans, session tray refresh and profile activity locking. Explicitly unlock verification history on exit.

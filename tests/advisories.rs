@@ -20,6 +20,11 @@ fn stable_firefox() {
     let dec = find("CVE-2026-151049");
     assert_eq!(dec.assess("windows", "stable", "162.0"), Unknown);
     assert_eq!(dec.assess("macos", "stable", "162.0.1"), OutsideRange);
+    let source = feed.entries[0].vendor_advisory.clone();
+    feed.entries[0].vendor_advisory.push_str("?unexpected");
+    assert!(!feed.valid(feed.verified));
+    feed.entries[0].vendor_advisory = source;
+    assert!(feed.valid(feed.verified));
     let sample = &mut feed.entries[0];
     sample.affected = ["1.0", "3.0"]
         .map(|v| Interval {
