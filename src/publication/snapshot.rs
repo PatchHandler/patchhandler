@@ -23,10 +23,38 @@ pub struct Snapshot {
 }
 impl Snapshot {
     pub fn coverage(&self) -> String {
-        totals(&self.records, &self.advisories)
+        count(self.sequence, None, &self.records, &self.advisories).totals()
     }
 }
-fn totals(records: &[Record], advisories: &[Feed]) -> String {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Coverage {
+    pub sequence: u64,
+    pub platform: Option<&'static str>,
+    pub apps: usize,
+    pub versions: usize,
+    pub vulnerabilities: usize,
+}
+impl Coverage {
+    pub fn label(&self) -> String {
+        let suffix = self
+            .platform
+            .map(|name| format!(" ({name})"))
+            .unwrap_or_default();
+        format!("Catalog {}{suffix}", self.sequence)
+    }
+    pub fn totals(&self) -> String {
+        format!(
+            "{} apps | {} versions | {} vulnerabilities",
+            self.apps, self.versions, self.vulnerabilities
+        )
+    }
+}
+fn count(
+    sequence: u64,
+    platform: Option<&'static str>,
+    records: &[Record],
+    advisories: &[Feed],
+) -> Coverage {
     let apps = records.iter().map(|r| &r.id).collect::<BTreeSet<_>>();
     let versions = records
         .iter()
@@ -37,27 +65,33 @@ fn totals(records: &[Record], advisories: &[Feed]) -> String {
         .flat_map(|feed| &feed.entries)
         .map(|a| &a.cve)
         .collect::<BTreeSet<_>>();
-    format!(
-        "{} apps | {} versions | {} vulnerabilities",
-        apps.len(),
-        versions.len(),
-        cves.len()
-    )
+    Coverage {
+        sequence,
+        platform,
+        apps: apps.len(),
+        versions: versions.len(),
+        vulnerabilities: cves.len(),
+    }
 }
 
-/// Prefer a complete distribution. After a platform refresh, use the exact
-/// checkpoint and reauthenticate only the index and feed data we count.
 pub fn discover_coverage(folder: &Path, state: &Path, platform: &str, now: u64) -> Result<String> {
+    let counts = catalog_counts(folder, state, platform, now)?;
+    Ok(format!("{}   |   {}", counts.label(), counts.totals()))
+}
+
+/// Reuse local data only when authenticated by one signed publication.
+pub fn catalog_counts(folder: &Path, state: &Path, platform: &str, now: u64) -> Result<Coverage> {
     let (other, label) = match platform {
         "windows" => ("macos", "Windows"),
         "macos" => ("windows", "macOS"),
         _ => return Err("unsupported platform".into()),
     };
     if let Ok(snapshot) = verify_snapshot(folder, state, now) {
-        return Ok(format!(
-            "Catalog {}   |   {}",
+        return Ok(count(
             snapshot.sequence,
-            snapshot.coverage()
+            None,
+            &snapshot.records,
+            &snapshot.advisories,
         ));
     }
     let lock = fs::File::options().write(true).open(state.join("lock"))?;
@@ -98,15 +132,11 @@ pub fn discover_coverage(folder: &Path, state: &Path, platform: &str, now: u64) 
     }
     let scope = if opposite.len() == records.len() {
         records.extend(opposite);
-        String::new()
+        None
     } else {
-        format!(" ({label})")
+        Some(label)
     };
-    Ok(format!(
-        "Catalog {}{scope}   |   {}",
-        point.sequence,
-        totals(&records, &feeds)
-    ))
+    Ok(count(point.sequence, scope, &records, &feeds))
 }
 pub fn verify_snapshot(folder: &Path, state: &Path, now: u64) -> Result<Snapshot> {
     fs::create_dir_all(state)?;

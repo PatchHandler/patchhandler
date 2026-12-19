@@ -2,7 +2,7 @@
 
 **Catalog 7 | 10 apps | 12 versions | 15 vulnerabilities**
 
-Count each current version once per app across Windows and macOS, and each CVE once. Run `patchhandler verify-catalog` to check the totals. Discover shows verified coverage. After a refresh it counts cached versions and advisories from the active signed revision. Opposite-platform records contribute only if all match that same revision. Otherwise a Windows or macOS label identifies platform-only totals. Incomplete or expired active data leaves totals unavailable. Run `cargo test --locked refreshed_coverage`.
+Count each current version once per app across Windows and macOS, and each CVE once. Run `patchhandler verify-catalog` to check the totals. Every desktop screen shows catalog app, version and vulnerability totals in the sidebar. These are separate from this computer’s findings. After a refresh it counts cached versions and advisories from the active signed revision. Opposite-platform records contribute only if all match that same revision. Otherwise a Windows or macOS label identifies platform-only totals. Incomplete or expired active data leaves totals unavailable. Run `cargo test --locked refreshed_coverage`.
 
 ## Native build checks
 On Windows or macOS with stable Rust and Python 3.11+, run `python scripts/bundle.py --debug` from the repository root. Omit `--debug` for optimized builds. Use a native toolchain with default target settings. The script stages a Windows ZIP or macOS app in a tar.gz under target/bundles with a SHA-256 sidecar. Only a current signed catalog passes. A manual run of the check workflow exercises debug staging on both platforms without uploading the archives.

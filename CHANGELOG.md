@@ -1,4 +1,5 @@
 # Unreleased
+Show verified catalog totals for apps, versions and vulnerabilities in the sidebar on every desktop screen.
 Add opt-in macOS Firefox rollback review with vulnerability warnings, time-limited confirmation and one-use recovery evidence.
 Read Firefox macOS channel and locale evidence from signed bundle resources. Reject conflicting overrides and unsupported layouts.
 Add a gated macOS CLI Firefox update review and preserve the old bundle during atomic exchange.

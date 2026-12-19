@@ -797,6 +797,7 @@ fn button(
 impl Render for Desktop {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = colors(self.prefs.light);
+        let compact = _window.viewport_size().height < px(580.);
         let mut nav = div()
             .w(px(222.))
             .flex_shrink_0()
@@ -815,7 +816,7 @@ impl Render for Desktop {
                     .flex()
                     .gap_2()
                     .items_center()
-                    .mb_5()
+                    .mb(if compact { px(0.) } else { px(20.) })
                     .child(gpui::img(self.brand.clone()).size(px(36.)).flex_shrink_0())
                     .child("PatchHandler"),
             );
@@ -828,7 +829,7 @@ impl Render for Desktop {
                     .flex()
                     .justify_between()
                     .items_center()
-                    .py_2()
+                    .py(if compact { px(2.) } else { px(8.) })
                     .px_3()
                     .rounded_md()
                     .cursor_pointer()
@@ -855,8 +856,42 @@ impl Render for Desktop {
                     })),
             );
         }
+        let mut catalog = div()
+            .flex_none()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .px_3()
+            .py_2()
+            .rounded_md()
+            .bg(rgb(c.bg))
+            .text_sm();
+        if let Some(counts) = self.data.coverage {
+            catalog = catalog.child(div().text_color(rgb(c.muted)).child(counts.label()));
+            for (name, value) in [
+                ("Apps", counts.apps),
+                ("Versions", counts.versions),
+                ("Vulnerabilities", counts.vulnerabilities),
+            ] {
+                catalog = catalog.child(
+                    div().flex().justify_between().child(name).child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgb(c.accent))
+                            .child(value.to_string()),
+                    ),
+                );
+            }
+        } else {
+            catalog = catalog.child(if self.busy {
+                "Checking catalog..."
+            } else {
+                "Catalog totals unavailable"
+            });
+        }
         nav = nav
             .child(div().flex_1())
+            .child(catalog)
             .child(div().text_sm().child(self.data.badge.label()))
             .when(self.demo, |nav| nav.child("Demo inventory"));
         let mut content = div()
@@ -900,9 +935,6 @@ impl Render for Desktop {
                     .text_color(rgb(c.muted))
                     .child(self.data.summary.clone()),
             );
-        if self.tab == 3 && !self.data.coverage.is_empty() {
-            content = content.child(div().text_sm().child(self.data.coverage.clone()));
-        }
         if self.prefs_error {
             content=content.child(div().text_sm().child("Could not read or save your settings. Downloads are paused. Check your local preferences file and reopen PatchHandler."));
         }
