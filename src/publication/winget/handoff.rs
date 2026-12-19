@@ -141,53 +141,95 @@ impl Review {
     }
     pub fn install(self, folder: &Path, cache: &Path, displayed: &str) -> Result<State> {
         use std::os::windows::process::CommandExt;
-        if displayed != self.summary || !(1..300).contains(&self.shown.elapsed().as_secs()) {
+        self.execute(
+            cache,
+            displayed,
+            |id| offer(folder, cache, id),
+            |o| {
+                let p = Command::new(&o.exe)
+                    .args([
+                        "list",
+                        "--id",
+                        &o.id,
+                        "--exact",
+                        "--source",
+                        "winget",
+                        "--disable-interactivity",
+                    ])
+                    .creation_flags(0x08000000)
+                    .output()?;
+
+                if p.status.success() {
+                    return Ok(Some(p.stdout));
+                }
+                // APPINSTALLER_CLI_ERROR_NO_APPLICATIONS_FOUND
+                if p.status.code() == Some(0x8a150014_u32 as i32) {
+                    return Ok(None);
+                }
+                Err("Unable to check for an existing installation.".into())
+            },
+            |o| {
+                Command::new(&o.exe)
+                    .args(o.args())
+                    .creation_flags(0x08000000)
+                    .status()
+                    .is_ok_and(|s| s.success())
+            },
+        )
+    }
+
+    fn execute(
+        self,
+        cache: &Path,
+        displayed: &str,
+        recheck: impl FnOnce(&str) -> Result<Offer>,
+        list: impl FnMut(&Offer) -> Result<Option<Vec<u8>>>,
+        start: impl FnOnce(&Offer) -> bool,
+    ) -> Result<State> {
+        let shown = self.shown;
+        self.execute_at(cache, displayed, recheck, list, start, || {
+            shown.elapsed().as_secs()
+        })
+    }
+    fn execute_at(
+        self,
+        cache: &Path,
+        displayed: &str,
+        recheck: impl FnOnce(&str) -> Result<Offer>,
+        mut list: impl FnMut(&Offer) -> Result<Option<Vec<u8>>>,
+        start: impl FnOnce(&Offer) -> bool,
+        age: impl Fn() -> u64,
+    ) -> Result<State> {
+        if displayed != self.summary || !(1..300).contains(&age()) {
             return Err("Review the package again before installing.".into());
         }
         let _guard = crate::schedule::guard(cache)?;
         let o = self.offer;
-        if offer(folder, cache, &o.id)? != o {
+        if recheck(&o.id)? != o {
             return Err("Package changed. Review again.".into());
         }
         let record = |state| results::record(cache, &o.id, &o.version, &o.sha, state);
-        let list = || {
-            Command::new(&o.exe)
-                .args([
-                    "list",
-                    "--id",
-                    &o.id,
-                    "--exact",
-                    "--source",
-                    "winget",
-                    "--disable-interactivity",
-                ])
-                .creation_flags(0x08000000)
-                .output()
-        };
-        let before = list()?;
-        if before.status.success() {
+
+        if list(&o)?.is_some() {
             record(State::ExistingCopy)?;
             return Ok(State::ExistingCopy);
         }
-        // APPINSTALLER_CLI_ERROR_NO_APPLICATIONS_FOUND
-        if before.status.code() != Some(0x8a150014_u32 as i32) {
-            return Err("Unable to check for an existing installation.".into());
+        if age() >= 300 {
+            return Err("Review expired during package checks.".into());
         }
         record(State::Approved)?;
-        let status = Command::new(&o.exe)
-            .args(o.args())
-            .creation_flags(0x08000000)
-            .status();
-        if !status.is_ok_and(|s| s.success()) {
+        if !start(&o) {
             record(State::Failed)?;
             return Err("Windows could not complete the installation. Check for an existing copy or required agreements.".into());
         }
         record(State::VerificationPending)?;
-        let detected = list().is_ok_and(|p| {
-            p.status.success()
-                && p.stdout.len() <= 1024 * 1024
-                && std::str::from_utf8(&p.stdout)
-                    .is_ok_and(|text| results::observed(text, &o.id, &o.version))
+
+        let detected = list(&o).is_ok_and(|output| {
+            output.is_some_and(|bytes| {
+                bytes.len() <= 1024 * 1024
+                    && std::str::from_utf8(&bytes)
+                        .is_ok_and(|text| results::observed(text, &o.id, &o.version))
+            })
         });
         let outcome = if detected {
             State::VersionObserved
@@ -225,4 +267,125 @@ fn exact_install_arguments() {
         ]
     );
     assert!(field("Version: 1\nVersion: 2", "Version:").is_err());
+}
+
+#[cfg(test)]
+mod workflow {
+    use super::*;
+    fn sample() -> Offer {
+        Offer {
+            exe: "fixture.exe".into(),
+            id: "Demo.App".into(),
+            version: "1.2".into(),
+            url: "https://example.org/app".into(),
+            sha: "e".repeat(64),
+            kind: "msi".into(),
+        }
+    }
+    fn review(seconds: u64) -> Review {
+        Review {
+            offer: sample(),
+            summary: "review".into(),
+            shown: Instant::now() - std::time::Duration::from_secs(seconds),
+        }
+    }
+    #[test]
+    fn no_handoff_without_current_approval() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let cache = tmp.path();
+        for (age, text) in [(0, "review"), (300, "review"), (2, "cancelled")] {
+            assert!(
+                review(age)
+                    .execute(
+                        cache,
+                        text,
+                        |_| panic!("lookup before approval"),
+                        |_| panic!(),
+                        |_| panic!()
+                    )
+                    .is_err()
+            );
+        }
+        let age = std::cell::Cell::new(299);
+        assert!(
+            review(2)
+                .execute_at(
+                    cache,
+                    "review",
+                    |_| Ok(sample()),
+                    |_| {
+                        age.set(300);
+                        Ok(None)
+                    },
+                    |_| panic!("expired review reached installer"),
+                    || age.get()
+                )
+                .is_err()
+        );
+        let mut changed = sample();
+        changed.sha = "f".repeat(64);
+        assert!(
+            review(2)
+                .execute(cache, "review", |_| Ok(changed), |_| panic!(), |_| panic!())
+                .is_err()
+        );
+        assert!(
+            review(2)
+                .execute(
+                    cache,
+                    "review",
+                    |_| Ok(sample()),
+                    |_| Err("offline".into()),
+                    |_| panic!()
+                )
+                .is_err()
+        );
+        let lock = crate::schedule::guard(cache)?;
+        assert!(
+            review(2)
+                .execute(cache, "review", |_| panic!(), |_| panic!(), |_| panic!())
+                .is_err()
+        );
+        drop(lock);
+        assert!(results::history(cache)?.is_empty());
+        let skipped = review(2).execute(
+            cache,
+            "review",
+            |_| Ok(sample()),
+            |_| Ok(Some(vec![])),
+            |_| panic!(),
+        )?;
+        assert_eq!(skipped, State::ExistingCopy);
+        assert_eq!(results::history(cache)?[0].state, State::ExistingCopy);
+        Ok(())
+    }
+    #[test]
+    fn manager_exit_requires_exact_version_evidence() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let cache = tmp.path();
+        for (success, evidence, expected) in [
+            (false, None, State::Failed),
+            (true, None, State::Unconfirmed),
+            (true, Some("1.1"), State::Unconfirmed),
+            (true, Some("1.2"), State::VersionObserved),
+        ] {
+            let mut calls = 0;
+            let result=review(2).execute(cache,"review",|id|{assert_eq!(id,"Demo.App");Ok(sample())},|_|{
+            calls+=1;
+            if calls==1{return Ok(None)}
+            assert_eq!(results::history(cache)?.last().unwrap().state,State::VerificationPending);
+            let v=evidence.ok_or("post-check unavailable")?;
+            Ok(Some(format!("Name Id       Version Available\n-------------------------------\nDemo Demo.App {v}     1.3").into_bytes()))
+        },|offer|{
+            assert_eq!(offer,&sample());
+            assert_eq!(results::history(cache).unwrap().last().unwrap().state,State::Approved);
+            success
+        });
+            assert_eq!(calls, if success { 2 } else { 1 });
+            assert_eq!(result.is_ok(), success);
+            assert_eq!(results::history(cache)?.last().unwrap().state, expected);
+        }
+        assert_eq!(results::history(cache)?.len(), 4);
+        Ok(())
+    }
 }

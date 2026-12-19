@@ -1,4 +1,5 @@
 # Unreleased
+Recheck approval expiry after Windows package lookups and exercise installer outcomes offline.
 Skip existing Windows packages and report exact version observations in History, CLI and inventory-enabled MCP.
 Show local app icons with initials as a fallback. Include icon credits in native packages.
 Review individual Windows installs from Discover, recheck metadata and request no upgrade during handoff.
