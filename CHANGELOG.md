@@ -1,4 +1,5 @@
 # Unreleased
+Support three VS Code advisories when present in a verified publication. Test the exact fixed version and exclude Insiders.
 Refresh Windows and Mac listings at one GitHub commit on F5 and reuse verified Mac data offline.
 Publish 4,342 Mac software listings with separate Intel and Apple silicon versions.
 Share canonical app IDs across sources and verify complete package histories for bulk import.

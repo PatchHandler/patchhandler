@@ -1,8 +1,10 @@
 use crate::{PRODUCTS, Record, advisory::Feed};
 fn security(id: &str, m: &Manifest) -> Option<&'static str> {
+    const CODE: &str = "vulnerabilities/microsoft.visualstudiocode.json";
     const CHROME: &str = "vulnerabilities/google.chrome.json";
     match id {
         "mozilla.firefox" => Some("vulnerabilities/mozilla.firefox.json"),
+        "microsoft.visualstudiocode" if m.files.contains_key(CODE) => Some(CODE),
         "google.chrome" if m.files.contains_key(CHROME) => Some(CHROME),
         _ => None,
     }
@@ -275,7 +277,11 @@ pub fn advisory_details(
     } else {
         ["windows", "macos"]
     };
-    for id in ["google.chrome", "mozilla.firefox"] {
+    for id in [
+        "google.chrome",
+        "mozilla.firefox",
+        "microsoft.visualstudiocode",
+    ] {
         for platform in platforms {
             let Ok((_, cached, Some(feed))) = lookup(folder, cache, platform, id, now) else {
                 continue;

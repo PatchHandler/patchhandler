@@ -10,6 +10,30 @@ impl Advisory {
     pub fn description(&self, product: &str) -> Option<Description> {
         let (title, summary) = match (product, self.cve.as_str(), self.vendor_advisory.as_str()) {
             (
+                "microsoft.visualstudiocode",
+                "CVE-2026-139931",
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-x468-fqwv-r2vp",
+            ) => (
+                "Untrusted terminal environment",
+                "Terminal suggestions could use untrusted environment settings and run unintended code.",
+            ),
+            (
+                "microsoft.visualstudiocode",
+                "CVE-2026-139930",
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-7qfr-jccp-vwq6",
+            ) => (
+                "Task approval bypass",
+                "A task with a conflicting label could run without the expected approval prompt.",
+            ),
+            (
+                "microsoft.visualstudiocode",
+                "CVE-2026-139929",
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-69r7-f49h-xw5p",
+            ) => (
+                "Unsafe terminal suggestions",
+                "Accepting a crafted terminal suggestion could run unintended commands.",
+            ),
+            (
                 "google.chrome",
                 "CVE-2026-155242",
                 "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html",

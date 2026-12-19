@@ -86,6 +86,16 @@ impl Advisory {
                     && digits(number)
                     && self.discovery == "unknown"
             }
+            "microsoft.visualstudiocode" => {
+                self.description(product).is_some()
+                    && self.discovery == "unknown"
+                    && self.reporter == "Unknown"
+                    && self.severity == "high"
+                    && (7.0..9.0).contains(&self.score)
+                    && self.platforms == ["windows", "macos"]
+                    && self.fixed.as_deref() == Some("1.149.1")
+                    && matches!(self.affected.as_slice(),[r] if r.start.as_deref()==Some("1.0.0")&&r.include_start&&r.end==self.fixed&&!r.include_end)
+            }
             "google.chrome" => {
                 const BULLETIN: &str = "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html";
                 let discovery = match self.cve.as_str() {
@@ -149,7 +159,10 @@ impl Feed {
     pub fn valid(&self, issued: u64) -> bool {
         let mut ids = std::collections::BTreeSet::new();
         self.schema == 1
-            && matches!(self.id.as_str(), "mozilla.firefox" | "google.chrome")
+            && matches!(
+                self.id.as_str(),
+                "mozilla.firefox" | "google.chrome" | "microsoft.visualstudiocode"
+            )
             && self.channel == "stable"
             && self.verified > 0
             && self.verified <= issued
@@ -167,7 +180,12 @@ impl Feed {
                     && a.fixed.as_ref().is_none_or(|v| numeric(v).is_some())
                     && a.affected.iter().all(|r| r.bounds().is_some())
                     && (0.0..=10.0).contains(&a.score)
-                    && a.cvss_source == "CISA-ADP"
+                    && a.cvss_source
+                        == if self.id == "microsoft.visualstudiocode" {
+                            "Microsoft CNA"
+                        } else {
+                            "CISA-ADP"
+                        }
                     && a.vector.starts_with("CVSS:3.1/")
                     && matches!(
                         a.severity.as_str(),
@@ -207,4 +225,56 @@ fn boundaries() {
             assert_eq!(r.contains("1.3rc1"), None);
         }
     }
+}
+
+#[test]
+fn code_security_bounds_and_evidence() {
+    let mut f = Feed {
+        schema: 1,
+        id: "microsoft.visualstudiocode".into(),
+        channel: "stable".into(),
+        verified: 1,
+        kev_source:
+            "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+                .into(),
+        entries: vec![Advisory {
+            cve: "CVE-2026-139931".into(),
+            vendor_advisory:
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-x468-fqwv-r2vp".into(),
+            platforms: vec!["windows".into(), "macos".into()],
+            affected: vec![Interval {
+                start: Some("1.0.0".into()),
+                include_start: true,
+                end: Some("1.149.1".into()),
+                include_end: false,
+            }],
+            fixed: Some("1.149.1".into()),
+            severity: "high".into(),
+            published: "2026-12-08".into(),
+            updated: "2026-12-18".into(),
+            reporter: "Unknown".into(),
+            discovery: "unknown".into(),
+            kev_added: None,
+            cvss_source: "Microsoft CNA".into(),
+            score: 8.8,
+            vector: "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H/E:U/RL:O/RC:C".into(),
+            evidence: "https://www.cve.org/CVERecord?id=CVE-2026-139931".into(),
+        }],
+    };
+    assert!(f.valid(1));
+    for os in ["windows", "macos"] {
+        let a = &f.entries[0];
+        for v in ["1.0.0", "1.134.0", "1.149.0"] {
+            assert_eq!(a.assess(os, "stable", v), Finding::Affected);
+        }
+        for v in ["0.99.9", "1.149.1", "1.151.1"] {
+            assert_eq!(a.assess(os, "stable", v), Finding::OutsideRange);
+        }
+        assert_eq!(a.assess(os, "insiders", "1.134.0"), Finding::Unknown);
+    }
+    f.entries[0].affected[0].include_end = true;
+    assert!(!f.valid(1));
+    f.entries[0].affected[0].include_end = false;
+    f.entries[0].vendor_advisory.push('x');
+    assert!(!f.valid(1));
 }
