@@ -17,6 +17,9 @@ fn stable_firefox() {
     assert_eq!(b.assess("macos", "stable", "136.0.3"), NotApplicable);
     assert_eq!(b.assess("windows", "stable", "136.0.3"), Unknown);
     assert_eq!(b.assess("windows", "stable", "136.0.4"), OutsideRange);
+    let dec = find("CVE-2026-151049");
+    assert_eq!(dec.assess("windows", "stable", "162.0"), Unknown);
+    assert_eq!(dec.assess("macos", "stable", "162.0.1"), OutsideRange);
     let sample = &mut feed.entries[0];
     sample.affected = ["1.0", "3.0"]
         .map(|v| Interval {

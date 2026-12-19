@@ -1,5 +1,5 @@
 {
-  "expires": 1798308755,
+  "expires": 1798309658,
   "files": {
     "indexes/macos/blenderfoundation.blender.json": "9488778cee147a35830d8cf599ba73c67c3d3007badd9f5bdc39ffec0d7414bd",
     "indexes/macos/discord.discord.json": "0bb487e1faad794aa7f8a5d1cbf437b92d4d07eabf488c73bb389a05a07b4025",
@@ -23,9 +23,9 @@
     "installers/macos/x64/videolan.vlc.json": "4ad9f7cef2e7a036b9b1dfc275df93a6ab5f811ca3f6211f62b7a2f3fa9a6d63",
     "installers/windows/x64/mozilla.firefox.json": "2626d55ae9742e10c5f9bd2f5f20472b87a2dc73622a7101d85482cd787ac78c",
     "installers/windows/x64/videolan.vlc.json": "488a700a1821d49b2f921484ca08e2f55d7623a06328899b8a62e8bfc4f55cb3",
-    "vulnerabilities/mozilla.firefox.json": "79799732b82b3cf5b8be51ffe0cca9f9b75e3bdc4a95774f95b2002cdef5c49b"
+    "vulnerabilities/mozilla.firefox.json": "785ffe57f80d38382e1763aae5bb987f8cbe3dfcdc20a36d62ccd0d8ca8d784c"
   },
-  "issued": 1797703955,
+  "issued": 1797704858,
   "schema": 1,
-  "sequence": 4
+  "sequence": 5
 }
