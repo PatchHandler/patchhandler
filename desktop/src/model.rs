@@ -591,3 +591,69 @@ fn retries_require_known_products_and_recoverable_failures() {
         assert!(retry_id("mozilla.firefox", failure).is_none());
     }
 }
+
+pub struct VerificationProgress {
+    rows: Vec<(String, Option<patchhandler::download::Progress>)>,
+    skipped: usize,
+}
+impl VerificationProgress {
+    pub fn new(names: impl Iterator<Item = String>, skipped: usize) -> Self {
+        Self {
+            rows: names.map(|name| (name, None)).collect(),
+            skipped,
+        }
+    }
+    pub fn update(&mut self, index: usize, stage: patchhandler::download::Progress) {
+        if let Some((_, state)) = self.rows.get_mut(index) {
+            *state = Some(stage);
+        }
+    }
+    pub fn label(&self) -> String {
+        use patchhandler::download::Progress::*;
+        let done = self
+            .rows
+            .iter()
+            .filter(|(_, stage)| matches!(stage, Some(Verified | Failed)))
+            .count();
+        format!("Downloads   {done}/{}", self.rows.len())
+    }
+    pub fn text(&self) -> String {
+        use patchhandler::download::Progress::*;
+        let mut text = format!("{} complete", self.label());
+        if self.skipped != 0 {
+            text.push_str(&format!("    /    {} skipped", self.skipped));
+        }
+        for (name, stage) in &self.rows {
+            let label = match stage {
+                None => "Waiting",
+                Some(Downloading) => "Downloading and checking hash",
+                Some(WaitingForCheck) => "Waiting for publisher check",
+                Some(Checking) => "Checking publisher and package",
+                Some(Verified) => "Verified",
+                Some(Failed) => "Failed",
+            };
+            text.push_str(&format!("\n\n{name}    /    {label}"));
+        }
+        text.push_str("\n\nNo apps will be installed. You can switch tabs and reopen Downloads while checks continue.");
+        text
+    }
+}
+
+#[test]
+fn progress_preserves_selection_order_and_counts_finished_checks() {
+    use patchhandler::download::Progress::*;
+    let mut progress =
+        VerificationProgress::new(["Firefox".into(), "VS Code".into()].into_iter(), 1);
+    assert_eq!(progress.label(), "Downloads   0/2");
+    progress.update(1, Downloading);
+    progress.update(0, WaitingForCheck);
+    assert!(progress.text().contains("Waiting for publisher check"));
+    progress.update(0, Checking);
+    progress.update(1, Failed);
+    assert_eq!(progress.label(), "Downloads   1/2");
+    progress.update(0, Verified);
+    let text = progress.text();
+    assert!(text.contains("2/2 complete") && text.contains("1 skipped"));
+    assert!(text.find("Firefox").unwrap() < text.find("VS Code").unwrap());
+    assert!(text.contains("Verified") && text.contains("Failed"));
+}

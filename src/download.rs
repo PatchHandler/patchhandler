@@ -316,33 +316,68 @@ fn finish_stage(
     Ok(staged.bytes)
 }
 
+/// Stages of one verification request, indexed by the approved item order.
+/// No paths, package bytes or confirmation material are sent to observers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Progress {
+    Downloading,
+    WaitingForCheck,
+    Checking,
+    Verified,
+    Failed,
+}
+
 fn queue<T: Send>(
     items: &[&Artifact],
     limits: Limits,
     work: impl Fn(&Artifact, u64) -> Result<T, Failure> + Sync,
     finish: impl Fn(&Artifact, T) -> Result<u64, Failure> + Sync,
+    notify: impl Fn(usize, Progress) + Sync,
 ) -> io::Result<Vec<Outcome>> {
     let (slots, rate) = limits.slots(items.len())?;
     let mut outcomes = Vec::new();
     for batch in items.chunks(slots) {
+        let offset = outcomes.len();
+        let work = &work;
+        let notify = &notify;
         thread::scope(|scope| {
             let tasks: Vec<_> = batch
                 .iter()
-                .map(|&a| scope.spawn(|| work(a, rate)))
+                .enumerate()
+                .map(|(index, &a)| {
+                    scope.spawn(move || {
+                        notify(offset + index, Progress::Downloading);
+                        let staged = work(a, rate)?;
+                        notify(offset + index, Progress::WaitingForCheck);
+                        Ok(staged)
+                    })
+                })
                 .collect();
             // Only one native inspection may run at a time. Isolate a panicking
             // inspector so later packages still receive a decision and cleanup.
             let finish = &finish;
             for (&a, task) in batch.iter().zip(tasks) {
+                let index = outcomes.len();
                 let result = task
                     .join()
                     .unwrap_or(Err(Failure::Worker))
                     .and_then(|package| {
                         scope
-                            .spawn(move || finish(a, package))
+                            .spawn(move || {
+                                notify(index, Progress::Checking);
+                                finish(a, package)
+                            })
                             .join()
                             .unwrap_or(Err(Failure::Worker))
                     });
+                notify(
+                    index,
+                    if result.is_ok() {
+                        Progress::Verified
+                    } else {
+                        Progress::Failed
+                    },
+                );
                 outcomes.push(Outcome {
                     id: a.id.clone(),
                     version: a.version.clone(),
@@ -473,6 +508,14 @@ impl Review {
         Ok(approval)
     }
     pub fn verify(self, dir: &std::path::Path, reviewed: &str) -> io::Result<Vec<Outcome>> {
+        self.verify_with_progress(dir, reviewed, |_, _| {})
+    }
+    pub fn verify_with_progress(
+        self,
+        dir: &std::path::Path,
+        reviewed: &str,
+        notify: impl Fn(usize, Progress) + Sync,
+    ) -> io::Result<Vec<Outcome>> {
         let _activity = crate::schedule::guard(dir)?;
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -521,6 +564,7 @@ impl Review {
                         )
                     },
                     |a, staged| finish_stage(a, staged, signatures, current, publisher::check),
+                    notify,
                 )
             },
         )
@@ -718,6 +762,7 @@ mod tests {
         b.id = "other".into();
         let active = AtomicUsize::new(0);
         let peak = AtomicUsize::new(0);
+        let events = std::sync::Mutex::new(vec![Vec::new(); 3]);
         let result = queue(
             &[&a, &b, &a],
             Limits {
@@ -736,7 +781,16 @@ mod tests {
                 }
             },
             |_, bytes| Ok(bytes),
+            |index, phase| events.lock().unwrap()[index].push(phase),
         )?;
+        use Progress::*;
+        let events = events.into_inner().unwrap();
+        assert_eq!(
+            events[0],
+            [Downloading, WaitingForCheck, Checking, Verified]
+        );
+        assert_eq!(events[1], [Downloading, Failed]);
+        assert_eq!(events[2], events[0]);
         assert!(peak.load(SeqCst) <= 2);
         assert_eq!(result[1].result, Err(Failure::Redirect));
         assert_eq!(result[2].result, Ok(3));
@@ -811,6 +865,7 @@ mod tests {
         c.id = "third".into();
         let seen = Mutex::new(Vec::new());
         let paths = Mutex::new(Vec::new());
+        let finished = Mutex::new(vec![]);
         let outcomes = queue(
             &[&a, &b, &c],
             Limits {
@@ -834,7 +889,20 @@ mod tests {
                     _ => Err(Failure::PublisherRejected),
                 }
             },
+            |index, phase| {
+                if matches!(phase, Progress::Failed | Progress::Verified) {
+                    finished.lock().unwrap().push((index, phase))
+                }
+            },
         )?;
+        assert_eq!(
+            finished.into_inner().unwrap(),
+            [
+                (0, Progress::Failed),
+                (1, Progress::Failed),
+                (2, Progress::Verified)
+            ]
+        );
         assert_eq!(*seen.lock().unwrap(), [a.id, b.id, c.id]);
         assert_eq!(outcomes[0].result, Err(Failure::PublisherRejected));
         assert_eq!(outcomes[1].result, Err(Failure::Worker));

@@ -73,7 +73,9 @@ pub struct Desktop {
     )>,
     retry: Vec<&'static str>,
     installing: bool,
-    verifying: bool,
+    progress: Option<model::VerificationProgress>,
+    viewing_progress: bool,
+    unread_results: Option<(String, Vec<&'static str>)>,
     preflight: bool,
     prefs: Preferences,
     prefs_error: bool,
@@ -176,7 +178,9 @@ impl Desktop {
             install: None,
             retry: Vec::new(),
             installing: false,
-            verifying: false,
+            progress: None,
+            viewing_progress: false,
+            unread_results: None,
             preflight: false,
             prefs_error: prefs.is_err(),
             prefs: prefs.unwrap_or_default(),
@@ -445,6 +449,7 @@ impl Desktop {
     }
 
     fn select(&mut self, tab: usize) {
+        self.viewing_progress = false;
         self.packages = None;
         self.preflight = false;
         self.tab = tab;
@@ -639,6 +644,22 @@ impl Desktop {
         }).detach();
         cx.notify();
     }
+    fn show_downloads(&mut self, cx: &mut Context<Self>) {
+        if let Some(progress) = &self.progress {
+            let text = progress.text();
+            self.select(3);
+            self.viewing_progress = true;
+            self.details = Some(text);
+        } else if !self.busy
+            && self.details.is_none()
+            && let Some((text, retry)) = self.unread_results.take()
+        {
+            self.select(3);
+            self.details = Some(text);
+            self.retry = retry;
+        }
+        cx.notify();
+    }
     fn verify(&mut self, cx: &mut Context<Self>) {
         if self.prefs_error || self.demo || self.busy || self.tab != 3 {
             return;
@@ -647,14 +668,28 @@ impl Desktop {
             return;
         };
         self.busy = true;
-        self.verifying = true;
-        self.details=Some("Downloading temporary files and checking publisher identities. No apps will be installed.".into());
+        let progress = model::VerificationProgress::new(
+            pending
+                .request
+                .items()
+                .iter()
+                .map(|i| format!("{} {}", i.name, i.version)),
+            pending.request.skipped().len(),
+        );
+        self.details = Some(progress.text());
+        self.viewing_progress = true;
+        self.progress = Some(progress);
+        self.unread_results = None;
+        // Four transitions per approved item, no byte payloads or blocking UI callbacks.
+        let (tx, rx) = async_channel::bounded(pending.request.items().len() * 4);
         let work = cx.background_executor().spawn(async move {
             let path = model::cache()?;
             let skipped = pending.request.skipped().to_vec();
             let results = pending
                 .request
-                .verify(&path, &pending.fingerprint)
+                .verify_with_progress(&path, &pending.fingerprint, |index, stage| {
+                    let _ = tx.try_send((index, stage));
+                })
                 .map_err(|e| e.to_string())?;
             Ok::<_, String>((
                 model::batch_summary(&results, &skipped),
@@ -662,21 +697,28 @@ impl Desktop {
             ))
         });
         cx.spawn(async move |this, cx| {
+            while let Ok((index, stage)) = rx.recv().await {
+                let _ = this.update(cx, |view, cx| {
+                    if let Some(progress) = &mut view.progress {
+                        progress.update(index, stage);
+                        if view.viewing_progress {
+                            view.details = Some(progress.text());
+                        }
+                        cx.notify();
+                    }
+                });
+            }
             let result = work.await;
             let _ = this.update(cx, |view, cx| {
-                view.verifying = false;
+                view.progress = None;
                 view.busy = false;
                 let (text, retry) = result
                     .unwrap_or_else(|e| (format!("Verification incomplete. {e}"), Vec::new()));
-                if view.tab == 3 && view.details.is_some() {
+                if std::mem::take(&mut view.viewing_progress) {
                     view.retry = retry;
                     view.details = Some(text)
                 } else {
-                    view.data.summary = text
-                        .lines()
-                        .next()
-                        .unwrap_or("Check verification history")
-                        .into();
+                    view.unread_results = Some((text, retry));
                 }
                 model::refresh_receipts(&mut view.data, model::now());
                 cx.notify();
@@ -1043,17 +1085,23 @@ impl Render for Desktop {
                         button(
                             "scan",
                             if self.installing {
-                                "Installing Firefox"
-                            } else if self.verifying {
-                                "Verifying downloads"
+                                "Installing Firefox".to_string()
+                            } else if let Some(progress) = &self.progress {
+                                progress.label()
                             } else if self.busy {
-                                "Scanning…"
+                                "Scanning…".to_string()
                             } else {
-                                "Check for updates"
+                                "Check for updates".to_string()
                             },
                             c,
                         )
-                        .on_click(cx.listener(|this, _, _, cx| this.rescan(true, cx))),
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if this.progress.is_some() {
+                                this.show_downloads(cx);
+                            } else {
+                                this.rescan(true, cx)
+                            }
+                        })),
                     ),
             )
             .child(
@@ -1062,6 +1110,12 @@ impl Render for Desktop {
                     .text_color(rgb(c.muted))
                     .child(self.data.summary.clone()),
             );
+        if !self.busy && self.unread_results.is_some() && self.details.is_none() {
+            content = content.child(
+                button("download-results", "View download results", c)
+                    .on_click(cx.listener(|this, _, _, cx| this.show_downloads(cx))),
+            );
+        }
         if self.prefs_error {
             content=content.child(div().text_sm().child("Could not read or save your settings. Downloads are paused. Check your local preferences file and reopen PatchHandler."));
         }
@@ -1082,6 +1136,7 @@ impl Render for Desktop {
                             this.preflight = false;
                             this.retry.clear();
                             this.details = None;
+                            this.viewing_progress = false;
                             cx.notify()
                         },
                     )),
@@ -1214,7 +1269,7 @@ impl Render for Desktop {
         } else if self.tab == 5 {
             let mut settings = div().flex().flex_col().gap_3();
             settings=settings.child(button("theme",if self.prefs.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.preference(Change::Theme,cx)})))
- .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Use arrows to move, Enter for details and Space to select updates or apps. Escape goes back or clears the filter. F5 checks for updates."));
+ .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Use arrows to move, Enter for details and Space to select updates or apps. Escape goes back or clears the filter. F5 checks for updates. F6 opens downloads."));
             if !self.demo {
                 if !self.reports.is_empty() {
                     let mut actions = div().flex().flex_wrap().gap_2();
@@ -1788,8 +1843,10 @@ impl Render for Desktop {
                         );
                         scroll.set_offset(offset);
                     }
+                    "f6" => this.show_downloads(cx),
                     "f5" => this.rescan(true, cx),
                     "escape" => {
+                        this.viewing_progress = false;
                         this.update_target = None;
                         this.pending = None;
                         #[cfg(all(
