@@ -60,6 +60,7 @@ struct Pending {
 
 pub struct Desktop {
     brand: std::sync::Arc<gpui::Image>,
+    dark_brand: std::sync::Arc<gpui::Image>,
     pending: Option<Pending>,
     #[cfg(all(
         feature = "firefox-pilot",
@@ -156,6 +157,10 @@ impl Desktop {
             model::cache().and_then(|dir| Preferences::load(&dir).map_err(|e| e.to_string()))
         };
         let mut result = Self {
+            dark_brand: std::sync::Arc::new(gpui::Image::from_bytes(
+                gpui::ImageFormat::Svg,
+                dark_mark().into_bytes(),
+            )),
             brand: std::sync::Arc::new(gpui::Image::from_bytes(
                 gpui::ImageFormat::Svg,
                 include_bytes!("../mark.svg").to_vec(),
@@ -853,7 +858,15 @@ impl Render for Desktop {
                     .gap_2()
                     .items_center()
                     .mb(if compact { px(0.) } else { px(20.) })
-                    .child(gpui::img(self.brand.clone()).size(px(36.)).flex_shrink_0())
+                    .child(
+                        gpui::img(if self.prefs.light {
+                            self.brand.clone()
+                        } else {
+                            self.dark_brand.clone()
+                        })
+                        .size(px(36.))
+                        .flex_shrink_0(),
+                    )
                     .child("PatchHandler"),
             );
         for (i, &name) in TABS.iter().enumerate() {
@@ -1673,4 +1686,21 @@ impl Render for Desktop {
             .child(nav)
             .child(content)
     }
+}
+
+// Keep the silhouette and check geometry shared with the native application icon.
+fn dark_mark() -> String {
+    include_str!("../mark.svg")
+        .replace("fill=\"white\"", "fill=\"#102744\"")
+        .replacen("fill=\"#102744\"", "fill=\"#eaf5ff\"", 1)
+        .replace("#00b69d", "#39e2bd")
+        .replace("stroke=\"#102744\"", "stroke=\"#39e2bd\"")
+}
+
+#[test]
+fn dark_sidebar_preserves_mark_with_high_contrast_check() {
+    let svg = dark_mark();
+    assert!(svg.contains("fill=\"#eaf5ff\""));
+    assert!(svg.contains("stroke=\"#39e2bd\""));
+    assert_eq!(svg.matches("fill=\"#102744\"").count(), 2);
 }
