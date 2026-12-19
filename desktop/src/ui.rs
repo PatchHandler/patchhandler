@@ -86,6 +86,7 @@ pub struct Desktop {
     refresh: bool,
     daily: Option<crate::DailyControl>,
     reports: &'static [crate::ReportView],
+    action: Option<crate::ManualAction>,
     daily_hour: u8,
     daily_state: Option<Result<Option<u8>, String>>,
     daily_wait: bool,
@@ -103,6 +104,7 @@ impl Desktop {
         cx: &mut Context<Self>,
         daily: Option<crate::DailyControl>,
         reports: &'static [crate::ReportView],
+        action: Option<crate::ManualAction>,
     ) -> Self {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
@@ -180,6 +182,7 @@ impl Desktop {
             refresh: false,
             daily: if demo { None } else { daily },
             reports,
+            action,
             daily_hour: 9,
             daily_state: None,
             daily_wait: false,
@@ -195,21 +198,28 @@ impl Desktop {
         result
     }
     fn open_report(&mut self, report: crate::ReportView, cx: &mut Context<Self>) {
+        self.host_task(report.title, "Reading report...", report.read, cx)
+    }
+    fn host_task(
+        &mut self,
+        title: &'static str,
+        progress: &'static str,
+        task: fn() -> Result<String, String>,
+        cx: &mut Context<Self>,
+    ) {
         if self.busy || self.demo || self.tab != 5 || self.daily_wait {
             return;
         }
         self.busy = true;
-        self.details = Some(format!("{}\n\nReading report...", report.title));
-        let work = cx
-            .background_executor()
-            .spawn(async move { (report.read)() });
+        self.details = Some(format!("{title}\n\n{progress}"));
+        let work = cx.background_executor().spawn(async move { task() });
         cx.spawn(async move |this, cx| {
             let result = work.await;
             let _ = this.update(cx, |view, cx| {
                 view.busy = false;
                 if view.tab == 5 && view.details.is_some() {
                     let body = result.unwrap_or_else(|e| format!("Report unavailable. {e}"));
-                    view.details = Some(format!("{}\n\n{body}", report.title));
+                    view.details = Some(format!("{title}\n\n{body}"));
                 }
                 cx.notify();
             });
@@ -995,6 +1005,28 @@ impl Render for Desktop {
                         .rounded_md()
                         .child(details.clone()),
                 );
+            if let Some(action) = self.action
+                && self.tab == 5
+                && !self.busy
+                && !self.daily_wait
+                && !self.demo
+                && details == action.prompt
+            {
+                content = content.child(div().flex().justify_end().child(
+                    button("host-confirm", action.confirm, c).on_click(cx.listener(
+                        move |this, _, _, cx| {
+                            if this.details.as_deref() == Some(action.prompt) {
+                                this.host_task(
+                                    action.title,
+                                    "Working... Closing this view does not cancel the operation.",
+                                    action.execute,
+                                    cx,
+                                );
+                            }
+                        },
+                    )),
+                ));
+            }
             if !self.retry.is_empty() && !self.busy && !self.demo && !self.prefs_error {
                 content = content.child(
                     button(
@@ -1100,6 +1132,16 @@ impl Render for Desktop {
                                 cx.listener(move |this, _, _, cx| this.open_report(report, cx)),
                             ),
                         );
+                    }
+                    if let Some(action) = self.action {
+                        actions = actions.child(button("host-action", action.title, c).on_click(
+                            cx.listener(move |this, _, _, cx| {
+                                if !this.busy && !this.demo && !this.daily_wait && this.tab == 5 {
+                                    this.details = Some(action.prompt.to_owned());
+                                    cx.notify();
+                                }
+                            }),
+                        ));
                     }
                     settings = settings.child(actions);
                 }

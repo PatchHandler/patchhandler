@@ -1,4 +1,5 @@
 # Unreleased
+Allow optional fixed host operations after separate confirmation in Settings. No action is supplied by the standard app.
 Allow host-provided read-only reports in Settings. The standard build supplies no extra reports.
 Add short titles and impact summaries for 15 advisory records in the desktop, CLI and MCP. Explain uncertainty for fix-only findings.
 Distinguish staged Windows Chrome updates from the on-disk main executable when assessing advisories.

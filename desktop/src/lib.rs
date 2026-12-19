@@ -28,10 +28,25 @@ pub struct ReportView {
     pub title: &'static str,
     pub read: fn() -> Result<String, String>,
 }
+/// A fixed optional operation that requires a separate confirmation screen.
+#[derive(Clone, Copy)]
+pub struct ManualAction {
+    pub title: &'static str,
+    pub prompt: &'static str,
+    pub confirm: &'static str,
+    pub execute: fn() -> Result<String, String>,
+}
 pub fn run(daily: Option<DailyControl>) {
     run_with_reports(daily, &[])
 }
 pub fn run_with_reports(daily: Option<DailyControl>, reports: &'static [ReportView]) {
+    run_with_action(daily, reports, None)
+}
+pub fn run_with_action(
+    daily: Option<DailyControl>,
+    reports: &'static [ReportView],
+    action: Option<ManualAction>,
+) {
     let daily = daily.or_else(bundled_control);
     gpui_platform::application().run(move |cx: &mut App| {
         cx.on_window_closed(|cx, _| {
@@ -51,7 +66,7 @@ pub fn run_with_reports(daily: Option<DailyControl>, reports: &'static [ReportVi
                 }),
                 ..Default::default()
             },
-            move |w, cx| cx.new(|cx| ui::Desktop::open(w, cx, daily, reports)),
+            move |w, cx| cx.new(|cx| ui::Desktop::open(w, cx, daily, reports, action)),
         )
         .detach_and_log_err(cx);
         cx.activate(true);
