@@ -29,21 +29,20 @@ pub struct Entry {
 }
 impl Entry {
     pub fn confidence(&self) -> &'static str {
-        match self.product.as_str() {
-            "python" | "dotnet-sdk" => "protected runtime",
-            _ => "mapped registration",
+        if crate::runtime::family(&self.source).is_some() {
+            "protected runtime"
+        } else {
+            "mapped registration"
         }
     }
     fn valid(&self) -> bool {
         matches!(self.scope.as_str(), "machine" | "user")
             && self.version.as_deref().is_none_or(|v| numeric(v).is_some())
             && match self.source.as_str() {
-                "pep514-64" | "pep514-32" | "python-framework" => self.product == "python",
-                "sdk-directory" => self.product == "dotnet-sdk",
                 "registry64" | "registry32" | "Info.plist" => {
                     PRODUCTS.iter().any(|p| p.0 == self.product)
                 }
-                _ => false,
+                source => crate::runtime::family(source) == Some(self.product.as_str()),
             }
     }
 }
@@ -168,9 +167,10 @@ impl Store {
         for i in &inventory.instances {
             let product = match i.id {
                 Some(id) => id,
-                None if i.source == "sdk-directory" => "dotnet-sdk",
-                None if i.protected_runtime() => "python",
-                _ => continue,
+                None => match crate::runtime::family(i.source) {
+                    Some(family) => family,
+                    None => continue,
+                },
             };
             let entry = Entry {
                 product: product.into(),
@@ -292,5 +292,38 @@ fn separate_instances_and_incomplete_scans() -> Result<()> {
     configure(p, false)?;
     observe(p, &inv, 7)?;
     assert_eq!(view(p)?.baseline, Some(6));
+    Ok(())
+}
+
+#[test]
+fn java_is_never_recorded_as_python() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let p = dir.path();
+    configure(p, true)?;
+    let inv = Inventory {
+        instances: ["a", "b"]
+            .into_iter()
+            .map(|root| Instance {
+                name: "Java".into(),
+                publisher: None,
+                id: None,
+                identity: "JDK".into(),
+                version: Some("21.0.12.1".into()),
+                source: "java-release",
+                location: Some(root.into()),
+                scope: "machine",
+            })
+            .collect(),
+        unreadable: 0,
+    };
+    observe(p, &inv, 10)?;
+    let snapshot = view(p)?;
+    assert_eq!(snapshot.items.len(), 2);
+    assert!(
+        snapshot
+            .items
+            .iter()
+            .all(|item| item.product == "java" && item.confidence() == "protected runtime")
+    );
     Ok(())
 }

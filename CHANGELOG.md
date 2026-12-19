@@ -1,4 +1,5 @@
 # Unreleased
+Recognize side-by-side Java installations on Windows and macOS using local release metadata and protect them from general updates.
 Browse macOS installer receipts on demand from History or the CLI, separate from installed app scans.
 List current-user Microsoft Store packages separately from direct updates on Windows. Show package architecture and management source in Installed.
 Separate possible and confirmed vulnerability findings and expose signed evidence, CVSS, discovery credits and fix guidance in the desktop.

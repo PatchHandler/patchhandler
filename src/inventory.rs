@@ -39,10 +39,7 @@ impl Instance {
         }
     }
     pub fn protected_runtime(&self) -> bool {
-        matches!(
-            self.source,
-            "pep514-64" | "pep514-32" | "python-framework" | "sdk-directory"
-        )
+        crate::runtime::family(self.source).is_some()
     }
 }
 #[derive(Default, Serialize)]

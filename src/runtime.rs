@@ -202,6 +202,96 @@ fn frameworks(root: &Path, scope: &'static str, out: &mut Runtimes) {
         });
     }
 }
+
+pub(crate) fn family(source: &str) -> Option<&'static str> {
+    match source {
+        "pep514-64" | "pep514-32" | "python-framework" => Some("python"),
+        "sdk-directory" => Some("dotnet-sdk"),
+        "java-release" => Some("java"),
+        _ => None,
+    }
+}
+#[cfg(any(windows, target_os = "macos", test))]
+fn java_release(text: &str) -> Option<(String, Option<String>)> {
+    let field = |key: &str| {
+        let mut values = text
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix(key));
+        let value = values.next()?.strip_prefix('"')?.strip_suffix('"')?;
+        (values.next().is_none() && value.len() <= 80 && !value.is_empty()).then_some(value)
+    };
+    let version = field("JAVA_VERSION=")?;
+    if !version.starts_with(|c: char| c.is_ascii_digit())
+        || !version
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._+-".contains(&b))
+    {
+        return None;
+    }
+    let arch = match field("OS_ARCH=") {
+        Some("x86_64" | "amd64") => Some("x64".into()),
+        Some("aarch64" | "arm64") => Some("arm64".into()),
+        Some("x86" | "i386" | "i686") => Some("x86".into()),
+        _ => None,
+    };
+    Some((version.to_owned(), arch))
+}
+#[cfg(any(windows, target_os = "macos", test))]
+fn java(root: &Path, scope: &'static str, mac: bool, out: &mut Runtimes) {
+    use std::io::Read;
+    if root
+        .symlink_metadata()
+        .is_ok_and(|m| m.file_type().is_symlink())
+    {
+        return;
+    }
+    for dir in directories(root, out) {
+        let location = if mac {
+            dir.join("Contents/Home")
+        } else {
+            dir.clone()
+        };
+        let tag = dir
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        let release = location.join("release");
+        let launcher = location.join(if mac { "bin/java" } else { "bin/java.exe" });
+        let regular = |path: &Path| path.symlink_metadata().is_ok_and(|m| m.is_file());
+        let folder = |path: &Path| path.symlink_metadata().is_ok_and(|m| m.is_dir());
+        if (mac && !folder(&dir.join("Contents")))
+            || !folder(&location)
+            || !folder(&location.join("bin"))
+            || !regular(&launcher)
+            || !regular(&release)
+        {
+            continue;
+        }
+        let mut text = String::new();
+        if !std::fs::File::open(release)
+            .and_then(|f| f.take(65537).read_to_string(&mut text))
+            .is_ok_and(|n| n <= 65536)
+        {
+            out.unreadable += 1;
+            continue;
+        }
+        let Some((version, architecture)) = java_release(&text) else {
+            out.unreadable += 1;
+            continue;
+        };
+        out.instances.push(Runtime {
+            family: "java",
+            version: Some(version),
+            architecture,
+            source: "java-release",
+            scope,
+            tag,
+            location,
+            policy: "preserve",
+        });
+    }
+}
 pub fn scan() -> Runtimes {
     let mut out = Runtimes::default();
     #[cfg(windows)]
@@ -209,12 +299,29 @@ pub fn scan() -> Runtimes {
         python(&mut out);
         for key in ["ProgramFiles", "ProgramFiles(x86)"] {
             if let Some(dir) = std::env::var_os(key) {
-                sdks(&PathBuf::from(dir).join("dotnet"), "machine", &mut out)
+                let dir = PathBuf::from(dir);
+                for vendor in [
+                    "Java",
+                    "Microsoft",
+                    "Eclipse Adoptium",
+                    "Amazon Corretto",
+                    "Zulu",
+                    "BellSoft",
+                ] {
+                    java(&dir.join(vendor), "machine", false, &mut out);
+                }
+                sdks(&dir.join("dotnet"), "machine", &mut out)
             }
         }
     }
     #[cfg(target_os = "macos")]
     {
+        java(
+            Path::new("/Library/Java/JavaVirtualMachines"),
+            "machine",
+            true,
+            &mut out,
+        );
         frameworks(
             Path::new("/Library/Frameworks/Python.framework/Versions"),
             "machine",
@@ -229,6 +336,20 @@ pub fn scan() -> Runtimes {
     }
     if let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
         let home = PathBuf::from(home);
+        #[cfg(target_os = "macos")]
+        java(
+            &home.join("Library/Java/JavaVirtualMachines"),
+            "user",
+            true,
+            &mut out,
+        );
+        #[cfg(any(windows, target_os = "macos"))]
+        java(
+            &home.join(".jdks"),
+            "user",
+            cfg!(target_os = "macos"),
+            &mut out,
+        );
         #[cfg(target_os = "macos")]
         frameworks(
             &home.join("Library/Frameworks/Python.framework/Versions"),
@@ -281,6 +402,62 @@ fn preserve_parallel_installations() -> io::Result<()> {
     assert_eq!(
         out.instances.last().unwrap().proposal("10.0.100"),
         Decision::SeparateInstall
+    );
+    Ok(())
+}
+
+#[test]
+fn java_side_by_side_without_execution() -> io::Result<()> {
+    use std::fs;
+    for mac in [false, true] {
+        let temp = tempfile::tempdir()?;
+        for (tag, version) in [
+            ("jdk17", "17.0.11"),
+            ("copy", "17.0.11"),
+            ("jdk21", "21.0.12.1"),
+            ("legacy", "1.8.0_402"),
+        ] {
+            let base = temp.path().join(tag);
+            let dir = if mac {
+                base.join("Contents/Home")
+            } else {
+                base
+            };
+            fs::create_dir_all(dir.join("bin"))?;
+            fs::write(
+                dir.join(if mac { "bin/java" } else { "bin/java.exe" }),
+                b"not executable",
+            )?;
+            fs::write(
+                dir.join("release"),
+                format!("JAVA_VERSION=\"{version}\"\nOS_ARCH=\"aarch64\"\n"),
+            )?;
+        }
+        fs::create_dir(temp.path().join("jdk99"))?;
+        let mut out = Runtimes::default();
+        java(temp.path(), "user", mac, &mut out);
+        assert_eq!(out.instances.len(), 4);
+        assert_eq!(
+            out.instances
+                .iter()
+                .filter(|r| r.version.as_deref() == Some("17.0.11"))
+                .count(),
+            2
+        );
+        for r in out.instances {
+            assert_eq!(r.policy, "preserve");
+            assert_eq!(r.family, "java");
+            assert_eq!(r.architecture.as_deref(), Some("arm64"));
+            assert_ne!(r.proposal("17.0.12"), Decision::ReviewPatch);
+        }
+    }
+    assert!(java_release("JAVA_VERSION=\"17\"\nJAVA_VERSION=\"21\"").is_none());
+    assert!(java_release("JAVA_VERSION=\"17;bad\"").is_none());
+    assert_eq!(
+        java_release("JAVA_VERSION=\"21\"\nOS_ARCH=\"other\"")
+            .unwrap()
+            .1,
+        None
     );
     Ok(())
 }
