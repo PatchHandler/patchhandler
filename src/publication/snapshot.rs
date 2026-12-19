@@ -23,25 +23,90 @@ pub struct Snapshot {
 }
 impl Snapshot {
     pub fn coverage(&self) -> String {
-        let apps = self.records.iter().map(|r| &r.id).collect::<BTreeSet<_>>();
-        let versions = self
-            .records
-            .iter()
-            .map(|r| (&r.id, &r.version))
-            .collect::<BTreeSet<_>>();
-        let cves = self
-            .advisories
-            .iter()
-            .flat_map(|feed| &feed.entries)
-            .map(|a| &a.cve)
-            .collect::<BTreeSet<_>>();
-        format!(
-            "{} apps | {} versions | {} vulnerabilities",
-            apps.len(),
-            versions.len(),
-            cves.len()
-        )
+        totals(&self.records, &self.advisories)
     }
+}
+fn totals(records: &[Record], advisories: &[Feed]) -> String {
+    let apps = records.iter().map(|r| &r.id).collect::<BTreeSet<_>>();
+    let versions = records
+        .iter()
+        .map(|r| (&r.id, &r.version))
+        .collect::<BTreeSet<_>>();
+    let cves = advisories
+        .iter()
+        .flat_map(|feed| &feed.entries)
+        .map(|a| &a.cve)
+        .collect::<BTreeSet<_>>();
+    format!(
+        "{} apps | {} versions | {} vulnerabilities",
+        apps.len(),
+        versions.len(),
+        cves.len()
+    )
+}
+
+/// Prefer a complete distribution. After a platform refresh, use the exact
+/// checkpoint and reauthenticate only the index and feed data we count.
+pub fn discover_coverage(folder: &Path, state: &Path, platform: &str, now: u64) -> Result<String> {
+    let (other, label) = match platform {
+        "windows" => ("macos", "Windows"),
+        "macos" => ("windows", "macOS"),
+        _ => return Err("unsupported platform".into()),
+    };
+    if let Ok(snapshot) = verify_snapshot(folder, state, now) {
+        return Ok(format!(
+            "Catalog {}   |   {}",
+            snapshot.sequence,
+            snapshot.coverage()
+        ));
+    }
+    let lock = fs::File::options().write(true).open(state.join("lock"))?;
+    lock.lock()?;
+    let _guard = crate::ProfileLock(lock);
+    let point: Checkpoint = serde_json::from_slice(&read(&state.join("checkpoint"), 512)?)?;
+    let cached = |os: &str, id: &str| -> Result<Bundle> {
+        Ok(serde_json::from_slice(&read(
+            &state.join(format!("{os}-{id}.json")),
+            480000,
+        )?)?)
+    };
+    let mut records = Vec::new();
+    let mut opposite = Vec::new();
+    let mut feeds = Vec::new();
+    for (id, ..) in PRODUCTS {
+        let mut bundle = cached(platform, id)?;
+        let (row, verified, feed) = bundle.verify(&path(platform, id)?, now, Some(&point))?;
+        if verified.hash != point.hash || verified.sequence != point.sequence {
+            return Err("mixed cached catalog".into());
+        }
+        records.push(row);
+        feeds.extend(feed);
+        // A bundled or previously cached opposite-platform shard may still
+        // match. Only reuse its bytes under the active signed manifest.
+        let key = path(other, id)?;
+        let mut reuse = |bytes: Vec<u8>| {
+            bundle.shard = bytes;
+            bundle.verify(&key, now, Some(&point)).ok().map(|v| v.0)
+        };
+        if let Some(record) = read(&folder.join(&key), 8192)
+            .ok()
+            .and_then(&mut reuse)
+            .or_else(|| cached(other, id).ok().and_then(|b| reuse(b.shard)))
+        {
+            opposite.push(record)
+        }
+    }
+    let scope = if opposite.len() == records.len() {
+        records.extend(opposite);
+        String::new()
+    } else {
+        format!(" ({label})")
+    };
+    Ok(format!(
+        "Catalog {}{scope}   |   {}",
+        point.sequence,
+        totals(&records, &feeds)
+    ))
 }
 pub fn verify_snapshot(folder: &Path, state: &Path, now: u64) -> Result<Snapshot> {
     fs::create_dir_all(state)?;
@@ -185,5 +250,61 @@ fn index_whole_publication() -> Result<()> {
     };
     atomic(dir.path(), "checkpoint", &serde_json::to_vec(&checkpoint)?)?;
     assert!(verify_snapshot(catalog, dir.path(), meta.issued).is_err());
+    Ok(())
+}
+
+#[test]
+fn refreshed_coverage_requires_one_signed_revision() -> Result<()> {
+    let catalog = Path::new("catalog");
+    let temp = tempfile::tempdir()?;
+    let cache = temp.path();
+    let missing = cache.join("old-bundle");
+    let meta: super::Manifest =
+        serde_json::from_slice(&fs::read(catalog.join("publication.json"))?)?;
+    let now = meta.issued;
+    let full = discover_coverage(catalog, cache, "windows", now)?;
+    assert!(discover_coverage(&missing, cache, "windows", now).is_err());
+    for (os, label) in [("windows", "Windows"), ("macos", "macOS")] {
+        for (id, ..) in PRODUCTS {
+            super::lookup(catalog, cache, os, id, now)?;
+        }
+        let text = discover_coverage(&missing, cache, os, now)?;
+        if os == "windows" {
+            assert!(text.contains(&format!("({label})")));
+            assert!(text.contains(&format!(
+                "{} apps | {} versions",
+                PRODUCTS.len(),
+                PRODUCTS.len()
+            )));
+            assert_eq!(text.split('|').next_back(), full.split('|').next_back());
+            // One locally matching shard must not inflate platform-only totals.
+            let key = path("macos", PRODUCTS[0].0)?;
+            fs::create_dir_all(missing.join("indexes/macos"))?;
+            fs::copy(catalog.join(&key), missing.join(&key))?;
+            assert_eq!(discover_coverage(&missing, cache, os, now)?, text);
+            for (id, ..) in PRODUCTS {
+                let key = path("macos", id)?;
+                fs::copy(catalog.join(&key), missing.join(&key))?;
+            }
+            assert_eq!(discover_coverage(&missing, cache, os, now)?, full);
+            fs::write(missing.join(&key), b"changed")?;
+            assert_eq!(discover_coverage(&missing, cache, os, now)?, text);
+        } else {
+            assert_eq!(text, full);
+        }
+    }
+    assert_eq!(discover_coverage(&missing, cache, "windows", now)?, full);
+    let file = cache.join("windows-mozilla.firefox.json");
+    let mut bundle: Bundle = serde_json::from_slice(&fs::read(&file)?)?;
+    bundle.advisories = None;
+    fs::write(file, serde_json::to_vec(&bundle)?)?;
+    assert!(discover_coverage(&missing, cache, "windows", now).is_err());
+    assert!(discover_coverage(&missing, cache, "macos", meta.expires).is_err());
+    let wrong = Checkpoint {
+        sequence: meta.sequence,
+        hash: "0".repeat(64),
+    };
+    atomic(cache, "checkpoint", &serde_json::to_vec(&wrong)?)?;
+    assert!(discover_coverage(&missing, cache, "macos", now).is_err());
     Ok(())
 }

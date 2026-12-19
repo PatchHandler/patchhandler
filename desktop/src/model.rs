@@ -199,8 +199,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     };
     let report = report::check(inventory, &folder, &cache, os, time);
     let mut data = Data {
-        coverage: publication::snapshot::verify_snapshot(&folder, &cache, time)
-            .map(|s| format!("Catalog {}   |   {}", s.sequence, s.coverage()))
+        coverage: publication::snapshot::discover_coverage(&folder, &cache, os, time)
             .unwrap_or_else(|_| "Catalog totals unavailable".into()),
         badge: crate::badge::Badge::from_report(&report),
         ..Default::default()

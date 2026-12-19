@@ -1,4 +1,5 @@
 # Unreleased
+Keep Discover counts current after a platform refresh without fetching additional data. Label platform-only totals.
 Validate optional signed VS Code per-user Windows and architecture-specific macOS download metadata. Keep installation disabled.
 Separate the review and final installation button positions. Clarify the difference between checking a file and installing Firefox.
 Add a separate opt-in Firefox installation review to Discover. Standard builds and download-only consent remain unchanged.
