@@ -34,3 +34,26 @@ fn stable_firefox() {
     assert_eq!(sample.assess("windows", "stable", "2.0"), OutsideRange);
     assert_eq!(sample.assess("windows", "stable", "3.0"), Affected);
 }
+
+#[test]
+fn chrome_is_optional_and_product_bound() {
+    let mut feed: Feed = serde_json::from_str(include_str!(
+        "../catalog/vulnerabilities/mozilla.firefox.json"
+    ))
+    .unwrap();
+    feed.id = "google.chrome".into();
+    feed.entries.truncate(1);
+    assert!(!feed.valid(feed.verified));
+    let a = &mut feed.entries[0];
+    a.cve = "CVE-2026-155243".into();
+    a.vendor_advisory="https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html".into();
+    a.evidence = format!("https://www.cve.org/CVERecord?id={}", a.cve);
+    a.discovery = "ai_assisted".into();
+    a.fixed = Some("159.0.8154.112".into());
+    a.affected.clear();
+    assert_eq!(a.assess("windows", "stable", "158.0.0.1"), Unknown);
+    assert_eq!(a.assess("macos", "stable", "159.0.8154.112"), OutsideRange);
+    assert!(feed.valid(feed.verified));
+    feed.entries[0].vendor_advisory.push_str("?untrusted");
+    assert!(!feed.valid(feed.verified));
+}

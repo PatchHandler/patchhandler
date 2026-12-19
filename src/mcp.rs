@@ -30,7 +30,7 @@ fn tools(local: bool) -> Vec<Value> {
     );
     add(
         "get_vulnerability_details",
-        "Look up a reviewed Firefox CVE by exact ID. Coverage is partial.",
+        "Look up a reviewed CVE by exact ID. Coverage is partial.",
         json!({"cve":{"type":"string","minLength":1,"maxLength":64}}),
     );
     add(
@@ -121,13 +121,13 @@ fn call(name: &str, a: &Value, folder: &Path, cache: &Path) -> Result<Value> {
         }
         "get_vulnerability_details" => {
             let snapshot = publication::snapshot::verify_snapshot(folder, cache, now)?;
-            let entry = snapshot
+            let (id, entry) = snapshot
                 .advisories
                 .iter()
-                .flat_map(|f| &f.entries)
-                .find(|e| e.cve == arg("cve"))
+                .flat_map(|f| f.entries.iter().map(move |e| (&f.id, e)))
+                .find(|(_, e)| e.cve == arg("cve"))
                 .ok_or("missing")?;
-            Ok(json!({"id":"mozilla.firefox","advisory":entry}))
+            Ok(json!({"id":id,"advisory":entry}))
         }
         "prepare_update" => {
             let ids: Vec<String> = serde_json::from_value(a["ids"].clone())?;

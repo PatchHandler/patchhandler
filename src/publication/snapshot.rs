@@ -60,7 +60,11 @@ pub fn verify_snapshot(folder: &Path, state: &Path, now: u64) -> Result<Snapshot
             let (record, _, feed) = bundle.verify(&key, now, prior.as_ref())?;
             seen.insert(key);
             if let Some(feed) = feed
-                && seen.insert(super::SECURITY.into())
+                && seen.insert(
+                    super::security(&feed.id, &m)
+                        .ok_or("unknown security feed")?
+                        .into(),
+                )
             {
                 snapshot.advisories.push(feed)
             }
@@ -131,7 +135,13 @@ fn index_whole_publication() -> Result<()> {
     let snapshot = verify_snapshot(catalog, dir.path(), meta.issued)?;
     assert_eq!(snapshot.records.len(), PRODUCTS.len() * 2);
     assert_eq!(snapshot.artifacts.len(), 6);
-    assert_eq!(snapshot.advisories.len(), 1);
+    assert_eq!(
+        snapshot.advisories.len(),
+        meta.files
+            .keys()
+            .filter(|k| k.starts_with("vulnerabilities/"))
+            .count()
+    );
     assert!(verify_snapshot(catalog, dir.path(), meta.expires).is_err());
     let checkpoint = Checkpoint {
         sequence: snapshot.sequence + 1,

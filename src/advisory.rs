@@ -103,7 +103,7 @@ impl Feed {
     pub fn valid(&self, issued: u64) -> bool {
         let mut ids = std::collections::BTreeSet::new();
         self.schema == 1
-            && self.id == "mozilla.firefox"
+            && matches!(self.id.as_str(),"mozilla.firefox"|"google.chrome")
             && self.channel == "stable"
             && self.verified > 0
             && self.verified <= issued
@@ -114,8 +114,14 @@ impl Feed {
                 ids.insert(&a.cve)
                     && a.cve.starts_with("CVE-")
                     && a.cve[4..].bytes().all(|b| b.is_ascii_digit() || b == b'-')
-                    && a.vendor_advisory
-                        .starts_with("https://www.mozilla.org/security/advisories/mfsa")
+                    && match self.id.as_str(){
+ "mozilla.firefox"=>a.vendor_advisory.starts_with("https://www.mozilla.org/security/advisories/mfsa")&&a.discovery=="unknown",
+ "google.chrome"=>a.vendor_advisory=="https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html"
+ && a.fixed.as_deref()==Some("159.0.8154.112")&&a.affected.is_empty()
+ && matches!(a.cve.as_str(),"CVE-2026-155242"|"CVE-2026-155243"|"CVE-2026-155244")
+ && a.discovery==if a.cve=="CVE-2026-155243"{"ai_assisted"}else{"unknown"},
+ _=>false
+ }
                     && a.evidence == format!("https://www.cve.org/CVERecord?id={}", a.cve)
                     && !a.platforms.is_empty()
                     && a.platforms
@@ -126,7 +132,6 @@ impl Feed {
                     && (0.0..=10.0).contains(&a.score)
                     && a.cvss_source == "CISA-ADP"
                     && a.vector.starts_with("CVSS:3.1/")
-                    && a.discovery == "unknown"
                     && matches!(
                         a.severity.as_str(),
                         "low" | "moderate" | "high" | "critical"

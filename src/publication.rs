@@ -1,5 +1,12 @@
 use crate::{PRODUCTS, Record, advisory::Feed};
-const SECURITY: &str = "vulnerabilities/mozilla.firefox.json";
+fn security(id: &str, m: &Manifest) -> Option<&'static str> {
+    const CHROME: &str = "vulnerabilities/google.chrome.json";
+    match id {
+        "mozilla.firefox" => Some("vulnerabilities/mozilla.firefox.json"),
+        "google.chrome" if m.files.contains_key(CHROME) => Some(CHROME),
+        _ => None,
+    }
+}
 use ring::{
     digest::{SHA256, digest},
     signature::{ED25519, UnparsedPublicKey},
@@ -73,15 +80,16 @@ impl Bundle {
     }
     pub fn local(folder: &Path, platform: &str, id: &str) -> Result<Self> {
         let name = path(platform, id)?;
+        let manifest = read(&folder.join("publication.json"), 65536)?;
+        let signature = read(&folder.join("publication.sig"), 64)?;
+        let m = Self::authenticate(&manifest, &signature)?;
         Ok(Self {
-            manifest: read(&folder.join("publication.json"), 65536)?,
-            signature: read(&folder.join("publication.sig"), 64)?,
+            manifest,
+            signature,
             shard: read(&folder.join(name), 8192)?,
-            advisories: if id == "mozilla.firefox" {
-                Some(read(&folder.join(SECURITY), 32768)?)
-            } else {
-                None
-            },
+            advisories: security(id, &m)
+                .map(|key| read(&folder.join(key), 32768))
+                .transpose()?,
         })
     }
     fn verify(
@@ -117,12 +125,12 @@ impl Bundle {
         if !r.valid() || r.path() != name || r.retrieved_unix > m.issued {
             return Err("invalid shard identity or timestamp".into());
         }
-        let feed = if r.id == "mozilla.firefox" {
+        let feed = if let Some(key) = security(&r.id, &m) {
             let data = self
                 .advisories
                 .as_ref()
                 .ok_or("missing Firefox advisory data")?;
-            if m.files.get(SECURITY) != Some(&hash(data)) {
+            if m.files.get(key) != Some(&hash(data)) {
                 return Err("advisory digest mismatch".into());
             }
             let feed: Feed = serde_json::from_slice(data)?;

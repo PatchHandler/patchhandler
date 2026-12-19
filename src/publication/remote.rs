@@ -1,4 +1,4 @@
-use super::{Bundle, Checkpoint, Result, SECURITY, atomic, hash, path, read};
+use super::{Bundle, Checkpoint, Result, atomic, hash, path, read, security};
 use crate::Record;
 use std::{
     fs,
@@ -100,8 +100,8 @@ fn batch(
             .map(|b| (Some(b.shard), b.advisories))
             .unwrap_or_default();
         let shard = part(&name, 8192, old_shard)?;
-        let advisories = if id == "mozilla.firefox" {
-            Some(part(SECURITY, 32768, old_feed)?)
+        let advisories = if let Some(key) = security(id, &verified) {
+            Some(part(key, 32768, old_feed)?)
         } else {
             None
         };
