@@ -6,6 +6,12 @@ This revision adds Windows and macOS listings for Edge, Brave, Slack, Zoom and H
 
 Count each current version once per app across Windows and macOS, and each CVE once. Run `patchhandler verify-catalog` to check the totals. Every desktop screen shows catalog app, version and vulnerability totals in the sidebar. These are separate from this computer’s findings. After a refresh it counts cached versions and advisories from the active signed revision. Opposite-platform records contribute only if all match that same revision. Otherwise a Windows or macOS label identifies platform-only totals. Incomplete or expired active data leaves totals unavailable. Run `cargo test --locked refreshed_coverage`.
 
+## Windows directory
+
+When a separately signed WinGet directory is included, Discover searches Windows package IDs, display names and publishers alongside the reviewed catalog. Select a directory row to see historical versions. On reviewed rows use Enter for details. Separate package IDs preserve runtime series. The directory does not grant installation, update or advisory coverage. Package counts overlap with the reviewed catalog and must not be added together.
+
+Run `patchhandler verify-winget`, `patchhandler search Python.Python` or `patchhandler winget-versions Python.Python.3.12`. MCP search_catalog returns up to 50 source listings under winget_listings. IDs from that list are never accepted as executable commands. Counts appear under winget in the JSON totals. Test with `cargo test --locked winget_directory`.
+
 ## Native build checks
 On Windows or macOS with stable Rust and Python 3.11+, run `python scripts/bundle.py --debug` from the repository root. Omit `--debug` for optimized builds. Use a native toolchain with default target settings. The script stages a Windows ZIP or macOS app in a tar.gz under target/bundles with a SHA-256 sidecar. Only a current signed catalog passes. A manual run of the check workflow exercises debug staging on both platforms without uploading the archives.
 

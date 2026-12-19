@@ -81,6 +81,15 @@ def build(profile):
             dest = binaries / "catalog" / key
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dest)
+        winget = ROOT / "winget"
+        if winget.is_dir():
+            directory = binaries / "winget"
+            directory.mkdir()
+            for key in ["index.json", "index.sig", "packages.json", "LICENSE.txt", *(f"versions-{i:02}.json" for i in range(64))]:
+                source = winget / key
+                if source.is_symlink() or not source.is_file():
+                    raise ValueError("Invalid directory member")
+                shutil.copyfile(source, directory / key)
         archive = Path(shutil.make_archive(str(work / label), "gztar" if mac else "zip",
                                            stage, name))
         unpack = work / "unpacked"
@@ -106,7 +115,9 @@ def build(profile):
                 raise RuntimeError(probe.stderr)
             return json.loads(probe.stdout)
         totals = query("catalog-counts")
-        if totals["scope"] != "all" or totals["apps"] != len(query("search", ".")):
+        if winget.is_dir() and query("verify-winget") != totals["winget"]:
+            raise RuntimeError("WinGet verification failed")
+        if totals["scope"] != "all" or totals["apps"] != sum(not r.get("listing_only") for r in query("search", ".")):
             raise RuntimeError("Extracted directory and catalog totals differ")
         cve = json.loads((extracted / "catalog/vulnerabilities/google.chrome.json").read_bytes())["entries"][0]["cve"]
         fresh = query("advisory", cve)

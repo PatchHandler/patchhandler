@@ -108,6 +108,7 @@ fn path(platform: &str, id: &str) -> Result<String> {
 pub mod plan;
 mod remote;
 pub mod snapshot;
+pub mod winget;
 pub use remote::{refresh, refresh_inventory, refresh_many};
 impl Bundle {
     fn authenticate(bytes: &[u8], sig: &[u8]) -> Result<Manifest> {

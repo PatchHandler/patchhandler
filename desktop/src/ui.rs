@@ -439,7 +439,10 @@ impl Desktop {
             } else {
                 self.retry = row.retry.into_iter().collect();
                 self.update_target = row.id.zip(row.target.clone());
-                self.details = Some(format!("{}\n{}\n\n{}", row.name, row.meta, row.detail));
+                self.details = Some(self.data.listing_details(
+                    format!("{}\n{}\n\n{}", row.name, row.meta, row.detail),
+                    row.winget_index,
+                ));
             }
         } else if let Some(ix) = move_cursor(self.cursor, self.offset, rows.len(), key) {
             self.cursor = Some(ix);
@@ -1058,6 +1061,21 @@ impl Render for Desktop {
                 "Catalog totals unavailable"
             });
         }
+        if let Some(d) = &self.data.winget {
+            catalog = catalog.child(div().text_color(rgb(c.muted)).child("Windows directory"));
+            for (name, n) in [
+                ("Packages", d.packages.len()),
+                ("Versions", d.version_count()),
+            ] {
+                catalog = catalog.child(
+                    div()
+                        .flex()
+                        .justify_between()
+                        .child(name)
+                        .child(div().text_color(rgb(c.accent)).child(n.to_string())),
+                );
+            }
+        }
         nav = nav
             .child(div().flex_1())
             .child(catalog)
@@ -1536,6 +1554,7 @@ impl Render for Desktop {
                     }
                 }
                 2 => &coverage,
+                3 if self.data.winget.is_some() => "Type an app name or package ID to search.",
                 3 => {
                     if cfg!(target_os = "macos") {
                         "Select apps to review or copy. Cmd+Enter to review."
@@ -1654,6 +1673,7 @@ impl Render for Desktop {
                 let chosen = update_choice.is_some_and(|key| self.chosen_updates.contains(key));
                 let selectable = self.tab == 3 && id.is_some();
                 let picked = id.is_some_and(|key| self.queue.contains(key)) && selectable;
+                let winget_index = r.winget_index;
                 let detail = format!("{}\n{}\n\n{}", r.name, r.meta, r.detail);
                 list = list.child(
                     div()
@@ -1743,7 +1763,8 @@ impl Render for Desktop {
                             } else {
                                 this.retry = retry.into_iter().collect();
                                 this.update_target = update_target.clone();
-                                this.details = Some(detail.clone())
+                                this.details =
+                                    Some(this.data.listing_details(detail.clone(), winget_index))
                             }
                             cx.notify()
                         })),

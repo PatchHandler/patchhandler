@@ -22,6 +22,8 @@ pub struct Row {
     pub available: bool,
     pub retry: Option<&'static str>,
     pub target: Option<String>,
+    pub winget_index: Option<usize>,
+    keywords: Option<String>,
 }
 impl Row {
     pub(crate) fn new(name: &str, meta: String, status: &str, detail: String) -> Self {
@@ -35,9 +37,14 @@ impl Row {
             available: false,
             retry: None,
             target: None,
+            winget_index: None,
+            keywords: None,
         }
     }
     pub fn matches(&self, query: &str) -> bool {
+        if let Some(text) = &self.keywords {
+            return text.contains(query);
+        }
         query.is_empty()
             || [&self.name, &self.meta, &self.status]
                 .iter()
@@ -52,6 +59,54 @@ pub struct Data {
     pub sections: [Vec<Row>; 6],
     pub summary: String,
     pub coverage: Option<publication::snapshot::Coverage>,
+    pub winget: Option<publication::winget::Directory>,
+}
+impl Data {
+    pub fn listing_details(&self, detail: String, index: Option<usize>) -> String {
+        let Some(d) = &self.winget else { return detail };
+        let Some(p) = index.and_then(|i| d.packages.get(i)) else {
+            return detail;
+        };
+        match d.versions(&p.id) {
+            Ok(versions) => format!(
+                "{detail}\n\nWindows directory    /    {} versions\nHistorical entries, not update recommendations.\n\n{}\n\nMicrosoft WinGet source revision {}",
+                p.count,
+                versions.join("    "),
+                d.revision()
+            ),
+            Err(_) => format!("{detail}\n\nVersion history could not be verified."),
+        }
+    }
+    fn add_winget(&mut self, d: publication::winget::Directory) {
+        let rows = &mut self.sections[3];
+        for (i, p) in d.packages.iter().enumerate() {
+            if let Some(known) = patchhandler::known_products().find(|product| product.1 == p.id)
+                && let Some(row) = rows.iter_mut().find(|row| row.id == Some(known.0))
+            {
+                row.winget_index = Some(i);
+                row.keywords = Some(
+                    format!(
+                        "{} {} {} {} {}",
+                        row.name, row.meta, p.id, p.name, p.publisher
+                    )
+                    .to_lowercase(),
+                );
+                continue;
+            }
+            let mut row = Row::new(
+                &p.name,
+                format!("{}    /    {}", p.id, p.publisher),
+                "Windows",
+                String::from(
+                    "Directory listing only. Installation and vulnerability matching are unavailable.",
+                ),
+            );
+            row.winget_index = Some(i);
+            row.keywords = Some(format!("{} {}", row.name, row.meta).to_lowercase());
+            rows.push(row);
+        }
+        self.winget = Some(d);
+    }
 }
 pub fn cache() -> Result<PathBuf, String> {
     std::env::var_os("LOCALAPPDATA")
@@ -305,7 +360,10 @@ pub fn scan(demo: bool) -> Result<Data, String> {
         }
         data.sections[3].push(row)
     }
-    data.sections[3].sort_by_key(|r| (r.id.is_none(), r.name.clone()));
+    if let Ok(directory) = publication::winget::Directory::open(&folder) {
+        data.add_winget(directory);
+    }
+    data.sections[3].sort_by_cached_key(|r| (r.id.is_none(), r.name.to_lowercase()));
     let saved = demo || report::record(&cache, "check", time, &report).is_ok();
     if !demo {
         match patchhandler::updates::results::history(&cache) {

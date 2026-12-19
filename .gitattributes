@@ -1,3 +1,4 @@
 catalog/**/*.json text eol=lf
 catalog/*.json text eol=lf
 *.sig binary
+winget/* -text
