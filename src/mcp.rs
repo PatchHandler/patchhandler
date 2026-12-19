@@ -50,6 +50,11 @@ fn tools(local: bool) -> Vec<Value> {
     );
     if local {
         add(
+            "prepare_update",
+            "Review selected installed products, exclusions and running state. No execution.",
+            json!({"ids":{"type":"array","items":id,"minItems":1,"maxItems":32,"uniqueItems":true}}),
+        );
+        add(
             "export_installed_list",
             "Return portable text for locally mapped apps only.",
             json!({}),
@@ -123,6 +128,11 @@ fn call(name: &str, a: &Value, folder: &Path, cache: &Path) -> Result<Value> {
                 .find(|e| e.cve == arg("cve"))
                 .ok_or("missing")?;
             Ok(json!({"id":"mozilla.firefox","advisory":entry}))
+        }
+        "prepare_update" => {
+            let ids: Vec<String> = serde_json::from_value(a["ids"].clone())?;
+            let review = patchhandler::updates::prepare(folder, cache, &ids)?;
+            Ok(json!({"review":review,"fingerprint":review.fingerprint()?}))
         }
         "prepare_install" => {
             let ids: Vec<String> = serde_json::from_value(a["ids"].clone())?;

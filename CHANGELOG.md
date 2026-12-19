@@ -1,4 +1,5 @@
 # Unreleased
+Preview local update batches with explicit per-product skip reasons across CLI, desktop and opt-in MCP.
 Share versioned software lists across CLI, desktop clipboard and MCP. Import previews use signed target records.
 Add a local stdio MCP preview with opt-in inventory access and signed batch previews.
 Initial read-only comparison command, schema checks and six development records for three applications.

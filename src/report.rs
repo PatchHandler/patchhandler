@@ -104,14 +104,7 @@ pub fn check(
         .map(|item| match (item.id, item.version.as_deref()) {
             (Some(id), Some(v)) => assess(folder, cache, platform, id, v, now)
                 .unwrap_or_else(|_| Assessment::unknown("catalog_unavailable")),
-            (None, _)
-                if matches!(
-                    item.source,
-                    "pep514-64" | "pep514-32" | "python-framework" | "sdk-directory"
-                ) =>
-            {
-                Assessment::unknown("preserve_side_by_side")
-            }
+            (None, _) if item.protected_runtime() => Assessment::unknown("preserve_side_by_side"),
             (None, _) => Assessment::unknown("unmapped"),
             _ => Assessment::unknown("version_missing"),
         })

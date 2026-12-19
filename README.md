@@ -89,3 +89,13 @@ videolan.vlc
 V1 accepts up to 256 distinct IDs within 32 KiB. It omits paths, versions, unmapped software and protected runtimes. Review the product list before sharing. Imports resolve current stable listings for the target. Unknown IDs and missing installer support are shown separately. Preview never installs, removes or changes defaults. Version pins and alternate channels are unsupported.
 
 Run `cargo test --locked --test portable --test mcp` to check signed cross-platform previews, overwrite protection and the stdio interface.
+
+## Review installed updates
+
+Run `patchhandler update-plan --all` or `patchhandler update-plan mozilla.firefox videolan.vlc --json`. In the native desktop use Updates > Review all. MCP clients launched with --inventory can call prepare_update with selected IDs.
+
+Review rescans the local machine. The signed target list includes skipped products for comparison. Read decisions for each ID before interpreting a target. The JSON fingerprint covers the review, including the signed plan and its expiry when targets exist. It grants no permissions. No installation or download occurs. Missing versions, ambiguous copies, exclusions, unsupported targets and newer local versions do not become update candidates. Protected runtimes are counted separately.
+
+Process checks for Firefox and VLC use local tasklist or ps names. Missing process data blocks their preview. Process names are advisory evidence only. Registry view and process architecture cannot prove binary compatibility. Real execution still needs fresh checks for running state, architecture, installed identity, publisher signatures, local policy and user consent.
+
+Run `cargo test --locked updates::` for offline decision and process parsing fixtures.

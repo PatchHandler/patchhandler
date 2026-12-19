@@ -57,7 +57,7 @@ fn stdio_boundaries() {
         assert_eq!(r[3]["error"]["code"], -32002);
         assert_eq!(
             r[4]["result"]["tools"].as_array().unwrap().len(),
-            if local { 11 } else { 6 }
+            if local { 12 } else { 6 }
         );
         assert_eq!(
             r[5]["result"]["structuredContent"]["matches"][0]["id"],

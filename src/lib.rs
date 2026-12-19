@@ -144,3 +144,4 @@ pub mod portable;
 pub mod publication;
 pub mod report;
 pub mod runtime;
+pub mod updates;

@@ -63,6 +63,32 @@ impl Desktop {
         .detach();
         cx.notify();
     }
+    fn review_updates(&mut self, cx: &mut Context<Self>) {
+        if self.busy || self.demo {
+            return;
+        }
+        self.busy = true;
+        let work = cx.background_executor().spawn(async move {
+            model::cache().and_then(|cache| {
+                patchhandler::updates::prepare(&model::catalog(), &cache, &[])
+                    .map(|r| r.summary())
+                    .map_err(|e| e.to_string())
+            })
+        });
+        cx.spawn(async move |this, cx| {
+            let result = work.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                if view.tab == 1 && view.details.is_none() {
+                    view.details =
+                        Some(result.unwrap_or_else(|e| format!("Update review unavailable. {e}")));
+                }
+                cx.notify()
+            });
+        })
+        .detach();
+        cx.notify();
+    }
     fn select(&mut self, tab: usize) {
         self.tab = tab;
         self.query.clear();
@@ -360,6 +386,12 @@ impl Render for Desktop {
                             format!("Filter: {}    ·    {} rows", self.query, rows.len())
                         },
                     ))
+                    .when(self.tab == 1 && !self.demo && !self.busy, |el| {
+                        el.child(
+                            button("review-updates", "Review all", c)
+                                .on_click(cx.listener(|this, _, _, cx| this.review_updates(cx))),
+                        )
+                    })
                     .when(self.tab == 0, |el| {
                         el.child(
                             button("copy-installed", "Copy mapped IDs", c)

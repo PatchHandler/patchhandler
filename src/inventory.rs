@@ -12,6 +12,14 @@ pub struct Instance {
     pub identity: String,
     pub location: Option<String>,
 }
+impl Instance {
+    pub fn protected_runtime(&self) -> bool {
+        matches!(
+            self.source,
+            "pep514-64" | "pep514-32" | "python-framework" | "sdk-directory"
+        )
+    }
+}
 #[derive(Default, Serialize)]
 pub struct Inventory {
     pub instances: Vec<Instance>,

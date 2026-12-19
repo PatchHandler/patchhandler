@@ -57,6 +57,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cache = std::path::PathBuf::from(base).join(".patchhandler/pilot-v1");
 
     match args.as_slice() {
+        [op, ids @ ..] if op == "update-plan" && !ids.is_empty() => {
+            let requested = if ids == ["--all"] { &[][..] } else { ids };
+            let review = patchhandler::updates::prepare(folder, &cache, requested)?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::json!({"review":review,"fingerprint":review.fingerprint()?})
+                )
+            } else {
+                println!("{}", review.summary())
+            }
+        }
         [op, file, ids @ ..] if op == "export" => {
             use std::io::Write;
             let text = if ids.is_empty() {
@@ -335,7 +347,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|runtimes",
-                " OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }
