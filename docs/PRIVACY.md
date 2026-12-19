@@ -19,3 +19,5 @@ Desktop preferences.json stores a schema number, theme, simultaneous download co
 Windows current-user Store package metadata is part of local inventory. Raw scan JSON can include package identities and installation paths. No Store account lookup is requested. Store items have no catalog ID and are excluded from selective refreshes, portable package lists and local version snapshots.
 
 On macOS, installer receipt IDs, recorded versions and install times may reveal previously installed software. These on-demand queries use local pkgutil and temporary output. They are excluded from snapshots, portable exports, catalog refreshes and MCP.
+
+Manager evidence is computed from local directory entries during reviews. The CLI diagnostic returns aggregate counts and recognized product IDs with possible managers. It excludes raw package paths and unrelated folder names. Inventory-enabled MCP update previews can indicate that the original source needs review.

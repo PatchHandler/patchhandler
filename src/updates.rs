@@ -38,6 +38,9 @@ impl Review {
             for (d, t) in self.decisions.iter().zip(plan.items()) {
                 let advice = match d.status {
                     "current" | "ahead_of_catalog" | "not_installed" => continue,
+                    "review_install_source" => {
+                        "Check the original package manager before updating this app."
+                    }
                     "running" => "Close the app before updating.",
                     "running_state_unknown" => "Could not check whether this app is open.",
                     "multiple_installations" => {
@@ -319,6 +322,9 @@ pub enum InstallState {
     MultipleCopies,
     PossibleConflict,
     StoreManaged,
+    ManagerRecord(crate::managers::Manager),
+    ManagerConflict,
+    ManagerUnavailable,
     IncompleteScan,
     Running,
     UnknownProcessState,
@@ -344,6 +350,21 @@ impl InstallState {
             }
             Self::PossibleConflict => {
                 "A similar app is present. Check its edition and installation source first."
+            }
+            Self::ManagerRecord(crate::managers::Manager::Homebrew) => {
+                "A Homebrew record may belong to this app. Check Homebrew before installing another copy."
+            }
+            Self::ManagerRecord(crate::managers::Manager::WinGet) => {
+                "A WinGet package folder may belong to this app. Check the original installation first."
+            }
+            Self::ManagerRecord(crate::managers::Manager::Chocolatey) => {
+                "A Chocolatey record may belong to this app. Check the original installation first."
+            }
+            Self::ManagerConflict => {
+                "Several package managers have records for this app. Check how it was installed."
+            }
+            Self::ManagerUnavailable => {
+                "Some package records could not be checked. Review the installation source."
             }
             Self::StoreManaged => {
                 "A matching Store entry was found. Check Microsoft Store before installing another copy."
@@ -550,6 +571,27 @@ fn classify_install(
         Ok(()) => NoCopyDetected,
     }
 }
+fn manager_warning(evidence: &crate::managers::Evidence, id: &str) -> Option<InstallState> {
+    match evidence.sources(id).as_slice() {
+        [one] => Some(InstallState::ManagerRecord(*one)),
+        [] if evidence.unreadable != 0 => Some(InstallState::ManagerUnavailable),
+        [] => None,
+        _ => Some(InstallState::ManagerConflict),
+    }
+}
+fn review_source(
+    evidence: &crate::managers::Evidence,
+    id: &str,
+    initial: InstallState,
+) -> InstallState {
+    match initial {
+        InstallState::NoCopyDetected
+        | InstallState::ExistingCopy
+        | InstallState::ReviewRequired
+        | InstallState::Unsupported => manager_warning(evidence, id).unwrap_or(initial),
+        _ => initial,
+    }
+}
 pub fn install_preview(folder: &Path, cache: &Path, ids: &[String]) -> Result<InstallPreview> {
     let _activity = crate::schedule::guard(cache)?;
     let arch = match std::env::consts::ARCH {
@@ -558,6 +600,7 @@ pub fn install_preview(folder: &Path, cache: &Path, ids: &[String]) -> Result<In
         _ => return Err("unsupported architecture".into()),
     };
     let inv = inventory::scan()?;
+    let managers = crate::managers::scan();
     let active = processes();
     let policy = Policy::load(cache)?;
     let now = std::time::SystemTime::now()
@@ -567,13 +610,20 @@ pub fn install_preview(folder: &Path, cache: &Path, ids: &[String]) -> Result<In
     let states = plan
         .items()
         .iter()
-        .map(|t| classify_install(t, &inv, &policy, active.as_ref(), destination))
+        .map(|t| {
+            review_source(
+                &managers,
+                &t.id,
+                classify_install(t, &inv, &policy, active.as_ref(), destination),
+            )
+        })
         .collect();
     Ok(InstallPreview { plan, states })
 }
 pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Review> {
     let _activity = crate::schedule::guard(cache)?;
     let inv = inventory::scan()?;
+    let managers = crate::managers::scan();
     let arch = match std::env::consts::ARCH {
         "x86_64" => "x64",
         "aarch64" => "arm64",
@@ -628,7 +678,14 @@ pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Revi
                     .cloned(),
                 scope: item.map(|i| i.scope),
                 source: item.map(|i| i.source),
-                status: status(t, &matches, &policy, active.as_ref()),
+                status: match status(t, &matches, &policy, active.as_ref()) {
+                    "preview_only" | "unsupported_installer"
+                        if manager_warning(&managers, &t.id).is_some() =>
+                    {
+                        "review_install_source"
+                    }
+                    other => other,
+                },
             });
         }
     }
@@ -897,4 +954,39 @@ fn native_registration_query() {
         firefox_registration(),
         Ok(()) | Err(InstallState::InstallerRegistration)
     ));
+}
+
+#[test]
+fn package_evidence_can_only_restrict() {
+    use crate::managers::{Evidence, Manager};
+    use InstallState::*;
+    let id = "mozilla.firefox";
+    let mut evidence = Evidence::default();
+    assert_eq!(review_source(&evidence, id, NoCopyDetected), NoCopyDetected);
+    evidence.unreadable = 1;
+    assert_eq!(
+        review_source(&evidence, id, NoCopyDetected),
+        ManagerUnavailable
+    );
+    evidence.matches.insert((id, Manager::WinGet));
+    assert_eq!(
+        review_source(&evidence, id, ExistingCopy),
+        ManagerRecord(Manager::WinGet)
+    );
+    evidence.matches.insert((id, Manager::Chocolatey));
+    assert_eq!(
+        review_source(&evidence, id, NoCopyDetected),
+        ManagerConflict
+    );
+    for state in [
+        Running,
+        Excluded,
+        AlreadyCurrent,
+        MultipleCopies,
+        StoreManaged,
+        NewerInstalled,
+        InstallerRegistration,
+    ] {
+        assert_eq!(review_source(&evidence, id, state), state);
+    }
 }

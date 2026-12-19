@@ -147,6 +147,7 @@ pub mod download;
 pub mod exclusions;
 pub mod installer;
 pub mod inventory;
+pub mod managers;
 pub mod observations;
 pub mod portable;
 pub mod preferences;

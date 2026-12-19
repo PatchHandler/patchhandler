@@ -1,4 +1,5 @@
 # Unreleased
+Warn about possible WinGet, Chocolatey and Homebrew conflicts in direct installation and update reviews.
 Check Firefox MSI registrations and both platform-specific installation roots during new-copy review.
 Add local installation checks to Discover, verification retries and the install-plan CLI. Distinguish conflicts, replacements, occupied destinations and current versions.
 Protect PHP installations using Windows file resources and Homebrew version headers. Reuse the Windows version reader across Node.js and PHP.
