@@ -2,6 +2,8 @@
 use crate::numeric;
 #[cfg(any(windows, target_os = "macos", test))]
 mod node;
+#[cfg(any(windows, test))]
+pub(crate) mod parallel;
 #[cfg(any(windows, target_os = "macos", test))]
 mod php;
 mod rustup;

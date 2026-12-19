@@ -3,6 +3,7 @@ use super::{
     Directory,
     results::{self, State},
 };
+use crate::runtime::parallel::Preservation;
 use std::{
     path::{Path, PathBuf},
     process::Command,
@@ -11,6 +12,7 @@ use std::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 #[derive(Debug, PartialEq)]
 struct Offer {
+    preserve: Option<Preservation>,
     exe: PathBuf,
     id: String,
     version: String,
@@ -98,6 +100,7 @@ fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
         );
     }
     Ok(Offer {
+        preserve: Preservation::capture(id, version)?,
         exe,
         id: id.into(),
         version: version.into(),
@@ -125,9 +128,16 @@ impl Offer {
 }
 impl Review {
     pub fn prepare(folder: &Path, cache: &Path, id: &str) -> Result<Self> {
+        let _review = crate::schedule::guard(cache)
+            .map_err(|_| "Another check is running. Try again when it finishes.")?;
         let o = offer(folder, cache, id)?;
+        let notice = o
+            .preserve
+            .as_ref()
+            .map(Preservation::notice)
+            .unwrap_or_default();
         let summary = format!(
-            "Install {}  |  {}\n\nWindows Package Manager will run the {} installer. It may request administrator access, install dependencies or change PATH and defaults. No upgrade requested. No automatic rollback.\n\n{}\nSHA-256  {}\n\nWinGet handles download and verification. Publisher signature not independently checked by PatchHandler.",
+            "Install {}  |  {}\n\n{notice}Windows Package Manager will run the {} installer. It may request administrator access, install dependencies or change PATH and defaults. No upgrade requested. No automatic rollback.\n\n{}\nSHA-256  {}\n\nWinGet handles download and verification. Publisher signature not independently checked by PatchHandler.",
             o.id, o.version, o.kind, o.url, o.sha
         );
         Ok(Self {
@@ -206,7 +216,7 @@ impl Review {
         let _guard = crate::schedule::guard(cache)?;
         let o = self.offer;
         if recheck(&o.id)? != o {
-            return Err("Package changed. Review again.".into());
+            return Err("Package or installed runtimes changed. Review again.".into());
         }
         let record = |state| results::record(cache, &o.id, &o.version, &o.sha, state);
 
@@ -218,7 +228,15 @@ impl Review {
             return Err("Review expired during package checks.".into());
         }
         record(State::Approved)?;
-        if !start(&o) {
+        let success = start(&o);
+        if o.preserve
+            .as_ref()
+            .is_some_and(|p| !p.retained(&crate::runtime::scan()))
+        {
+            record(State::CheckRuntimes)?;
+            return Ok(State::CheckRuntimes);
+        }
+        if !success {
             record(State::Failed)?;
             return Err("Windows could not complete the installation. Check for an existing copy or required agreements.".into());
         }
@@ -243,6 +261,7 @@ impl Review {
 #[test]
 fn exact_install_arguments() {
     let o = Offer {
+        preserve: None,
         exe: "winget.exe".into(),
         id: "Python.Python.3.12".into(),
         version: "3.12.1".into(),
@@ -274,6 +293,7 @@ mod workflow {
     use super::*;
     fn sample() -> Offer {
         Offer {
+            preserve: None,
             exe: "fixture.exe".into(),
             id: "Demo.App".into(),
             version: "1.2".into(),

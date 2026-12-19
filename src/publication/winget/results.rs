@@ -11,10 +11,12 @@ pub enum State {
     VersionObserved,
     Unconfirmed,
     ExistingCopy,
+    CheckRuntimes,
 }
 impl State {
     pub fn label(self) -> &'static str {
         match self {
+            Self::CheckRuntimes => "Check runtimes. Previous installations could not be confirmed.",
             Self::Approved => "No result recorded",
             Self::Failed => "Installer failed",
             Self::VerificationPending => "Pending verification",
@@ -73,11 +75,13 @@ pub(super) fn record(cache: &Path, id: &str, version: &str, sha: &str, state: St
             && e.sha256 == sha
             && matches!(
                 (e.state, state),
-                (State::Approved, State::Failed | State::VerificationPending)
-                    | (
-                        State::VerificationPending,
-                        State::VersionObserved | State::Unconfirmed
-                    )
+                (
+                    State::Approved,
+                    State::Failed | State::VerificationPending | State::CheckRuntimes
+                ) | (
+                    State::VerificationPending,
+                    State::VersionObserved | State::Unconfirmed
+                )
             )
     }) {
         rows.pop();
