@@ -1,4 +1,5 @@
 # Unreleased
+Review eligible downloads alongside skipped selections and report EXE and ZIP publisher checks accurately in history.
 Verify macOS VS Code app identity and signature inside a bounded temporary ZIP extraction. Installation remains disabled.
 Verify Windows VS Code setup signatures and version resources without launching the installer. macOS ZIPs remain hash-only.
 Use current signed advisory shards after a catalog refresh in CLI and MCP. Check directory counts and advisory fallback in extracted native packages.

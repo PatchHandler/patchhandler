@@ -34,6 +34,9 @@ impl Plan {
     pub fn items(&self) -> &[Selection] {
         &self.items
     }
+    pub(crate) fn retain_for_verification(&mut self, eligible: impl FnMut(&Selection) -> bool) {
+        self.items.retain(eligible);
+    }
     pub fn fingerprint(&self) -> Result<String> {
         Ok(hash(&serde_json::to_vec(self)?))
     }

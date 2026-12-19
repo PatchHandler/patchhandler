@@ -43,6 +43,8 @@ pub struct Receipt {
     #[serde(default)]
     pub msi_identity: bool,
     #[serde(default)]
+    pub exe_identity: bool,
+    #[serde(default)]
     pub bundle_identity: bool,
     pub workers: usize,
     pub bytes_per_second: u64,
@@ -53,6 +55,8 @@ impl Receipt {
     pub fn summary(&self) -> String {
         let check = if self.msi_identity {
             "SHA-256 + publisher + MSI identity"
+        } else if self.exe_identity {
+            "SHA-256 + publisher + EXE identity"
         } else if self.bundle_identity {
             "SHA-256 + publisher + app bundle"
         } else if self.publisher {
@@ -75,10 +79,15 @@ impl Receipt {
                     && self.artifact.platform == "windows"
                     && self.artifact.id == "mozilla.firefox"
                     && self.artifact.format == "msi"))
+            && (!self.exe_identity
+                || (self.publisher
+                    && self.artifact.platform == "windows"
+                    && self.artifact.format == "exe"
+                    && self.artifact.id == "microsoft.visualstudiocode"))
             && (!self.bundle_identity
                 || (self.publisher
                     && self.artifact.platform == "macos"
-                    && self.artifact.format == "dmg"))
+                    && matches!(self.artifact.format.as_str(), "dmg" | "zip")))
             && self.event > 0
             && self.plan.len() == 64
             && self.plan.bytes().all(|b| b.is_ascii_hexdigit())
@@ -208,7 +217,13 @@ pub(super) fn record(
             completed: None,
             plan: plan.into(),
             publisher,
-            bundle_identity: publisher && a.platform == "macos" && a.format == "dmg",
+            bundle_identity: publisher
+                && a.platform == "macos"
+                && matches!(a.format.as_str(), "dmg" | "zip"),
+            exe_identity: publisher
+                && a.platform == "windows"
+                && a.format == "exe"
+                && a.id == "microsoft.visualstudiocode",
             msi_identity: publisher
                 && a.platform == "windows"
                 && a.id == "mozilla.firefox"
@@ -264,6 +279,30 @@ mod tests {
             version: a.version.clone(),
             result,
         }
+    }
+    #[test]
+    fn code_verification_receipts_match_platform() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let key = "a".repeat(64);
+        for (platform, label) in [("windows", "EXE identity"), ("macos", "app bundle")] {
+            let a: Artifact = serde_json::from_slice(&std::fs::read(format!(
+                "catalog/installers/{platform}/x64/microsoft.visualstudiocode.json"
+            ))?)?;
+            record(
+                dir.path(),
+                &key,
+                Source::Desktop,
+                true,
+                LIMITS,
+                &[&a],
+                || Ok(vec![outcome(&a, Ok(123))]),
+            )?;
+            let mut r = history(dir.path())?.pop().unwrap();
+            assert!(r.summary().contains(label) && !r.summary().contains("MSI"));
+            r.publisher = false;
+            assert!(!r.valid());
+        }
+        Ok(())
     }
     #[test]
     fn pending_exclusion_and_recovery() -> io::Result<()> {

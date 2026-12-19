@@ -464,6 +464,20 @@ pub fn retry_ids(results: &[patchhandler::download::Outcome]) -> Vec<&'static st
         .filter_map(|item| retry_id(&item.id, item.result.err()?))
         .collect()
 }
+pub fn batch_summary(
+    results: &[patchhandler::download::Outcome],
+    skipped: &[patchhandler::download::Skipped],
+) -> String {
+    let mut text = verification_summary(results);
+    for item in skipped {
+        text.push_str(&format!(
+            "\n\n{} {}    /    Skipped\n{}",
+            item.name, item.version, item.reason
+        ));
+    }
+    text
+}
+
 pub fn verification_summary(results: &[patchhandler::download::Outcome]) -> String {
     let passed = results.iter().filter(|r| r.result.is_ok()).count();
     let mut text = format!("{passed} of {} verified. No apps installed.", results.len());
@@ -484,18 +498,27 @@ pub fn verification_summary(results: &[patchhandler::download::Outcome]) -> Stri
 #[test]
 fn mixed_verification_results() {
     use patchhandler::download::{Failure, Outcome};
-    let result = verification_summary(&[
-        Outcome {
-            id: "first".into(),
-            version: "2.0".into(),
-            result: Err(Failure::DigestMismatch),
-        },
-        Outcome {
-            id: "second".into(),
-            version: "3.0".into(),
-            result: Ok(100),
-        },
-    ]);
+    let result = batch_summary(
+        &[
+            Outcome {
+                id: "first".into(),
+                version: "2.0".into(),
+                result: Err(Failure::DigestMismatch),
+            },
+            Outcome {
+                id: "second".into(),
+                version: "3.0".into(),
+                result: Ok(100),
+            },
+        ],
+        &[patchhandler::download::Skipped {
+            id: "google.chrome".into(),
+            name: "Google Chrome".into(),
+            version: "1.0".into(),
+            reason: "No download.",
+        }],
+    );
+    assert!(result.contains("Google Chrome 1.0") && result.contains("Skipped"));
     assert!(result.starts_with("1 of 2 verified. No apps installed."));
     assert!(result.contains("checksum") && result.contains("100 bytes"));
 }

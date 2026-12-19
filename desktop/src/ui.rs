@@ -651,12 +651,13 @@ impl Desktop {
         self.details=Some("Downloading temporary files and checking publisher identities. No apps will be installed.".into());
         let work = cx.background_executor().spawn(async move {
             let path = model::cache()?;
+            let skipped = pending.request.skipped().to_vec();
             let results = pending
                 .request
                 .verify(&path, &pending.fingerprint)
                 .map_err(|e| e.to_string())?;
             Ok::<_, String>((
-                model::verification_summary(&results),
+                model::batch_summary(&results, &skipped),
                 model::retry_ids(&results),
             ))
         });
@@ -761,8 +762,9 @@ impl Desktop {
                         text.push('\n');
                         text.push_str(state.message());
                     }
-                    if item.artifact.is_none() {
-                        text.push_str("\nNo verified download available.");
+                    if let Some(reason) = patchhandler::download::skip_reason(item, true) {
+                        text.push_str(&format!("\nSkipped. {reason}"));
+                        continue;
                     }
                     if let Some(a) = &item.artifact {
                         text.push_str(&format!("\n{}\nSHA-256  {}", a.url, a.sha256));
@@ -781,7 +783,7 @@ impl Desktop {
                         && plan.items().len() == 1
                         && plan.items()[0].id == "mozilla.firefox";
                     let request =
-                        Review::new(plan, self.prefs.limits(), true, audit::Source::Desktop);
+                        Review::batch(plan, self.prefs.limits(), true, audit::Source::Desktop);
                     let pending = request.and_then(|request| {
                         let fingerprint = request.fingerprint()?;
                         Ok(Pending {
@@ -802,17 +804,35 @@ impl Desktop {
                                 format!("{} MiB/s", self.prefs.limits().bytes_per_second / 1048576)
                             };
                             text.push_str(&format!("\n\nDownload speed limit   {bandwidth}"));
-                            if states.len() > 1 {
+                            text.push_str(&format!(
+                                "\nTo verify   {}     Skipped   {}",
+                                pending.request.items().len(),
+                                pending.request.skipped().len()
+                            ));
+                            if pending.request.items().len() > 1 {
                                 text.push_str(&format!(
                                     "\nSimultaneous downloads   {}",
                                     self.prefs.limits().workers
                                 ));
                             }
                             text.push_str("\nPatchHandler checks the file hash, publisher and package details. Results stay on this device. Your system may contact a certificate service.");
-                            if cfg!(target_os = "macos") {
+                            if pending
+                                .request
+                                .items()
+                                .iter()
+                                .any(|i| i.artifact.as_ref().is_some_and(|a| a.format == "dmg"))
+                            {
                                 text.push_str(
                                     "\nDisk images will be mounted read-only for inspection.",
                                 )
+                            }
+                            if pending
+                                .request
+                                .items()
+                                .iter()
+                                .any(|i| i.artifact.as_ref().is_some_and(|a| a.format == "zip"))
+                            {
+                                text.push_str("\nZIP files will be extracted temporarily for app verification.");
                             }
                             text.push_str(&format!(
                                 "\nReview reference {}",
@@ -821,7 +841,7 @@ impl Desktop {
                             self.pending = Some(pending);
                         }
                         Err(e) => {
-                            text.push_str(&format!("\n\nVerification unavailable: {e}. Remove unsupported selections and review again."));
+                            text.push_str(&format!("\n\nVerification unavailable. {e}"));
                         }
                     }
                 }

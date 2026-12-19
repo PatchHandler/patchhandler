@@ -353,15 +353,70 @@ fn queue<T: Send>(
     }
     Ok(outcomes)
 }
+#[derive(Serialize, Clone, Debug)]
+pub struct Skipped {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub reason: &'static str,
+}
+
+pub fn skip_reason(
+    item: &crate::publication::plan::Selection,
+    signatures: bool,
+) -> Option<&'static str> {
+    match &item.artifact {
+        None => Some("No verified download for this platform."),
+        Some(a) if signatures && publisher::expected(a).is_err() => {
+            Some("Publisher verification is unavailable on this device.")
+        }
+        _ => None,
+    }
+}
+
 /// One immutable request for temporary verification. No installation capability.
 #[derive(Serialize)]
 pub struct Review {
     plan: Plan,
+    skipped: Vec<Skipped>,
     limits: Limits,
     signatures: bool,
     source: audit::Source,
 }
 impl Review {
+    pub fn batch(
+        mut plan: Plan,
+        limits: Limits,
+        signatures: bool,
+        source: audit::Source,
+    ) -> io::Result<Self> {
+        let mut skipped = vec![];
+        plan.retain_for_verification(|item| {
+            if let Some(reason) = skip_reason(item, signatures) {
+                skipped.push(Skipped {
+                    id: item.id.clone(),
+                    name: item.name.clone(),
+                    version: item.version.clone(),
+                    reason,
+                });
+                false
+            } else {
+                true
+            }
+        });
+        if plan.items().is_empty() {
+            return Err(io::Error::other("No selected downloads can be verified."));
+        }
+        let mut request = Self::new(plan, limits, signatures, source)?;
+        request.skipped = skipped;
+        Ok(request)
+    }
+    pub fn skipped(&self) -> &[Skipped] {
+        &self.skipped
+    }
+    pub fn items(&self) -> &[crate::publication::plan::Selection] {
+        self.plan.items()
+    }
     pub fn new(
         plan: Plan,
         limits: Limits,
@@ -384,6 +439,7 @@ impl Review {
         }
         Ok(Self {
             plan,
+            skipped: vec![],
             limits,
             signatures,
             source,
@@ -513,6 +569,36 @@ mod tests {
             workers: 1,
             bytes_per_second: 0,
         };
+        let mixed = |ids: &[&str]| {
+            preview(
+                std::path::Path::new("catalog"),
+                cache,
+                platform,
+                "x64",
+                &ids.iter().map(|id| id.to_string()).collect::<Vec<_>>(),
+                issued,
+            )
+            .unwrap()
+        };
+        let batch = |ids: &[&str]| Review::batch(mixed(ids), limits, false, audit::Source::Cli);
+        assert!(batch(&["google.chrome"]).is_err());
+        let items = ["google.chrome", "mozilla.firefox", "microsoft.edge"];
+        assert!(Review::new(mixed(&items), limits, false, audit::Source::Cli).is_err());
+        let request = batch(&items).unwrap();
+        assert_eq!(request.skipped().len(), 2);
+        assert_eq!(request.skipped()[0].id, "google.chrome");
+        assert_eq!(request.skipped()[1].id, "microsoft.edge");
+        assert_eq!(request.items().len(), 1);
+        let key = request.fingerprint().unwrap();
+        assert!(
+            batch(&["mozilla.firefox"])
+                .unwrap()
+                .approve(&key, issued, cache)
+                .is_err()
+        );
+        let confirmed = request.approve(&key, issued, cache).unwrap();
+        assert_eq!(confirmed.items().len(), 1);
+        assert_eq!(confirmed.items()[0].id, "mozilla.firefox");
         let cli = || Review::new(plan(), limits, false, audit::Source::Cli).unwrap();
         let fingerprint = cli().fingerprint().unwrap();
         assert!(cli().approve(&fingerprint, issued, cache).is_ok());

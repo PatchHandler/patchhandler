@@ -159,6 +159,8 @@ Run `cargo test --locked updates::` for offline decision and process parsing fix
 
 ## Publisher verification preview
 
+For mixed verification batches, the desktop and CLI show which apps lack a download or supported signer before confirmation. Skipped apps are part of the review fingerprint but never transferred. An empty eligible selection cannot be approved. A publisher check never falls back to a hash-only check. History covers attempted transfers. The final summary includes skipped apps separately. Publisher JSON includes `checks`, `outcomes` and `skipped`. Hash-only JSON retains the results array for a fully supported selection and returns `outcomes` and `skipped` for mixed selections. Test with `cargo test --locked approval_scope` and `cargo test --locked code_verification_receipts`.
+
 Run `patchhandler verify-publisher windows x64 1 0 mozilla.firefox` or `patchhandler verify-publisher macos arm64 1 0 mozilla.firefox videolan.vlc` on the matching platform. Review the listed identities, URLs and hashes before typing the requested confirmation. These are live temporary downloads. OS trust checks may contact certificate services. Redirects, unknown publishers and unsupported targets fail closed. On macOS, after the image passes hash and native trust checks, this command temporarily mounts it read-only for app verification. It does not launch the app. Existing verify-download remains digest-only.
 
 Offline fixtures run with `cargo test --locked --lib download::`. For an optional Windows trust check, set PATCHHANDLER_TEST_GH to the absolute path of an installed GitHub CLI signed by GitHub, Inc. and run `cargo test --locked --lib installed_signed_fixture -- --ignored`. This checks the expected signer and a mismatch without executing the fixture.

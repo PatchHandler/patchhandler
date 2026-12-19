@@ -453,10 +453,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             let plan =
                 patchhandler::publication::plan::preview(folder, &cache, platform, arch, ids, now)?;
+            for item in plan.items() {
+                if let Some(reason) = patchhandler::download::skip_reason(item, signatures) {
+                    eprintln!("Skipped {} {} | {reason}", item.name, item.version);
+                }
+            }
+            let request = patchhandler::download::Review::batch(
+                plan,
+                limits,
+                signatures,
+                patchhandler::download::audit::Source::Cli,
+            )?;
+            let skipped = request.skipped().to_vec();
             let checks = if signatures && platform == "windows" {
-                "SHA-256, native publisher and MSI identity checks"
+                "SHA-256, native publisher and package identity checks"
             } else if signatures {
-                "SHA-256, native publisher and app bundle checks (temporary read-only DMG mount)"
+                "SHA-256, native publisher and app bundle checks (temporary ZIP extraction or read-only DMG mount)"
             } else {
                 "SHA-256 only"
             };
@@ -467,7 +479,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "Workers {} | aggregate limit {} bytes/s (0 unlimited)",
                 limits.workers, limits.bytes_per_second
             );
-            for item in plan.items() {
+            for item in request.items() {
                 let artifact = item.artifact.as_ref().ok_or("unsupported selection")?;
                 if signatures {
                     let signer = patchhandler::download::publisher::expected(artifact)
@@ -479,12 +491,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     item.name, item.version, platform, arch, artifact.url, artifact.sha256
                 );
             }
-            let request = patchhandler::download::Review::new(
-                plan,
-                limits,
-                signatures,
-                patchhandler::download::audit::Source::Cli,
-            )?;
+            eprintln!(
+                "To verify {} | Skipped {}",
+                request.items().len(),
+                skipped.len()
+            );
             let fingerprint = request.fingerprint()?;
             eprintln!(
                 "Type DOWNLOAD {} to approve these temporary downloads.",
@@ -499,7 +510,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if json && signatures {
                 println!(
                     "{}",
-                    serde_json::json!({"checks":if platform=="windows"{vec!["sha256","publisher","msi_identity"]}else{vec!["sha256","publisher","bundle_identity"]},"outcomes":results})
+                    serde_json::json!({"checks":if platform=="windows"{vec!["sha256","publisher","package_identity"]}else{vec!["sha256","publisher","bundle_identity"]},"outcomes":results,"skipped":skipped})
+                )
+            } else if json && !skipped.is_empty() {
+                println!(
+                    "{}",
+                    serde_json::json!({"outcomes":results,"skipped":skipped})
                 )
             } else if json {
                 println!("{}", serde_json::to_string(&results)?)
@@ -509,6 +525,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         Ok(n) => println!("{} | {checks} passed | {n} bytes", item.id),
                         Err(e) => println!("{} | failed | {}", item.id, e.guidance()),
                     }
+                }
+            }
+            if !json {
+                for item in &skipped {
+                    println!("{} | skipped | {}", item.id, item.reason);
                 }
             }
             if results.iter().any(|r| r.result.is_err()) {
