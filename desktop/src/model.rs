@@ -97,7 +97,11 @@ fn notice_row(f: &report::Notice, name: &str, version: &str, time: u64) -> Row {
     let reason = if affected {
         "This installed version matches a published affected range."
     } else {
-        "The available evidence does not confirm whether your version is affected."
+        if d.affected.is_empty() && f.fixed.is_some() {
+            "The publisher lists a fix but the affected version range is unclear. This finding is unverified."
+        } else {
+            "The available evidence does not confirm whether your version is affected."
+        }
     };
     let fix = f
         .fixed
@@ -115,15 +119,22 @@ fn notice_row(f: &report::Notice, name: &str, version: &str, time: u64) -> Row {
         "ai_assisted" => "AI-assisted discovery",
         _ => "Discovery method unknown",
     };
+    let (title, summary) = match &d.description {
+        Some(description) => (
+            format!("{}   /   {}", f.cve, description.title),
+            format!("{}\n\n", description.summary),
+        ),
+        None => (f.cve.clone(), String::new()),
+    };
     let mut row = Row::new(
-        &f.cve,
+        &title,
         format!(
             "{name} {version}    /    {}    /    CVSS {:.1}",
             f.severity, d.score
         ),
         if affected { "Affected" } else { "Unverified" },
         format!(
-            "{reason}\n{fix}\n{exploited}\n\nPublished {}    Updated {}\nEvidence checked {}\nReported by {}\n{}\n\n{}    {}\n{}\n{}",
+            "{summary}{reason}\n{fix}\n{exploited}\n\nPublished {}    Updated {}\nEvidence checked {}\nReported by {}\n{}\n\n{}    {}\n{}\n{}",
             d.published.get(..10).unwrap_or("unknown"),
             d.updated.get(..10).unwrap_or("unknown"),
             match time.saturating_sub(d.verified) / 3600 {

@@ -26,6 +26,9 @@ fn print_assessment(a: &Assessment) {
         if a.cached { " | verified cache" } else { "" }
     );
     for f in &a.findings {
+        if let Some(text) = &f.details.description {
+            println!("  {}  |  {}", text.title, text.summary);
+        }
         println!(
             "  {} | {} | {} | fixed in {} | {}{}",
             f.cve,

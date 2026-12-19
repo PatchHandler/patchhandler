@@ -23,6 +23,7 @@ pub struct Notice {
 }
 #[derive(Default, Serialize, Debug)]
 pub struct Evidence {
+    pub description: Option<crate::advisory::Description>,
     pub published: String,
     pub updated: String,
     pub verified: u64,
@@ -117,6 +118,7 @@ pub fn assess(
                 Finding::Unknown => "unverified",
                 _ => continue,
             };
+            let description = a.description(id);
             out.findings.push(Notice {
                 cve: a.cve,
                 status,
@@ -125,6 +127,7 @@ pub fn assess(
                 evidence: a.vendor_advisory,
                 kev_added: a.kev_added,
                 details: Evidence {
+                    description,
                     published: a.published,
                     updated: a.updated,
                     verified: feed.verified,

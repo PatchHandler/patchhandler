@@ -1,4 +1,6 @@
+mod descriptions;
 use crate::numeric;
+pub use descriptions::Description;
 use serde::{Deserialize, Serialize};
 #[derive(Debug, PartialEq)]
 pub enum Finding {

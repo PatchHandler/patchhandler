@@ -11,6 +11,9 @@ After extraction, run `PatchHandler/patchhandler.exe verify-catalog` on Windows 
 
 These unsigned builds are for local testing. Checksums detect corruption. Publisher signing, macOS notarization and desktop launch checks are separate release steps.
 
+## Reading a finding
+The Vulnerabilities list pairs CVE IDs with reviewed short titles. Open a row to read the impact, affected-version evidence, fix and sources. When the publisher lists a fix but the affected interval is uncertain, the app marks the issue unverified. The CLI and MCP expose the same descriptions. Display text is bound to the exact product, CVE and publisher bulletin. A different bulletin falls back to the ID and evidence until reviewed. Run `cargo test --locked reviewed_descriptions`.
+
 ## Pending Chrome updates on Windows
 In standard Windows Chrome folders, PatchHandler reads version resources without running the files. If new_chrome.exe matches the newer registration and both files identify as Chrome, the main chrome.exe version drives the comparison and JSON reports the staged version separately. This cannot identify a running process version. Unverified CVEs stay separate from confirmed affected ranges. Run `cargo test --locked staged_requires`.
 

@@ -127,7 +127,7 @@ fn call(name: &str, a: &Value, folder: &Path, cache: &Path) -> Result<Value> {
                 .flat_map(|f| f.entries.iter().map(move |e| (&f.id, e)))
                 .find(|(_, e)| e.cve == arg("cve"))
                 .ok_or("missing")?;
-            Ok(json!({"id":id,"advisory":entry}))
+            Ok(json!({"id":id,"advisory":entry,"description":entry.description(id)}))
         }
         "prepare_update" => {
             let ids: Vec<String> = serde_json::from_value(a["ids"].clone())?;
