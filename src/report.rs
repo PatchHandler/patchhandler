@@ -140,7 +140,13 @@ pub fn history(dir: &Path) -> Result<Vec<Event>> {
         e.schema != 1
             || !matches!(
                 e.operation.as_str(),
-                "scan" | "check" | "vulnerabilities" | "scheduled-check"
+                "scan"
+                    | "check"
+                    | "vulnerabilities"
+                    | "scheduled-check"
+                    | "scheduled-no-matches"
+                    | "scheduled-refreshed"
+                    | "scheduled-refresh-failed"
             )
     }) {
         return Err("unsupported audit schema".into());
@@ -155,6 +161,7 @@ pub fn record(dir: &Path, operation: &str, now: u64, report: &Report) -> Result<
         .truncate(false)
         .open(dir.join("history.lock"))?;
     lock.lock()?;
+    let _guard = crate::ProfileLock(lock);
     let mut events = history(dir)?;
     events.push(Event {
         schema: 1,

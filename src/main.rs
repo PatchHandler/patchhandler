@@ -64,15 +64,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 [action] if action == "remove" => (None, true),
                 [action, time, hours, flags @ ..]
                     if matches!(action.as_str(), "preview" | "enable")
-                        && (flags.is_empty() || flags == ["--login"]) =>
+                        && (flags.is_empty()
+                            || flags == ["--login"]
+                            || flags == ["--refresh"]
+                            || flags == ["--login", "--refresh"]
+                            || flags == ["--refresh", "--login"]) =>
                 {
-                    let cal = Calendar::parse(time, hours, !flags.is_empty())?;
+                    let cal = Calendar::parse(time, hours, flags.iter().any(|v| v == "--login"))?
+                        .with_refresh(flags.iter().any(|v| v == "--refresh"));
                     eprintln!("{}", cal.description());
                     (Some(cal), action == "enable")
                 }
                 _ => {
                     return Err(
-                        "schedule preview|enable HH:MM HOURS [--login] or schedule remove".into(),
+                        "schedule preview|enable HH:MM HOURS [--login] [--refresh] or schedule remove".into(),
                     );
                 }
             };
@@ -95,16 +100,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("{}", native(job.as_ref(), true)?)
             }
         }
-        [op] if op == "scheduled-check" => {
+        [op, flags @ ..]
+            if op == "scheduled-check" && (flags.is_empty() || flags == ["--refresh"]) =>
+        {
             let _activity = patchhandler::schedule::guard(&cache)?;
-            let result = report::check(
-                inventory::scan()?,
-                folder,
-                &cache,
-                std::env::consts::OS,
-                now,
-            );
-            report::record(&cache, "scheduled-check", now, &result)?;
+            let inventory = inventory::scan()?;
+            let platform = std::env::consts::OS;
+            let mode = if flags.is_empty() {
+                "scheduled-check"
+            } else {
+                let ids = inventory
+                    .instances
+                    .iter()
+                    .filter_map(|i| i.id)
+                    .collect::<Vec<_>>();
+                if ids.is_empty() {
+                    "scheduled-no-matches"
+                } else if patchhandler::publication::refresh_many(&cache, platform, &ids).is_ok() {
+                    "scheduled-refreshed"
+                } else {
+                    "scheduled-refresh-failed"
+                }
+            };
+            let checked = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_secs();
+            let result = report::check(inventory, folder, &cache, platform, checked);
+            report::record(&cache, mode, checked, &result)?;
             let updates = result
                 .assessments
                 .iter()
@@ -123,8 +145,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if json {
                 println!(
                     "{}",
-                    serde_json::json!({"updates":updates,"affected":affected,"unavailable":unavailable,"unreadable":result.inventory.unreadable})
+                    serde_json::json!({"operation":mode,"updates":updates,"affected":affected,"unavailable":unavailable,"unreadable":result.inventory.unreadable})
                 )
+            }
+            if mode == "scheduled-refresh-failed" {
+                return Err("refresh failed, checked available local metadata".into());
             }
             if unavailable > 0 {
                 return Err("scheduled check incomplete".into());
@@ -379,6 +404,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("Review fingerprint {}", plan.fingerprint()?);
             }
         }
+        [op, platform, ids @ ..] if op == "refresh-many" && !ids.is_empty() => {
+            let ids = ids.iter().map(String::as_str).collect::<Vec<_>>();
+            let records = patchhandler::publication::refresh_many(&cache, platform, &ids)?;
+            if json {
+                println!("{}", serde_json::to_string(&records)?)
+            } else {
+                for r in records {
+                    println!("Verified {} {} for {}", r.name, r.version, r.platform)
+                }
+            }
+        }
         [op, platform, id] if op == "refresh" => {
             let r = patchhandler::publication::refresh(&cache, platform, id)?;
             if json {
@@ -486,7 +522,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|runtimes",
-                " OR schedule preview|enable HH:MM HOURS [--login] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

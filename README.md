@@ -137,6 +137,14 @@ Scheduling is off by default. Use a trusted stable executable location and a dir
 - `patchhandler schedule remove` asks before removing the current user's PatchHandler job. Remove before changing schedules.
 - `patchhandler scheduled-check --json` runs once, returning aggregate counts and recording a local summary. It never registers a job. Review results in History.
 
-Checks run in the signed-in user's context without requiring an open desktop. They use local catalog and cache data. They cannot refresh expired publications, install updates or notify outside the app yet. OS calendar handling governs missed runs. Concurrent scans and verification batches fail busy instead of overlapping. Automatic retries remain open. Settings also offers a separate four-hour refresh while the desktop is open, off by default for each session. It defers during an active review.
+Checks run in the signed-in user's context without requiring an open desktop. They use local catalog and cache data by default. They cannot install updates or notify outside the app yet. OS calendar handling governs missed runs. Concurrent scans and verification batches fail busy instead of overlapping. Automatic retries remain open. Settings also offers a separate four-hour refresh while the desktop is open, off by default for each session. It defers during an active review.
 
 Run `cargo test --locked --lib schedule::` for cross-platform job fixtures and overlap tests. Actual OS registration and removal need an approved test profile.
+
+### Optional scheduled metadata refresh
+
+Preview with `patchhandler schedule preview 09:30 6 --refresh`. Use the same flag when enabling to request signed comparison metadata for mapped apps before each scheduled scan. GitHub can infer products from requested paths. The client never sends installed versions or unmapped inventory. The default remains offline. For one run use `patchhandler scheduled-check --refresh --json`. For explicit IDs use `patchhandler refresh-many windows mozilla.firefox videolan.vlc`.
+
+One public commit lookup pins the whole batch. The client verifies the publication signature and reuses individual cached shards only if their hashes match. It verifies every requested entry before writing, then advances the checkpoint last. File replacement is atomic per file. An interrupted batch can require a new refresh. On refresh failure, the scheduled check records a failure, assesses still-valid local data and returns a nonzero exit code. A newer checkpoint can invalidate previews from an older checkout. Keep the checkout current for installer plans.
+
+Run `cargo test --locked --lib immutable_fetch` to reproduce cold and warm request counts, mixed-platform isolation and rejection of damaged responses.

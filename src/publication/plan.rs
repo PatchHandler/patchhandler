@@ -74,6 +74,7 @@ pub fn preview(
         .write(true)
         .open(cache.join("lock"))?;
     lock.lock()?;
+    let _guard = crate::ProfileLock(lock);
     let file = cache.join("checkpoint");
     let prior: Option<Checkpoint> = if file.try_exists()? {
         Some(serde_json::from_slice(&read(&file, 512)?)?)

@@ -29,6 +29,7 @@ pub fn verify_snapshot(folder: &Path, state: &Path, now: u64) -> Result<Snapshot
         .write(true)
         .open(state.join("lock"))?;
     lock.lock()?;
+    let _guard = crate::ProfileLock(lock);
     let file = state.join("checkpoint");
     let prior: Option<Checkpoint> = if file.try_exists()? {
         Some(serde_json::from_slice(&read(&file, 512)?)?)

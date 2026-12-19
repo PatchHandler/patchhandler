@@ -37,13 +37,33 @@ fn get(url: &str, limit: usize) -> Result<Vec<u8>> {
     }
     Ok(out.stdout)
 }
-fn load(
+
+pub fn refresh(cache: &Path, platform: &str, id: &str) -> Result<Record> {
+    let mut records = refresh_many(cache, platform, &[id])?;
+    records.pop().ok_or_else(|| "missing catalog result".into())
+}
+pub fn refresh_many(cache: &Path, platform: &str, ids: &[&str]) -> Result<Vec<Record>> {
+    batch(cache, platform, ids, get, || {
+        Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs())
+    })
+}
+fn batch(
+    cache: &Path,
     platform: &str,
-    id: &str,
-    old: Option<&Bundle>,
+    ids: &[&str],
     mut fetch: impl FnMut(&str, usize) -> Result<Vec<u8>>,
-) -> Result<Bundle> {
-    let name = path(platform, id)?;
+    clock: impl Fn() -> Result<u64>,
+) -> Result<Vec<Record>> {
+    let ids = ids
+        .iter()
+        .copied()
+        .collect::<std::collections::BTreeSet<_>>();
+    if ids.is_empty() {
+        return Ok(vec![]);
+    }
+    for id in &ids {
+        path(platform, id)?;
+    }
     let head = fetch(HEAD, 64)?;
     let sha = std::str::from_utf8(&head)?.trim();
     if sha.len() != 40 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -54,37 +74,49 @@ fn load(
     let manifest = fetch(&format!("{prefix}publication.json"), 65536)?;
     let signature = fetch(&format!("{prefix}publication.sig"), 64)?;
     let verified = Bundle::authenticate(&manifest, &signature)?;
-    let mut part = |key: &str, limit, prior: Option<&Vec<u8>>| -> Result<Vec<u8>> {
+    let now = clock()?;
+    if verified.issued > now || verified.expires <= now {
+        return Err("invalid publication time".into());
+    }
+    let mut part = |key: &str, limit: usize, prior: Option<Vec<u8>>| -> Result<Vec<u8>> {
         let expected = verified.files.get(key).ok_or("missing shard")?;
-        if let Some(bytes) = prior.filter(|b| hash(b) == *expected) {
-            return Ok(bytes.clone());
+        if let Some(bytes) = prior.filter(|b| b.len() <= limit && hash(b) == *expected) {
+            return Ok(bytes);
         }
-        fetch(&format!("{prefix}{key}"), limit)
+        let bytes = fetch(&format!("{prefix}{key}"), limit)?;
+        if bytes.len() > limit || hash(&bytes) != *expected {
+            return Err("invalid catalog response".into());
+        }
+        Ok(bytes)
     };
-    let shard = part(&name, 8192, old.map(|o| &o.shard))?;
-    let advisories = if id == "mozilla.firefox" {
-        Some(part(
-            SECURITY,
-            32768,
-            old.and_then(|o| o.advisories.as_ref()),
-        )?)
-    } else {
-        None
-    };
-    Ok(Bundle {
-        manifest,
-        signature,
-        shard,
-        advisories,
-    })
-}
-pub fn refresh(cache: &Path, platform: &str, id: &str) -> Result<Record> {
-    let name = path(platform, id)?;
-    let cached = format!("{platform}-{id}.json");
-    let old = read(&cache.join(&cached), 480000)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok());
-    let bundle = load(platform, id, old.as_ref(), get)?;
+    let mut staged = vec![];
+    for id in ids {
+        let name = path(platform, id)?;
+        let cached = format!("{platform}-{id}.json");
+        let old = read(&cache.join(&cached), 480000)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Bundle>(&bytes).ok());
+        let (old_shard, old_feed) = old
+            .map(|b| (Some(b.shard), b.advisories))
+            .unwrap_or_default();
+        let shard = part(&name, 8192, old_shard)?;
+        let advisories = if id == "mozilla.firefox" {
+            Some(part(SECURITY, 32768, old_feed)?)
+        } else {
+            None
+        };
+        staged.push((
+            name,
+            cached,
+            Bundle {
+                manifest: manifest.clone(),
+                signature: signature.clone(),
+                shard,
+                advisories,
+            },
+        ));
+    }
+    // Re-read the high-water mark after network I/O. A concurrent refresh may have advanced it.
     fs::create_dir_all(cache)?;
     let lock = fs::File::options()
         .create(true)
@@ -92,25 +124,40 @@ pub fn refresh(cache: &Path, platform: &str, id: &str) -> Result<Record> {
         .write(true)
         .open(cache.join("lock"))?;
     lock.lock()?;
+    let _guard = crate::ProfileLock(lock);
     let file = cache.join("checkpoint");
     let prior: Option<Checkpoint> = if file.try_exists()? {
         Some(serde_json::from_slice(&read(&file, 512)?)?)
     } else {
         None
     };
-    let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-    let (record, checkpoint, _) = bundle.verify(&name, now, prior.as_ref())?;
+    let now = clock()?;
+    let mut records = vec![];
+    let mut point = None;
+    for (name, _, bundle) in &staged {
+        let (record, checkpoint, _) = bundle.verify(name, now, prior.as_ref())?;
+        records.push(record);
+        point = Some(checkpoint);
+    }
+    let checkpoint = point.ok_or("empty catalog response")?;
+    for (_, cached, bundle) in staged {
+        let data = serde_json::to_vec(&bundle)?;
+        atomic(cache, &cached, &data)?;
+    }
     atomic(cache, "checkpoint", &serde_json::to_vec(&checkpoint)?)?;
-    atomic(cache, &cached, &serde_json::to_vec(&bundle)?)?;
-    Ok(record)
+    Ok(records)
 }
 #[test]
 fn immutable_fetch() -> Result<()> {
-    let id = "mozilla.firefox";
+    let root = Path::new("catalog");
+    let cache = tempfile::tempdir()?;
+    let dir = cache.path();
+    let manifest: super::Manifest =
+        serde_json::from_slice(&fs::read(root.join("publication.json"))?)?;
     let sha = "a".repeat(40);
-    let mut calls = Vec::new();
-    let mut fetch = |url: &str, _| -> Result<Vec<u8>> {
-        calls.push(url.to_string());
+    let calls = std::cell::RefCell::new(Vec::new());
+    let fetch = |url: &str, _: usize| -> Result<Vec<u8>> {
+        calls.borrow_mut().push(url.to_string());
         if url == HEAD {
             return Ok(sha.as_bytes().to_vec());
         }
@@ -119,14 +166,44 @@ fn immutable_fetch() -> Result<()> {
                 "https://raw.githubusercontent.com/PatchHandler/patchhandler/{sha}/catalog/"
             ))
             .unwrap();
-        Ok(fs::read(Path::new("catalog").join(name))?)
+        Ok(fs::read(root.join(name))?)
     };
-    let b = load("windows", id, None, &mut fetch)?;
-    let cached = load("windows", id, Some(&b), &mut fetch)?;
-    let m: super::Manifest = serde_json::from_slice(&cached.manifest)?;
-    cached.verify(&path("windows", id)?, m.issued, None)?;
-    assert_eq!(calls.len(), 8);
-    assert!(load("windows", id, None, |_, _| Ok(b"../main".to_vec())).is_err());
-    assert!(load("windows", "../abc", None, |_, _| panic!()).is_err());
+    let ids = ["mozilla.firefox", "videolan.vlc", "mozilla.firefox"];
+    let now = || Ok(manifest.issued);
+    let rows = batch(dir, "windows", &ids, fetch, now)?;
+    assert_eq!(rows.len(), 2);
+    assert_eq!(calls.borrow().len(), 6);
+    calls.borrow_mut().clear();
+    batch(dir, "windows", &ids, fetch, now)?;
+    assert_eq!(calls.borrow().len(), 3);
+    assert!(
+        super::lookup(
+            &dir.join("missing"),
+            dir,
+            "windows",
+            ids[0],
+            manifest.issued
+        )?
+        .2
+        .is_some()
+    );
+    calls.borrow_mut().clear();
+    batch(dir, "macos", &[], fetch, now)?;
+    assert!(batch(dir, "macos", &["../escape"], fetch, now).is_err());
+    assert!(calls.borrow().is_empty());
+    assert!(batch(dir, "macos", &ids, |_, _| Ok(b"../main".to_vec()), now).is_err());
+    let corrupt = |url: &str, n| {
+        if url.ends_with("videolan.vlc.json") {
+            Ok(b"{}".to_vec())
+        } else {
+            fetch(url, n)
+        }
+    };
+    assert!(batch(dir, "macos", &ids, corrupt, now).is_err());
+    assert!(!dir.join("macos-mozilla.firefox.json").exists());
+    assert!(batch(dir, "macos", &ids, fetch, || Ok(manifest.expires)).is_err());
+    assert!(!dir.join("macos-mozilla.firefox.json").exists());
+    batch(dir, "macos", &ids, fetch, now)?;
+    assert!(super::lookup(&dir.join("missing"), dir, "macos", ids[1], manifest.issued)?.1);
     Ok(())
 }

@@ -63,7 +63,7 @@ fn path(platform: &str, id: &str) -> Result<String> {
 pub mod plan;
 mod remote;
 pub mod snapshot;
-pub use remote::refresh;
+pub use remote::{refresh, refresh_many};
 impl Bundle {
     fn authenticate(bytes: &[u8], sig: &[u8]) -> Result<Manifest> {
         UnparsedPublicKey::new(&ED25519, PILOT)
@@ -137,12 +137,14 @@ impl Bundle {
     }
 }
 fn atomic(dir: &Path, name: &str, data: &[u8]) -> Result<()> {
-    let tmp = dir.join(format!("{name}.{}.tmp", std::process::id()));
-    let mut f = fs::File::create_new(&tmp)?;
+    let path = dir.join(name);
+    if read(&path, data.len() as u64).ok().as_deref() == Some(data) {
+        return Ok(());
+    }
+    let mut f = tempfile::NamedTempFile::new_in(dir)?;
     f.write_all(data)?;
-    f.sync_all()?;
-    drop(f);
-    fs::rename(tmp, dir.join(name))?;
+    f.as_file().sync_all()?;
+    f.persist(path)?;
     Ok(())
 }
 pub fn lookup(
@@ -160,6 +162,7 @@ pub fn lookup(
         .write(true)
         .open(cache.join("lock"))?;
     lock.lock()?;
+    let _guard = crate::ProfileLock(lock);
     let file = cache.join("checkpoint");
     let prior = if file.try_exists()? {
         Some(serde_json::from_slice(&read(&file, 512)?)?)
@@ -183,7 +186,10 @@ pub fn lookup(
             }
             eprintln!("Catalog unavailable: {e}");
             let backup: Bundle = serde_json::from_slice(&read(&cache.join(cached), 480000)?)?;
-            let (r, _, feed) = backup.verify(&name, now, prior.as_ref())?;
+            let (r, point, feed) = backup.verify(&name, now, prior.as_ref())?;
+            if prior.as_ref().is_none_or(|p| p.hash != point.hash) {
+                return Err("incomplete cache publication".into());
+            }
             Ok((r, true, feed))
         }
     }

@@ -164,6 +164,7 @@ impl Policy {
             .truncate(false)
             .open(dir.join("exclusions.lock"))?;
         lock.try_lock().map_err(|_| "exclusion settings busy")?;
+        let _guard = crate::ProfileLock(lock);
         let mut policy = Self::load(dir)?;
         let existing = policy.rules.iter().position(|r| r.equivalent(&rule));
         let changed = match (existing, remove) {

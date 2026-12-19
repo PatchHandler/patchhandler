@@ -1,4 +1,4 @@
-//! User-level calendar jobs. No shell, installer, credentials or network arguments.
+//! User-level calendar jobs. Fixed actions with optional signed metadata refresh.
 use std::{fs, io, path::Path};
 #[cfg(any(windows, target_os = "macos"))]
 use std::{io::Write, process::Command};
@@ -22,6 +22,7 @@ pub struct Calendar {
     minute: u8,
     frequency: u8,
     login: bool,
+    refresh: bool,
 }
 impl Calendar {
     pub fn parse(time: &str, hours: &str, login: bool) -> Result<Self> {
@@ -40,7 +41,12 @@ impl Calendar {
             minute,
             frequency,
             login,
+            refresh: false,
         })
+    }
+    pub fn with_refresh(mut self, enabled: bool) -> Self {
+        self.refresh = enabled;
+        self
     }
     fn times(&self) -> impl Iterator<Item = (u8, u8)> + '_ {
         (0..(24 / self.frequency)).map(|n| ((self.hour + n * self.frequency) % 24, self.minute))
@@ -52,8 +58,13 @@ impl Calendar {
             .collect::<Vec<_>>()
             .join(", ");
         format!(
-            "Local calendar times {times} | login {} | offline checks only",
-            self.login
+            "Local calendar times {times} | login {} | {}",
+            self.login,
+            if self.refresh {
+                "GitHub can observe requested platform and mapped product IDs. No installed versions are sent."
+            } else {
+                "offline checks only"
+            }
         )
     }
     #[cfg(any(windows, test))]
@@ -63,6 +74,7 @@ impl Calendar {
         }
         let exe = xml(exe)?;
         let root = xml(root)?;
+        let refresh = if self.refresh { " --refresh" } else { "" };
         let mut triggers = String::new();
         if self.login {
             triggers.push_str(&format!(
@@ -78,7 +90,7 @@ impl Calendar {
 <Triggers>{triggers}</Triggers>
 <Principals><Principal id="User"><UserId>{sid}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
 <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><StartWhenAvailable>true</StartWhenAvailable><ExecutionTimeLimit>PT15M</ExecutionTimeLimit></Settings>
-<Actions Context="User"><Exec><Command>{exe}</Command><Arguments>scheduled-check</Arguments><WorkingDirectory>{root}</WorkingDirectory></Exec></Actions>
+<Actions Context="User"><Exec><Command>{exe}</Command><Arguments>scheduled-check{refresh}</Arguments><WorkingDirectory>{root}</WorkingDirectory></Exec></Actions>
 </Task>"#
         ))
     }
@@ -91,11 +103,16 @@ impl Calendar {
             times.push_str(&format!("<dict><key>Hour</key><integer>{h}</integer><key>Minute</key><integer>{m}</integer></dict>"));
         }
         let login = self.login;
+        let refresh = if self.refresh {
+            "<string>--refresh</string>"
+        } else {
+            ""
+        };
         Ok(format!(
             r#"<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>Label</key><string>com.patchhandler.check</string>
-<key>ProgramArguments</key><array><string>{exe}</string><string>scheduled-check</string></array>
+<key>ProgramArguments</key><array><string>{exe}</string><string>scheduled-check</string>{refresh}</array>
 <key>WorkingDirectory</key><string>{root}</string>
 <key>RunAtLoad</key><{login}/>
 <key>StartCalendarInterval</key><array>{times}</array>
@@ -275,6 +292,17 @@ fn native_calendars() -> Result<()> {
     for job in [mac, win] {
         assert_eq!(job.matches("scheduled-check").count(), 1)
     }
+    let online = spec.with_refresh(true);
+    assert!(
+        online
+            .windows("ph", "dir", "S-1-5")?
+            .contains(">scheduled-check --refresh</Arguments>")
+    );
+    assert!(
+        online
+            .mac("ph", "dir")?
+            .contains("scheduled-check</string><string>--refresh</string>")
+    );
     let daily = Calendar::parse("09:00", "24", false)?;
     assert!(
         !daily
