@@ -216,7 +216,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
 
-        #[cfg(all(windows, target_arch = "x86_64", feature = "firefox-pilot"))]
+        #[cfg(all(
+            any(all(windows, target_arch = "x86_64"), target_os = "macos"),
+            feature = "firefox-pilot"
+        ))]
         [op] if op == "install-firefox" && !json => {
             patchhandler::download::pilot::interactive(folder, &cache)?;
         }

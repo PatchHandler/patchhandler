@@ -21,3 +21,6 @@ Use the existing windows binding with Win32_System_ApplicationInstallationAndSer
 
 ### Opt-in Firefox MSI runner
 Use the existing Windows bindings with Win32_System_SystemInformation to locate the system installer without PATH lookup. The pilot uses fixed arguments and a temporary package under a read guard. Mozilla documents the options for preserving distribution files, declining extensions and preventing reboot-dependent work in [Firefox MSI deployment](https://support.mozilla.org/en-US/kb/deploy-firefox-msi-installers). Request no restart through [Windows Installer](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/msiexec). No unattended or elevated helper is added. Live behavior is unverified.
+
+### macOS Firefox pilot
+Use the existing transitive libc crate directly only for the macOS pilot to call renamex_np with RENAME_EXCL. This lets the filesystem reject a competing destination atomically. Ordinary rename could replace a newly created empty directory. Stage on the destination filesystem, keep quarantine metadata with ditto, and offer no fallback to overwriting or privilege escalation.

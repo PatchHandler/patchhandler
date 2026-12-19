@@ -173,9 +173,103 @@ pub(super) fn verify(a: &Artifact, path: &Path, team: &str) -> Result<(), Failur
     mounted(path, |mount| inspect(mount, &app, team))
 }
 
+#[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
+fn exclusive_move(source: &Path, destination: &Path) -> Result<(), Failure> {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+    let path = |p: &Path| CString::new(p.as_os_str().as_bytes()).map_err(|_| Failure::Storage);
+    let from = path(source)?;
+    let to = path(destination)?;
+    // SAFETY: Both C strings live through the call. RENAME_EXCL forbids replacement,
+    // including when a directory or dangling symlink appeared after review.
+    if unsafe { libc::renamex_np(from.as_ptr(), to.as_ptr(), libc::RENAME_EXCL) } != 0 {
+        return Err(Failure::Storage);
+    }
+    Ok(())
+}
+
+#[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
+fn copy_bundle(source: &Path, staged: &Path) -> Result<(), Failure> {
+    if staged.symlink_metadata().is_ok() {
+        return Err(Failure::Storage);
+    }
+    let status = Command::new("/usr/bin/ditto")
+        .env_clear()
+        .arg("--qtn")
+        .arg(source)
+        .arg(staged)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .map_err(|_| Failure::Storage)?;
+    if !status.success() {
+        return Err(Failure::Storage);
+    }
+    Ok(())
+}
+
+#[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
+pub(in crate::download) fn install_firefox(
+    a: &Artifact,
+    path: &Path,
+    recheck: impl FnOnce() -> Result<(), Failure>,
+) -> Result<(), Failure> {
+    use std::os::unix::fs::PermissionsExt;
+    let spec = App::expected(a)?;
+    if a.id != "mozilla.firefox"
+        || !matches!(
+            (spec.arch, std::env::consts::ARCH),
+            ("arm64", "aarch64") | ("x86_64", "x86_64")
+        )
+    {
+        return Err(Failure::PackageMismatch);
+    }
+    let team = super::expected(a)?;
+    super::native(path, team)?;
+    let apps = Path::new("/Applications");
+    if !apps.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+        return Err(Failure::Storage);
+    }
+    let dir = tempfile::Builder::new()
+        .prefix(".patchhandler-")
+        .permissions(fs::Permissions::from_mode(0o700))
+        .tempdir_in(apps)
+        .map_err(|_| Failure::Storage)?;
+    let staged = dir.path().join(spec.folder);
+    mounted(path, |mount| {
+        inspect(mount, &spec, team)?;
+        copy_bundle(&mount.join(spec.folder), &staged)
+    })?;
+    inspect(dir.path(), &spec, team)?;
+    recheck()?;
+    exclusive_move(&staged, &apps.join(spec.folder))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
+    #[test]
+    fn guarded_handoff_preserves_competing_destination() {
+        use std::os::unix::fs::symlink;
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("source.app");
+        let staging = root.path().join("staged.app");
+        let target = root.path().join("target.app");
+        fs::create_dir(&source).unwrap();
+        fs::write(source.join("fixture"), b"original").unwrap();
+        copy_bundle(&source, &staging).unwrap();
+        fs::create_dir(&target).unwrap();
+        assert!(exclusive_move(&staging, &target).is_err());
+        fs::remove_dir(&target).unwrap();
+        symlink(root.path().join("missing"), &target).unwrap();
+        assert!(exclusive_move(&staging, &target).is_err());
+        assert!(target.is_symlink());
+        fs::remove_file(&target).unwrap();
+        exclusive_move(&staging, &target).unwrap();
+        assert_eq!(fs::read(target.join("fixture")).unwrap(), b"original");
+        assert!(!staging.exists());
+    }
     fn sample(id: &str, arch: &str) -> Artifact {
         let mut a = Artifact::expected(id, "3.0.24", "macos", arch).unwrap();
         a.sha256 = "a".repeat(64);

@@ -24,7 +24,10 @@ pub struct Plan {
     items: Vec<Selection>,
 }
 impl Plan {
-    #[cfg(all(windows, target_arch = "x86_64", feature = "firefox-pilot"))]
+    #[cfg(all(
+        any(all(windows, target_arch = "x86_64"), target_os = "macos"),
+        feature = "firefox-pilot"
+    ))]
     pub(crate) fn deadline(&self) -> u64 {
         self.expires
     }
