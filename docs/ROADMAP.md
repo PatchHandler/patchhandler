@@ -1,2 +1,18 @@
-# Milestones
-Foundation and a three-product pilot are in progress. Next implement signed publication, conditional refresh and review history. Then add evidenced advisory ranges, paired platform inventory and local audit. Gate installation on verified publisher artifacts and approval. Follow with GPUI, scheduling, MCP, website, operator workflows and signed platform releases. Defer enterprise and Linux.
+# Phase 1 progress
+
+This is a development preview. Milestone work overlaps. No production installer or self-update is published.
+
+| Milestone | Available for evaluation | Remaining work |
+| --- | --- | --- |
+| M0 Foundation | Rust client, separate desktop, locked dependencies, multi-platform CI and schema tests | Finalize licensing, dependency and release policy |
+| M1 Catalog | Signed pilot publication 6 covers ten products on Windows and macOS | Broaden verified sources, automate safe renewal and key rotation |
+| M2 Security | Selected Firefox advisories, affected ranges, fix information and exploitation flags | Expand products and attributed disclosures, review uncertain version ranges |
+| M3 Inventory | Native scans, runtime protection, local comparisons and selective signed refresh | Increase identity coverage, persist private snapshots and validate on additional machines |
+| M4 Updates | Plan review, bounded verification queue, publisher checks, exclusions and local receipts | Test real publisher files, validate package contents, implement approved sequential installation, result verification and supported rollback |
+| M5 Desktop | Six GPUI views, native status icon, batch preview and exclusion management | Interactive install progress, error recovery and accessibility verification |
+| M6 Automation | Opt-in scheduling, CLI, local MCP preview and portable lists | Live registration tests, notifications, automatic policy and signed self-update |
+| M7 Website | Public pilot catalog and publisher links | Expand coverage, deploy refreshed pages after review and validate caching |
+| M8 Communications | Public support address and RSS | Review workflow and communications tooling |
+| M9 Release | Source preview with build and reporting instructions | Signing assessment, clean-machine testing, packaging, approved dual-platform release |
+
+Run the locked root tests and the separate desktop suite as documented in README.md. Keep enterprise and Linux implementation deferred.
