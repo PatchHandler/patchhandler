@@ -241,7 +241,7 @@ fn redacted(inv: &inventory::Inventory) -> Value {
     let rows: Vec<_> = inv
         .instances
         .iter()
-        .map(|i| json!({"id":i.id,"name":i.name,"version":i.version,"scope":i.scope}))
+        .map(|i| json!({"id":i.id,"name":i.name,"version":i.version,"staged_version":i.staged_version,"scope":i.scope}))
         .collect();
     json!({"instances":rows,"unreadable":inv.unreadable})
 }

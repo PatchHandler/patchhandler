@@ -1,4 +1,5 @@
 # Unreleased
+Keep full update reviews available when installed apps lack signed entries. Report staged Chrome builds and recognize running apps across all fifteen product identities.
 Add inventory-only MCP installer results and a read-only macOS Firefox pilot rollback preview.
 Share signed expansion identities across CLI search and MCP schemas. Expose verified catalog counts and scope through both interfaces.
 Recognize Edge on Windows and five additional macOS bundle IDs. Count supported entries only with a verified comparison.

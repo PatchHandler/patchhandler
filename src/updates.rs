@@ -15,6 +15,7 @@ pub struct Review {
     action: &'static str,
     targets: Option<plan::Plan>,
     decisions: Vec<Decision>,
+    unavailable: Vec<String>,
     unreadable: usize,
     unmapped: usize,
     protected: usize,
@@ -23,6 +24,7 @@ pub struct Review {
 struct Decision {
     id: String,
     installed: Option<String>,
+    staged_version: Option<String>,
     scope: Option<&'static str>,
     source: Option<&'static str>,
     status: &'static str,
@@ -49,7 +51,12 @@ impl Review {
                     "review_install_source" => {
                         "Check the original package manager before updating this app."
                     }
-                    "running" => "Close the app before updating.",
+                    "update_staged" => {
+                        "Chrome has a pending replacement. Save your work, open Help > About Google Chrome and relaunch when prompted. Check again afterward."
+                    }
+                    "running" => {
+                        "Skipped while open. Save your work and close the app before checking again."
+                    }
                     "running_state_unknown" => "Could not check whether this app is open.",
                     "multiple_installations" => {
                         "Multiple copies found. Update each copy separately."
@@ -79,9 +86,19 @@ impl Review {
                     t.version,
                     advice
                 ));
+                if d.status == "update_staged"
+                    && let Some(staged) = &d.staged_version
+                {
+                    text.push_str(&format!("\nStaged version {staged}"));
+                }
             }
         }
-        if count == 0 {
+        if !self.unavailable.is_empty() {
+            text.push_str(&format!(
+                "\n\nCould not verify a catalog entry for {}",
+                self.unavailable.join(", ")
+            ));
+        } else if count == 0 {
             text.push_str("\n\nNo updates found for supported apps.");
         }
         if self.unreadable > 0 {
@@ -105,6 +122,11 @@ impl Review {
                     t.version,
                     d.status
                 ));
+                if let Some(staged) = &d.staged_version {
+                    text.push_str(&format!(
+                        "\nStaged version {staged}. Check again after the browser relaunches."
+                    ));
+                }
                 if d.status == "preview_only" {
                     text.push_str(&format!("\n{} | {}", t.privileges, t.interaction));
                     if let Some(a) = &t.artifact {
@@ -112,6 +134,9 @@ impl Review {
                     }
                 }
             }
+        }
+        for id in &self.unavailable {
+            text.push_str(&format!("\n\n{id} | catalog_unavailable"));
         }
         text
     }
@@ -130,15 +155,25 @@ fn running(output: &str, windows: bool) -> Option<BTreeSet<&'static str>> {
             row.trim().rsplit('/').next()?
         };
         count += 1;
-        match name.to_ascii_lowercase().as_str() {
-            "firefox.exe" | "firefox" | "firefox-bin" => {
-                found.insert("mozilla.firefox");
-            }
-            "vlc.exe" | "vlc" => {
-                found.insert("videolan.vlc");
-            }
-            _ => {}
-        }
+        let id = match name.to_ascii_lowercase().as_str() {
+            "firefox.exe" | "firefox" | "firefox-bin" => "mozilla.firefox",
+            "chrome.exe" | "google chrome" => "google.chrome",
+            "msedge.exe" | "microsoft edge" => "microsoft.edge",
+            "brave.exe" | "brave browser" => "brave.brave",
+            "slack.exe" | "slack" => "slacktechnologies.slack",
+            "zoom.exe" | "zoom.us" => "zoom.zoom",
+            "handbrake.exe" | "handbrake" => "handbrake.handbrake",
+            "discord.exe" | "discord" => "discord.discord",
+            "code.exe" | "visual studio code" => "microsoft.visualstudiocode",
+            "obs64.exe" | "obs32.exe" | "obs" => "obsproject.obsstudio",
+            "obsidian.exe" | "obsidian" => "obsidian.obsidian",
+            "audacity.exe" | "audacity" => "audacity.audacity",
+            "bitwarden.exe" | "bitwarden" => "bitwarden.bitwarden",
+            "blender.exe" | "blender" => "blenderfoundation.blender",
+            "vlc.exe" | "vlc" => "videolan.vlc",
+            _ => continue,
+        };
+        found.insert(id);
     }
     (count > 0).then_some(found)
 }
@@ -295,17 +330,20 @@ fn status(
     if policy.excluded(&target.id, &target.version) {
         return "update_excluded";
     }
+    if target.id == "google.chrome" && item.staged_version.is_some() {
+        return "update_staged";
+    }
+    if active.is_some_and(|apps| apps.contains(target.id.as_str())) {
+        return "running";
+    }
     if target.id == "microsoft.visualstudiocode" {
         return "unsupported_installer";
     }
     let Some(a) = &target.artifact else {
         return "unsupported_installer";
     };
-    let Some(active) = active else {
+    if active.is_none() {
         return "running_state_unknown";
-    };
-    if active.contains(target.id.as_str()) {
-        return "running";
     }
     if item.scope != "machine" {
         return "scope_mismatch";
@@ -775,6 +813,23 @@ fn local_review(
         crate::preferences::Preferences::load(cache)?.limits(),
     )
 }
+fn review_ids(
+    inv: &inventory::Inventory,
+    requested: &[String],
+    mut available: impl FnMut(&str) -> bool,
+) -> (Vec<String>, Vec<String>) {
+    if !requested.is_empty() {
+        return (requested.to_vec(), vec![]);
+    }
+    inv.instances
+        .iter()
+        .filter_map(|i| i.id)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .map(String::from)
+        .partition(|id| available(id))
+}
+
 pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Review> {
     let _activity = crate::schedule::guard(cache)?;
     let inv = inventory::scan()?;
@@ -784,22 +839,14 @@ pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Revi
         "aarch64" => "arm64",
         _ => return Err("unsupported architecture".into()),
     };
-    let ids: Vec<String> = if requested.is_empty() {
-        inv.instances
-            .iter()
-            .filter_map(|i| i.id)
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .map(String::from)
-            .collect()
-    } else {
-        requested.to_vec()
-    };
     let policy = Policy::load(cache)?;
     let active = processes();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_secs();
+    let (ids, unavailable) = review_ids(&inv, requested, |id| {
+        crate::publication::lookup(folder, cache, std::env::consts::OS, id, now).is_ok()
+    });
     let targets = if ids.is_empty() {
         None
     } else {
@@ -810,7 +857,11 @@ pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Revi
             arch,
             &ids,
             now,
-        )?)
+        ).map_err(|error|->Box<dyn std::error::Error>{
+            if error.downcast_ref::<std::io::Error>().is_some_and(|e|e.kind()==std::io::ErrorKind::NotFound){
+                "A required signed catalog file is missing. Refresh the catalog and check the requested apps.".into()
+            }else{error}
+        })?)
     };
     let mut decisions = vec![];
     if let Some(plan) = &targets {
@@ -831,6 +882,7 @@ pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Revi
                     .and_then(|i| i.version.as_ref())
                     .filter(|v| numeric(v).is_some())
                     .cloned(),
+                staged_version: item.and_then(|i| i.staged_version.clone()),
                 scope: item.map(|i| i.scope),
                 source: item.map(|i| i.source),
                 status: match update_guard(t, &inv, status(t, &matches, &policy, active.as_ref())) {
@@ -858,6 +910,7 @@ pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Revi
         action: "update",
         targets,
         decisions,
+        unavailable,
         unreadable: inv.unreadable,
         unmapped,
         protected,
@@ -879,6 +932,25 @@ fn process_formats() {
     let mac=running("/Applications/VLC.app/Contents/MacOS/VLC\n/Applications/My Firefox.app/Contents/MacOS/firefox",false).unwrap();
     assert_eq!(mac.len(), 2);
     assert!(running("myfirefox", false).unwrap().is_empty());
+    let win = running(
+        r#""msedgewebview2.exe","101","Console"
+"Code.exe","102","Console"
+"chrome.EXE","103","Console""#,
+        true,
+    )
+    .unwrap();
+    assert_eq!(
+        win,
+        BTreeSet::from(["microsoft.visualstudiocode", "google.chrome"])
+    );
+    assert_eq!(
+        running(
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            false
+        )
+        .unwrap(),
+        BTreeSet::from(["microsoft.edge"])
+    );
 }
 
 #[test]
@@ -962,6 +1034,28 @@ fn decisions_are_conservative() {
     );
     app.version = None;
     assert_eq!(status(&target, &[&app], &policy, active), "unknown_version");
+    target.id = "google.chrome".into();
+    app.id = Some("google.chrome");
+    app.version = Some("160.0".into());
+    let open = BTreeSet::from(["google.chrome"]);
+    assert_eq!(status(&target, &[&app], &policy, Some(&open)), "running");
+    app.staged_version = Some("161.0".into());
+    assert_eq!(
+        status(&target, &[&app], &policy, Some(&open)),
+        "update_staged"
+    );
+    let inv = inventory::Inventory {
+        instances: vec![app],
+        unreadable: 0,
+    };
+    let (ids, missing) = review_ids(&inv, &[], |_| false);
+    assert!(ids.is_empty());
+    assert_eq!(missing, ["google.chrome"]);
+    let (ids, skipped) = review_ids(&inv, &missing, |_| {
+        panic!("explicit requests must remain strict")
+    });
+    assert_eq!(ids, missing);
+    assert!(skipped.is_empty());
 }
 
 #[test]
