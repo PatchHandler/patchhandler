@@ -197,7 +197,7 @@ mod native {
     }
 
     mod recovery;
-    pub(in crate::download) use recovery::rollback;
+    pub(in crate::download) use recovery::{rollback, rollback_preview};
 
     #[test]
     fn guarded_handoff_preserves_old_copy_and_rejects_collisions() {
@@ -229,7 +229,7 @@ mod native {
     }
 }
 #[cfg(target_os = "macos")]
-pub(in crate::download) use native::{Existing, existing, replace, rollback};
+pub(in crate::download) use native::{Existing, existing, replace, rollback, rollback_preview};
 
 #[test]
 fn guarded_handoff_requires_stable_english_upgrade() {

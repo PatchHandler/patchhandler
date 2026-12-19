@@ -5,6 +5,15 @@ use std::{
 };
 fn run(local: bool) -> Vec<Value> {
     let dir = tempfile::tempdir().unwrap();
+    let cache = dir.path().join(".patchhandler/pilot-v1");
+    std::fs::create_dir_all(&cache).unwrap();
+    let mut a =
+        patchhandler::installer::Artifact::expected("mozilla.firefox", "162.0", "windows", "x64")
+            .unwrap();
+    a.sha256 = "ab".repeat(32);
+    for (time, code) in [(10, 1), (20, 0)] {
+        patchhandler::updates::results::record_exit(&cache, &a, time, Some(code)).unwrap();
+    }
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_patchhandler"));
     cmd.env("LOCALAPPDATA", dir.path()).arg("mcp");
     if local {
@@ -34,6 +43,9 @@ fn run(local: bool) -> Vec<Value> {
  ("tools/call",json!({"name":"get_catalog_counts","arguments":{}})),
  ("tools/call",json!({"name":"get_catalog_counts","arguments":{"inventory":true}})),
  ("tools/call",json!({"name":"search_catalog","arguments":{"query":"Microsoft.Edge"}})),
+ ("tools/call",json!({"name":"get_installation_results","arguments":{}})),
+ ("tools/call",json!({"name":"get_installation_results","arguments":{"path":"other"}})),
+ ("tools/call",json!({"name":"prepare_rollback","arguments":{"id":"mozilla.firefox","apply":true}})),
  ].into_iter().enumerate(){
  let mut request=json!({"jsonrpc":"2.0","method":method,"params":params});
  if i!=3{request["id"]=json!(i)}
@@ -52,20 +64,24 @@ fn run(local: bool) -> Vec<Value> {
 fn stdio_boundaries() {
     for local in [false, true] {
         let r = run(local);
-        assert_eq!(r.len(), 16);
+        assert_eq!(r.len(), 19);
         assert_eq!(r[0]["error"]["code"], -32700);
         assert_eq!(r[1]["error"]["code"], -32002);
         assert_eq!(r[2]["result"]["protocolVersion"], "2025-11-25");
         assert_eq!(r[3]["error"]["code"], -32002);
         assert_eq!(
             r[4]["result"]["tools"].as_array().unwrap().len(),
-            if local { 13 } else { 7 }
+            if local {
+                14 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
+            } else {
+                7
+            }
         );
         assert_eq!(
             r[5]["result"]["structuredContent"]["matches"][0]["id"],
             "mozilla.firefox"
         );
-        for i in [6, 7, 9] {
+        for i in [6, 7, 9, 17, 18] {
             assert_eq!(r[i]["error"]["code"], -32602)
         }
         if local {
@@ -90,6 +106,21 @@ fn stdio_boundaries() {
             .unwrap()["inputSchema"]["properties"]["id"]["enum"]
             .as_array()
             .unwrap();
+        assert_eq!(
+            tools.iter().any(|t| t["name"] == "prepare_rollback"),
+            local && cfg!(all(target_os = "macos", feature = "firefox-pilot"))
+        );
+        if local {
+            let results = &r[16]["result"]["structuredContent"]["results"];
+            assert_eq!(results[0]["state"], "pending");
+            assert_eq!(results[1]["state"], "failed");
+            assert_eq!(results[0]["finished"], 20);
+            assert_eq!(results[0].as_object().unwrap().len(), 8);
+            assert!(!r[16].to_string().contains("https://"));
+            assert!(!r[16].to_string().contains("sha256"));
+        } else {
+            assert_eq!(r[16]["error"]["code"], -32602);
+        }
         let edge = r[15]["result"]["structuredContent"]["matches"]
             .as_array()
             .unwrap();

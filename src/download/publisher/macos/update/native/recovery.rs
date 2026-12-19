@@ -99,7 +99,7 @@ fn risks(feed: &Feed, version: &str) -> String {
     )
 }
 
-fn review(folder: &Path, cache: &Path, root: &Path) -> Checked<(Pair, String, String)> {
+fn review(folder: &Path, cache: &Path, root: &Path) -> Checked<(Pair, String, String, String)> {
     let backup = root.join(RECOVERY);
     let meta = backup.symlink_metadata()?;
     // SAFETY: geteuid returns the calling process's effective user ID.
@@ -131,11 +131,10 @@ fn review(folder: &Path, cache: &Path, root: &Path) -> Checked<(Pair, String, St
     let feed = feed.ok_or("Firefox advisory feed unavailable")?;
     let target = &pair.previous.version;
     updates::restore_checks(cache, &pair.current.version, target)?;
+    let advisory = risks(&feed, target);
     let text = format!(
         "Restore Firefox {} to {} for all users at /Applications/Firefox.app.\nThe current bundle will be retained in /Applications/{RECOVERY}. No uninstall or profile restore. Older software may be vulnerable, fail to open a newer profile or change settings. Back up your profile before continuing.\n{}",
-        pair.current.version,
-        target,
-        risks(&feed, target)
+        pair.current.version, target, advisory
     );
     let digest = publication::hash(&serde_json::to_vec(&(
         "restore-firefox-v1",
@@ -144,7 +143,32 @@ fn review(folder: &Path, cache: &Path, root: &Path) -> Checked<(Pair, String, St
         &feed,
         last.finished,
     ))?);
-    Ok((pair, text, digest))
+    Ok((pair, text, digest, advisory))
+}
+
+fn summary(pair: &Pair, digest: &str, advisory: &str, start: u64) -> serde_json::Value {
+    serde_json::json!({
+    "action":"restore_previous_bundle","id":"mozilla.firefox","platform":"macos",
+    "source":"local_recovery","scope":"machine","current":pair.current.version,
+    "target":pair.previous.version,"architecture":pair.current.architecture,
+    "fingerprint":digest,"expires":start+600,"advisories":advisory,
+    "warning":"Older software may expose vulnerabilities or fail with newer profiles. Back up the profile first. No profile restore or uninstall.",
+    "execution_available":false
+    })
+}
+
+pub(in crate::download) fn rollback_preview(
+    folder: &Path,
+    cache: &Path,
+) -> Checked<serde_json::Value> {
+    let _guard = crate::schedule::guard(cache)?;
+    let start = now()?;
+    let (pair, _, digest, advisory) = review(folder, cache, Path::new("/Applications"))?;
+    let end = now()?;
+    if end < start || end - start >= 600 {
+        return Err("review expired".into());
+    }
+    Ok(summary(&pair, &digest, &advisory, start))
 }
 
 fn restore(
@@ -179,7 +203,7 @@ pub(in crate::download) fn rollback(folder: &Path, cache: &Path, apply: bool) ->
     }
     let root = Path::new("/Applications");
     let start = now()?;
-    let (_, text, digest) = {
+    let (_, text, digest, _) = {
         let _guard = crate::schedule::guard(cache)?;
         review(folder, cache, root)?
     };
@@ -195,7 +219,7 @@ pub(in crate::download) fn rollback(folder: &Path, cache: &Path, apply: bool) ->
         return Err("cancelled".into());
     }
     let _guard = crate::schedule::guard(cache)?;
-    let (pair, _, fresh) = review(folder, cache, root)?;
+    let (pair, _, fresh, _) = review(folder, cache, root)?;
     restore(root, &pair, &digest, &fresh, start, now()?)?;
     eprintln!("Bundles exchanged. Check the installed version at the next scan.");
     Ok(())
@@ -220,6 +244,12 @@ fn guarded_handoff_restore_requires_fresh_pair() -> Checked<()> {
         current: Artifact::expected("mozilla.firefox", "162.0", "macos", "x64").unwrap(),
         active: identity(&live).unwrap(),
     };
+    let preview = summary(&pair, "test", "partial", 100);
+    assert_eq!(preview["expires"], 700);
+    assert_eq!(preview["target"], "161.0");
+    assert_eq!(preview["execution_available"], false);
+    assert!(!preview.to_string().contains("inode"));
+    assert!(!recovery.join("restore-request.json").exists());
     assert!(restore(root, &pair, "a", "b", 1, 2).is_err());
     assert!(restore(root, &pair, "a", "a", 1, 601).is_err());
     assert!(pair.unchanged(root));

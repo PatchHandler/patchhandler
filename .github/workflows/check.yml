@@ -18,6 +18,9 @@ jobs:
       - name: Check opt-in Firefox runner without installing
         if: runner.os != 'Linux'
         run: cargo test --locked --features firefox-pilot guarded_handoff
+      - name: Verify MCP permissions for the pilot
+        if: runner.os != 'Linux'
+        run: cargo test --locked --features firefox-pilot --test mcp
       - name: Repeat lock recovery with concurrent fixtures
         if: runner.os == 'macOS'
         run: |

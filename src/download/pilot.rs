@@ -348,6 +348,14 @@ mod tests {
 }
 
 #[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
+pub fn rollback_preview(
+    folder: &Path,
+    cache: &Path,
+) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+    super::publisher::macos::update::rollback_preview(folder, cache)
+}
+
+#[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
 pub fn rollback(
     folder: &Path,
     cache: &Path,

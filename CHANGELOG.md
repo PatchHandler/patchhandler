@@ -1,4 +1,5 @@
 # Unreleased
+Add inventory-only MCP installer results and a read-only macOS Firefox pilot rollback preview.
 Share signed expansion identities across CLI search and MCP schemas. Expose verified catalog counts and scope through both interfaces.
 Recognize Edge on Windows and five additional macOS bundle IDs. Count supported entries only with a verified comparison.
 Show UTC date and daily publication number in desktop catalog totals and CLI verification. Preserve signed sequence checks.

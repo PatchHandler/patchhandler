@@ -80,6 +80,17 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
             json!({}),
         );
         add(
+            "get_installation_results",
+            "Read the last 100 local installer receipts, newest first. Historical results do not establish current installed state.",
+            json!({}),
+        );
+        #[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
+        add(
+            "prepare_rollback",
+            "Review the previous local Firefox bundle and security risks. No restore or approval.",
+            json!({"id":{"type":"string","enum":["mozilla.firefox"]}}),
+        );
+        add(
             "get_audit_history",
             "Local scan timestamps and aggregate counts.",
             json!({}),
@@ -184,6 +195,19 @@ fn call(
             arg("architecture"),
             now,
         )?)?),
+        "get_installation_results" => {
+            let rows = patchhandler::updates::results::history(cache)?;
+            let results=rows.iter().rev().map(|r|json!({
+                "id":r.artifact.id,"version":r.artifact.version,"platform":r.artifact.platform,
+                "architecture":r.artifact.architecture,"finished":r.finished,"checked":r.checked,
+                "exit_code":r.exit_code,"state":r.state
+            })).collect::<Vec<_>>();
+            Ok(json!({"results":results}))
+        }
+        #[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
+        "prepare_rollback" if arg("id") == "mozilla.firefox" => {
+            patchhandler::download::pilot::rollback_preview(folder, cache)
+        }
         "get_audit_history" => Ok(json!({"events":report::history(cache)?})),
         "list_installed_software" | "check_updates" | "check_vulnerabilities" => {
             let _activity = patchhandler::schedule::guard(cache)?;

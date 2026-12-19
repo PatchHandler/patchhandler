@@ -110,7 +110,11 @@ CLI search and MCP search_catalog include the original offline identities plus a
 
 Only add a second argument `--inventory` for a trusted client. This enables list_installed_software, check_updates, check_vulnerabilities and get_audit_history. That client may share results with its provider. Results can include app names, versions, scopes, IDs, runtime families and architectures, comparison and exclusion status, findings, timestamps and scan totals. Location and registration identity fields are omitted. Display names may still contain sensitive or untrusted text. No inventory goes to PatchHandler. Missing findings do not establish safety.
 
-Run `cargo test --locked --test mcp` for the offline protocol and permission tests.
+With `mcp --inventory`, `get_installation_results` shares up to 100 local installer receipts with the connected client, newest first. Each includes product ID, version, platform, architecture, finish and check times, exit code and verification state. These historical results may differ from the current installation.
+
+Only the macOS Firefox pilot with inventory access exposes `prepare_rollback`. Pass `{"id":"mozilla.firefox"}`. It checks the local recovery pair, current installation, publisher, policy, installer receipt and signed advisory data. A successful preview includes the current and previous versions, advisory risks, fingerprint and ten-minute expiry. It cannot execute a restore. The interactive CLI performs its own review and requires separate confirmation.
+
+Run `cargo test --locked --test mcp` and `cargo test --locked --features firefox-pilot --test mcp` for offline protocol and permission tests. On macOS also run `cargo test --locked --features firefox-pilot guarded_handoff` for temporary recovery fixtures.
 
 ## Portable software lists
 
