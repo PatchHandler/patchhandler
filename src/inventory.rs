@@ -13,6 +13,30 @@ pub struct Instance {
     pub location: Option<String>,
 }
 impl Instance {
+    pub fn store_architecture(&self) -> Option<&'static str> {
+        if self.source != "msix-store" {
+            return None;
+        }
+        let mut parts = self.identity.rsplitn(5, '_');
+        let publisher = parts.next()?;
+        let _resource = parts.next()?;
+        let arch = parts.next()?;
+        let version = parts.next()?;
+        if publisher.is_empty()
+            || parts.next()?.is_empty()
+            || self.version.as_deref() != Some(version)
+        {
+            return None;
+        }
+        match arch {
+            "x64" => Some("x64"),
+            "x86" => Some("x86"),
+            "arm" => Some("ARM"),
+            "arm64" => Some("ARM64"),
+            "neutral" => Some("Neutral"),
+            _ => None,
+        }
+    }
     pub fn protected_runtime(&self) -> bool {
         matches!(
             self.source,
@@ -76,6 +100,9 @@ fn windows_id(name: &str, publisher: &str, key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+#[cfg(windows)]
+mod store;
+
 #[cfg(windows)]
 fn native_apps() -> io::Result<Inventory> {
     use winreg::{RegKey, enums::*};
@@ -292,6 +319,10 @@ fn native_read() {
 
 pub fn scan() -> io::Result<Inventory> {
     let mut inventory = native_apps()?;
+    #[cfg(windows)]
+    if store::append(&mut inventory).is_err() {
+        inventory.unreadable += 1;
+    }
     let runtimes = crate::runtime::scan();
     inventory.unreadable += runtimes.unreadable;
     for r in runtimes.instances {

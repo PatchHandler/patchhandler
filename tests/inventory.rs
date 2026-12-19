@@ -139,3 +139,34 @@ fn chrome_evidence_and_fix_boundary() {
         assert!(first.priority() < before.findings[0].priority());
     }
 }
+
+#[test]
+fn store_source_keeps_package_version_separate() {
+    let mut app = instance("4.3.2.1", None);
+    app.name = "Google Chrome".into();
+    app.identity = "Example.Test_4.3.2.1_arm64__publisher".into();
+    assert_eq!(app.store_architecture(), None);
+    app.source = "msix-store";
+    assert_eq!(app.store_architecture(), Some("ARM64"));
+    app.version = Some("5.0.0.0".into());
+    assert_eq!(app.store_architecture(), None);
+    let dir = tempfile::tempdir().unwrap();
+    let report = report::check(
+        Inventory {
+            instances: vec![app],
+            unreadable: 0,
+        },
+        dir.path(),
+        dir.path(),
+        "windows",
+        0,
+    );
+    let a = &report.assessments[0];
+    assert_eq!(a.status, "store_managed");
+    assert_eq!(a.coverage, "unknown");
+    assert!(a.latest.is_none() && a.findings.is_empty());
+    assert!(
+        patchhandler::portable::export(report.inventory.instances.iter().filter_map(|i| i.id))
+            .is_err()
+    );
+}

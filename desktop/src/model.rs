@@ -81,6 +81,7 @@ fn label(status: &str) -> &str {
         "newer_version_listed" => "Update available",
         "matches_catalog" => "Up to date",
         "update_excluded" => "Excluded",
+        "store_managed" => "Microsoft Store",
         "unmapped" => "Not supported",
         "version_missing" => "Version unknown",
         "policy_unavailable" => "Policy unavailable",
@@ -201,6 +202,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
         ..Default::default()
     };
     let mut mapped = 0;
+    let mut store = 0;
     let mut notices = Vec::new();
 
     for (item, a) in report.inventory.instances.iter().zip(&report.assessments) {
@@ -223,6 +225,18 @@ pub fn scan(demo: bool) -> Result<Data, String> {
                 a.coverage
             ),
         );
+        if item.source == "msix-store" {
+            store += 1;
+            if let Some(arch) = item.store_architecture() {
+                row.meta = format!("Package {v}    /    {arch}");
+            }
+            row.detail = format!(
+                "Update this app through Microsoft Store > Library. PatchHandler does not compare Store package versions with direct downloads.\n\nPublisher: {}\nPackage version: {v}\nPackage identity: {}\nLocation: {}",
+                item.publisher.as_deref().unwrap_or("unknown"),
+                item.identity,
+                item.location.as_deref().unwrap_or("not recorded")
+            );
+        }
         row.id = item.id;
         if matches!(a.status, "newer_version_listed" | "update_excluded") {
             let mut update = row.clone();
@@ -326,9 +340,14 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     }
     let unreadable = report.inventory.unreadable;
     data.summary = format!(
-        "{} supported apps out of {} installed entries{}{}",
-        mapped,
+        "{} installed entries   /   {} supported apps{}{}{}",
         data.sections[0].len(),
+        mapped,
+        if store == 0 {
+            String::new()
+        } else {
+            format!("   /   {store} Microsoft Store packages")
+        },
         if unreadable == 0 {
             String::new()
         } else {
