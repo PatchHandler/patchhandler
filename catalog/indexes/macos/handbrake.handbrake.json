@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "handbrake.handbrake",
+  "name": "HandBrake",
+  "platform": "macos",
+  "alias": "handbrake-app",
+  "version": "1.11.2",
+  "channel": "stable",
+  "url": "https://formulae.brew.sh/api/cask/handbrake-app.json",
+  "retrieved_unix": 1797718348
+}

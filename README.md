@@ -1,8 +1,8 @@
 # PatchHandler
 
-**Catalog 2026.12.19.7 | 10 apps | 12 versions | 15 vulnerabilities**
+**Catalog 2026.12.19.8 | 15 apps | 20 versions | 15 vulnerabilities**
 
-The desktop can read future signed index pairs for Edge, Brave, Slack, Zoom and HandBrake. They appear in Discover only after verification. Windows inventory recognizes the exact Microsoft Edge registry identity separately from WebView2. macOS inventory recognizes the five stable bundle IDs. These mappings authorize no installs. Scheduled refresh skips optional IDs absent from a verified manifest so other installed apps still refresh. Run `cargo test --locked identity_constraints` and `cargo test --locked immutable_fetch`. Test with `cargo test --locked optional_products` and `cargo test --locked immutable_fetch`.
+This revision adds Windows and macOS listings for Edge, Brave, Slack, Zoom and HandBrake. They appear in Discover only after verification. Windows inventory recognizes the exact Microsoft Edge registry identity separately from WebView2. macOS inventory recognizes the five stable bundle IDs. These mappings authorize no installs. Scheduled refresh skips optional IDs absent from a verified manifest so other installed apps still refresh. Test with `cargo test --locked identity_constraints`, `cargo test --locked optional_products` and `cargo test --locked immutable_fetch`.
 
 Count each current version once per app across Windows and macOS, and each CVE once. Run `patchhandler verify-catalog` to check the totals. Every desktop screen shows catalog app, version and vulnerability totals in the sidebar. These are separate from this computer’s findings. After a refresh it counts cached versions and advisories from the active signed revision. Opposite-platform records contribute only if all match that same revision. Otherwise a Windows or macOS label identifies platform-only totals. Incomplete or expired active data leaves totals unavailable. Run `cargo test --locked refreshed_coverage`.
 
@@ -31,7 +31,7 @@ The version is supplied by you. Local comparisons read one product record and an
 Catalog revisions use YYYY.MM.DD.update in UTC, starting at 1 each day. The signed sequence remains the replay protection counter. Clients built before this change must be updated before the first publication with a separate daily counter. Run `cargo test --locked revision`.
 
 The pilot requires a current signed publication. Expired snapshots fail closed. The CLI keeps verified records and a shared sequence checkpoint under .patchhandler/pilot-v1 in LOCALAPPDATA or HOME. It can reuse a cached record only while its signature, sequence and expiry remain valid.
-Try cargo run --locked -- windows mozilla.firefox 131.0.1 to see a known match and a separate uncertain assessment. Catalog 2026.12.19.7 includes twelve Firefox and three Chrome advisories. Try `cargo run --locked -- windows google.chrome 158.0.8127.108`. Versions below the documented Chrome fix 159.0.8154.112 remain unverified because the affected range is unknown. No ESR support.
+Try cargo run --locked -- windows mozilla.firefox 131.0.1 to see a known match and a separate uncertain assessment. Catalog 2026.12.19.8 includes twelve Firefox and three Chrome advisories. Try `cargo run --locked -- windows google.chrome 158.0.8127.108`. Versions below the documented Chrome fix 159.0.8154.112 remain unverified because the affected range is unknown. No ESR support.
 
 
 ## Vulnerability evidence
@@ -223,7 +223,7 @@ On Windows run `cargo test --locked --lib inspect_synthetic_msi` to test a gener
 The desktop library accepts an optional compiled daily scheduling control. The public executable supplies none. It contains no operator backend or dynamic plugin loader. Demo mode disables that control. Run cargo test --locked --manifest-path desktop/Cargo.toml for desktop checks.
 
 ## VS Code download evidence
-When included in a signed catalog, VS Code metadata identifies the Windows per-user EXE or macOS architecture-specific ZIP. Only the stable Microsoft release URL, matching build ID, exact package name and SHA-256 are accepted. Hash verification is available through the CLI. Native signer checks and installation remain unavailable for VS Code. Use its built-in updater. Catalog 2026.12.19.7 predates these records. Test with `cargo test --locked code_updates_bind`.
+When included in a signed catalog, VS Code metadata identifies the Windows per-user EXE or macOS architecture-specific ZIP. Only the stable Microsoft release URL, matching build ID, exact package name and SHA-256 are accepted. Hash verification is available through the CLI. Native signer checks and installation remain unavailable for VS Code. Use its built-in updater. Catalog 2026.12.19.8 includes these four records. Test with `cargo test --locked code_updates_bind`.
 
 ## Desktop installer pilot
 Standard desktop builds keep installation disabled. The optional `firefox-pilot` desktop feature adds a separate **Review Firefox installation** action in Discover for a single eligible fresh Firefox selection. **Download and verify only** retains its existing behavior. The installation action creates a fresh local review and displays the actual destination, publisher checks, privileges and side effects. Only **Install Firefox** on that screen starts a real installation. Back, Escape, tab changes and rescans discard pending consent. Leaving the screen after approval does not stop the operation. Check the next scan for version confirmation. The desktop pilot supports fresh installations only.

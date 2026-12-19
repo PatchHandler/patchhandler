@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "microsoft.edge",
+  "name": "Microsoft Edge",
+  "platform": "windows",
+  "alias": "Microsoft.Edge",
+  "version": "159.0.4402.70",
+  "channel": "stable",
+  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/m/Microsoft/Edge/159.0.4402.70/Microsoft.Edge.yaml",
+  "retrieved_unix": 1797718348
+}

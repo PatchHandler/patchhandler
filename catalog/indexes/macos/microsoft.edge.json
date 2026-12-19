@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "microsoft.edge",
+  "name": "Microsoft Edge",
+  "platform": "macos",
+  "alias": "microsoft-edge",
+  "version": "159.0.4402.72",
+  "channel": "stable",
+  "url": "https://formulae.brew.sh/api/cask/microsoft-edge.json",
+  "retrieved_unix": 1797718348
+}

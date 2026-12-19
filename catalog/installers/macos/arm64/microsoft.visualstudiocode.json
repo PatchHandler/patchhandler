@@ -1,0 +1,10 @@
+{
+  "id": "microsoft.visualstudiocode",
+  "version": "1.151.1",
+  "platform": "macos",
+  "architecture": "arm64",
+  "format": "zip",
+  "url": "https://vscode.download.prss.microsoft.com/dbazure/download/stable/5333c1dd678257d8b3d71cbd683e0923ad2d3d0d/VSCode-darwin-arm64.zip",
+  "checksum_source": "https://update.code.visualstudio.com/api/update/darwin-arm64/stable/0000000000000000000000000000000000000000",
+  "sha256": "c802ae7f615d363eb5c1b7e69618b8abf5d7423be6cf513966054431a018e643"
+}

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "zoom.zoom",
+  "name": "Zoom",
+  "platform": "macos",
+  "alias": "zoom",
+  "version": "7.2.5.90525",
+  "channel": "stable",
+  "url": "https://formulae.brew.sh/api/cask/zoom.json",
+  "retrieved_unix": 1797718348
+}

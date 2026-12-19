@@ -1,0 +1,10 @@
+{
+  "id": "microsoft.visualstudiocode",
+  "version": "1.151.1",
+  "platform": "windows",
+  "architecture": "arm64",
+  "format": "exe",
+  "url": "https://vscode.download.prss.microsoft.com/dbazure/download/stable/5333c1dd678257d8b3d71cbd683e0923ad2d3d0d/VSCodeUserSetup-arm64-1.151.1.exe",
+  "checksum_source": "https://update.code.visualstudio.com/api/update/win32-arm64-user/stable/0000000000000000000000000000000000000000",
+  "sha256": "0d6bedca96cdcb0a156e9aa89cc054a60fa2c3494e57090c32b2480f7dd1c5f5"
+}

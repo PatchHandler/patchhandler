@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "slacktechnologies.slack",
+  "name": "Slack",
+  "platform": "macos",
+  "alias": "slack",
+  "version": "4.53.304",
+  "channel": "stable",
+  "url": "https://formulae.brew.sh/api/cask/slack.json",
+  "retrieved_unix": 1797718348
+}

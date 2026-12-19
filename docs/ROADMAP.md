@@ -5,7 +5,7 @@ This is a development preview. Milestone work overlaps. No production installer 
 | Milestone | Available for evaluation | Remaining work |
 | --- | --- | --- |
 | M0 Foundation | Rust client, separate desktop, locked dependencies, multi-platform CI and schema tests | Finalize licensing, dependency and release policy |
-| M1 Catalog | Signed pilot publication 7 covers ten products on Windows and macOS | Broaden verified sources, automate safe renewal and key rotation |
+| M1 Catalog | Signed pilot publication 2026.12.19.8 covers fifteen products on Windows and macOS | Broaden verified sources, automate safe renewal and key rotation |
 | M2 Security | Selected Firefox and Chrome advisories, affected ranges, fix information and exploitation flags | Expand products and attributed disclosures, review uncertain version ranges |
 | M3 Inventory | Native scans, Edge and WebView2 separation, runtime protection, local comparisons and selective signed refresh | Increase identity coverage, persist private snapshots and validate on additional machines |
 | M4 Updates | Plan review, bounded verification queue, publisher checks, exclusions and local receipts | Test real publisher files, validate package contents, implement approved sequential installation, result verification and supported rollback |

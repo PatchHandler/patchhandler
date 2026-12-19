@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "slacktechnologies.slack",
+  "name": "Slack",
+  "platform": "windows",
+  "alias": "SlackTechnologies.Slack",
+  "version": "4.53.304",
+  "channel": "stable",
+  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/s/SlackTechnologies/Slack/4.53.304/SlackTechnologies.Slack.yaml",
+  "retrieved_unix": 1797718348
+}
