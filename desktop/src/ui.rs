@@ -1,0 +1,485 @@
+use crate::model::{self, Data, TABS};
+use gpui::{Context, FocusHandle, FontWeight, KeyDownEvent, Window, div, prelude::*, px, rgb};
+use std::collections::BTreeSet;
+
+pub struct Desktop {
+    focus: FocusHandle,
+    data: Data,
+    tab: usize,
+    demo: bool,
+    busy: bool,
+    light: bool,
+    query: String,
+    queue: BTreeSet<&'static str>,
+    details: Option<String>,
+    offset: usize,
+}
+impl Desktop {
+    pub fn open(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        let mut result = Self {
+            focus,
+            data: Data::default(),
+            tab: 0,
+            demo: std::env::args().any(|s| s == "--demo"),
+            busy: false,
+            light: false,
+            query: String::new(),
+            queue: BTreeSet::new(),
+            details: None,
+            offset: 0,
+        };
+        result.reload(cx);
+        result
+    }
+    fn reload(&mut self, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
+        self.busy = true;
+        self.offset = 0;
+        self.details = None;
+        let demo = self.demo;
+        let work = cx
+            .background_executor()
+            .spawn(async move { model::scan(demo) });
+        cx.spawn(async move |this, cx| {
+            let result = work.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                match result {
+                    Ok(data) => view.data = data,
+                    Err(e) => {
+                        view.data = Data {
+                            summary: e,
+                            ..Default::default()
+                        }
+                    }
+                };
+                cx.notify()
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+    fn select(&mut self, tab: usize) {
+        self.tab = tab;
+        self.query.clear();
+        self.offset = 0;
+        self.details = None;
+    }
+    fn review(&mut self) {
+        let ids = self.queue.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let arch = match std::env::consts::ARCH {
+            "aarch64" => "arm64",
+            "x86_64" => "x64",
+            _ => "unsupported",
+        };
+        self.details = Some(
+            match model::cache().and_then(|cache| {
+                patchhandler::publication::plan::preview(
+                    &model::catalog(),
+                    &cache,
+                    std::env::consts::OS,
+                    arch,
+                    &ids,
+                    model::now(),
+                )
+                .map_err(|e| e.to_string())
+            }) {
+                Ok(plan) => {
+                    let mut text =
+                        "Installation preview    /    No changes will be made".to_string();
+                    for item in plan.items() {
+                        text.push_str(&format!(
+                            "\n\n{} {}    ·    {}\n{}\n{}",
+                            item.name, item.version, arch, item.privileges, item.interaction
+                        ));
+                        if let Some(a) = &item.artifact {
+                            text.push_str(&format!("\n{}\nSHA-256  {}", a.url, a.sha256))
+                        }
+                    }
+                    text
+                }
+                Err(e) => format!("Cannot preview: {e}"),
+            },
+        );
+    }
+}
+#[derive(Clone, Copy)]
+struct Palette {
+    bg: u32,
+    panel: u32,
+    text: u32,
+    muted: u32,
+    line: u32,
+    accent: u32,
+    chosen: u32,
+    warn: u32,
+}
+fn colors(light: bool) -> Palette {
+    if light {
+        Palette {
+            bg: 0xf6f8fb,
+            panel: 0xffffff,
+            text: 0x102744,
+            muted: 0x455868,
+            line: 0xd6e1eb,
+            accent: 0x00665b,
+            chosen: 0xdcf4ef,
+            warn: 0xab3f10,
+        }
+    } else {
+        Palette {
+            bg: 0x0c121c,
+            panel: 0x111c2a,
+            text: 0xf2f5f8,
+            muted: 0xa9b8c9,
+            line: 0x263546,
+            accent: 0x52dfc7,
+            chosen: 0x183935,
+            warn: 0xffbc72,
+        }
+    }
+}
+fn button(
+    id: &'static str,
+    label: impl Into<gpui::SharedString>,
+    c: Palette,
+) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id(id)
+        .cursor_pointer()
+        .px_3()
+        .py_2()
+        .rounded_md()
+        .bg(rgb(c.chosen))
+        .text_color(rgb(c.accent))
+        .text_sm()
+        .font_weight(FontWeight::SEMIBOLD)
+        .hover(move |s| s.bg(rgb(c.line)))
+        .child(label.into())
+}
+impl Render for Desktop {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let c = colors(self.light);
+        let mut nav = div()
+            .w(px(208.))
+            .flex_shrink_0()
+            .h_full()
+            .p_4()
+            .bg(rgb(c.panel))
+            .border_r_1()
+            .border_color(rgb(c.line))
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(
+                div()
+                    .text_xl()
+                    .font_weight(FontWeight::BOLD)
+                    .flex()
+                    .gap_2()
+                    .items_center()
+                    .mb_5()
+                    .child(div().text_color(rgb(c.accent)).child("✓"))
+                    .child("PatchHandler"),
+            );
+        for (i, &name) in TABS.iter().enumerate() {
+            let active = self.tab == i;
+            let count = if i == 2 {
+                self.data.sections[i].iter().filter(|r| r.alert).count()
+            } else {
+                self.data.sections[i].len()
+            };
+            nav = nav.child(
+                div()
+                    .id(("tab", i))
+                    .flex()
+                    .justify_between()
+                    .items_center()
+                    .py_2()
+                    .px_3()
+                    .rounded_md()
+                    .cursor_pointer()
+                    .bg(rgb(if active { c.chosen } else { c.panel }))
+                    .text_color(rgb(if active { c.accent } else { c.text }))
+                    .hover(move |s| s.bg(rgb(c.line)))
+                    .child(name)
+                    .child(div().text_xs().text_color(rgb(c.muted)).child(if i < 4 {
+                        count.to_string()
+                    } else {
+                        String::new()
+                    }))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.select(i);
+                        cx.notify()
+                    })),
+            );
+        }
+        nav = nav
+            .child(div().flex_1())
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(rgb(c.muted))
+                    .child(if self.demo {
+                        "DEMO   /   Test inventory"
+                    } else {
+                        "LOCAL   /   Preview 0.1"
+                    }),
+            );
+        let mut content = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .p_6()
+            .gap_3()
+            .child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .items_center()
+                    .child(
+                        div()
+                            .text_2xl()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(TABS[self.tab]),
+                    )
+                    .child(
+                        button(
+                            "scan",
+                            if self.busy {
+                                "Scanning…"
+                            } else {
+                                "Scan again"
+                            },
+                            c,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.reload(cx))),
+                    ),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(rgb(c.muted))
+                    .child(self.data.summary.clone()),
+            );
+        if let Some(details) = &self.details {
+            content = content
+                .child(
+                    button("back", "Back to list   ·   Esc", c).on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.details = None;
+                            cx.notify()
+                        },
+                    )),
+                )
+                .child(
+                    div()
+                        .id("details")
+                        .flex_1()
+                        .overflow_y_scroll()
+                        .p_4()
+                        .bg(rgb(c.panel))
+                        .rounded_md()
+                        .child(details.clone()),
+                );
+        } else if self.tab == 5 {
+            content=content.child(button("theme",if self.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.light = !this.light;cx.notify()})))
+ .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Local checks only\n\nAutomatic installs are off. Python and SDK installations are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Escape clears the filter. F5 rescans."));
+        } else {
+            let rows: Vec<_> = self.data.sections[self.tab]
+                .iter()
+                .filter(|r| r.matches(&self.query))
+                .collect();
+            let hint = match self.tab {
+                2 => "Count shows affected entries only. Coverage is partial.",
+                3 => "Select Firefox or VLC to preview a batch.",
+                _ => "Type to filter   ·   Esc to clear",
+            };
+            content = content.child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .items_center()
+                    .gap_2()
+                    .child(div().text_sm().text_color(rgb(c.muted)).child(
+                        if self.query.is_empty() {
+                            hint.to_string()
+                        } else {
+                            format!("Filter: {}    ·    {} rows", self.query, rows.len())
+                        },
+                    ))
+                    .when(self.tab == 3 && !self.queue.is_empty(), |el| {
+                        el.child(
+                            button("review", format!("Review ({})", self.queue.len()), c).on_click(
+                                cx.listener(|this, _, _, cx| {
+                                    this.review();
+                                    cx.notify()
+                                }),
+                            ),
+                        )
+                    }),
+            );
+            let mut list = div()
+                .id(("list", self.tab))
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .rounded_md()
+                .bg(rgb(c.panel))
+                .border_1()
+                .border_color(rgb(c.line));
+            if rows.is_empty() {
+                list = list.child(div().p_5().text_color(rgb(c.muted)).child(if self.busy {
+                    "Checking local metadata…"
+                } else if self.tab == 2 {
+                    "No matching findings. Coverage is incomplete."
+                } else {
+                    "No entries in this view."
+                }));
+            }
+            for (ix, r) in rows.iter().enumerate().skip(self.offset).take(30) {
+                let id = r.id;
+                let selectable = self.tab == 3 && id.is_some();
+                let picked = id.is_some_and(|key| self.queue.contains(key)) && selectable;
+                let detail = format!("{}\n{}\n\n{}", r.name, r.meta, r.detail);
+                list = list.child(
+                    div()
+                        .id(("row", ix))
+                        .cursor_pointer()
+                        .flex()
+                        .gap_3()
+                        .items_center()
+                        .justify_between()
+                        .py_3()
+                        .px_4()
+                        .border_b_1()
+                        .border_color(rgb(c.line))
+                        .hover(move |s| s.bg(rgb(c.line)))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .child(r.name.clone()),
+                                )
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .text_sm()
+                                        .text_color(rgb(c.muted))
+                                        .child(r.meta.clone()),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(rgb(if r.alert {
+                                    c.warn
+                                } else if selectable || r.status == "Update listed" {
+                                    c.accent
+                                } else {
+                                    c.muted
+                                }))
+                                .child(if picked {
+                                    "Selected".to_string()
+                                } else if selectable {
+                                    "Add to plan".to_string()
+                                } else {
+                                    r.status.clone()
+                                }),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if selectable && let Some(key) = id {
+                                if !this.queue.remove(key) {
+                                    this.queue.insert(key);
+                                }
+                            } else {
+                                this.details = Some(detail.clone())
+                            }
+                            cx.notify()
+                        })),
+                );
+            }
+            content = content.child(list);
+            if rows.len() > 30 {
+                let count = rows.len();
+                content = content.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(button("prev", "Previous", c).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.offset = this.offset.saturating_sub(30);
+                                cx.notify()
+                            },
+                        )))
+                        .child(format!(
+                            "{}–{} of {}",
+                            self.offset + 1,
+                            (self.offset + 30).min(count),
+                            count
+                        ))
+                        .child(button("next", "Next", c).on_click(cx.listener(
+                            move |this, _, _, cx| {
+                                if this.offset + 30 < count {
+                                    this.offset += 30;
+                                    cx.notify()
+                                }
+                            },
+                        ))),
+                );
+            }
+        }
+        div()
+            .size_full()
+            .flex()
+            .bg(rgb(c.bg))
+            .text_color(rgb(c.text))
+            .font_family(if cfg!(windows) {
+                "Segoe UI"
+            } else {
+                ".AppleSystemUIFont"
+            })
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                let k = &event.keystroke;
+                match k.key.as_str() {
+                    "tab" => this.select((this.tab + if k.modifiers.shift { 5 } else { 1 }) % 6),
+                    "f5" => this.reload(cx),
+                    "escape" => {
+                        if this.details.take().is_none() {
+                            this.query.clear();
+                            this.offset = 0
+                        }
+                    }
+                    "backspace" => {
+                        this.query.pop();
+                        this.offset = 0
+                    }
+                    _ if this.details.is_none()
+                        && !k.modifiers.control
+                        && !k.modifiers.platform
+                        && this.query.len() < 100 =>
+                    {
+                        if let Some(text) = &k.key_char {
+                            this.query.push_str(&text.to_lowercase());
+                            this.offset = 0
+                        }
+                    }
+                    _ => {}
+                }
+                cx.notify()
+            }))
+            .child(nav)
+            .child(content)
+    }
+}

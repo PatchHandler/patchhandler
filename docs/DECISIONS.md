@@ -5,3 +5,5 @@ Use winreg on Windows for typed read-only registry views. macOS reads plist fiel
 Use tempfile for automatically cleaned temporary file handles. Stream downloads through system curl with fixed HTTPS sources, a 512 MiB per-file limit and at most two transport retries. Bounded batches split the requested average rate across slots.
 
 Python patch candidates must match both major and minor components and require explicit review. Do not offer in-place replacement across series. Keep SDK versions side by side even between feature bands. Unknown or incomplete versions cannot be updated. Runtime records remain outside the generic installer queue.
+
+GPUI 0.3 and its native platform package are pinned in a separate desktop manifest to keep graphics dependencies out of the CLI and collector builds. The desktop lock contains 584 packages across targets. On Titan the unoptimized debug executable measured approximately 31.8 MB before packaging. Measure optimized size and idle resource use before distribution.

@@ -1,0 +1,256 @@
+use patchhandler::{PRODUCTS, inventory, publication, report};
+use std::{
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+pub const TABS: [&str; 6] = [
+    "Installed",
+    "Updates",
+    "Vulnerabilities",
+    "Discover",
+    "History",
+    "Settings",
+];
+#[derive(Clone, Debug)]
+pub struct Row {
+    pub name: String,
+    pub meta: String,
+    pub status: String,
+    pub detail: String,
+    pub id: Option<&'static str>,
+    pub alert: bool,
+}
+impl Row {
+    fn new(name: &str, meta: String, status: &str, detail: String) -> Self {
+        Self {
+            name: name.into(),
+            meta,
+            status: status.into(),
+            detail,
+            id: None,
+            alert: false,
+        }
+    }
+    pub fn matches(&self, query: &str) -> bool {
+        query.is_empty()
+            || [&self.name, &self.meta, &self.status]
+                .iter()
+                .any(|s| s.to_lowercase().contains(query))
+    }
+}
+#[derive(Default)]
+pub struct Data {
+    pub sections: [Vec<Row>; 6],
+    pub summary: String,
+}
+pub fn cache() -> Result<PathBuf, String> {
+    std::env::var_os("LOCALAPPDATA")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(|p| PathBuf::from(p).join(".patchhandler/pilot-v1"))
+        .ok_or_else(|| "Local profile unavailable".into())
+}
+pub fn catalog() -> PathBuf {
+    let next = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(|p| p.join("catalog")));
+    next.filter(|p| p.is_dir()).unwrap_or_else(|| {
+        std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.ancestors().nth(4).map(|root| root.join("catalog")))
+            .unwrap_or_else(|| PathBuf::from("catalog"))
+    })
+}
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+fn label(status: &str) -> &str {
+    match status {
+        "preserve_side_by_side" => "Protected runtime",
+        "newer_version_listed" => "Update listed",
+        "matches_catalog" => "Matches catalog",
+        "update_excluded" => "Excluded",
+        "unmapped" => "Not mapped",
+        "version_missing" => "Version unknown",
+        "policy_unavailable" => "Policy unavailable",
+        "ahead_of_catalog" => "Ahead of catalog",
+        "catalog_unavailable" => "Catalog unavailable",
+        _ => "Unverified",
+    }
+}
+pub fn scan(demo: bool) -> Result<Data, String> {
+    let cache = cache()?;
+    let folder = catalog();
+    let time = now();
+    let os = std::env::consts::OS;
+    let inventory = if demo {
+        let instances = [
+            ("Mozilla Firefox", "131.0.1", Some("mozilla.firefox")),
+            ("VLC", "3.0.24", Some("videolan.vlc")),
+            (
+                "Visual Studio Code",
+                "1.150.0",
+                Some("microsoft.visualstudiocode"),
+            ),
+            ("Python 3.11", "3.11.9", None),
+            ("Python 3.14", "3.14.5", None),
+        ]
+        .into_iter()
+        .map(|(name, v, id)| inventory::Instance {
+            name: name.into(),
+            publisher: None,
+            id,
+            scope: "user",
+            location: None,
+            identity: name.into(),
+            source: if id.is_some() {
+                "demo"
+            } else {
+                "python-framework"
+            },
+            version: Some(v.into()),
+        })
+        .collect();
+        inventory::Inventory {
+            instances,
+            unreadable: 0,
+        }
+    } else {
+        inventory::scan().map_err(|_| "Inventory unavailable")?
+    };
+    let report = report::check(inventory, &folder, &cache, os, time);
+    let mut data = Data::default();
+    let mut mapped = 0;
+    let mut checked = 0;
+    for (item, a) in report.inventory.instances.iter().zip(&report.assessments) {
+        let v = item.version.as_deref().unwrap_or("unknown");
+        if item.id.is_some() {
+            mapped += 1
+        }
+        if a.coverage == "partial" {
+            checked += 1
+        }
+        let mut row = Row::new(
+            &item.name,
+            format!("{}   /   {}   /   {}", v, item.scope, item.source),
+            label(a.status),
+            format!(
+                "Publisher: {}\nInstalled: {}    Catalog: {}\nLocation: {}\nIdentity: {}\nAdvisory coverage: {}",
+                item.publisher.as_deref().unwrap_or("unknown"),
+                v,
+                a.latest.as_deref().unwrap_or("unknown"),
+                item.location.as_deref().unwrap_or("not recorded"),
+                item.identity,
+                a.coverage
+            ),
+        );
+        row.id = item.id;
+        if matches!(a.status, "newer_version_listed" | "update_excluded") {
+            let mut update = row.clone();
+            update.meta = format!(
+                "{}  →  {}    /    {}",
+                v,
+                a.latest.as_deref().unwrap_or("?"),
+                item.scope
+            );
+            data.sections[1].push(update);
+        }
+        for f in &a.findings {
+            let mut notice = Row::new(
+                &f.cve,
+                format!("{} {}    /    {}", item.name, v, f.severity),
+                if f.status == "affected" {
+                    "Affected"
+                } else {
+                    "Unverified"
+                },
+                format!(
+                    "Fixed in: {}\n{}\n{}",
+                    f.fixed.as_deref().unwrap_or("unknown"),
+                    f.evidence,
+                    if f.kev_added.is_some() {
+                        "Listed by CISA as exploited"
+                    } else {
+                        "Exploitation unknown"
+                    }
+                ),
+            );
+            notice.alert = f.status == "affected";
+            data.sections[2].push(notice);
+        }
+        data.sections[0].push(row)
+    }
+    data.sections[0].sort_by_cached_key(|r| {
+        (
+            r.id.is_none(),
+            r.status != "Protected runtime",
+            r.name.to_lowercase(),
+        )
+    });
+    data.sections[2].sort_by_key(|r| !r.alert);
+    for (id, _, _, name) in PRODUCTS {
+        let mut row = match publication::lookup(&folder, &cache, os, id, time) {
+            Ok((record, cached, _)) => Row::new(
+                name,
+                format!("{}    /    {}    /    stable", record.version, os),
+                if cached {
+                    "Verified cache"
+                } else {
+                    "Catalog verified"
+                },
+                format!(
+                    "{}\n{}\nSelect supported apps to preview an installation plan.",
+                    id, record.url
+                ),
+            ),
+            Err(_) => Row::new(
+                name,
+                id.into(),
+                "Unavailable",
+                "No current verified entry.".into(),
+            ),
+        };
+        if matches!(id, "mozilla.firefox" | "videolan.vlc") && row.status != "Unavailable" {
+            row.id = Some(id)
+        }
+        data.sections[3].push(row)
+    }
+    data.sections[3].sort_by_key(|r| (r.id.is_none(), r.name.clone()));
+    let saved = demo || report::record(&cache, "check", time, &report).is_ok();
+    if !demo && let Ok(events) = report::history(&cache) {
+        for e in events.into_iter().rev() {
+            data.sections[4].push(Row::new(
+                &format!("{}  ·  {} entries", e.operation, e.instances),
+                format!(
+                    "{} mapped    /    {} affected    /    {} unreadable",
+                    e.mapped, e.affected, e.unreadable
+                ),
+                &format!("{} min ago", time.saturating_sub(e.timestamp) / 60),
+                format!(
+                    "UTC epoch {}\n{} catalog lookups unavailable",
+                    e.timestamp, e.unavailable
+                ),
+            ));
+        }
+    }
+    data.summary = format!(
+        "{} entries   ·   {} mapped   ·   {} with advisory coverage   ·   {} unreadable{}",
+        data.sections[0].len(),
+        mapped,
+        checked,
+        report.inventory.unreadable,
+        if saved {
+            ""
+        } else {
+            "   ·   History write failed"
+        }
+    );
+    Ok(data)
+}
+#[test]
+fn unknown_is_not_current() {
+    assert_ne!(label("unmapped"), label("matches_catalog"));
+    assert_eq!(label("preserve_side_by_side"), "Protected runtime");
+}
