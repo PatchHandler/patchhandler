@@ -85,6 +85,7 @@ pub struct Desktop {
     busy: bool,
     refresh: bool,
     daily: Option<crate::DailyControl>,
+    reports: &'static [crate::ReportView],
     daily_hour: u8,
     daily_state: Option<Result<Option<u8>, String>>,
     daily_wait: bool,
@@ -101,6 +102,7 @@ impl Desktop {
         window: &mut Window,
         cx: &mut Context<Self>,
         daily: Option<crate::DailyControl>,
+        reports: &'static [crate::ReportView],
     ) -> Self {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
@@ -177,6 +179,7 @@ impl Desktop {
             busy: false,
             refresh: false,
             daily: if demo { None } else { daily },
+            reports,
             daily_hour: 9,
             daily_state: None,
             daily_wait: false,
@@ -190,6 +193,29 @@ impl Desktop {
         };
         result.reload(cx);
         result
+    }
+    fn open_report(&mut self, report: crate::ReportView, cx: &mut Context<Self>) {
+        if self.busy || self.demo || self.tab != 5 || self.daily_wait {
+            return;
+        }
+        self.busy = true;
+        self.details = Some(format!("{}\n\nReading report...", report.title));
+        let work = cx
+            .background_executor()
+            .spawn(async move { (report.read)() });
+        cx.spawn(async move |this, cx| {
+            let result = work.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                if view.tab == 5 && view.details.is_some() {
+                    let body = result.unwrap_or_else(|e| format!("Report unavailable. {e}"));
+                    view.details = Some(format!("{}\n\n{body}", report.title));
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
     }
     fn daily_action(&mut self, action: crate::DailyAction, cx: &mut Context<Self>) {
         let Some(control) = self.daily else { return };
@@ -1066,6 +1092,17 @@ impl Render for Desktop {
             settings=settings.child(button("theme",if self.prefs.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.preference(Change::Theme,cx)})))
  .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Escape clears the filter. F5 checks for updates."));
             if !self.demo {
+                if !self.reports.is_empty() {
+                    let mut actions = div().flex().flex_wrap().gap_2();
+                    for (index, report) in self.reports.iter().copied().enumerate() {
+                        actions = actions.child(
+                            button(("host-report", index), report.title, c).on_click(
+                                cx.listener(move |this, _, _, cx| this.open_report(report, cx)),
+                            ),
+                        );
+                    }
+                    settings = settings.child(actions);
+                }
                 if let Some(control) = self.daily {
                     let mut panel = div()
                         .p_3()

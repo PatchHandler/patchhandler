@@ -5,3 +5,5 @@ Explicit refresh resolves main once to a 40-digit commit hash. The transport use
 Offline indexers use verify_snapshot with a separate persistent checkpoint. They must understand every signed file and reject partial, expired or mixed snapshots. Personal clients continue to request individual products.
 
 The native GPUI shell dispatches inventory checks on the background executor. The view model keeps each individual installation, orders mapped applications and protected runtimes first, and lists uncertain advisories separately from the confirmed affected count. Discover uses the shared signed plan preview.
+
+Desktop hosts may register fixed report callbacks with run_with_reports. Settings loads the selected report in a background worker and displays plain text. Standard desktop builds provide no callbacks. Demo mode hides reports. Run the locked desktop tests separately.

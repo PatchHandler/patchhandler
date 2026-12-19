@@ -1,4 +1,5 @@
 # Unreleased
+Allow host-provided read-only reports in Settings. The standard build supplies no extra reports.
 Add short titles and impact summaries for 15 advisory records in the desktop, CLI and MCP. Explain uncertainty for fix-only findings.
 Distinguish staged Windows Chrome updates from the on-disk main executable when assessing advisories.
 Show verified catalog totals for apps, versions and vulnerabilities in the sidebar on every desktop screen.

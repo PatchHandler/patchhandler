@@ -22,7 +22,16 @@ pub struct DailyControl {
     pub title: &'static str,
     pub apply: fn(DailyAction) -> Result<Option<u8>, String>,
 }
+/// Optional read-only views supplied by the host at compile time.
+#[derive(Clone, Copy)]
+pub struct ReportView {
+    pub title: &'static str,
+    pub read: fn() -> Result<String, String>,
+}
 pub fn run(daily: Option<DailyControl>) {
+    run_with_reports(daily, &[])
+}
+pub fn run_with_reports(daily: Option<DailyControl>, reports: &'static [ReportView]) {
     let daily = daily.or_else(bundled_control);
     gpui_platform::application().run(move |cx: &mut App| {
         cx.on_window_closed(|cx, _| {
@@ -42,7 +51,7 @@ pub fn run(daily: Option<DailyControl>) {
                 }),
                 ..Default::default()
             },
-            move |w, cx| cx.new(|cx| ui::Desktop::open(w, cx, daily)),
+            move |w, cx| cx.new(|cx| ui::Desktop::open(w, cx, daily, reports)),
         )
         .detach_and_log_err(cx);
         cx.activate(true);
