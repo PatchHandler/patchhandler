@@ -661,15 +661,9 @@ impl Desktop {
         self.details = Some(match result {
             Ok(preview) => {
                 let (plan, states) = preview.into_parts();
-                let mut text = "Review downloads    /    No installation".to_string();
+                let mut text = "Download review\nPatchHandler can check the files and remove them afterward. This check installs nothing.".to_string();
                 for (index, item) in plan.items().iter().enumerate() {
-                    text.push_str(&format!("\n\n{} {}", item.name, item.version));
-                    if item.artifact.is_some() {
-                        text.push_str(&format!(
-                            "    /    {arch}\n{}\n{}",
-                            item.privileges, item.interaction
-                        ));
-                    }
+                    text.push_str(&format!("\n\n{} {}   /   {arch}", item.name, item.version));
                     if let Some(state) = states.get(index) {
                         text.push('\n');
                         text.push_str(state.message());
@@ -680,7 +674,7 @@ impl Desktop {
                     if let Some(a) = &item.artifact {
                         text.push_str(&format!("\n{}\nSHA-256  {}", a.url, a.sha256));
                         if let Ok(signer) = patchhandler::download::publisher::expected(a) {
-                            text.push_str(&format!("\nExpected publisher identity {signer}"))
+                            text.push_str(&format!("\nExpected signer   {signer}"))
                         }
                     }
                 }
@@ -714,9 +708,14 @@ impl Desktop {
                             } else {
                                 format!("{} MiB/s", self.prefs.limits().bytes_per_second / 1048576)
                             };
-                            let workers = self.prefs.limits().workers;
-                            text.push_str(&format!("\n\nTemporary downloads only. Up to {workers} at once. Bandwidth: {bandwidth}."));
-                            text.push_str("\nSHA-256, publisher and package identity checks. Local receipts are saved. OS trust services may use the network.");
+                            text.push_str(&format!("\n\nDownload speed limit   {bandwidth}"));
+                            if states.len() > 1 {
+                                text.push_str(&format!(
+                                    "\nSimultaneous downloads   {}",
+                                    self.prefs.limits().workers
+                                ));
+                            }
+                            text.push_str("\nPatchHandler checks the file hash, publisher and package details. Results stay on this device. Your system may contact a certificate service.");
                             if cfg!(target_os = "macos") {
                                 text.push_str(
                                     "\nDisk images will be mounted read-only for inspection.",
@@ -954,20 +953,25 @@ impl Render for Desktop {
                 && !self.busy
                 && !self.demo
             {
-                content = content.child(
-                    button("approve-download", "Download and verify only", c)
-                        .on_click(cx.listener(|this, _, _, cx| this.verify(cx))),
-                );
+                let actions = div().flex().items_center().justify_between();
                 #[cfg(all(
                     feature = "firefox-pilot",
                     any(target_os = "macos", all(windows, target_arch = "x86_64"))
                 ))]
-                if self.pending.as_ref().is_some_and(|p| p.fresh_firefox) {
-                    content = content.child(
+                let actions = if self.pending.as_ref().is_some_and(|p| p.fresh_firefox) {
+                    actions.child(
                         button("review-firefox", "Review Firefox installation", c)
                             .on_click(cx.listener(|this, _, _, cx| this.review_firefox(cx))),
-                    );
-                }
+                    )
+                } else {
+                    actions
+                };
+                content = content.child(
+                    actions.child(
+                        button("approve-download", "Download and verify only", c)
+                            .on_click(cx.listener(|this, _, _, cx| this.verify(cx))),
+                    ),
+                );
             }
             #[cfg(all(
                 feature = "firefox-pilot",
@@ -982,8 +986,10 @@ impl Render for Desktop {
                 && !self.demo
             {
                 content = content.child(
-                    button("install-firefox", "Install Firefox", c)
-                        .on_click(cx.listener(|this, _, _, cx| this.install_firefox(cx))),
+                    div().flex().justify_end().child(
+                        button("install-firefox", "Install Firefox", c)
+                            .on_click(cx.listener(|this, _, _, cx| this.install_firefox(cx))),
+                    ),
                 );
             }
             if self.tab == 1

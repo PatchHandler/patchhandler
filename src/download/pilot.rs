@@ -141,15 +141,19 @@ impl InstallRequest {
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
+        let speed = if rate == 0 {
+            "Unlimited".to_string()
+        } else {
+            format!("{} MiB/s", rate / 1048576)
+        };
         #[cfg(windows)]
-        let summary = format!(
-            "Install Mozilla Firefox {} stable x64 en-US for all users in Program Files. Administrator consent may be required.\n{}\nSHA-256 {}\nExpected signer Mozilla Corporation. Temporary download, rate limit {} bytes/s (0 unlimited).\nThe MSI runs a silent installer with shortcuts, Mozilla Maintenance Service and default browser agent. No optional extensions, distribution cleanup or forced restart. No automatic rollback.",
-            a.version, a.url, a.sha256, rate
-        );
+        let impact = "All users in Program Files. Windows may ask for administrator approval.\n\nThe silent installer adds shortcuts, Mozilla Maintenance Service and the default browser agent. Optional extensions are disabled. Distribution files are preserved. No forced restart or automatic rollback.";
         #[cfg(target_os = "macos")]
+        let impact = "All users at /Applications/Firefox.app. Write access is required.\n\nPatchHandler checks the app before and after copying it. It will not request elevation, replace an existing copy or launch Firefox. No automatic rollback.";
+        let signer = super::publisher::expected(&a).map_err(Failure::guidance)?;
         let summary = format!(
-            "Install Mozilla Firefox {} stable {} en-US at /Applications/Firefox.app for all users. Requires write access. No elevation, overwrite, launch or automatic rollback.\n{}\nSHA-256 {}\nExpected team 43AQ936H96. Temporary download, rate limit {} bytes/s (0 unlimited).",
-            a.version, a.architecture, a.url, a.sha256, rate
+            "Mozilla Firefox {}   /   Stable   /   {}   /   en-US\n{impact}\n\nExpected signer   {signer}\nTemporary download speed limit   {speed}\n{}\nSHA-256   {}",
+            a.version, a.architecture, a.url, a.sha256
         );
 
         Ok(Self {
