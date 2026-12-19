@@ -11,4 +11,4 @@ tempfile = { version = "3.27.0", default-features = false, features = ["getrando
 
 [target."cfg(windows)".dependencies]
 winreg = "0.56.0"
-windows = { version = "=0.62.2", features = ["ApplicationModel", "Management_Deployment", "Win32_Storage_FileSystem"] }
+windows = { version = "=0.62.2", features = ["ApplicationModel", "Management_Deployment", "Win32_Storage_FileSystem", "Win32_System_ApplicationInstallationAndServicing"] }

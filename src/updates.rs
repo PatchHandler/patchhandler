@@ -322,6 +322,8 @@ pub enum InstallState {
     IncompleteScan,
     Running,
     UnknownProcessState,
+    InstallerRegistration,
+    InstallerStateUnknown,
     DestinationOccupied,
     DestinationUnknown,
     Excluded,
@@ -351,6 +353,12 @@ impl InstallState {
             }
             Self::Running => "The app is open. Close it before making changes.",
             Self::UnknownProcessState => "Could not check whether the app is running.",
+            Self::InstallerRegistration => {
+                "Windows Installer has a related registration. Check existing installations before adding a copy."
+            }
+            Self::InstallerStateUnknown => {
+                "Windows Installer could not confirm the registration state."
+            }
             Self::DestinationOccupied => {
                 "The expected install folder already exists. Check its contents first."
             }
@@ -370,37 +378,118 @@ pub struct InstallPreview {
     pub plan: plan::Plan,
     pub states: Vec<InstallState>,
 }
-fn destination(id: &str) -> Option<bool> {
-    #[cfg(windows)]
-    let root = std::path::PathBuf::from(std::env::var_os("ProgramFiles")?).join(match id {
-        "mozilla.firefox" => "Mozilla Firefox",
-        "videolan.vlc" => r"VideoLAN\VLC",
-        _ => return None,
-    });
-    #[cfg(target_os = "macos")]
-    let root = std::path::PathBuf::from(match id {
-        "mozilla.firefox" => "/Applications/Firefox.app",
-        "videolan.vlc" => "/Applications/VLC.app",
-        _ => return None,
-    });
-    #[cfg(not(any(windows, target_os = "macos")))]
+
+type Clear = std::result::Result<(), InstallState>;
+#[cfg(any(windows, target_os = "macos", test))]
+fn vacant(root: &Path, relative: &Path) -> Clear {
+    use InstallState::*;
+    let plain_dir = |meta: &std::fs::Metadata| {
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            if meta.file_attributes() & 0x400 != 0 {
+                return false;
+            }
+        }
+        meta.is_dir()
+    };
+    if !root.is_absolute()
+        || !root.symlink_metadata().is_ok_and(|m| plain_dir(&m))
+        || relative.as_os_str().is_empty()
+        || relative
+            .components()
+            .any(|part| !matches!(part, std::path::Component::Normal(_)))
     {
-        let _ = id;
-        None
+        return Err(DestinationUnknown);
     }
-    #[cfg(any(windows, target_os = "macos"))]
-    match root.symlink_metadata() {
-        Ok(_) => Some(true),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(false),
-        Err(_) => None,
+    let mut path = root.to_owned();
+    for part in relative.components() {
+        let std::path::Component::Normal(name) = part else {
+            return Err(DestinationUnknown);
+        };
+        path.push(name);
+        match path.symlink_metadata() {
+            Ok(meta) if path != root.join(relative) => {
+                if !plain_dir(&meta) {
+                    return Err(DestinationUnknown);
+                }
+            }
+            Ok(_) => return Err(DestinationOccupied),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(_) => return Err(DestinationUnknown),
+        }
     }
+    Err(DestinationUnknown)
+}
+#[cfg(windows)]
+fn firefox_registration() -> Clear {
+    use InstallState::*;
+    use windows::{
+        Win32::System::ApplicationInstallationAndServicing::*,
+        core::{PWSTR, w},
+    };
+    // SAFETY: static terminated GUIDs. MSI writes 38 characters and a terminator.
+    // A single related product suffices to veto a fresh install.
+    let product = unsafe { MsiQueryProductStateW(w!("{1294A4C5-9977-480F-9497-C0EA1E630130}")) };
+    match product {
+        INSTALLSTATE_UNKNOWN => {}
+        INSTALLSTATE_DEFAULT | INSTALLSTATE_ABSENT | INSTALLSTATE_ADVERTISED => {
+            return Err(InstallerRegistration);
+        }
+        _ => return Err(InstallerStateUnknown),
+    }
+    let mut guid = [0u16; 39];
+    let result = unsafe {
+        MsiEnumRelatedProductsW(
+            w!("{3118AB4C-B433-4FBB-B9FA-8F9CA4B5C103}"),
+            None,
+            0,
+            PWSTR(guid.as_mut_ptr()),
+        )
+    };
+    match result {
+        259 => Ok(()), // ERROR_NO_MORE_ITEMS
+        0 => Err(InstallerRegistration),
+        _ => Err(InstallerStateUnknown),
+    }
+}
+#[cfg(windows)]
+fn destination(id: &str) -> Clear {
+    let folder = match id {
+        "mozilla.firefox" => {
+            firefox_registration()?;
+            "Mozilla Firefox"
+        }
+        "videolan.vlc" => r"VideoLAN\VLC",
+        _ => return Err(InstallState::DestinationUnknown),
+    };
+    for key in ["ProgramFiles", "ProgramFiles(x86)"] {
+        let root = std::env::var_os(key).ok_or(InstallState::DestinationUnknown)?;
+        vacant(Path::new(&root), Path::new(folder))?;
+    }
+    Ok(())
+}
+#[cfg(target_os = "macos")]
+fn destination(id: &str) -> Clear {
+    let app = match id {
+        "mozilla.firefox" => "Firefox.app",
+        "videolan.vlc" => "VLC.app",
+        _ => return Err(InstallState::DestinationUnknown),
+    };
+    let home = std::env::var_os("HOME").ok_or(InstallState::DestinationUnknown)?;
+    vacant(Path::new("/Applications"), Path::new(app))?;
+    vacant(Path::new(&home), &Path::new("Applications").join(app))
+}
+#[cfg(not(any(windows, target_os = "macos")))]
+fn destination(_: &str) -> Clear {
+    Err(InstallState::DestinationUnknown)
 }
 fn classify_install(
     t: &plan::Selection,
     inv: &inventory::Inventory,
     policy: &Policy,
     active: Option<&BTreeSet<&str>>,
-    occupied: impl FnOnce(&str) -> Option<bool>,
+    clear: impl FnOnce(&str) -> Clear,
 ) -> InstallState {
     use InstallState::*;
     if inv.unreadable != 0 {
@@ -455,11 +544,10 @@ fn classify_install(
     if active.contains(t.id.as_str()) {
         return Running;
     }
-    match occupied(&t.id) {
-        Some(true) => DestinationOccupied,
-        None => DestinationUnknown,
-        Some(false) if crate::download::publisher::expected(artifact).is_err() => Unsupported,
-        Some(false) => NoCopyDetected,
+    match clear(&t.id) {
+        Err(reason) => reason,
+        Ok(()) if crate::download::publisher::expected(artifact).is_err() => Unsupported,
+        Ok(()) => NoCopyDetected,
     }
 }
 pub fn install_preview(folder: &Path, cache: &Path, ids: &[String]) -> Result<InstallPreview> {
@@ -724,25 +812,28 @@ fn installation_preflight_never_promotes_ambiguous_copies() {
     let mut inv = inventory::Inventory::default();
     let stopped = BTreeSet::new();
     let active = Some(&stopped);
-    let inspect = |inv: &inventory::Inventory| {
-        classify_install(&target, inv, &policy, active, |_| Some(false))
-    };
+    let inspect =
+        |inv: &inventory::Inventory| classify_install(&target, inv, &policy, active, |_| Ok(()));
     assert_eq!(
-        classify_install(&target, &inv, &policy, None, |_| None),
+        classify_install(&target, &inv, &policy, None, |_| Err(DestinationUnknown)),
         UnknownProcessState
     );
     assert_eq!(
-        classify_install(&target, &inv, &policy, Some(&BTreeSet::from([id])), |_| {
-            None
-        }),
+        classify_install(
+            &target,
+            &inv,
+            &policy,
+            Some(&BTreeSet::from([id])),
+            |_| panic!()
+        ),
         Running
     );
     assert_eq!(
-        classify_install(&target, &inv, &policy, active, |_| None),
+        classify_install(&target, &inv, &policy, active, |_| Err(DestinationUnknown)),
         DestinationUnknown
     );
     assert_eq!(
-        classify_install(&target, &inv, &policy, active, |_| Some(true)),
+        classify_install(&target, &inv, &policy, active, |_| Err(DestinationOccupied)),
         DestinationOccupied
     );
     inv.unreadable = 1;
@@ -769,4 +860,41 @@ fn installation_preflight_never_promotes_ambiguous_copies() {
     assert_eq!(inspect(&inv), PossibleConflict);
     inv.instances[0].source = "msix-store";
     assert_eq!(inspect(&inv), StoreManaged);
+}
+
+#[test]
+fn destination_conflicts() -> std::io::Result<()> {
+    use InstallState::*;
+    let dir = tempfile::tempdir()?;
+    let root = dir.path();
+    let app = Path::new("Applications/Firefox.app");
+    assert_eq!(vacant(&root.join("missing"), app), Err(DestinationUnknown));
+    assert_eq!(
+        vacant(root, Path::new("missing/../escape")),
+        Err(DestinationUnknown)
+    );
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(root, root.join("link"))?;
+        assert_eq!(vacant(root, Path::new("link/app")), Err(DestinationUnknown));
+    }
+    assert_eq!(vacant(root, app), Ok(()));
+    std::fs::create_dir(root.join("Applications"))?;
+    assert_eq!(vacant(root, app), Ok(()));
+    std::fs::write(root.join(app), b"leftover")?;
+    assert_eq!(vacant(root, app), Err(DestinationOccupied));
+    assert_eq!(
+        vacant(root, Path::new("../escape")),
+        Err(DestinationUnknown)
+    );
+    assert_eq!(vacant(Path::new("relative"), app), Err(DestinationUnknown));
+    Ok(())
+}
+#[cfg(windows)]
+#[test]
+fn native_registration_query() {
+    assert!(matches!(
+        firefox_registration(),
+        Ok(()) | Err(InstallState::InstallerRegistration)
+    ));
 }

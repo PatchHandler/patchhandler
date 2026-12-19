@@ -16,3 +16,5 @@ Desktop branding uses resvg for build-time SVG rendering and embed-resource for 
 The Windows core uses Microsoft windows 0.62.2 with ApplicationModel and Management_Deployment for read-only current-user Store package enumeration. This reuses the desktop binding version and avoids shell command parsing and installer consistency checks. Only Store-signed main packages without development or stub flags qualify. Display names cannot assign a direct-install product ID.
 
 Node.js inventory enables Win32_Storage_FileSystem in the existing Windows binding. A narrow version-resource reader bounds allocations, validates returned offsets and checks product name and original filename before accepting a numeric version. This metadata cannot authorize replacement. macOS reads adjacent release headers without running Node or a package manager.
+
+Use the existing windows binding with Win32_System_ApplicationInstallationAndServicing for read-only MSI conflict checks. Avoid Win32_Product, repair calls and installer sessions.
