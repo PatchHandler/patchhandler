@@ -5,3 +5,5 @@ Local history keeps up to 100 scan summaries with timestamps and aggregate count
 Explicit refresh sends a public commit request and requests for selected catalog paths to GitHub. GitHub can observe the IP address, platform and requested product ID. No installed version, inventory list, path or account token is submitted. Scans remain offline.
 
 Update exclusions stay in exclusions.json under the local pilot cache. They can reveal package IDs and target version preferences.
+
+Download verification history stays in verification.json in the local pilot profile. The 100 most recent product checks include an event number, CLI source, UTC epoch approval and batch completion times, verification mode, worker and rate settings, reviewed plan fingerprint, signed catalog artifact fields (including public URLs, target versions and expected hashes), byte counts or fixed failure categories. No installer payloads, temporary paths, command lines, personal identifiers or installed versions are included. These records can reveal software choices. Treat JSON exports as private. MCP get_audit_history remains limited to scan counts and timestamps.

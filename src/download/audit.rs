@@ -1,0 +1,294 @@
+//! Local verification receipts. History never grants permission to resume a transfer.
+use super::{Artifact, Failure, Limits, Outcome};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs::{self, File},
+    io::{self, Read, Write},
+    path::Path,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+const KEEP: usize = 100;
+const MAX: u64 = 1024 * 1024;
+fn clock() -> io::Result<u64> {
+    Ok(SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(io::Error::other)?
+        .as_secs())
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    Approved,
+    Interrupted,
+    Passed { bytes: u64 },
+    Failed(Failure),
+}
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum Source {
+    Cli,
+}
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Receipt {
+    pub source: Source,
+    pub event: u64,
+    pub timestamp: u64,
+    pub completed: Option<u64>,
+    pub plan: String,
+    pub publisher: bool,
+    pub workers: usize,
+    pub bytes_per_second: u64,
+    pub artifact: Artifact,
+    pub state: State,
+}
+impl Receipt {
+    pub fn summary(&self) -> String {
+        let check = if self.publisher {
+            "SHA-256 + publisher"
+        } else {
+            "SHA-256"
+        };
+        let state = match self.state {
+            State::Approved => "Approved, outcome pending".into(),
+            State::Interrupted => "Interrupted, outcome unknown".into(),
+            State::Passed { bytes } => format!("Passed ({bytes} bytes)"),
+            State::Failed(reason) => format!("Failed ({reason:?})"),
+        };
+        format!("{check} | {state}")
+    }
+    fn valid(&self) -> bool {
+        self.artifact.valid()
+            && self.event > 0
+            && self.plan.len() == 64
+            && self.plan.bytes().all(|b| b.is_ascii_hexdigit())
+            && (Limits {
+                workers: self.workers,
+                bytes_per_second: self.bytes_per_second,
+            })
+            .slots(1)
+            .is_ok()
+            && match self.state {
+                State::Approved | State::Interrupted => self.completed.is_none(),
+                State::Passed { bytes } => {
+                    self.completed.is_some() && bytes > 0 && bytes <= super::LIMIT
+                }
+                State::Failed(_) => self.completed.is_some(),
+            }
+    }
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Journal {
+    schema: u8,
+    events: Vec<Receipt>,
+}
+impl Journal {
+    fn load(dir: &Path) -> io::Result<Self> {
+        let file = match File::open(dir.join("verification.json")) {
+            Ok(f) => f,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                return Ok(Self {
+                    schema: 1,
+                    events: vec![],
+                });
+            }
+            Err(e) => return Err(e),
+        };
+        let mut bytes = vec![];
+        file.take(MAX + 1).read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > MAX {
+            return Err(io::Error::other("verification history too large"));
+        }
+        let journal: Self = serde_json::from_slice(&bytes)
+            .map_err(|_| io::Error::other("invalid verification history"))?;
+        if journal.schema != 1
+            || journal.events.len() > KEEP
+            || journal.events.iter().any(|e| !e.valid())
+            || journal.events.windows(2).any(|w| w[0].event >= w[1].event)
+        {
+            return Err(io::Error::other("invalid verification history"));
+        }
+        Ok(journal)
+    }
+    fn save(&self, dir: &Path) -> io::Result<()> {
+        let mut temp = tempfile::NamedTempFile::new_in(dir)?;
+        let bytes = serde_json::to_vec(self)?;
+        if bytes.len() as u64 > MAX {
+            return Err(io::Error::other("verification history too large"));
+        }
+        temp.write_all(&bytes)?;
+        temp.as_file().sync_all()?;
+        temp.persist(dir.join("verification.json"))?;
+        Ok(())
+    }
+    fn recover(&mut self) -> bool {
+        let mut changed = false;
+        for e in &mut self.events {
+            if e.state == State::Approved {
+                e.state = State::Interrupted;
+                changed = true;
+            }
+        }
+        changed
+    }
+}
+fn acquire(dir: &Path) -> io::Result<Option<File>> {
+    fs::create_dir_all(dir)?;
+    let f = File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(dir.join("verification.lock"))?;
+    match f.try_lock() {
+        Ok(()) => Ok(Some(f)),
+        Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+        Err(std::fs::TryLockError::Error(e)) => Err(e),
+    }
+}
+pub fn history(dir: &Path) -> io::Result<Vec<Receipt>> {
+    let lock = acquire(dir)?;
+    let mut journal = Journal::load(dir)?;
+    if lock.is_some() && journal.recover() {
+        journal.save(dir)?
+    }
+    Ok(journal.events)
+}
+pub(super) fn record(
+    dir: &Path,
+    plan: &str,
+    publisher: bool,
+    limits: Limits,
+    items: &[&Artifact],
+    work: impl FnOnce() -> io::Result<Vec<Outcome>>,
+) -> io::Result<Vec<Outcome>> {
+    limits.slots(items.len())?;
+    if items.len() > 32 {
+        return Err(io::Error::other("oversized verification batch"));
+    }
+    let _guard =
+        acquire(dir)?.ok_or_else(|| io::Error::other("another verification is in progress"))?;
+    let mut journal = Journal::load(dir)?;
+    journal.recover();
+    let timestamp = clock()?;
+    let events = &mut journal.events;
+    events.drain(..(events.len() + items.len()).saturating_sub(KEEP));
+    let start = events.len();
+    for a in items {
+        let event = events
+            .last()
+            .map_or(0, |e| e.event)
+            .checked_add(1)
+            .ok_or_else(|| io::Error::other("verification history exhausted"))?;
+        let entry = Receipt {
+            source: Source::Cli,
+            event,
+            timestamp,
+            completed: None,
+            plan: plan.into(),
+            publisher,
+            workers: limits.workers,
+            bytes_per_second: limits.bytes_per_second,
+            artifact: (*a).clone(),
+            state: State::Approved,
+        };
+        if !entry.valid() {
+            return Err(io::Error::other("invalid verification request"));
+        }
+        events.push(entry);
+    }
+    journal.save(dir)?;
+    let results = work()?;
+    let completed = clock()?;
+    if results.len() != items.len() {
+        return Err(io::Error::other("missing verification result"));
+    }
+    for (e, out) in journal.events[start..].iter_mut().zip(&results) {
+        if e.artifact.id != out.id || e.artifact.version != out.version {
+            return Err(io::Error::other("mismatched verification result"));
+        }
+        e.state = match out.result {
+            Ok(bytes) => State::Passed { bytes },
+            Err(reason) => State::Failed(reason),
+        };
+        e.completed = Some(completed);
+        if !e.valid() {
+            return Err(io::Error::other("invalid verification outcome"));
+        }
+    }
+    journal.save(dir)?;
+    Ok(results)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn sample() -> Artifact {
+        let mut a = Artifact::expected("mozilla.firefox", "162.0", "windows", "x64").unwrap();
+        a.sha256 = "2".repeat(64);
+        a
+    }
+    const LIMITS: Limits = Limits {
+        workers: 2,
+        bytes_per_second: 4096,
+    };
+    fn outcome(a: &Artifact, result: Result<u64, Failure>) -> Outcome {
+        Outcome {
+            id: a.id.clone(),
+            version: a.version.clone(),
+            result,
+        }
+    }
+    #[test]
+    fn pending_exclusion_and_recovery() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let p = dir.path();
+        let a = sample();
+        let key = "a".repeat(64);
+        let run = record(p, &key, true, LIMITS, &[&a], || {
+            assert_eq!(history(p)?[0].state, State::Approved);
+            assert!(record(p, &key, false, LIMITS, &[&a], || panic!()).is_err());
+            Err(io::Error::other("simulated interruption"))
+        });
+        assert!(run.is_err());
+        assert_eq!(history(p)?[0].state, State::Interrupted);
+        assert_eq!(history(p)?[0].state, State::Interrupted);
+        let mut b = Artifact::expected("videolan.vlc", "3.0.24", "windows", "x64").unwrap();
+        b.sha256 = "3".repeat(64);
+        record(p, &key, false, LIMITS, &[&a, &b], || {
+            Ok(vec![
+                outcome(&a, Ok(123)),
+                outcome(&b, Err(Failure::Redirect)),
+            ])
+        })?;
+        let events = history(p)?;
+        assert_eq!(events[1].state, State::Passed { bytes: 123 });
+        assert_eq!(events[2].state, State::Failed(Failure::Redirect));
+        assert_eq!(events[2].event, 3);
+        assert!(events[0].publisher && !events[1].publisher);
+        Ok(())
+    }
+    #[test]
+    fn bounded_and_fail_closed() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let p = dir.path();
+        let a = sample();
+        let key = "a".repeat(64);
+        for _ in 0..4 {
+            record(p, &key, false, LIMITS, &[&a; 32], || {
+                Ok((0..32).map(|_| outcome(&a, Ok(1))).collect())
+            })?;
+        }
+        let events = history(p)?;
+        assert_eq!(events.len(), 100);
+        assert_eq!(events[0].event, 29);
+        assert_eq!(events[99].event, 128);
+        let path = p.join("verification.json");
+        fs::write(&path, b"invalid")?;
+        assert!(record(p, &key, true, LIMITS, &[&a], || panic!()).is_err());
+        assert_eq!(fs::read(path)?, b"invalid");
+        Ok(())
+    }
+}

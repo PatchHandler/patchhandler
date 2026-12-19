@@ -223,6 +223,33 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     }
     data.sections[3].sort_by_key(|r| (r.id.is_none(), r.name.clone()));
     let saved = demo || report::record(&cache, "check", time, &report).is_ok();
+    if !demo {
+        match patchhandler::download::audit::history(&cache) {
+            Ok(receipts) => {
+                for e in receipts.into_iter().rev() {
+                    let title = format!("Verify {} {}", e.artifact.id, e.artifact.version);
+                    let age = format!("{} min ago", time.saturating_sub(e.timestamp) / 60);
+                    let detail = format!(
+                        "CLI verification #{}\n{}\n{} {}\n{}\nSHA-256 {}\nPlan {}\nNo installation requested.",
+                        e.event,
+                        e.summary(),
+                        e.artifact.platform,
+                        e.artifact.architecture,
+                        e.artifact.url,
+                        e.artifact.sha256,
+                        e.plan
+                    );
+                    data.sections[4].push(Row::new(&title, e.summary(), &age, detail));
+                }
+            }
+            Err(_) => data.sections[4].push(Row::new(
+                "Verification history unavailable",
+                String::new(),
+                "Error",
+                "Could not read the local verification log.".into(),
+            )),
+        }
+    }
     if !demo && let Ok(events) = report::history(&cache) {
         for e in events.into_iter().rev() {
             data.sections[4].push(Row::new(

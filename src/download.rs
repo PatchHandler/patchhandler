@@ -1,4 +1,5 @@
 //! Approved, non-executing download checks. Never return an installer path.
+pub mod audit;
 pub mod publisher;
 use crate::{installer::Artifact, publication::plan::Confirmed};
 use serde::Serialize;
@@ -30,7 +31,7 @@ impl Limits {
         Ok((slots, self.bytes_per_second / slots as u64))
     }
 }
-#[derive(Debug, PartialEq, Eq, Serialize, Clone, Copy)]
+#[derive(Debug, PartialEq, Eq, Serialize, serde::Deserialize, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
 pub enum Failure {
     Expired,
@@ -225,7 +226,12 @@ fn queue(
     }
     Ok(outcomes)
 }
-pub fn check(approval: Confirmed, limits: Limits, signatures: bool) -> io::Result<Vec<Outcome>> {
+pub fn check(
+    dir: &std::path::Path,
+    approval: Confirmed,
+    limits: Limits,
+    signatures: bool,
+) -> io::Result<Vec<Outcome>> {
     let artifacts = approval
         .items()
         .iter()
@@ -235,24 +241,30 @@ pub fn check(approval: Confirmed, limits: Limits, signatures: bool) -> io::Resul
                 .ok_or_else(|| io::Error::other("unsupported selection"))
         })
         .collect::<io::Result<Vec<_>>>()?;
-    queue(&artifacts, limits, |a, rate| {
-        if signatures {
-            publisher::expected(a)?;
-        }
-        verify(
-            a,
-            rate,
-            approval.expires(),
-            &transfer,
-            thread::sleep,
-            |a, file| {
-                if signatures {
-                    inspect(a, file, publisher::check)
-                } else {
-                    Ok(())
-                }
-            },
-        )
+    fresh(approval.expires()).map_err(|_| io::Error::other("expired approval"))?;
+    let fingerprint = approval
+        .fingerprint()
+        .map_err(|_| io::Error::other("unavailable plan reference"))?;
+    audit::record(dir, &fingerprint, signatures, limits, &artifacts, || {
+        queue(&artifacts, limits, |a, rate| {
+            if signatures {
+                publisher::expected(a)?;
+            }
+            verify(
+                a,
+                rate,
+                approval.expires(),
+                &transfer,
+                thread::sleep,
+                |a, file| {
+                    if signatures {
+                        inspect(a, file, publisher::check)
+                    } else {
+                        Ok(())
+                    }
+                },
+            )
+        })
     })
 }
 #[cfg(test)]

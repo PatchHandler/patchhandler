@@ -193,7 +193,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             } else {
                 "SHA-256 only"
             };
-            eprintln!("Temporary download for {checks}. No installation.");
+            eprintln!(
+                "Temporary download for {checks}. No installation. Local verification history enabled."
+            );
+            eprintln!(
+                "Workers {} | aggregate limit {} bytes/s (0 unlimited)",
+                limits.workers, limits.bytes_per_second
+            );
             for item in plan.items() {
                 let artifact = item.artifact.as_ref().ok_or("unsupported selection")?;
                 if signatures {
@@ -222,7 +228,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .duration_since(std::time::UNIX_EPOCH)?
                     .as_secs(),
             )?;
-            let results = patchhandler::download::check(approved, limits, signatures)?;
+            let results = patchhandler::download::check(&cache, approved, limits, signatures)?;
             if json && signatures {
                 println!(
                     "{}",
@@ -285,6 +291,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("{}", serde_json::to_string(&r)?);
             } else {
                 println!("Verified {} {} for {}", r.name, r.version, r.platform);
+            }
+        }
+        [op] if op == "verification-history" => {
+            let events = patchhandler::download::audit::history(&cache)?;
+            if json {
+                println!("{}", serde_json::to_string(&events)?)
+            } else {
+                for e in events.iter().rev() {
+                    println!(
+                        "#{} {} | {} {} {} {} | {} | plan {}",
+                        e.event,
+                        e.timestamp,
+                        e.artifact.id,
+                        e.artifact.version,
+                        e.artifact.platform,
+                        e.artifact.architecture,
+                        e.summary(),
+                        e.plan
+                    )
+                }
             }
         }
         [op] if op == "history" => {
@@ -364,7 +390,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         _ => {
             return Err(concat!(
-                "usage: patchhandler scan|check|vulnerabilities|history|runtimes",
+                "usage: patchhandler scan|check|vulnerabilities|history|verification-history|runtimes",
                 " OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());

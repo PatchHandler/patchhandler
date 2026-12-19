@@ -45,6 +45,9 @@ impl Plan {
 }
 pub struct Confirmed(Plan);
 impl Confirmed {
+    pub(crate) fn fingerprint(&self) -> Result<String> {
+        self.0.fingerprint()
+    }
     pub(crate) fn expires(&self) -> u64 {
         self.0.expires
     }

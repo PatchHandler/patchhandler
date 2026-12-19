@@ -1,4 +1,5 @@
 # Unreleased
+Record approved download checks and their outcomes in local desktop and CLI history with interrupted-job recovery.
 Add a scan-driven notification area icon on Windows and menu bar status on macOS.
 Add explicit native publisher checks after signed SHA-256 validation, with temporary staging and expiry checks.
 Preview local update batches with explicit per-product skip reasons across CLI, desktop and opt-in MCP.

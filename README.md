@@ -111,3 +111,11 @@ Offline fixtures run with `cargo test --locked --lib download::`. For an optiona
 While the desktop is running, check the Windows notification area or macOS menu bar. The icon reflects the last scan. Press F5 to refresh. Green means mapped versions match, gray indicates an incomplete comparison, amber shows the app count needing attention, and red flags at least one high-risk or known-exploited finding. The number counts distinct apps across updates and confirmed findings. Click to review. Unmapped software remains outside the comparison and advisory coverage is partial.
 
 Run `cargo test --locked --manifest-path desktop/Cargo.toml badge::` for status tests and `cargo run --locked --manifest-path desktop/Cargo.toml -- --demo` to try the sample inventory.
+
+## Download verification history
+
+Run `patchhandler verification-history` for newest entries first or `patchhandler verification-history --json` for a chronological export. The desktop History page shows verification entries above scan summaries after a refresh. Search by product ID or result. Passed means the requested checks succeeded. Installation is a separate operation.
+
+An approved batch acquires a per-profile lock and persists pending entries before any transfer. Concurrent batches are rejected. Results are saved together when the batch returns. If completion cannot be recorded, the next history read or batch marks outstanding entries interrupted once the lock is free. Inspect the network and disk before authorizing another check. No automatic repeat occurs. Invalid logs block new checks and are left intact. Back up the profile before recovery.
+
+Run `cargo test --locked --lib download::audit` for offline interruption, concurrent access, invalid history, mixed outcomes and retention tests.
