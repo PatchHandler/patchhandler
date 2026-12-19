@@ -218,6 +218,7 @@ mod tests {
     fn finding(status: &'static str, severity: &str) -> Notice {
         Notice {
             cve: "fixture".into(),
+            details: Default::default(),
             status,
             severity: severity.into(),
             fixed: None,

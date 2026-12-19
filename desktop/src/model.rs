@@ -89,6 +89,57 @@ fn label(status: &str) -> &str {
         _ => "Unverified",
     }
 }
+fn notice_row(f: &report::Notice, name: &str, version: &str, time: u64) -> Row {
+    let affected = f.status == "affected";
+    let d = &f.details;
+    let reason = if affected {
+        "This installed version matches a published affected range."
+    } else {
+        "The available evidence does not confirm whether your version is affected."
+    };
+    let fix = f
+        .fixed
+        .as_ref()
+        .map(|v| {
+            format!("Fixed in {v}. Use the app's updater to install the latest stable version.")
+        })
+        .unwrap_or_else(|| "No fixed version listed. See the publisher advisory.".into());
+    let exploited = f
+        .kev_added
+        .as_ref()
+        .map(|date| format!("CISA lists this issue as exploited since {date}."))
+        .unwrap_or_else(|| "Exploitation status unknown.".into());
+    let discovery = match d.discovery.as_str() {
+        "ai_assisted" => "AI-assisted discovery",
+        _ => "Discovery method unknown",
+    };
+    let mut row = Row::new(
+        &f.cve,
+        format!(
+            "{name} {version}    /    {}    /    CVSS {:.1}",
+            f.severity, d.score
+        ),
+        if affected { "Affected" } else { "Unverified" },
+        format!(
+            "{reason}\n{fix}\n{exploited}\n\nPublished {}    Updated {}\nEvidence checked {}\nReported by {}\n{}\n\n{}    {}\n{}\n{}",
+            d.published.get(..10).unwrap_or("unknown"),
+            d.updated.get(..10).unwrap_or("unknown"),
+            match time.saturating_sub(d.verified) / 3600 {
+                0 => "less than an hour ago".into(),
+                1 => "one hour ago".into(),
+                h => format!("{h} hours ago"),
+            },
+            d.reporter,
+            discovery,
+            d.cvss_source,
+            d.vector,
+            f.evidence,
+            d.reference
+        ),
+    );
+    row.alert = affected;
+    row
+}
 pub fn sync_catalog() -> Option<String> {
     let Ok(dir) = cache() else {
         return Some("Profile unavailable".into());
@@ -150,6 +201,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
         ..Default::default()
     };
     let mut mapped = 0;
+    let mut notices = Vec::new();
 
     for (item, a) in report.inventory.instances.iter().zip(&report.assessments) {
         let v = item.version.as_deref().unwrap_or("unknown");
@@ -180,27 +232,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
             data.sections[1].push(update);
         }
         for f in &a.findings {
-            let mut notice = Row::new(
-                &f.cve,
-                format!("{} {}    /    {}", item.name, v, f.severity),
-                if f.status == "affected" {
-                    "Affected"
-                } else {
-                    "Unverified"
-                },
-                format!(
-                    "Fixed in: {}\n{}\n{}",
-                    f.fixed.as_deref().unwrap_or("unknown"),
-                    f.evidence,
-                    if f.kev_added.is_some() {
-                        "Listed by CISA as exploited"
-                    } else {
-                        "Exploitation unknown"
-                    }
-                ),
-            );
-            notice.alert = f.status == "affected";
-            data.sections[2].push(notice);
+            notices.push((f, notice_row(f, &item.name, v, time)));
         }
         data.sections[0].push(row)
     }
@@ -211,7 +243,8 @@ pub fn scan(demo: bool) -> Result<Data, String> {
             r.name.to_lowercase(),
         )
     });
-    data.sections[2].sort_by_key(|r| !r.alert);
+    notices.sort_by(|(a, _), (b, _)| a.priority().cmp(&b.priority()));
+    data.sections[2] = notices.into_iter().map(|(_, row)| row).collect();
     for (id, _, _, name) in PRODUCTS {
         let mut row = match publication::lookup(&folder, &cache, os, id, time) {
             Ok((record, cached, _)) => Row::new(

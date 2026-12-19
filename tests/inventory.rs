@@ -85,3 +85,57 @@ fn local_assessments_and_history() {
     assert!(!saved.contains("131.0") && !saved.contains("Fixture"));
     fs::remove_dir_all(cache).unwrap();
 }
+
+#[test]
+fn chrome_evidence_and_fix_boundary() {
+    let now =
+        serde_json::from_str::<serde_json::Value>(include_str!("../catalog/publication.json"))
+            .unwrap()["issued"]
+            .as_u64()
+            .unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    for platform in ["windows", "macos"] {
+        let assess = |v| {
+            report::assess(
+                Path::new("catalog"),
+                temp.path(),
+                platform,
+                "google.chrome",
+                v,
+                now,
+            )
+            .unwrap()
+        };
+        let before = assess("159.0.8154.111");
+        assert_eq!(before.coverage, "partial");
+        assert_eq!(before.findings.len(), 3);
+        assert!(
+            before
+                .findings
+                .iter()
+                .all(|f| f.status == "unverified" && f.details.affected.is_empty())
+        );
+        assert_eq!(before.findings[0].severity, "critical");
+        assert!(before.findings[1].details.score > before.findings[2].details.score);
+        let assisted = &before.findings[1];
+        assert_eq!(assisted.cve, "CVE-2026-155243");
+        assert_eq!(assisted.details.discovery, "ai_assisted");
+        assert!(assisted.details.reference.ends_with(&assisted.cve));
+        assert!(assisted.details.verified <= now);
+        assert!(assess("159.0.8154.112").findings.is_empty());
+        assert!(assess("159.0.8154.113").findings.is_empty());
+        let firefox = report::assess(
+            Path::new("catalog"),
+            temp.path(),
+            platform,
+            "mozilla.firefox",
+            "131.0.1",
+            now,
+        )
+        .unwrap();
+        let first = &firefox.findings[0];
+        assert_eq!(first.status, "affected");
+        assert!(first.kev_added.is_some());
+        assert!(first.priority() < before.findings[0].priority());
+    }
+}

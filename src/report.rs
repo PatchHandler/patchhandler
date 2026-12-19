@@ -19,6 +19,49 @@ pub struct Notice {
     pub fixed: Option<String>,
     pub evidence: String,
     pub kev_added: Option<String>,
+    pub details: Evidence,
+}
+#[derive(Default, Serialize, Debug)]
+pub struct Evidence {
+    pub published: String,
+    pub updated: String,
+    pub verified: u64,
+    pub score: f64,
+    pub vector: String,
+    pub cvss_source: String,
+    pub reporter: String,
+    pub discovery: String,
+    pub reference: String,
+    pub affected: Vec<crate::advisory::Interval>,
+}
+type Priority<'a> = (
+    bool,
+    bool,
+    u8,
+    bool,
+    std::cmp::Reverse<u8>,
+    std::cmp::Reverse<&'a str>,
+    &'a str,
+);
+impl Notice {
+    pub fn priority(&self) -> Priority<'_> {
+        let severity = match self.severity.as_str() {
+            "critical" => 0,
+            "high" => 1,
+            "moderate" => 2,
+            "low" => 3,
+            _ => 4,
+        };
+        (
+            self.status != "affected",
+            self.kev_added.is_none(),
+            severity,
+            self.fixed.is_none(),
+            std::cmp::Reverse((self.details.score * 10.).round() as u8),
+            std::cmp::Reverse(&self.details.published),
+            &self.cve,
+        )
+    }
 }
 impl Assessment {
     fn unknown(status: &'static str) -> Self {
@@ -81,9 +124,22 @@ pub fn assess(
                 fixed: a.fixed,
                 evidence: a.vendor_advisory,
                 kev_added: a.kev_added,
+                details: Evidence {
+                    published: a.published,
+                    updated: a.updated,
+                    verified: feed.verified,
+                    score: a.score,
+                    vector: a.vector,
+                    cvss_source: a.cvss_source,
+                    reporter: a.reporter,
+                    discovery: a.discovery,
+                    reference: a.evidence,
+                    affected: a.affected,
+                },
             });
         }
     }
+    out.findings.sort_by(|a, b| a.priority().cmp(&b.priority()));
     Ok(out)
 }
 #[derive(Serialize)]

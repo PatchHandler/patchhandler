@@ -506,11 +506,7 @@ impl Render for Desktop {
             );
         for (i, &name) in TABS.iter().enumerate() {
             let active = self.tab == i;
-            let count = if i == 2 {
-                self.data.sections[i].iter().filter(|r| r.alert).count()
-            } else {
-                self.data.sections[i].len()
-            };
+            let count = self.data.sections[i].len();
             nav = nav.child(
                 div()
                     .id(("tab", i))
@@ -526,7 +522,12 @@ impl Render for Desktop {
                     .hover(move |s| s.bg(rgb(c.line)))
                     .child(name)
                     .child(div().text_xs().text_color(rgb(c.muted)).child(if i < 4 {
-                        count.to_string()
+                        if i == 2 && count > 0 && !self.data.sections[i].iter().any(|row| row.alert)
+                        {
+                            format!("{count} possible")
+                        } else {
+                            count.to_string()
+                        }
                     } else {
                         String::new()
                     }))
@@ -794,11 +795,16 @@ impl Render for Desktop {
             } else {
                 "Review all".into()
             };
+            let confirmed = self.data.sections[2].iter().filter(|r| r.alert).count();
+            let coverage = format!(
+                "{confirmed} affected    /    {} unverified    /    Partial coverage",
+                self.data.sections[2].len() - confirmed
+            );
             let hint = match self.tab {
                 1 if !self.demo && count > 0 => {
                     "Select apps or review all. Click a name for details."
                 }
-                2 => "Count shows affected entries only. Coverage is partial.",
+                2 => &coverage,
                 3 => "Select apps to review or copy.",
                 _ => "Type to filter   ·   Esc to clear",
             };

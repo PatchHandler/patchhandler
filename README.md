@@ -19,6 +19,9 @@ The pilot requires a current signed publication. Expired snapshots fail closed. 
 Try cargo run --locked -- windows mozilla.firefox 131.0.1 to see a known match and a separate uncertain assessment. Catalog 7 includes twelve Firefox and three Chrome advisories. Try `cargo run --locked -- windows google.chrome 158.0.8127.108`. Versions below the documented Chrome fix 159.0.8154.112 remain unverified because the affected range is unknown. No ESR support.
 
 
+## Vulnerability evidence
+The desktop counts confirmed and unverified findings separately. When every finding is unverified, the sidebar labels the total as possible. The tray uses only confirmed matches for urgent security alerts. The list orders confirmed matches first, then known exploitation, severity, availability of a fix, CVSS score and publication date. Open a row to see the sources and attribution. Assessment JSON includes advisory metadata and version intervals under findings[].details. Run `cargo test --locked --test inventory chrome_evidence_and_fix_boundary` to check the signed Chrome fix boundary and Firefox priority on both platform fixtures.
+
 ## Local inventory
 Run from the checkout on Windows or macOS. Add --json last for machine-readable output.
 
