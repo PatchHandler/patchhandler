@@ -714,7 +714,7 @@ impl Render for Desktop {
             }
         } else if self.tab == 5 {
             content=content.child(button("theme",if self.prefs.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.preference(Change::Theme,cx)})))
- .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Python, Java and SDK installations are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Escape clears the filter. F5 checks for updates."));
+ .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Python, Java, Node.js and SDK installations are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Escape clears the filter. F5 checks for updates."));
             if !self.demo {
                 content = content.child(
                     button(

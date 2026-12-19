@@ -14,3 +14,5 @@ Use current-user Windows Task Scheduler XML and macOS LaunchAgents with fixed sc
 Desktop branding uses resvg for build-time SVG rendering and embed-resource for Windows icon resource 1, the ID loaded by GPUI. Both crates were already in the desktop lockfile. macOS packaging converts the same mark using native iconutil.
 
 The Windows core uses Microsoft windows 0.62.2 with ApplicationModel and Management_Deployment for read-only current-user Store package enumeration. This reuses the desktop binding version and avoids shell command parsing and installer consistency checks. Only Store-signed main packages without development or stub flags qualify. Display names cannot assign a direct-install product ID.
+
+Node.js inventory enables Win32_Storage_FileSystem in the existing Windows binding. A narrow version-resource reader bounds allocations, validates returned offsets and checks product name and original filename before accepting a numeric version. This metadata cannot authorize replacement. macOS reads adjacent release headers without running Node or a package manager.

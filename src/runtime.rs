@@ -1,5 +1,7 @@
 //! Side-by-side installations are independently addressable and protected by default.
 use crate::numeric;
+#[cfg(any(windows, target_os = "macos", test))]
+mod node;
 use serde::Serialize;
 use std::{
     io,
@@ -208,6 +210,7 @@ pub(crate) fn family(source: &str) -> Option<&'static str> {
         "pep514-64" | "pep514-32" | "python-framework" => Some("python"),
         "sdk-directory" => Some("dotnet-sdk"),
         "java-release" => Some("java"),
+        "node-resource" | "node-header" => Some("nodejs"),
         _ => None,
     }
 }
@@ -300,6 +303,7 @@ pub fn scan() -> Runtimes {
         for key in ["ProgramFiles", "ProgramFiles(x86)"] {
             if let Some(dir) = std::env::var_os(key) {
                 let dir = PathBuf::from(dir);
+                node::windows(&dir.join("nodejs"), "machine", &mut out);
                 for vendor in [
                     "Java",
                     "Microsoft",
@@ -316,6 +320,10 @@ pub fn scan() -> Runtimes {
     }
     #[cfg(target_os = "macos")]
     {
+        node::unix(Path::new("/usr/local"), "machine", &mut out);
+        for cellar in ["/opt/homebrew/Cellar", "/usr/local/Cellar"] {
+            node::brew(Path::new(cellar), &mut out);
+        }
         java(
             Path::new("/Library/Java/JavaVirtualMachines"),
             "machine",
@@ -336,6 +344,25 @@ pub fn scan() -> Runtimes {
     }
     if let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
         let home = PathBuf::from(home);
+        #[cfg(windows)]
+        for root in [
+            home.join("AppData/Roaming/nvm"),
+            home.join("AppData/Local/nvm"),
+            home.join("AppData/Local/Volta/tools/image/node"),
+        ] {
+            for dir in directories(&root, &mut out) {
+                node::windows(&dir, "user", &mut out);
+            }
+        }
+        #[cfg(target_os = "macos")]
+        for root in [
+            home.join(".nvm/versions/node"),
+            home.join(".volta/tools/image/node"),
+        ] {
+            for dir in directories(&root, &mut out) {
+                node::unix(&dir, "user", &mut out);
+            }
+        }
         #[cfg(target_os = "macos")]
         java(
             &home.join("Library/Java/JavaVirtualMachines"),

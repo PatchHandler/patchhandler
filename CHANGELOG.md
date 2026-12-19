@@ -1,4 +1,5 @@
 # Unreleased
+Protect separate Node.js installations identified from Windows file metadata or macOS release headers.
 Recognize side-by-side Java installations on Windows and macOS using local release metadata and protect them from general updates.
 Browse macOS installer receipts on demand from History or the CLI, separate from installed app scans.
 List current-user Microsoft Store packages separately from direct updates on Windows. Show package architecture and management source in Installed.
