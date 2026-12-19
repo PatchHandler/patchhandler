@@ -6,7 +6,10 @@ publish=false
 [features]
 firefox-pilot = ["dep:libc"]
 [target.'cfg(target_os = "macos")'.dependencies]
+zip = { version = "=9.10.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 libc = { version = "0.2", optional = true }
+[dev-dependencies]
+zip = { version = "=9.10.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 [dependencies]
 ring = "0.17.14"
 serde={version="1",features=["derive"]}

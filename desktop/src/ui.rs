@@ -754,7 +754,7 @@ impl Desktop {
                 let mut text = "Download review\nPatchHandler can check the files and remove them afterward. This check installs nothing.".to_string();
                 for (index, item) in plan.items().iter().enumerate() {
                     text.push_str(&format!("\n\n{} {}   /   {arch}", item.name, item.version));
-                    if matches!(item.status, "hash_only" | "verify_only") {
+                    if item.status == "verify_only" {
                         text.push_str(&format!("\n{}   /   {}", item.privileges, item.interaction));
                     }
                     if let Some(state) = states.get(index) {

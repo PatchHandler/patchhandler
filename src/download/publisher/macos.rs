@@ -1,3 +1,4 @@
+mod archive;
 #[cfg(any(
     all(target_os = "macos", feature = "firefox-pilot"),
     all(test, not(target_os = "macos"))
@@ -20,12 +21,15 @@ struct App<'a> {
 }
 impl<'a> App<'a> {
     fn expected(a: &'a Artifact) -> Result<Self, Failure> {
-        if !a.valid() || a.platform != "macos" || a.format != "dmg" {
+        if !a.valid() || a.platform != "macos" {
             return Err(Failure::PackageMismatch);
         }
-        let (folder, id, binary) = match a.id.as_str() {
-            "mozilla.firefox" => ("Firefox.app", "org.mozilla.firefox", "firefox"),
-            "videolan.vlc" => ("VLC.app", "org.videolan.vlc", "VLC"),
+        let (folder, id, binary) = match (a.id.as_str(), a.format.as_str()) {
+            ("microsoft.visualstudiocode", "zip") => {
+                ("Visual Studio Code.app", "com.microsoft.VSCode", "Code")
+            }
+            ("mozilla.firefox", "dmg") => ("Firefox.app", "org.mozilla.firefox", "firefox"),
+            ("videolan.vlc", "dmg") => ("VLC.app", "org.videolan.vlc", "VLC"),
             _ => return Err(Failure::PackageMismatch),
         };
         let arch = match a.architecture.as_str() {
@@ -175,6 +179,12 @@ fn mounted(path: &Path, check: impl FnOnce(&Path) -> Result<(), Failure>) -> Res
 #[cfg(target_os = "macos")]
 pub(super) fn verify(a: &Artifact, path: &Path, team: &str) -> Result<(), Failure> {
     let app = App::expected(a)?;
+    if a.format == "zip" {
+        let mut zip = fs::File::open(path).map_err(|_| Failure::Storage)?;
+        a.verify_stream(&mut zip, crate::download::LIMIT)
+            .map_err(|_| Failure::DigestMismatch)?;
+        return archive::inspect_zip(zip, |root| inspect(root, &app, team));
+    }
     mounted(path, |mount| inspect(mount, &app, team))
 }
 

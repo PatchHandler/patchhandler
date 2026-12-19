@@ -7,6 +7,7 @@ use std::process::{Command, Stdio};
 
 fn identity(a: &Artifact) -> Result<&'static str, Failure> {
     match (a.id.as_str(), a.platform.as_str(), a.format.as_str()) {
+        ("microsoft.visualstudiocode", "macos", "zip") => Ok("UBF8T346G9"),
         ("microsoft.visualstudiocode", "windows", "exe") => Ok("Microsoft Corporation"),
         ("mozilla.firefox", "windows", "msi") => Ok("Mozilla Corporation"),
         ("mozilla.firefox", "macos", "dmg") => Ok("43AQ936H96"),
@@ -135,6 +136,11 @@ fn native(_: &Path, _: &str) -> Result<(), Failure> {
 
 pub(super) fn check(a: &Artifact, path: &Path) -> Result<(), Failure> {
     let signer = expected(a)?;
+    // ZIP is an unsigned transport. Verify the extracted bundle instead.
+    #[cfg(target_os = "macos")]
+    if a.format == "zip" {
+        return macos::verify(a, path, signer);
+    }
     native(path, signer)?;
     #[cfg(target_os = "macos")]
     macos::verify(a, path, signer)?;

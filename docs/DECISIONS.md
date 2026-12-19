@@ -30,3 +30,7 @@ Enable SystemInformation in the existing Windows bindings for local time. Use th
 
 ### Existing Firefox bundle on macOS
 Use RENAME_SWAP for the separately approved update path. Move staging into an exclusive recovery folder before exchanging names so temporary directory cleanup cannot delete the previous bundle. Recheck directory identities before and after the swap. The [macOS packaging manifest](https://github.com/mozilla-firefox/firefox/blob/main/browser/installer/package-manifest.in) excludes channel-prefs.js. Read the compiled [AppConstants](https://github.com/mozilla-firefox/firefox/blob/main/toolkit/modules/AppConstants.sys.mjs) release channel and follow [UpdateUtils](https://github.com/mozilla-firefox/firefox/blob/main/toolkit/modules/UpdateUtils.sys.mjs) application-first default.locale precedence. Stream fixed members of signed omni.ja archives through the system unzip tool without unpacking to disk. Unsupported archive layouts block updates. Do not infer compatibility from the display name. The exchange can still race concurrent changes and is limited to the opt-in pilot.
+
+### ZIP verification
+
+Use the pinned Rust zip crate on macOS and in offline tests with default features disabled and only the DEFLATE backend enabled. Its entry reader, duplicate detection and overlap checks let PatchHandler enforce per-entry paths, types and output limits before creating files. Avoid invoking a general-purpose extractor on publisher data. The application controls all destination names and link creation.

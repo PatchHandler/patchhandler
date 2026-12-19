@@ -156,8 +156,8 @@ pub fn preview(
             ),
             (Some(_), _) if id == "microsoft.visualstudiocode" => (
                 "architecture-specific app archive",
-                "Hash verification only. Use VS Code to update.",
-                "hash_only",
+                "Verify the Microsoft app signature, version and architecture. Installation is disabled.",
+                "verify_only",
             ),
             (Some(_), "windows") if id == "mozilla.firefox" => (
                 "administrator for machine-wide install",
@@ -213,7 +213,7 @@ fn approval_binds_selection() -> Result<()> {
     let ids = ["mozilla.firefox".into(), "videolan.vlc".into()];
     let make = |os, arch, ids: &[String]| preview(folder, &temp, os, arch, ids, now);
     for arch in ["x64", "arm64"] {
-        for (os, mode) in [("windows", "verify_only"), ("macos", "hash_only")] {
+        for (os, mode) in [("windows", "verify_only"), ("macos", "verify_only")] {
             let review = make(os, arch, &["microsoft.visualstudiocode".into()])?;
             assert_eq!(review.items()[0].status, mode);
             assert_eq!(

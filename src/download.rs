@@ -276,6 +276,7 @@ fn inspect(
         "exe" if a.id == "microsoft.visualstudiocode" => "package.exe",
         "msi" => "package.msi",
         "dmg" => "package.dmg",
+        "zip" if a.id == "microsoft.visualstudiocode" => "package.zip",
         _ => return Err(Failure::UnsupportedPublisher),
     });
     file.rewind().map_err(storage)?;
