@@ -97,6 +97,14 @@ pub fn discover_coverage(folder: &Path, state: &Path, platform: &str, now: u64) 
 /// The original identities are available offline. Expansion identities require
 /// a current local signed listing. This never authorizes a version or action.
 pub fn directory(folder: &Path, state: &Path, platform: &str, now: u64) -> Vec<crate::Product> {
+    if !matches!(platform, "windows" | "macos") {
+        return match verify_snapshot(folder, state, now) {
+            Ok(snapshot) => crate::known_products()
+                .filter(|p| snapshot.records.iter().any(|r| r.id == p.0))
+                .collect(),
+            Err(_) => PRODUCTS.to_vec(),
+        };
+    }
     let mut products = PRODUCTS.to_vec();
     products.extend(
         crate::EXPANSION
@@ -108,11 +116,6 @@ pub fn directory(folder: &Path, state: &Path, platform: &str, now: u64) -> Vec<c
 
 /// Reuse local data only when authenticated by one signed publication.
 pub fn catalog_counts(folder: &Path, state: &Path, platform: &str, now: u64) -> Result<Coverage> {
-    let (other, label) = match platform {
-        "windows" => ("macos", "Windows"),
-        "macos" => ("windows", "macOS"),
-        _ => return Err("unsupported platform".into()),
-    };
     if let Ok(snapshot) = verify_snapshot(folder, state, now) {
         return Ok(count(
             snapshot.sequence,
@@ -122,6 +125,11 @@ pub fn catalog_counts(folder: &Path, state: &Path, platform: &str, now: u64) -> 
             &snapshot.advisories,
         ));
     }
+    let (other, label) = match platform {
+        "windows" => ("macos", "Windows"),
+        "macos" => ("windows", "macOS"),
+        _ => return Err("unsupported platform".into()),
+    };
     let lock = fs::File::options().write(true).open(state.join("lock"))?;
     lock.lock()?;
     let _guard = crate::ProfileLock(lock);
@@ -295,7 +303,7 @@ fn index_whole_publication() -> Result<()> {
         snapshot.coverage()
     )));
     assert_eq!(snapshot.records.len(), meta.products()?.len() * 2);
-    for os in ["windows", "macos"] {
+    for os in ["windows", "macos", "offline-verifier"] {
         let ids: Vec<_> = directory(catalog, dir.path(), os, meta.issued)
             .into_iter()
             .map(|p| p.0)
