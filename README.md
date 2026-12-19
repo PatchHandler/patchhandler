@@ -106,7 +106,7 @@ Run `patchhandler update-plan --all` or `patchhandler update-plan mozilla.firefo
 
 Review rescans the local machine. The signed target list includes skipped products for comparison. Read decisions for each ID before interpreting a target. The JSON fingerprint covers the review, including the signed plan and its expiry when targets exist. It grants no permissions. No installation or download occurs. Missing versions, ambiguous copies, exclusions, unsupported targets and newer local versions do not become update candidates. Protected runtimes are counted separately.
 
-Process checks for Firefox and VLC use local tasklist or ps names. Missing process data blocks their preview. Process names are advisory evidence only. Registry view and process architecture cannot prove binary compatibility. Real execution still needs fresh checks for running state, architecture, installed identity, publisher signatures, local policy and user consent.
+Process checks for Firefox and VLC use local tasklist or ps names. Missing process data blocks their preview. Process names are advisory evidence only. Update previews check the installed binary for Firefox and VLC in standard machine locations. Windows checks x64 PE headers under Program Files. macOS checks the requested slice with lipo in /Applications. Custom paths, missing evidence or unavailable tools produce architecture_unverified. A known incompatible binary produces architecture_mismatch. Real execution still needs fresh checks for running state, architecture, installed identity, publisher signatures, local policy and user consent.
 
 Run `cargo test --locked updates::` for offline decision and process parsing fixtures.
 

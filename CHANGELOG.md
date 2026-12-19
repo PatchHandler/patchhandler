@@ -1,4 +1,5 @@
 # Unreleased
+Check installed Firefox and VLC binary architecture before listing update candidates.
 Refresh platform data directly from GitHub in the desktop and use verified cached installer metadata for offline reviews.
 Stage unsigned native archives and verify their extracted catalog with the bundled CLI.
 Add desktop download review with mandatory publisher checks, session transfer limits and local receipts. Bind CLI and desktop approvals to the requested checks and limits.

@@ -109,6 +109,108 @@ fn processes() -> Option<BTreeSet<&'static str>> {
     None
 }
 
+#[cfg(any(windows, test))]
+fn x64_executable(mut file: impl std::io::Read + std::io::Seek) -> Option<bool> {
+    let mut dos = [0u8; 64];
+    file.read_exact(&mut dos).ok()?;
+    if &dos[..2] != b"MZ" {
+        return None;
+    }
+    let offset = u32::from_le_bytes(dos[60..].try_into().ok()?);
+    if !(64..=1048576).contains(&offset) {
+        return None;
+    }
+    file.seek(std::io::SeekFrom::Start(offset.into())).ok()?;
+    let mut pe = [0u8; 26];
+    file.read_exact(&mut pe).ok()?;
+    let flags = u16::from_le_bytes([pe[22], pe[23]]);
+    if &pe[..4] != b"PE\0\0" || flags & 0x2002 != 2 || u16::from_le_bytes([pe[20], pe[21]]) < 2 {
+        return None;
+    }
+    match (
+        u16::from_le_bytes([pe[4], pe[5]]),
+        u16::from_le_bytes([pe[24], pe[25]]),
+    ) {
+        (0x8664, 0x20b) => Some(true),
+        (0x14c, 0x10b) | (0xaa64, 0x20b) => Some(false),
+        _ => None,
+    }
+}
+
+#[cfg(windows)]
+fn compatible(item: &Instance, a: &crate::installer::Artifact) -> Option<bool> {
+    if a.platform != "windows" || a.architecture != "x64" {
+        return None;
+    }
+    let (subdir, exe) = match a.id.as_str() {
+        "mozilla.firefox" => ("Mozilla Firefox", "firefox.exe"),
+        "videolan.vlc" => (r"VideoLAN\VLC", "vlc.exe"),
+        _ => return None,
+    };
+    let root = std::path::PathBuf::from(std::env::var_os("ProgramFiles")?);
+    let expected = root.join(subdir);
+    let location = Path::new(item.location.as_deref()?);
+    if !location
+        .to_str()?
+        .trim_end_matches(['\\', '/'])
+        .eq_ignore_ascii_case(expected.to_str()?)
+    {
+        return None;
+    }
+    let binary = expected.join(exe);
+    if !binary.symlink_metadata().ok()?.is_file()
+        || binary.canonicalize().ok()?.parent()? != expected.canonicalize().ok()?
+        || !expected
+            .canonicalize()
+            .ok()?
+            .starts_with(root.canonicalize().ok()?)
+    {
+        return None;
+    }
+    x64_executable(std::fs::File::open(binary).ok()?)
+}
+
+#[cfg(target_os = "macos")]
+fn compatible(item: &Instance, a: &crate::installer::Artifact) -> Option<bool> {
+    let (app, exe) = match a.id.as_str() {
+        "mozilla.firefox" => ("/Applications/Firefox.app", "firefox"),
+        "videolan.vlc" => ("/Applications/VLC.app", "VLC"),
+        _ => return None,
+    };
+    if a.platform != "macos" || item.source != "Info.plist" || item.location.as_deref() != Some(app)
+    {
+        return None;
+    }
+    let binary = Path::new(app).join("Contents/MacOS").join(exe);
+    if binary.canonicalize().ok()? != binary || !binary.is_file() {
+        return None;
+    }
+    let arch = match a.architecture.as_str() {
+        "arm64" => "arm64",
+        "x64" => "x86_64",
+        _ => return None,
+    };
+    mac_arch(&binary, arch)
+}
+#[cfg(target_os = "macos")]
+fn mac_arch(binary: &Path, arch: &str) -> Option<bool> {
+    let output = std::process::Command::new("/usr/bin/lipo")
+        .arg("-archs")
+        .arg(binary)
+        .output()
+        .ok()?;
+    let names = std::str::from_utf8(&output.stdout).ok()?;
+    if !output.status.success() || names.trim().is_empty() {
+        return None;
+    }
+    Some(names.split_whitespace().any(|n| n == arch))
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn compatible(_: &Instance, _: &crate::installer::Artifact) -> Option<bool> {
+    None
+}
+
 fn status(
     target: &plan::Selection,
     instances: &[&Instance],
@@ -155,7 +257,11 @@ fn status(
             return "variant_unverified";
         }
     }
-    "preview_only"
+    match compatible(item, a) {
+        Some(true) => "preview_only",
+        Some(false) => "architecture_mismatch",
+        None => "architecture_unverified",
+    }
 }
 
 pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Review> {
@@ -295,7 +401,10 @@ fn decisions_are_conservative() {
         status(&target, &[&app], &policy, Some(&BTreeSet::from([id]))),
         "running"
     );
-    assert_eq!(status(&target, &[&app], &policy, active), "preview_only");
+    assert_eq!(
+        status(&target, &[&app], &policy, active),
+        "architecture_unverified"
+    );
     policy
         .rules
         .push(crate::exclusions::Rule::new(id, "minor", Some("162.0")).unwrap());
@@ -317,7 +426,10 @@ fn decisions_are_conservative() {
     );
     target.artifact = crate::installer::Artifact::expected(id, "162.0", "macos", "arm64");
     app.source = "Info.plist";
-    assert_eq!(status(&target, &[&app], &policy, active), "preview_only");
+    assert_eq!(
+        status(&target, &[&app], &policy, active),
+        "architecture_unverified"
+    );
     target.artifact = None;
     assert_eq!(
         status(&target, &[&app], &policy, active),
@@ -330,4 +442,47 @@ fn decisions_are_conservative() {
     );
     app.version = None;
     assert_eq!(status(&target, &[&app], &policy, active), "unknown_version");
+}
+
+#[test]
+fn pe_architecture() {
+    let mut bytes = [0u8; 90];
+    bytes[..2].copy_from_slice(b"MZ");
+    bytes[60] = 64;
+    bytes[64..70].copy_from_slice(b"PE\0\0\x64\x86");
+    bytes[84] = 2;
+    bytes[86] = 2;
+    bytes[88..].copy_from_slice(&[11, 2]);
+    let inspect = |data: &[u8]| x64_executable(std::io::Cursor::new(data));
+    assert_eq!(inspect(&bytes), Some(true));
+    assert_eq!(inspect(&bytes[..89]), None);
+    bytes[68..70].copy_from_slice(&[0x4c, 1]);
+    bytes[89] = 1;
+    assert_eq!(inspect(&bytes), Some(false));
+    bytes[87] = 0x20;
+    assert_eq!(inspect(&bytes), None);
+    bytes[63] = 255;
+    assert_eq!(inspect(&bytes), None);
+}
+#[cfg(all(windows, target_arch = "x86_64"))]
+#[test]
+fn native_test_executable() {
+    assert_eq!(
+        x64_executable(std::fs::File::open(std::env::current_exe().unwrap()).unwrap()),
+        Some(true)
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn native_mach_architecture() {
+    let binary = std::env::current_exe().unwrap();
+    let arch = if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        "x86_64"
+    };
+    assert_eq!(mac_arch(&binary, arch), Some(true));
+    assert_eq!(mac_arch(&binary, "unsupported"), Some(false));
+    assert_eq!(mac_arch(Path::new("Cargo.toml"), arch), None);
 }
