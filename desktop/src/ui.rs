@@ -98,6 +98,7 @@ pub struct Desktop {
     details: Option<String>,
     update_target: Option<(&'static str, String)>,
     cursor: Option<usize>,
+    details_scroll: gpui::ScrollHandle,
     scroll: gpui::ScrollHandle,
     offset: usize,
 }
@@ -200,6 +201,7 @@ impl Desktop {
             details: None,
             update_target: None,
             cursor: None,
+            details_scroll: gpui::ScrollHandle::new(),
             scroll: gpui::ScrollHandle::new(),
             offset: 0,
         };
@@ -368,6 +370,8 @@ impl Desktop {
             return;
         }
         let reviewed = ids.clone();
+        self.preflight = true;
+        self.details = Some("Checking updates for review...".into());
         self.busy = true;
         let work = cx.background_executor().spawn(async move {
             model::cache().and_then(|cache| {
@@ -380,8 +384,8 @@ impl Desktop {
             let result = work.await;
             let _ = this.update(cx, |view, cx| {
                 view.busy = false;
-                if view.tab == 1
-                    && view.details.is_none()
+                if std::mem::take(&mut view.preflight)
+                    && view.tab == 1
                     && reviewed
                         == model::review_ids(
                             &view.data.sections[1],
@@ -883,6 +887,9 @@ fn button(
 }
 impl Render for Desktop {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.details.is_none() {
+            self.details_scroll.set_offset(Default::default());
+        }
         let c = colors(self.prefs.light);
         let compact = _window.viewport_size().height < px(580.);
         let mut nav = div()
@@ -962,7 +969,12 @@ impl Render for Desktop {
             .bg(rgb(c.bg))
             .text_sm();
         if let Some(counts) = self.data.coverage {
-            catalog = catalog.child(div().text_color(rgb(c.muted)).child(counts.label()));
+            catalog = catalog.child(div().text_color(rgb(c.muted)).child(
+                counts.platform.map_or_else(
+                    || "Catalog coverage".to_owned(),
+                    |os| format!("Catalog ({os})"),
+                ),
+            ));
             for (name, value) in [
                 ("Apps", counts.apps),
                 ("Versions", counts.versions),
@@ -1057,6 +1069,7 @@ impl Render for Desktop {
                 .child(
                     div()
                         .id("details")
+                        .track_scroll(&self.details_scroll)
                         .flex_1()
                         .overflow_y_scroll()
                         .p_4()
@@ -1441,10 +1454,20 @@ impl Render for Desktop {
             let hint = match self.tab {
                 4 if self.packages.is_some() => "Installer receipts may include removed apps.",
                 1 if !self.demo && count > 0 => {
-                    "Select apps or review all. Click a name for details."
+                    if cfg!(target_os = "macos") {
+                        "Select apps or review all. Cmd+Enter to review."
+                    } else {
+                        "Select apps or review all. Ctrl+Enter to review."
+                    }
                 }
                 2 => &coverage,
-                3 => "Select apps to review or copy.",
+                3 => {
+                    if cfg!(target_os = "macos") {
+                        "Select apps to review or copy. Cmd+Enter to review."
+                    } else {
+                        "Select apps to review or copy. Ctrl+Enter to review."
+                    }
+                }
                 _ => "Type to filter   ·   Esc to clear",
             };
             content = content.child(
@@ -1718,6 +1741,33 @@ impl Render for Desktop {
                     {
                         this.list_key(key, cx)
                     }
+                    "enter"
+                        if (k.modifiers.control || k.modifiers.platform)
+                            && !k.modifiers.alt
+                            && !k.modifiers.shift
+                            && !event.is_held
+                            && this.details.is_none()
+                            && !this.busy =>
+                    {
+                        match this.tab {
+                            1 => this.review_updates(cx),
+                            3 => this.review(cx),
+                            _ => {}
+                        }
+                    }
+                    key @ ("down" | "up" | "home" | "end" | "pageup" | "pagedown")
+                        if this.details.is_some() =>
+                    {
+                        let scroll = &this.details_scroll;
+                        let mut offset = scroll.offset();
+                        offset.y = reading_offset(
+                            key,
+                            offset.y,
+                            scroll.bounds().size.height,
+                            scroll.max_offset().y,
+                        );
+                        scroll.set_offset(offset);
+                    }
                     "f5" => this.rescan(true, cx),
                     "escape" => {
                         this.update_target = None;
@@ -1806,4 +1856,35 @@ fn keyboard_traverses_filtered_pages_without_wrapping() {
     assert_eq!(move_cursor(None, 0, 39, "end"), Some(38));
     assert_eq!(move_cursor(Some(38), 30, 39, "home"), Some(0));
     assert_eq!(move_cursor(Some(38), 30, 39, "down"), Some(38));
+}
+
+fn reading_offset(
+    key: &str,
+    current: gpui::Pixels,
+    height: gpui::Pixels,
+    maximum: gpui::Pixels,
+) -> gpui::Pixels {
+    let page = (height - px(32.)).max(px(32.));
+    match key {
+        "up" => current + px(32.),
+        "down" => current - px(32.),
+        "pageup" => current + page,
+        "pagedown" => current - page,
+        "home" => px(0.),
+        "end" => -maximum,
+        _ => current,
+    }
+    .clamp(-maximum.max(px(0.)), px(0.))
+}
+
+#[test]
+fn keyboard_reads_long_reviews_without_overscroll() {
+    let read = |key, y| reading_offset(key, px(y), px(200.), px(400.));
+    assert_eq!(read("pagedown", 0.), px(-168.));
+    assert_eq!(read("pageup", -168.), px(0.));
+    assert_eq!(read("down", -399.), px(-400.));
+    assert_eq!(read("up", -10.), px(0.));
+    assert_eq!(read("end", 0.), px(-400.));
+    assert_eq!(read("home", -400.), px(0.));
+    assert_eq!(reading_offset("down", px(0.), px(200.), px(0.)), px(0.));
 }
