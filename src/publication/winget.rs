@@ -290,3 +290,6 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(windows)]
+pub mod handoff;

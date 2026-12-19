@@ -96,9 +96,7 @@ impl Data {
                 &p.name,
                 format!("{}    /    {}", p.id, p.publisher),
                 "Windows",
-                String::from(
-                    "Directory listing only. Installation and vulnerability matching are unavailable.",
-                ),
+                String::from("Windows app · Vulnerability coverage unknown."),
             );
             row.winget_index = Some(i);
             row.keywords = Some(format!("{} {}", row.name, row.meta).to_lowercase());
@@ -344,7 +342,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
             let mut update = row.clone();
             update.available = a.status == "newer_version_listed";
             update.target = a.latest.clone();
-            update.meta = format!("{}  â†’  {}", v, a.latest.as_deref().unwrap_or("?"));
+            update.meta = format!("{}  →  {}", v, a.latest.as_deref().unwrap_or("?"));
             data.sections[1].push(update);
         }
         for f in &a.findings {
@@ -402,9 +400,9 @@ pub fn scan(demo: bool) -> Result<Data, String> {
                     .or_default()
                     .push(label);
             }
-            let mut detail = format!("Homebrew Â· {token}");
+            let mut detail = format!("Homebrew · {token}");
             for (version, systems) in groups {
-                detail.push_str(&format!("\n{version} Â· {}", systems.join(", ")));
+                detail.push_str(&format!("\n{version} · {}", systems.join(", ")));
             }
             if let Some(product) = patchhandler::known_products().find(|p| p.2 == token)
                 && let Some(row) = data.sections[3]
@@ -475,7 +473,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     if !demo && let Ok(events) = report::history(&cache) {
         for e in events.into_iter().rev() {
             data.sections[4].push(Row::new(
-                &format!("{}  Â·  {} entries", e.operation, e.instances),
+                &format!("{}  ·  {} entries", e.operation, e.instances),
                 format!(
                     "{} mapped    /    {} affected    /    {} unreadable",
                     e.mapped, e.affected, e.unreadable
@@ -510,7 +508,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
         if saved {
             ""
         } else {
-            "   Â·   History write failed"
+            "   ·   History write failed"
         }
     );
     Ok(data)

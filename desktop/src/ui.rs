@@ -97,6 +97,8 @@ pub struct Desktop {
     query: String,
     chosen_updates: BTreeSet<&'static str>,
     queue: BTreeSet<&'static str>,
+    #[cfg(windows)]
+    manager_review: Option<patchhandler::publication::winget::handoff::Review>,
     details: Option<String>,
     update_target: Option<(&'static str, String)>,
     cursor: Option<usize>,
@@ -202,6 +204,8 @@ impl Desktop {
             query: String::new(),
             chosen_updates: BTreeSet::new(),
             queue: BTreeSet::new(),
+            #[cfg(windows)]
+            manager_review: None,
             details: None,
             update_target: None,
             cursor: None,
@@ -315,6 +319,10 @@ impl Desktop {
             self.install = None;
         }
         self.retry.clear();
+        #[cfg(windows)]
+        {
+            self.manager_review = None;
+        }
         self.details = None;
         self.update_target = None;
         let demo = self.demo;
@@ -409,6 +417,85 @@ impl Desktop {
         .detach();
         cx.notify();
     }
+    #[cfg(windows)]
+    fn manager_action(&mut self, index: Option<usize>, cx: &mut Context<Self>) {
+        if self.tab != 3 || self.busy || self.demo || self.prefs_error {
+            return;
+        }
+        let Ok(cache) = model::cache() else { return };
+        let folder = model::catalog();
+        let (offer, approval) = if let Some(index) = index {
+            if self.details.is_some() {
+                return;
+            }
+            let Some(p) = self
+                .data
+                .winget
+                .as_ref()
+                .and_then(|d| d.packages.get(index))
+            else {
+                return;
+            };
+            (Some(p.id.clone()), None)
+        } else {
+            let Some(review) = self.manager_review.take() else {
+                return;
+            };
+            if self.details.as_deref() != Some(review.summary()) {
+                return;
+            }
+            (None, Some((review, self.details.clone().unwrap())))
+        };
+        let title = if approval.is_some() {
+            "Waiting for Windows installer…"
+        } else {
+            "Checking installer…"
+        };
+        self.busy = true;
+        self.select(3);
+        self.details = Some(title.into());
+        let job = cx.background_executor().spawn(async move {
+            if let Some(id) = offer {
+                patchhandler::publication::winget::handoff::Review::prepare(&folder, &cache, &id)
+                    .map(Some)
+                    .map_err(|e| e.to_string())
+            } else if let Some((review, text)) = approval {
+                review
+                    .install(&folder, &cache, &text)
+                    .map(|_| None)
+                    .map_err(|e| e.to_string())
+            } else {
+                Err("Review unavailable".into())
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            let result = job.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                let active = view.tab == 3 && view.details.as_deref() == Some(title);
+                let message = match result {
+                    Ok(Some(review)) if active => {
+                        let summary = review.summary().to_owned();
+                        view.manager_review = Some(review);
+                        summary
+                    }
+                    Ok(Some(_)) => "Review cancelled".into(),
+                    Ok(None) => {
+                        "Installer finished. Rescan to verify the installed version.".into()
+                    }
+                    Err(e) => e,
+                };
+                if active {
+                    view.details = Some(message)
+                } else {
+                    view.data.summary = message
+                }
+                cx.notify()
+            });
+        })
+        .detach();
+        cx.notify();
+    }
     fn reset_list(&mut self) {
         self.offset = 0;
         self.cursor = None;
@@ -471,6 +558,10 @@ impl Desktop {
             self.install = None;
         }
         self.retry.clear();
+        #[cfg(windows)]
+        {
+            self.manager_review = None;
+        }
         self.details = None;
         self.update_target = None;
     }
@@ -1053,7 +1144,7 @@ impl Render for Desktop {
             }
         } else {
             catalog = catalog.child(if self.busy {
-                "Checkingâ€¦"
+                "Checking…"
             } else {
                 "Totals unavailable"
             });
@@ -1090,7 +1181,7 @@ impl Render for Desktop {
                             } else if let Some(progress) = &self.progress {
                                 progress.label()
                             } else if self.busy {
-                                "Scanningâ€¦".to_string()
+                                "Scanning…".to_string()
                             } else {
                                 "Check for updates".to_string()
                             },
@@ -1123,7 +1214,7 @@ impl Render for Desktop {
         if let Some(details) = &self.details {
             content = content
                 .child(
-                    button("back", "Back to list   Â·   Esc", c).on_click(cx.listener(
+                    button("back", "Back to list   ·   Esc", c).on_click(cx.listener(
                         |this, _, _, cx| {
                             this.update_target = None;
                             this.pending = None;
@@ -1136,6 +1227,10 @@ impl Render for Desktop {
                             }
                             this.preflight = false;
                             this.retry.clear();
+                            #[cfg(windows)]
+                            {
+                                this.manager_review = None;
+                            }
                             this.details = None;
                             this.viewing_progress = false;
                             cx.notify()
@@ -1153,6 +1248,21 @@ impl Render for Desktop {
                         .rounded_md()
                         .child(details.clone()),
                 );
+            #[cfg(windows)]
+            if self.tab == 3
+                && !self.busy
+                && self
+                    .manager_review
+                    .as_ref()
+                    .is_some_and(|r| r.summary() == details)
+            {
+                content = content.child(
+                    div().flex().justify_end().child(
+                        button("manager-install", "Confirm installation", c)
+                            .on_click(cx.listener(|this, _, _, cx| this.manager_action(None, cx))),
+                    ),
+                );
+            }
             if let Some(action) = self.action
                 && self.tab == 5
                 && !self.busy
@@ -1537,15 +1647,8 @@ impl Render for Desktop {
                     }
                 }
                 2 => &coverage,
-                3 if self.data.winget.is_some() => "Type an app name or package ID to search.",
-                3 => {
-                    if cfg!(target_os = "macos") {
-                        "Select apps to review or copy. Cmd+Enter to review."
-                    } else {
-                        "Select apps to review or copy. Ctrl+Enter to review."
-                    }
-                }
-                _ => "Type to filter   Â·   Esc to clear",
+                3 => "Type to search apps",
+                _ => "Type to filter   ·   Esc to clear",
             };
             content = content.child(
                 div()
@@ -1558,7 +1661,7 @@ impl Render for Desktop {
                             hint.to_string()
                         } else {
                             format!(
-                                "{}    Â·    {} {}",
+                                "{}    ·    {} {}",
                                 self.query,
                                 rows.len(),
                                 if rows.len() == 1 { "match" } else { "matches" }
@@ -1635,7 +1738,7 @@ impl Render for Desktop {
                 .border_color(rgb(c.line));
             if rows.is_empty() {
                 list = list.child(div().p_5().text_color(rgb(c.muted)).child(if self.busy {
-                    "Checking appsâ€¦"
+                    "Checking apps…"
                 } else if !self.query.is_empty() {
                     "No matches. Press Esc to clear the filter."
                 } else if self.tab == 2 {
@@ -1680,6 +1783,26 @@ impl Render for Desktop {
                             c.line
                         }))
                         .hover(move |s| s.bg(rgb(c.line)))
+                        .when_some(
+                            winget_index.filter(|_| {
+                                cfg!(windows)
+                                    && self.tab == 3
+                                    && !self.busy
+                                    && !self.demo
+                                    && !self.prefs_error
+                            }),
+                            |row, index| {
+                                row.child(button(("manager-review", ix), "Install…", c).on_click(
+                                    cx.listener(move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        #[cfg(windows)]
+                                        this.manager_action(Some(index), cx);
+                                        #[cfg(not(windows))]
+                                        let _ = (this, index);
+                                    }),
+                                ))
+                            },
+                        )
                         .when_some(update_choice, |row, key| {
                             row.child(
                                 button(
@@ -1770,7 +1893,7 @@ impl Render for Desktop {
                             },
                         )))
                         .child(format!(
-                            "{}â€“{} of {}",
+                            "{}–{} of {}",
                             self.offset + 1,
                             (self.offset + 30).min(count),
                             count
@@ -1862,6 +1985,10 @@ impl Render for Desktop {
                         }
                         this.preflight = false;
                         this.retry.clear();
+                        #[cfg(windows)]
+                        {
+                            this.manager_review = None;
+                        }
                         if this.details.take().is_none() {
                             this.chosen_updates.clear();
                             this.query.clear();

@@ -1,4 +1,5 @@
 # Unreleased
+Review individual Windows installs from Discover, recheck metadata and request no upgrade during handoff.
 Combine desktop totals across signed directories, deduplicate known aliases and add light and dark GitHub icons.
 Read optional signed Homebrew listings in Discover, CLI, MCP and packaged builds.
 Move the revision to a small bottom-right label and simplify the counts.
