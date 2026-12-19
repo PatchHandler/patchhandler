@@ -1,4 +1,5 @@
 # Unreleased
+Move the revision to a small bottom-right label and simplify the counts.
 Refresh signed Windows listings on demand, reuse unchanged files and preserve the previous snapshot on failure.
 Exercise chained VS Code framework links and reject missing or circular targets in offline ZIP tests.
 Add an opt-in macOS CLI pilot for fresh user-scoped VS Code installations with exclusive placement and pending receipts.

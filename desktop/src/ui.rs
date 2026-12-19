@@ -1037,12 +1037,6 @@ impl Render for Desktop {
             .bg(rgb(c.bg))
             .text_sm();
         if let Some(counts) = self.data.coverage {
-            catalog = catalog.child(div().text_color(rgb(c.muted)).child(
-                counts.platform.map_or_else(
-                    || format!("Catalog {}", counts.revision),
-                    |os| format!("{os} {}", counts.revision),
-                ),
-            ));
             for (name, value) in [
                 ("Apps", counts.apps),
                 ("Versions", counts.versions),
@@ -1059,13 +1053,13 @@ impl Render for Desktop {
             }
         } else {
             catalog = catalog.child(if self.busy {
-                "Checking catalog..."
+                "Checking…"
             } else {
-                "Catalog totals unavailable"
+                "Totals unavailable"
             });
         }
         if let Some(d) = &self.data.winget {
-            catalog = catalog.child(div().text_color(rgb(c.muted)).child("Windows directory"));
+            catalog = catalog.child(div().text_color(rgb(c.muted)).child("WinGet"));
             for (name, n) in [
                 ("Packages", d.packages.len()),
                 ("Versions", d.version_count()),
@@ -1085,6 +1079,7 @@ impl Render for Desktop {
             .child(div().text_sm().child(self.data.badge.label()))
             .when(self.demo, |nav| nav.child("Demo inventory"));
         let mut content = div()
+            .relative()
             .flex()
             .flex_col()
             .flex_1()
@@ -1910,7 +1905,17 @@ impl Render for Desktop {
                 cx.notify()
             }))
             .child(nav)
-            .child(content)
+            .child(content.when_some(self.data.coverage, |panel, counts| {
+                panel.child(
+                    div()
+                        .absolute()
+                        .right(px(24.))
+                        .bottom(px(4.))
+                        .text_size(px(11.))
+                        .text_color(rgb(c.muted))
+                        .child(format!("v{}", counts.revision)),
+                )
+            }))
     }
 }
 

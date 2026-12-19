@@ -455,13 +455,13 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     }
     let unreadable = report.inventory.unreadable;
     data.summary = format!(
-        "{} installed entries   /   {} supported apps{}{}{}",
+        "{} installed   /   {} supported{}{}{}",
         data.sections[0].len(),
         mapped,
         if store == 0 {
             String::new()
         } else {
-            format!("   /   {store} Microsoft Store packages")
+            format!("   /   {store} Store")
         },
         if unreadable == 0 {
             String::new()
