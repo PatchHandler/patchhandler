@@ -15,3 +15,5 @@ Added protected Python and .NET SDK inventory, a runtimes command, and tests for
 Added whole-publication verification for offline indexing.
 Signed publication 5 includes CVE-2026-151049 and CVE-2026-147141.
 Publication 6 includes 10 apps on two platforms, 10 dated Windows releases and 12 Firefox advisories.
+
+Added local update exclusions with major, minor, exact and all-version rules. Security advisories stay visible.

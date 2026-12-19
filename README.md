@@ -42,3 +42,7 @@ Interactive verify-download PLATFORM ARCH WORKERS BYTES_PER_SECOND ID... checks 
 Run cargo run --locked -- runtimes or add --json to see individual installations. All detected copies are protected. Python 3.11 and 3.12 are independent, as are two copies of 3.11 in different directories. The tool does not run interpreters, uninstall older versions, or change PATH or launcher defaults. Python and .NET SDK installation are currently unsupported.
 
 Windows reads PythonCore registrations in both registry views. macOS checks Python frameworks under the system and user Library directories. Both inspect standard .NET SDK roots. General scan results can include a runtime registration as well as its separate uninstall entry. Virtual environments, version managers and custom roots may be missing.
+
+## Update exclusions
+
+Use exclusions to list preferences and exclude ID all to ignore all updates for one mapped product. For numeric versions use exclude ID major 162.0.1, exclude ID minor 162.0.1 or exclude ID version 162.0.1. The first matches 162.x, the second 162.0.x, and the third the exact numeric version with optional trailing zeros. Use unexclude with the same arguments to remove a rule. Preferences apply to update assessments only. They do not hide advisories or prevent an explicit installation preview. No automatic updates are enabled.

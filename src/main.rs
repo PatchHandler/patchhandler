@@ -43,6 +43,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cache = std::path::PathBuf::from(base).join(".patchhandler/pilot-v1");
 
     match args.as_slice() {
+        [op, rest @ ..] if matches!(op.as_str(), "exclude" | "unexclude" | "exclusions") => {
+            use patchhandler::exclusions::{Policy, Rule};
+            let policy =
+                match rest {
+                    [] if op == "exclusions" => Policy::load(&cache)?,
+                    [id, kind, version @ ..] if op != "exclusions" && version.len() <= 1 => {
+                        let rule = Rule::new(id, kind, version.first().map(String::as_str))?;
+                        Policy::edit(&cache, rule, op == "unexclude")?
+                    }
+                    _ => return Err(
+                        "use exclusions or exclude|unexclude ID all|major|minor|version [TARGET]"
+                            .into(),
+                    ),
+                };
+            if json {
+                println!("{}", serde_json::to_string(&policy)?)
+            } else {
+                println!("{} update exclusions", policy.rules.len());
+                for r in policy.rules {
+                    println!("{} {:?} {}", r.id, r.kind, r.target.unwrap_or_default());
+                }
+            }
+        }
         [op] if op == "runtimes" => {
             let data = patchhandler::runtime::scan();
             if json {

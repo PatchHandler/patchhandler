@@ -57,6 +57,15 @@ pub fn assess(
         cached,
         observed: Some(r.retrieved_unix),
     };
+    if status == "newer_version_listed" {
+        out.status = match crate::exclusions::Policy::load(cache) {
+            Ok(policy) if policy.excluded(id, out.latest.as_deref().unwrap_or_default()) => {
+                "update_excluded"
+            }
+            Err(_) => "policy_unavailable",
+            _ => status,
+        };
+    }
     if let Some(feed) = feed {
         out.coverage = "partial";
         for a in feed.entries {

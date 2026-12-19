@@ -137,6 +137,7 @@ fn schema() {
 }
 pub mod advisory;
 pub mod download;
+pub mod exclusions;
 pub mod installer;
 pub mod inventory;
 pub mod publication;

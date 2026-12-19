@@ -60,6 +60,24 @@ fn local_assessments_and_history() {
         assert_eq!(r.assessments[3].status, "unmapped");
         report::record(&cache, "check", now, &r).unwrap();
     }
+    use patchhandler::exclusions::{Policy, Rule};
+    Policy::edit(
+        &cache,
+        Rule::new("mozilla.firefox", "all", None).unwrap(),
+        false,
+    )
+    .unwrap();
+    let excluded = report::assess(
+        Path::new("catalog"),
+        &cache,
+        "windows",
+        "mozilla.firefox",
+        "131.0.1",
+        now,
+    )
+    .unwrap();
+    assert_eq!(excluded.status, "update_excluded");
+    assert!(excluded.findings.iter().any(|a| a.status == "affected"));
     let events = report::history(&cache).unwrap();
     assert_eq!(events.len(), 2);
     assert_eq!(events[1].affected, 1);
