@@ -1,4 +1,5 @@
 # Unreleased
+Check Firefox MSI properties and architecture after Authenticode and record the requested check in local history.
 Add opt-in local version snapshots and registration change history.
 Require structured CVE IDs and exact Mozilla bulletin paths.
 Read optional signed Chrome advisory data and route MCP evidence by product.

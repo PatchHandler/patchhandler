@@ -45,6 +45,8 @@ pub enum Failure {
     UnsupportedPublisher,
     PublisherRejected,
     VerifierUnavailable,
+    PackageMismatch,
+    PackageUnreadable,
     Worker,
 }
 #[derive(Debug, Serialize)]

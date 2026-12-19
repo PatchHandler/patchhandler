@@ -115,6 +115,11 @@ pub fn preview(
         };
         let (privileges, interaction, status) = match (&artifact, platform) {
             (None, _) => ("unknown", "unknown", "unsupported"),
+            (Some(_), "windows") if id == "mozilla.firefox" => (
+                "administrator for machine-wide install",
+                "MSI wraps a silent installer. Defaults include shortcuts, maintenance service, optional extensions, default agent and removal of distribution files. Execution disabled.",
+                "preview_only",
+            ),
             (Some(_), "windows") => (
                 "administrator for machine-wide install",
                 "interactive MSI with Windows consent",

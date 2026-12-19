@@ -31,6 +31,10 @@ fn run(cmd: &mut Command) -> Result<(), Failure> {
     loop {
         match child.try_wait() {
             Ok(Some(status)) if status.success() => return Ok(()),
+            #[cfg(windows)]
+            Ok(Some(status)) if status.code() == Some(5) => return Err(Failure::PackageMismatch),
+            #[cfg(windows)]
+            Ok(Some(status)) if status.code() == Some(6) => return Err(Failure::PackageUnreadable),
             Ok(Some(_)) => return Err(Failure::PublisherRejected),
             Ok(None) if start.elapsed() < Duration::from_secs(60) => {
                 std::thread::sleep(Duration::from_millis(50))
@@ -44,9 +48,17 @@ fn run(cmd: &mut Command) -> Result<(), Failure> {
     }
 }
 #[cfg(windows)]
-fn native(path: &Path, signer: &str) -> Result<(), Failure> {
+fn powershell() -> Result<Command, Failure> {
     let root = std::env::var_os("SystemRoot").ok_or(Failure::VerifierUnavailable)?;
     let shell = Path::new(&root).join("System32/WindowsPowerShell/v1.0");
+    let mut cmd = Command::new(shell.join("powershell.exe"));
+    cmd.current_dir(&shell)
+        .env("PSModulePath", shell.join("Modules"))
+        .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"]);
+    Ok(cmd)
+}
+#[cfg(windows)]
+fn native(path: &Path, signer: &str) -> Result<(), Failure> {
     // Never interpolate a path or feed field into a script.
     let script = r#"
  $ErrorActionPreference='Stop'
@@ -58,18 +70,30 @@ fn native(path: &Path, signer: &str) -> Result<(), Failure> {
  exit 0
  } catch {exit 4}
  "#;
-    run(Command::new(shell.join("powershell.exe"))
-        .current_dir(&shell)
-        .env("PSModulePath", shell.join("Modules"))
+    run(powershell()?
         .env("PATCHHANDLER_MSI", path)
         .env("PATCHHANDLER_EXPECTED", signer)
-        .args([
-            "-NoLogo",
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            script,
-        ]))
+        .arg(script))
+}
+#[cfg(windows)]
+fn package(path: &Path, a: &Artifact) -> Result<(), Failure> {
+    if a.id != "mozilla.firefox"
+        || a.architecture != "x64"
+        || a.platform != "windows"
+        || a.format != "msi"
+    {
+        return Err(Failure::UnsupportedPublisher);
+    }
+    let [major, minor, patch, build] =
+        crate::numeric(&a.version).ok_or(Failure::PackageMismatch)?;
+    run(powershell()?
+        .env("PATCHHANDLER_MSI", path)
+        .env("PATCHHANDLER_VERSION", &a.version)
+        .env(
+            "PATCHHANDLER_EMBEDDED",
+            format!("{major}.{minor}.{patch}.{build}"),
+        )
+        .arg(include_str!("firefox-msi.ps1")))
 }
 #[cfg(target_os = "macos")]
 fn native(path: &Path, team: &str) -> Result<(), Failure> {
@@ -89,7 +113,10 @@ fn native(_: &Path, _: &str) -> Result<(), Failure> {
 }
 
 pub(super) fn check(a: &Artifact, path: &Path) -> Result<(), Failure> {
-    native(path, expected(a)?)
+    native(path, expected(a)?)?;
+    #[cfg(windows)]
+    package(path, a)?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -104,6 +131,35 @@ mod tests {
         assert!(expected(&a).is_err());
         let mac = Artifact::expected("videolan.vlc", "3.0.24", "macos", "arm64").unwrap();
         assert_eq!(identity(&mac), Ok("75GAHG3SZQ"));
+    }
+    #[cfg(windows)]
+    #[test]
+    fn inspect_synthetic_msi() {
+        let dir = tempfile::tempdir().unwrap();
+        for (template, expected) in [
+            ("x64;0", Ok(())),
+            ("Intel;0", Err(Failure::PackageMismatch)),
+        ] {
+            let path = dir.path().join(format!("fixture [{}].msi", template));
+            run(powershell()
+                .unwrap()
+                .env("PATCHHANDLER_MSI", &path)
+                .env("PATCHHANDLER_TEMPLATE", template)
+                .arg(include_str!("../../tests/fixtures/metadata-msi.ps1")))
+            .unwrap();
+            use std::os::windows::fs::OpenOptionsExt;
+            let _guard = std::fs::File::options()
+                .read(true)
+                .share_mode(1)
+                .open(&path)
+                .unwrap();
+            let mut a = Artifact::expected("mozilla.firefox", "162.0.1", "windows", "x64").unwrap();
+            a.sha256 = "a".repeat(64);
+            assert_eq!(package(&path, &a), expected);
+            assert_eq!(check(&a, &path), Err(Failure::PublisherRejected));
+            a.version = "162.0.2".into();
+            assert_eq!(package(&path, &a), Err(Failure::PackageMismatch));
+        }
     }
     #[cfg(windows)]
     #[test]

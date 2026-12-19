@@ -39,6 +39,8 @@ pub struct Receipt {
     pub completed: Option<u64>,
     pub plan: String,
     pub publisher: bool,
+    #[serde(default)]
+    pub msi_identity: bool,
     pub workers: usize,
     pub bytes_per_second: u64,
     pub artifact: Artifact,
@@ -46,7 +48,9 @@ pub struct Receipt {
 }
 impl Receipt {
     pub fn summary(&self) -> String {
-        let check = if self.publisher {
+        let check = if self.msi_identity {
+            "SHA-256 + publisher + MSI identity"
+        } else if self.publisher {
             "SHA-256 + publisher"
         } else {
             "SHA-256"
@@ -61,6 +65,11 @@ impl Receipt {
     }
     fn valid(&self) -> bool {
         self.artifact.valid()
+            && (!self.msi_identity
+                || (self.publisher
+                    && self.artifact.platform == "windows"
+                    && self.artifact.id == "mozilla.firefox"
+                    && self.artifact.format == "msi"))
             && self.event > 0
             && self.plan.len() == 64
             && self.plan.bytes().all(|b| b.is_ascii_hexdigit())
@@ -189,6 +198,10 @@ pub(super) fn record(
             completed: None,
             plan: plan.into(),
             publisher,
+            msi_identity: publisher
+                && a.platform == "windows"
+                && a.id == "mozilla.firefox"
+                && a.format == "msi",
             workers: limits.workers,
             bytes_per_second: limits.bytes_per_second,
             artifact: (*a).clone(),
@@ -268,6 +281,12 @@ mod tests {
         assert_eq!(events[2].state, State::Failed(Failure::Redirect));
         assert_eq!(events[2].event, 3);
         assert!(events[0].publisher && !events[1].publisher);
+        assert!(events[0].msi_identity && !events[1].msi_identity);
+        let mut old = serde_json::to_value(&events[0])?;
+        old.as_object_mut().unwrap().remove("msi_identity");
+        let prior: Receipt = serde_json::from_value(old)?;
+        assert!(!prior.msi_identity);
+        assert!(!prior.summary().contains("MSI"));
         Ok(())
     }
     #[test]
