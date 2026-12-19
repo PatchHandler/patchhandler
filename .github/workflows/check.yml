@@ -21,6 +21,11 @@ jobs:
       - name: Verify MCP permissions for the pilot
         if: runner.os != 'Linux'
         run: cargo test --locked --features firefox-pilot --test mcp
+      - name: Test opt-in VS Code handoff in temporary folders only
+        if: runner.os == 'macOS'
+        run: |
+          cargo clippy --locked --all-targets --features code-pilot -- -D warnings
+          cargo test --locked --features code-pilot code_
       - name: Repeat lock recovery with concurrent fixtures
         if: runner.os == 'macOS'
         run: |

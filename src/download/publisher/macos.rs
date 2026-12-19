@@ -188,7 +188,10 @@ pub(super) fn verify(a: &Artifact, path: &Path, team: &str) -> Result<(), Failur
     mounted(path, |mount| inspect(mount, &app, team))
 }
 
-#[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
+#[cfg(all(
+    target_os = "macos",
+    any(feature = "firefox-pilot", feature = "code-pilot")
+))]
 fn exclusive_move(source: &Path, destination: &Path) -> Result<(), Failure> {
     use std::{ffi::CString, os::unix::ffi::OsStrExt};
     let path = |p: &Path| CString::new(p.as_os_str().as_bytes()).map_err(|_| Failure::Storage);
@@ -262,6 +265,41 @@ pub(in crate::download) fn install_firefox(
     }
     recheck()?;
     exclusive_move(&staged, &apps.join(spec.folder))
+}
+
+#[cfg(all(target_os = "macos", feature = "code-pilot"))]
+pub(in crate::download) fn stage_code(
+    a: &Artifact,
+    zip: &mut fs::File,
+    dir: &tempfile::TempDir,
+) -> Result<(), Failure> {
+    use std::io::Seek;
+    let spec = App::expected(a)?;
+    if a.id != "microsoft.visualstudiocode"
+        || !matches!(
+            (spec.arch, std::env::consts::ARCH),
+            ("arm64", "aarch64") | ("x86_64", "x86_64")
+        )
+    {
+        return Err(Failure::PackageMismatch);
+    }
+    zip.rewind().map_err(|_| Failure::Storage)?;
+    a.verify_stream(&mut *zip, crate::download::LIMIT)
+        .map_err(|_| Failure::DigestMismatch)?;
+    zip.rewind().map_err(|_| Failure::Storage)?;
+    archive::inspect_zip_inner(zip, dir.path())?;
+    inspect(dir.path(), &spec, super::expected(a)?)
+}
+
+#[cfg(all(target_os = "macos", feature = "code-pilot"))]
+pub(in crate::download) fn place_code(
+    dir: &tempfile::TempDir,
+    apps: &Path,
+    recheck: impl FnOnce() -> Result<(), Failure>,
+) -> Result<(), Failure> {
+    let name = "Visual Studio Code.app";
+    recheck()?;
+    exclusive_move(&dir.path().join(name), &apps.join(name))
 }
 
 #[cfg(test)]

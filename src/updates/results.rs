@@ -159,7 +159,12 @@ fn observed(
     let mut exact = inv.instances.iter().filter(|i| i.id == Some(a.id.as_str()));
     let Some(i) = exact.next() else { return false };
     exact.next().is_none()
-        && i.scope == "machine"
+        && i.scope
+            == if a.platform == "macos" && a.id == "microsoft.visualstudiocode" {
+                "user"
+            } else {
+                "machine"
+            }
         && i.version.as_deref() == Some(a.version.as_str())
         && match a.platform.as_str() {
             "windows" => {
@@ -232,6 +237,24 @@ mod tests {
                 unreadable: 0,
             },
         )
+    }
+    #[test]
+    fn code_receipt_requires_a_single_user_copy() {
+        let a: Artifact = serde_json::from_str(include_str!(
+            "../../catalog/installers/macos/x64/microsoft.visualstudiocode.json"
+        ))
+        .unwrap();
+        let (_, mut inv) = fixture("macos");
+        let item = &mut inv.instances[0];
+        item.name = "Visual Studio Code".into();
+        item.id = Some("microsoft.visualstudiocode");
+        item.version = Some(a.version.clone());
+        assert!(!observed(&a, &inv, |_, _| Some(true)));
+        inv.instances[0].scope = "user";
+        assert!(observed(&a, &inv, |_, _| Some(true)));
+        assert!(!observed(&a, &inv, |_, _| None));
+        inv.instances[0].version = Some("1.0".into());
+        assert!(!observed(&a, &inv, |_, _| Some(true)));
     }
     #[test]
     fn only_later_complete_scans_verify() -> io::Result<()> {

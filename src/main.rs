@@ -169,6 +169,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         }
+        #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+        [op] if op == "install-vscode" && !json => {
+            patchhandler::download::code::interactive(folder, &cache)?;
+        }
         [op] if op == "catalog-counts" => {
             let counts = patchhandler::publication::snapshot::catalog_counts(
                 folder,

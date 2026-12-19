@@ -20,7 +20,7 @@ fn safe(name: &str) -> bool {
             .all(|part| !matches!(part, "" | "." | "..") && part.len() <= 255)
 }
 
-fn inspect_zip_inner<R: Read + Seek>(reader: R, root: &Path) -> Result<(), Failure> {
+pub(super) fn inspect_zip_inner<R: Read + Seek>(reader: R, root: &Path) -> Result<(), Failure> {
     let mut zip = zip::ZipArchive::new(reader).map_err(|_| Unreadable)?;
     if zip.is_empty()
         || zip.len() > 60_000

@@ -1,5 +1,7 @@
 //! Approved, non-executing download checks. Never return an installer path.
 pub mod audit;
+#[cfg(all(target_os = "macos", feature = "code-pilot"))]
+pub mod code;
 #[cfg(any(
     all(windows, target_arch = "x86_64", any(feature = "firefox-pilot", test)),
     all(target_os = "macos", feature = "firefox-pilot")

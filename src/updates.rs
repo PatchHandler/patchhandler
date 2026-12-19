@@ -164,7 +164,7 @@ fn running(output: &str, windows: bool) -> Option<BTreeSet<&'static str>> {
             "zoom.exe" | "zoom.us" => "zoom.zoom",
             "handbrake.exe" | "handbrake" => "handbrake.handbrake",
             "discord.exe" | "discord" => "discord.discord",
-            "code.exe" | "visual studio code" => "microsoft.visualstudiocode",
+            "code" | "code.exe" | "visual studio code" => "microsoft.visualstudiocode",
             "obs64.exe" | "obs32.exe" | "obs" => "obsproject.obsstudio",
             "obsidian.exe" | "obsidian" => "obsidian.obsidian",
             "audacity.exe" | "audacity" => "audacity.audacity",
@@ -265,7 +265,13 @@ fn compatible(item: &Instance, a: &crate::installer::Artifact) -> Option<bool> {
 
 #[cfg(target_os = "macos")]
 fn compatible(item: &Instance, a: &crate::installer::Artifact) -> Option<bool> {
+    let code;
     let (app, exe) = match a.id.as_str() {
+        "microsoft.visualstudiocode" if item.scope == "user" => {
+            code =
+                Path::new(&std::env::var_os("HOME")?).join("Applications/Visual Studio Code.app");
+            (code.to_str()?, "Code")
+        }
         "mozilla.firefox" => ("/Applications/Firefox.app", "firefox"),
         "videolan.vlc" => ("/Applications/VLC.app", "VLC"),
         _ => return None,
@@ -619,6 +625,7 @@ fn destination(id: &str) -> Clear {
     let app = match id {
         "mozilla.firefox" => "Firefox.app",
         "videolan.vlc" => "VLC.app",
+        "microsoft.visualstudiocode" => "Visual Studio Code.app",
         _ => return Err(InstallState::DestinationUnknown),
     };
     let home = std::env::var_os("HOME").ok_or(InstallState::DestinationUnknown)?;
@@ -639,6 +646,13 @@ fn conflicting_copy(id: &str, title: &str, inv: &inventory::Inventory) -> Option
         // Similar names can veto a proposed new copy, never prove an identity.
         let name = item.name.to_ascii_lowercase();
         let similar = match id {
+            "microsoft.visualstudiocode" => {
+                name.contains("visual studio code")
+                    || item
+                        .identity
+                        .to_ascii_lowercase()
+                        .starts_with("com.microsoft.vscode")
+            }
             "mozilla.firefox" => {
                 name.contains("firefox") || item.identity.to_ascii_lowercase().contains("firefox")
             }
