@@ -1,4 +1,5 @@
 # Unreleased
+Support an optional build-time daily schedule panel with whole-hour selection and explicit on/off controls.
 Warn about possible WinGet, Chocolatey and Homebrew conflicts in direct installation and update reviews.
 Check Firefox MSI registrations and both platform-specific installation roots during new-copy review.
 Add local installation checks to Discover, verification retries and the install-plan CLI. Distinguish conflicts, replacements, occupied destinations and current versions.

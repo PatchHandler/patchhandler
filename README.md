@@ -187,3 +187,5 @@ Use Settings or `patchhandler snapshots enable` to opt in. The next complete per
 Changes describe observed registrations. A changed registration key or path can appear as a disappearance and a new observation. This does not establish that an installation or uninstall succeeded.
 
 On Windows run `cargo test --locked --lib inspect_synthetic_msi` to test a generated metadata-only database, wrong template, version mismatch and unsigned rejection. Firefox verify-publisher checks now include MSI identity after signature validation. A failed batch entry lists the first failed check. The receipt describes requested checks and only a passed result establishes that all completed. Older receipts default to no MSI check.
+
+The desktop library accepts an optional compiled daily scheduling control. The public executable supplies none. It contains no operator backend or dynamic plugin loader. Demo mode disables that control. Run cargo test --locked --manifest-path desktop/Cargo.toml for desktop checks.

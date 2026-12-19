@@ -25,6 +25,10 @@ pub struct Desktop {
     demo: bool,
     busy: bool,
     refresh: bool,
+    daily: Option<crate::DailyControl>,
+    daily_hour: u8,
+    daily_state: Option<Result<Option<u8>, String>>,
+    daily_wait: bool,
 
     query: String,
     chosen_updates: BTreeSet<&'static str>,
@@ -34,11 +38,15 @@ pub struct Desktop {
     offset: usize,
 }
 impl Desktop {
-    pub fn open(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn open(
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        daily: Option<crate::DailyControl>,
+    ) -> Self {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let demo = std::env::args().any(|s| s == "--demo");
-        if !demo {
+        if !demo && daily.is_none() {
             cx.spawn(async move |this, cx| {
                 let mut delay = 14400;
                 loop {
@@ -103,6 +111,10 @@ impl Desktop {
             demo,
             busy: false,
             refresh: false,
+            daily: if demo { None } else { daily },
+            daily_hour: 9,
+            daily_state: None,
+            daily_wait: false,
 
             query: String::new(),
             chosen_updates: BTreeSet::new(),
@@ -112,7 +124,31 @@ impl Desktop {
             offset: 0,
         };
         result.reload(cx);
+        result.daily_action(crate::DailyAction::Status, cx);
         result
+    }
+    fn daily_action(&mut self, action: crate::DailyAction, cx: &mut Context<Self>) {
+        let Some(control) = self.daily else { return };
+        if self.daily_wait || self.demo {
+            return;
+        }
+        self.daily_wait = true;
+        let work = cx
+            .background_executor()
+            .spawn(async move { (control.apply)(action) });
+        cx.spawn(async move |this, cx| {
+            let result = work.await;
+            let _ = this.update(cx, |view, cx| {
+                view.daily_wait = false;
+                if let Ok(Some(hour)) = &result {
+                    view.daily_hour = *hour;
+                }
+                view.daily_state = Some(result);
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
     }
     fn preference(&mut self, change: Change, cx: &mut Context<Self>) {
         self.pending = None;
@@ -755,21 +791,84 @@ impl Render for Desktop {
             content=content.child(button("theme",if self.prefs.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.preference(Change::Theme,cx)})))
  .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Escape clears the filter. F5 checks for updates."));
             if !self.demo {
-                content = content.child(
-                    button(
-                        "refresh-timer",
-                        if self.refresh {
-                            "Four-hour checks on for this session. Turn off"
-                        } else {
-                            "Check online every four hours while open"
-                        },
-                        c,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.refresh = !this.refresh;
-                        cx.notify();
-                    })),
-                );
+                if let Some(control) = self.daily {
+                    let mut panel = div()
+                        .p_3()
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .bg(rgb(c.panel))
+                        .rounded_md()
+                        .child(control.title);
+                    if self.daily_wait {
+                        panel = panel.child("Checking schedule...");
+                    } else {
+                        let mut controls = div().flex().items_center().gap_2();
+                        match &self.daily_state {
+                            Some(Ok(Some(hour))) => {
+                                controls = controls
+                                    .child(format!("Daily at {hour:02}:00 local time"))
+                                    .child(button("daily-off", "Turn off", c).on_click(
+                                        cx.listener(|this, _, _, cx| {
+                                            this.daily_action(crate::DailyAction::Disable, cx)
+                                        }),
+                                    ));
+                            }
+                            Some(Ok(None)) => {
+                                controls = controls
+                                    .child("Off")
+                                    .child(button("earlier", "Earlier", c).on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.daily_hour = (this.daily_hour + 23) % 24;
+                                            cx.notify()
+                                        },
+                                    )))
+                                    .child(format!("{:02}:00", self.daily_hour))
+                                    .child(button("later", "Later", c).on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.daily_hour = (this.daily_hour + 1) % 24;
+                                            cx.notify()
+                                        },
+                                    )))
+                                    .child(button("daily-on", "Enable daily", c).on_click(
+                                        cx.listener(|this, _, _, cx| {
+                                            this.daily_action(
+                                                crate::DailyAction::Enable(this.daily_hour),
+                                                cx,
+                                            )
+                                        }),
+                                    ));
+                            }
+                            _ => {
+                                controls = controls.child("Schedule unavailable").child(
+                                    button("schedule-retry", "Check again", c).on_click(
+                                        cx.listener(|this, _, _, cx| {
+                                            this.daily_action(crate::DailyAction::Status, cx)
+                                        }),
+                                    ),
+                                );
+                            }
+                        }
+                        panel = panel.child(controls);
+                    }
+                    content = content.child(panel);
+                } else {
+                    content = content.child(
+                        button(
+                            "refresh-timer",
+                            if self.refresh {
+                                "Four-hour checks on for this session. Turn off"
+                            } else {
+                                "Check online every four hours while open"
+                            },
+                            c,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.refresh = !this.refresh;
+                            cx.notify();
+                        })),
+                    );
+                }
                 let rate = if self.prefs.limits().bytes_per_second == 0 {
                     "Unlimited".into()
                 } else {
