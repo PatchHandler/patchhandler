@@ -108,6 +108,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 );
             }
         }
+        [op, cve] if op == "advisory" => {
+            let details = patchhandler::publication::advisory_details(folder, &cache, cve, now)?;
+            if json {
+                println!("{}", serde_json::to_string(&details)?)
+            } else {
+                let entry = &details.advisory;
+                println!(
+                    "{} | {} | {} | CVSS {}",
+                    entry.cve, details.id, entry.severity, entry.score
+                );
+                if let Some(text) = details.description {
+                    println!("{}\n{}", text.title, text.summary);
+                }
+                println!(
+                    "Fixed in {} | {}\n{}\n{}",
+                    entry.fixed.as_deref().unwrap_or("unknown"),
+                    entry.platforms.join(", "),
+                    entry.vendor_advisory,
+                    entry.evidence
+                );
+            }
+        }
         [op] if op == "catalog-counts" => {
             let counts = patchhandler::publication::snapshot::catalog_counts(
                 folder,
@@ -694,7 +716,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|install-history|runtimes",
-                " OR manager-evidence OR receipts [PACKAGE_ID] OR catalog-counts [--json] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR catalog-counts [--json] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

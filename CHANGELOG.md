@@ -1,4 +1,5 @@
 # Unreleased
+Use current signed advisory shards after a catalog refresh in CLI and MCP. Check directory counts and advisory fallback in extracted native packages.
 Publish signed catalog 2026.12.19.8 with Edge, Brave, HandBrake, Slack and Zoom, four VS Code download records and refreshed advisory checks. Rebuild older clients for the daily revision field.
 Keep full update reviews available when installed apps lack signed entries. Report staged Chrome builds and recognize running apps across all fifteen product identities.
 Add inventory-only MCP installer results and a read-only macOS Firefox pilot rollback preview.

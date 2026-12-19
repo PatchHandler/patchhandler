@@ -232,7 +232,6 @@ pub fn lookup(
             if prior.is_none() || !cache.join(&cached).try_exists()? {
                 return Err(e);
             }
-            eprintln!("Catalog unavailable: {e}");
             let backup: Bundle = serde_json::from_slice(&read(&cache.join(cached), 480000)?)?;
             let (r, point, feed) = backup.verify(&name, now, prior.as_ref())?;
             if prior.as_ref().is_none_or(|p| p.hash != point.hash) {
@@ -242,6 +241,84 @@ pub fn lookup(
         }
     }
 }
+#[derive(Serialize)]
+pub struct AdvisoryDetails {
+    pub id: String,
+    pub advisory: crate::advisory::Advisory,
+    pub description: Option<crate::advisory::Description>,
+    pub cached: bool,
+}
+
+/// Product feeds cover both platforms. Recheck the signed shard and checkpoint
+/// on every request, even when the caller already has a catalog directory.
+pub fn advisory_details(
+    folder: &Path,
+    cache: &Path,
+    cve: &str,
+    now: u64,
+) -> Result<AdvisoryDetails> {
+    let Some((year, serial)) = cve.strip_prefix("CVE-").and_then(|v| v.split_once('-')) else {
+        return Err("invalid CVE identifier".into());
+    };
+    if year.len() != 4
+        || !(4..=55).contains(&serial.len())
+        || !year
+            .bytes()
+            .chain(serial.bytes())
+            .all(|b| b.is_ascii_digit())
+    {
+        return Err("invalid CVE identifier".into());
+    }
+    let platforms = if cfg!(target_os = "macos") {
+        ["macos", "windows"]
+    } else {
+        ["windows", "macos"]
+    };
+    for id in ["google.chrome", "mozilla.firefox"] {
+        for platform in platforms {
+            let Ok((_, cached, Some(feed))) = lookup(folder, cache, platform, id, now) else {
+                continue;
+            };
+            if let Some(advisory) = feed.entries.into_iter().find(|entry| entry.cve == cve) {
+                let description = advisory.description(id);
+                return Ok(AdvisoryDetails {
+                    id: id.into(),
+                    advisory,
+                    description,
+                    cached,
+                });
+            }
+            break;
+        }
+    }
+    Err("No verified advisory available for that CVE. Coverage is partial.".into())
+}
+
+#[test]
+fn advisory_from_current_cache_only() -> Result<()> {
+    let folder = Path::new("catalog");
+    let meta: Manifest = serde_json::from_slice(&fs::read(folder.join("publication.json"))?)?;
+    for platform in ["windows", "macos"] {
+        let temp = tempfile::tempdir()?;
+        let cache = temp.path();
+        let missing = cache.join("missing");
+        let (_, _, feed) = lookup(folder, cache, platform, "google.chrome", meta.issued)?;
+        let id = &feed.unwrap().entries[0].cve;
+        let details = advisory_details(&missing, cache, id, meta.issued)?;
+        assert!(details.cached);
+        assert_eq!(details.advisory.cve, *id);
+        assert_eq!(details.id, "google.chrome");
+        assert!(advisory_details(&missing, cache, id, meta.expires).is_err());
+        assert!(advisory_details(&missing, cache, "../fixture", meta.issued).is_err());
+        let file = cache.join(format!("{platform}-google.chrome.json"));
+        let mut b: Bundle = serde_json::from_slice(&fs::read(&file)?)?;
+        b.advisories.as_mut().unwrap().push(32);
+        fs::write(file, serde_json::to_vec(&b)?)?;
+        assert!(advisory_details(&missing, cache, id, meta.issued).is_err());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

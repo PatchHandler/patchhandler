@@ -14,6 +14,8 @@ After extraction, run `PatchHandler/patchhandler.exe verify-catalog` on Windows 
 These unsigned builds are for local testing. Checksums detect corruption. Publisher signing, macOS notarization and desktop launch checks are separate release steps.
 
 ## Reading a finding
+Use `patchhandler advisory CVE-2026-155242` or add `--json` for a signed advisory and reviewed description. MCP `get_vulnerability_details` uses the same check. If a bundled catalog is behind the local checkpoint, only a matching, unexpired verified cached listing can supply the feed. A missing record does not establish safety. Run `cargo test --locked advisory_from_current_cache_only`.
+
 The Vulnerabilities list pairs CVE IDs with reviewed short titles. Open a row to read the impact, affected-version evidence, fix and sources. When the publisher lists a fix but the affected interval is uncertain, the app marks the issue unverified. The CLI and MCP expose the same descriptions. Display text is bound to the exact product, CVE and publisher bulletin. A different bulletin falls back to the ID and evidence until reviewed. Run `cargo test --locked reviewed_descriptions`.
 
 ## Pending Chrome updates on Windows

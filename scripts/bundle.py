@@ -99,10 +99,27 @@ def build(profile):
         if result.returncode or hashlib.sha256(manifest).hexdigest() not in result.stdout:
             raise RuntimeError(result.stderr or "Unexpected catalog")
         print(result.stdout.strip())
+        def query(*args):
+            probe = subprocess.run([extracted / cli, *args, "--json"], cwd=work,
+                                   env=env, capture_output=True, text=True, check=True)
+            if probe.stderr:
+                raise RuntimeError(probe.stderr)
+            return json.loads(probe.stdout)
+        totals = query("catalog-counts")
+        if totals["scope"] != "all" or totals["apps"] != len(query("search", ".")):
+            raise RuntimeError("Extracted directory and catalog totals differ")
+        cve = json.loads((extracted / "catalog/vulnerabilities/google.chrome.json").read_bytes())["entries"][0]["cve"]
+        fresh = query("advisory", cve)
+        if fresh["cached"] or fresh["advisory"]["cve"] != cve:
+            raise RuntimeError("Expected bundled advisory")
         (extracted / "catalog/publication.sig").write_bytes(bytes(64))
         rejection = verify()
         if not rejection.returncode or "untrusted catalog signature" not in rejection.stderr:
             raise RuntimeError("Expected signature rejection")
+        fallback = query("advisory", cve)
+        if not fallback["cached"] or fallback["advisory"] != fresh["advisory"]:
+            raise RuntimeError("Expected verified cached advisory")
+        print("Verified directory, tamper rejection and signed advisory fallback")
         checksum = digest(archive)
         receipt = work / (archive.name + ".sha256")
         receipt.write_text(f"{checksum}  {archive.name}\n", encoding="ascii")

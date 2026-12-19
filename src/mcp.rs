@@ -147,16 +147,12 @@ fn call(
                 publication::lookup(folder, cache, arg("platform"), arg("id"), now)?;
             Ok(json!({"record":record,"cached":cached}))
         }
-        "get_vulnerability_details" => {
-            let snapshot = publication::snapshot::verify_snapshot(folder, cache, now)?;
-            let (id, entry) = snapshot
-                .advisories
-                .iter()
-                .flat_map(|f| f.entries.iter().map(move |e| (&f.id, e)))
-                .find(|(_, e)| e.cve == arg("cve"))
-                .ok_or("missing")?;
-            Ok(json!({"id":id,"advisory":entry,"description":entry.description(id)}))
-        }
+        "get_vulnerability_details" => Ok(serde_json::to_value(publication::advisory_details(
+            folder,
+            cache,
+            arg("cve"),
+            now,
+        )?)?),
         "prepare_update" => {
             let ids: Vec<String> = serde_json::from_value(a["ids"].clone())?;
             let review = patchhandler::updates::prepare(folder, cache, &ids)?;
