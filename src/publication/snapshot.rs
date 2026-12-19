@@ -3,7 +3,16 @@ use super::{Bundle, Checkpoint, Result, atomic, hash, path, read};
 use crate::{PRODUCTS, Record, advisory::Feed, installer::Artifact};
 use std::{collections::BTreeSet, fs, path::Path};
 
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Release {
+    pub id: String,
+    pub version: String,
+    pub date: String,
+    pub source: String,
+}
 pub struct Snapshot {
+    pub releases: Vec<Release>,
     pub sequence: u64,
     pub issued: u64,
     pub expires: u64,
@@ -30,6 +39,7 @@ pub fn verify_snapshot(folder: &Path, state: &Path, now: u64) -> Result<Snapshot
     let sig = read(&folder.join("publication.sig"), 64)?;
     let m = Bundle::authenticate(&manifest, &sig)?;
     let mut snapshot = Snapshot {
+        releases: vec![],
         sequence: m.sequence,
         issued: m.issued,
         expires: m.expires,
@@ -72,6 +82,35 @@ pub fn verify_snapshot(folder: &Path, state: &Path, now: u64) -> Result<Snapshot
             snapshot.records.push(record);
         }
     }
+    let key = "releases/windows.json";
+    let bytes = read(&folder.join(key), 65536)?;
+    if m.files.get(key) != Some(&hash(&bytes)) {
+        return Err("release index digest mismatch".into());
+    }
+    let dates: Vec<Release> = serde_json::from_slice(&bytes)?;
+    let mut keys = BTreeSet::new();
+    for d in &dates {
+        if !keys.insert(&d.id)
+            || d.date.len() != 10
+            || !d.date.bytes().enumerate().all(|(i, b)| {
+                if i == 4 || i == 7 {
+                    b == b'-'
+                } else {
+                    b.is_ascii_digit()
+                }
+            })
+            || !snapshot.records.iter().any(|r| {
+                r.platform == "windows"
+                    && r.id == d.id
+                    && r.version == d.version
+                    && d.source == r.url.replace(".yaml", ".installer.yaml")
+            })
+        {
+            return Err("invalid release date mapping".into());
+        }
+    }
+    seen.insert(key.into());
+    snapshot.releases = dates;
     if seen.len() != m.files.len() {
         return Err("unsupported additional catalog files".into());
     }

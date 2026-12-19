@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "audacity.audacity",
+  "name": "Audacity",
+  "platform": "macos",
+  "alias": "audacity",
+  "version": "4.0.2",
+  "channel": "stable",
+  "url": "https://formulae.brew.sh/api/cask/audacity.json",
+  "retrieved_unix": 1797705548
+}

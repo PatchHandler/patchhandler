@@ -1,0 +1,62 @@
+[
+  {
+    "id": "bitwarden.bitwarden",
+    "version": "2026.11.2",
+    "date": "2026-12-17",
+    "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/b/Bitwarden/Bitwarden/2026.11.2/Bitwarden.Bitwarden.installer.yaml"
+  },
+  {
+    "id": "audacity.audacity",
+    "version": "4.0.2.263060742",
+    "date": "2026-11-02",
+    "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/a/Audacity/Audacity/4.0.2.263060742/Audacity.Audacity.installer.yaml"
+  },
+  {
+    "id": "google.chrome",
+    "version": "159.0.8154.113",
+    "date": "2026-12-17",
+    "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/g/Google/Chrome/159.0.8154.113/Google.Chrome.installer.yaml"
+  },
+  {
+    "id": "microsoft.visualstudiocode",
+    "version": "1.151.1",
+    "date": "2026-12-19",
+    "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/m/Microsoft/VisualStudioCode/1.151.1/Microsoft.VisualStudioCode.installer.yaml"
+  },
+  {
+    "id": "obsproject.obsstudio",
+    "version": "33.0.3",
+    "date": "2026-11-22",
+    "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/o/OBSProject/OBSStudio/33.0.3/OBSProject.OBSStudio.installer.yaml"
+  },
+  {
+    "id": "discord.discord",
+    "version": "1.0.9275",
+    "date": "2026-12-18",
+    "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/d/Discord/Discord/1.0.9275/Discord.Discord.installer.yaml"
+  },
+  {
+    "id": "blenderfoundation.blender",
+    "version": "5.3.1",
+    "date": "2026-12-08",
+    "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/b/BlenderFoundation/Blender/5.3.1/BlenderFoundation.Blender.installer.yaml"
+  },
+  {
+    "id": "mozilla.firefox",
+    "version": "162.0.1",
+    "date": "2026-12-15",
+    "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/m/Mozilla/Firefox/162.0.1/Mozilla.Firefox.installer.yaml"
+  },
+  {
+    "id": "obsidian.obsidian",
+    "version": "1.15.1",
+    "date": "2026-11-12",
+    "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/o/Obsidian/Obsidian/1.15.1/Obsidian.Obsidian.installer.yaml"
+  },
+  {
+    "id": "videolan.vlc",
+    "version": "3.0.24",
+    "date": "2026-09-21",
+    "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/v/VideoLAN/VLC/3.0.24/VideoLAN.VLC.installer.yaml"
+  }
+]

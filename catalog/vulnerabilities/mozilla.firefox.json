@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "mozilla.firefox",
   "channel": "stable",
-  "verified": 1797704848,
+  "verified": 1797705548,
   "kev_source": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
   "entries": [
     {
@@ -90,6 +90,166 @@
       "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N",
       "score": 6.5,
       "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-147141"
+    },
+    {
+      "cve": "CVE-2026-147061",
+      "vendor_advisory": "https://www.mozilla.org/security/advisories/mfsa2026-136/",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "162.0",
+      "severity": "high",
+      "published": "2026-12-08T13:35:09.449Z",
+      "updated": "2026-12-09T04:55:39.530Z",
+      "reporter": "Mozilla",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+      "score": 8.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-147061"
+    },
+    {
+      "cve": "CVE-2026-147062",
+      "vendor_advisory": "https://www.mozilla.org/security/advisories/mfsa2026-136/",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "162.0",
+      "severity": "high",
+      "published": "2026-12-08T13:35:09.716Z",
+      "updated": "2026-12-11T19:16:40.714Z",
+      "reporter": "cl0und",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N",
+      "score": 6.5,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-147062"
+    },
+    {
+      "cve": "CVE-2026-147025",
+      "vendor_advisory": "https://www.mozilla.org/security/advisories/mfsa2026-136/",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "162.0",
+      "severity": "high",
+      "published": "2026-12-08T13:35:10.009Z",
+      "updated": "2026-12-11T19:18:51.712Z",
+      "reporter": "Mozilla",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:N",
+      "score": 6.5,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-147025"
+    },
+    {
+      "cve": "CVE-2026-147063",
+      "vendor_advisory": "https://www.mozilla.org/security/advisories/mfsa2026-136/",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "162.0",
+      "severity": "high",
+      "published": "2026-12-08T13:35:10.309Z",
+      "updated": "2026-12-11T19:21:22.745Z",
+      "reporter": "ARTEM HOLUBENKO",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:N",
+      "score": 8.1,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-147063"
+    },
+    {
+      "cve": "CVE-2026-147026",
+      "vendor_advisory": "https://www.mozilla.org/security/advisories/mfsa2026-136/",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "162.0",
+      "severity": "high",
+      "published": "2026-12-08T13:35:10.582Z",
+      "updated": "2026-12-15T22:57:22.491Z",
+      "reporter": "Mihalis Haatainen, Bountyy Oy",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N",
+      "score": 6.5,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-147026"
+    },
+    {
+      "cve": "CVE-2026-147064",
+      "vendor_advisory": "https://www.mozilla.org/security/advisories/mfsa2026-136/",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "162.0",
+      "severity": "high",
+      "published": "2026-12-08T13:35:10.858Z",
+      "updated": "2026-12-14T18:43:47.232Z",
+      "reporter": "Mozilla",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H",
+      "score": 9.6,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-147064"
+    },
+    {
+      "cve": "CVE-2026-147065",
+      "vendor_advisory": "https://www.mozilla.org/security/advisories/mfsa2026-136/",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "162.0",
+      "severity": "high",
+      "published": "2026-12-08T13:35:11.134Z",
+      "updated": "2026-12-08T19:50:00.877Z",
+      "reporter": "OpenAI Codex Security (kylebot)",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H",
+      "score": 9.6,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-147065"
+    },
+    {
+      "cve": "CVE-2026-147027",
+      "vendor_advisory": "https://www.mozilla.org/security/advisories/mfsa2026-136/",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "162.0",
+      "severity": "high",
+      "published": "2026-12-08T13:35:11.394Z",
+      "updated": "2026-12-08T19:50:01.978Z",
+      "reporter": "OpenAI Codex Security (kylebot)",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+      "score": 8.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-147027"
     }
   ]
 }

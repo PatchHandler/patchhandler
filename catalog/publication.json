@@ -1,6 +1,8 @@
 {
-  "expires": 1798309658,
+  "expires": 1798310366,
   "files": {
+    "indexes/macos/audacity.audacity.json": "a94c2847fdbd2d5f016b9278698eef4f63cde55d3b6e411ec980678421d4434f",
+    "indexes/macos/bitwarden.bitwarden.json": "bcdbe44f41c2242ade3c9eb71707ebe3df1f06eaa57ea0d9cad85806e88a4108",
     "indexes/macos/blenderfoundation.blender.json": "9488778cee147a35830d8cf599ba73c67c3d3007badd9f5bdc39ffec0d7414bd",
     "indexes/macos/discord.discord.json": "0bb487e1faad794aa7f8a5d1cbf437b92d4d07eabf488c73bb389a05a07b4025",
     "indexes/macos/google.chrome.json": "f061c0bbb9c5e36b91cd07c3fcd1c08fce2369572caebc32109707eaf68c1f98",
@@ -9,6 +11,8 @@
     "indexes/macos/obsidian.obsidian.json": "0222ae70882388b4f6a55c667783822453bc614e3287bb9a6ab95dd6666d2db3",
     "indexes/macos/obsproject.obsstudio.json": "dc079845cecda1ecea4139b07f2dcedc4831b90e7db1a3836cd526e86eb7de01",
     "indexes/macos/videolan.vlc.json": "12be5d253fa20683b9492be353da902f059186621575427bb3e1c40cca949cbf",
+    "indexes/windows/audacity.audacity.json": "c38d11aed4b1e58f76889d443b520ad1eba87078bf6bdae1cec6632a2ecef23e",
+    "indexes/windows/bitwarden.bitwarden.json": "4f19317d7208a3de04d7b76a8e79ab454d24c218fbff2514598ae89b839fbd85",
     "indexes/windows/blenderfoundation.blender.json": "95cfa4b17780219b228238edc2bb787abd07e32334a71f0cb1dc3bf6e1aa97bc",
     "indexes/windows/discord.discord.json": "fd89106100f2d5da0710c4a08a2afae0e5ff558c3c50c4cef9d433a0b63cdae3",
     "indexes/windows/google.chrome.json": "dccaf6e4f08810d391481489d6a80c9f2f22f4dd7c7d3f4dd7fa78d91801c103",
@@ -23,9 +27,10 @@
     "installers/macos/x64/videolan.vlc.json": "4ad9f7cef2e7a036b9b1dfc275df93a6ab5f811ca3f6211f62b7a2f3fa9a6d63",
     "installers/windows/x64/mozilla.firefox.json": "2626d55ae9742e10c5f9bd2f5f20472b87a2dc73622a7101d85482cd787ac78c",
     "installers/windows/x64/videolan.vlc.json": "488a700a1821d49b2f921484ca08e2f55d7623a06328899b8a62e8bfc4f55cb3",
-    "vulnerabilities/mozilla.firefox.json": "785ffe57f80d38382e1763aae5bb987f8cbe3dfcdc20a36d62ccd0d8ca8d784c"
+    "releases/windows.json": "a775a57788421eb4851e652d6a69745c2bf8b3ce688f73c99671f7b6d9dbf585",
+    "vulnerabilities/mozilla.firefox.json": "32d6ae1d22bf792f2e2de6ab2700929ca34a73f3b06e0ca69975552c993136dd"
   },
-  "issued": 1797704858,
+  "issued": 1797705566,
   "schema": 1,
-  "sequence": 5
+  "sequence": 6
 }

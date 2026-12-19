@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "bitwarden.bitwarden",
+  "name": "Bitwarden",
+  "platform": "windows",
+  "alias": "Bitwarden.Bitwarden",
+  "version": "2026.11.2",
+  "channel": "stable",
+  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/b/Bitwarden/Bitwarden/2026.11.2/Bitwarden.Bitwarden.yaml",
+  "retrieved_unix": 1797705548
+}

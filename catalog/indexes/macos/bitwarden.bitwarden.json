@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "bitwarden.bitwarden",
+  "name": "Bitwarden",
+  "platform": "macos",
+  "alias": "bitwarden",
+  "version": "2026.11.2",
+  "channel": "stable",
+  "url": "https://formulae.brew.sh/api/cask/bitwarden.json",
+  "retrieved_unix": 1797705548
+}

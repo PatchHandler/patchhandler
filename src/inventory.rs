@@ -141,6 +141,8 @@ fn native_apps() -> io::Result<Inventory> {
 fn mac_id(bundle: &str, release: bool) -> Option<&'static str> {
     match bundle {
         "org.mozilla.firefox" if release => Some("mozilla.firefox"),
+        "com.bitwarden.desktop" => Some("bitwarden.bitwarden"),
+        "org.audacityteam.audacity4" => Some("audacity.audacity"),
         "com.google.Chrome" => Some("google.chrome"),
         "com.microsoft.VSCode" => Some("microsoft.visualstudiocode"),
         "com.hnc.Discord" => Some("discord.discord"),

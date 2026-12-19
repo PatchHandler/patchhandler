@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "audacity.audacity",
+  "name": "Audacity",
+  "platform": "windows",
+  "alias": "Audacity.Audacity",
+  "version": "4.0.2.263060742",
+  "channel": "stable",
+  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/a/Audacity/Audacity/4.0.2.263060742/Audacity.Audacity.yaml",
+  "retrieved_unix": 1797705548
+}

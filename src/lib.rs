@@ -1,5 +1,17 @@
 use serde::{Deserialize, Serialize};
-pub const PRODUCTS: [(&str, &str, &str, &str); 8] = [
+pub const PRODUCTS: [(&str, &str, &str, &str); 10] = [
+    (
+        "bitwarden.bitwarden",
+        "Bitwarden.Bitwarden",
+        "bitwarden",
+        "Bitwarden",
+    ),
+    (
+        "audacity.audacity",
+        "Audacity.Audacity",
+        "audacity",
+        "Audacity",
+    ),
     (
         "google.chrome",
         "Google.Chrome",

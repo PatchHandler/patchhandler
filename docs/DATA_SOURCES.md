@@ -7,3 +7,4 @@ The additional WinGet and cask pairs are Google.Chrome / google-chrome, Microsof
 Firefox uses the release-specific SHA256SUMS from archive.mozilla.org. VLC uses exact filename .sha256 files from download.videolan.org. Artifact records carry checksum_source for inspection. Windows x64 uses MSI. macOS has separate target records for each architecture.
 
 Read Windows PythonCore registration fields using [PEP 514](https://peps.python.org/pep-0514/). Keep full Version separate from the registry tag. Use local framework headers on macOS and directory metadata plus dotnet.dll for SDKs. Registry bitness alone is insufficient to determine interpreter architecture.
+Added Audacity and Bitwarden desktop. Firefox 162 is normalized to 162.0 for numeric comparison. The reviewed Mozilla bulletin 2026-136 identifies fixes. No affected lower bound is inferred from an unaffected entry.
