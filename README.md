@@ -56,12 +56,12 @@ Windows reads PythonCore registrations in both registry views. macOS checks Pyth
 Use exclusions to list preferences and exclude ID all to ignore all updates for one mapped product. For numeric versions use exclude ID major 162.0.1, exclude ID minor 162.0.1 or exclude ID version 162.0.1. The first matches 162.x, the second 162.0.x, and the third the exact numeric version with optional trailing zeros. Use unexclude with the same arguments to remove a rule. Preferences apply to update assessments only. They do not hide advisories or prevent an explicit installation preview. No automatic updates are enabled.
 
 ## Desktop
-In Discover, select Firefox and choose Review to inspect the source, hash, publisher and transfer limits. Choosing **Download and verify only** starts a temporary transfer. All selected packages must support native publisher checks. Settings apply for this session. Escape cancels the review. Installation is disabled.
+In Discover, select Firefox and choose Review to inspect the source, hash, publisher and transfer limits. Choosing **Download and verify only** starts a temporary transfer. All selected packages must support native publisher checks. Theme, simultaneous download count and speed limits are saved locally. Demo changes stay in memory. Escape cancels the review. Installation is disabled.
 
 
 On Windows or macOS, run cargo run --locked --manifest-path desktop/Cargo.toml from this checkout. Add -- --demo to exercise example installations without reading installed software or writing history. Both modes read and validate the local catalog. A packaged app will need a catalog directory next to its executable.
 
-Tab cycles the six sections. Type to filter and press Escape to clear. F5 rescans. Click a row for details. In Discover select Firefox and VLC to review a batch. This preview cannot launch installers. Theme choice lasts for the current session. Windows was exercised locally. Full macOS UI verification, screen-reader support, release packaging and code signing remain open.
+Tab cycles the six sections. Type to filter and press Escape to clear. F5 checks online and rescans. Click a row for details. In Discover select Firefox and VLC to review a batch. This preview cannot launch installers. An unreadable preferences file pauses new desktop downloads. Close the app, back up preferences.json and move it out of the profile to restore defaults. Run cargo test --locked preferences:: for storage tests. Windows was exercised locally. Full macOS UI verification, screen-reader support, release packaging and code signing remain open.
 
 ## Local MCP preview
 

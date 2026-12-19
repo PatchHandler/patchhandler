@@ -149,6 +149,7 @@ pub mod installer;
 pub mod inventory;
 pub mod observations;
 pub mod portable;
+pub mod preferences;
 pub mod publication;
 pub mod report;
 pub mod runtime;

@@ -1,7 +1,8 @@
 use crate::model::{self, Data, TABS};
 use gpui::{Context, FocusHandle, FontWeight, KeyDownEvent, Window, div, prelude::*, px, rgb};
-use patchhandler::download::{Limits, Review, audit};
+use patchhandler::download::{Review, audit};
 use patchhandler::exclusions::{Policy, Rule, Source};
+use patchhandler::preferences::{Change, Preferences};
 use std::collections::BTreeSet;
 struct Pending {
     request: Review,
@@ -12,7 +13,8 @@ pub struct Desktop {
     brand: std::sync::Arc<gpui::Image>,
     pending: Option<Pending>,
     verifying: bool,
-    limits: Limits,
+    prefs: Preferences,
+    prefs_error: bool,
     tray: crate::badge::Tray,
     focus: FocusHandle,
     data: Data,
@@ -20,7 +22,7 @@ pub struct Desktop {
     demo: bool,
     busy: bool,
     refresh: bool,
-    light: bool,
+
     query: String,
     queue: BTreeSet<&'static str>,
     details: Option<String>,
@@ -73,6 +75,11 @@ impl Desktop {
             }
         })
         .detach();
+        let prefs = if demo {
+            Ok(Preferences::default())
+        } else {
+            model::cache().and_then(|dir| Preferences::load(&dir).map_err(|e| e.to_string()))
+        };
         let mut result = Self {
             brand: std::sync::Arc::new(gpui::Image::from_bytes(
                 gpui::ImageFormat::Svg,
@@ -80,10 +87,8 @@ impl Desktop {
             )),
             pending: None,
             verifying: false,
-            limits: Limits {
-                workers: 2,
-                bytes_per_second: 0,
-            },
+            prefs_error: prefs.is_err(),
+            prefs: prefs.unwrap_or_default(),
             tray,
             focus,
             data: Data::default(),
@@ -91,7 +96,7 @@ impl Desktop {
             demo,
             busy: false,
             refresh: false,
-            light: false,
+
             query: String::new(),
             queue: BTreeSet::new(),
             details: None,
@@ -100,6 +105,23 @@ impl Desktop {
         };
         result.reload(cx);
         result
+    }
+    fn preference(&mut self, change: Change, cx: &mut Context<Self>) {
+        self.pending = None;
+        if self.demo {
+            self.prefs = self.prefs.changed(change);
+        } else {
+            match model::cache()
+                .and_then(|dir| Preferences::update(&dir, change).map_err(|e| e.to_string()))
+            {
+                Ok(prefs) => {
+                    self.prefs = prefs;
+                    self.prefs_error = false;
+                }
+                Err(_) => self.prefs_error = true,
+            }
+        }
+        cx.notify();
     }
     fn reload(&mut self, cx: &mut Context<Self>) {
         self.rescan(false, cx);
@@ -244,7 +266,7 @@ impl Desktop {
         cx.notify();
     }
     fn verify(&mut self, cx: &mut Context<Self>) {
-        if self.demo || self.busy || self.tab != 3 {
+        if self.prefs_error || self.demo || self.busy || self.tab != 3 {
             return;
         }
         let Some(pending) = self.pending.take() else {
@@ -324,7 +346,8 @@ impl Desktop {
                         }
                     }
                     if !self.demo {
-                        let request = Review::new(plan, self.limits, true, audit::Source::Desktop);
+                        let request =
+                            Review::new(plan, self.prefs.limits(), true, audit::Source::Desktop);
                         let pending = request.and_then(|request| {
                             let fingerprint = request.fingerprint()?;
                             Ok(Pending {
@@ -334,12 +357,15 @@ impl Desktop {
                         });
                         match pending {
                             Ok(pending) => {
-                                let bandwidth = if self.limits.bytes_per_second == 0 {
+                                let bandwidth = if self.prefs.limits().bytes_per_second == 0 {
                                     "Unlimited".to_string()
                                 } else {
-                                    format!("{} MiB/s", self.limits.bytes_per_second / 1048576)
+                                    format!(
+                                        "{} MiB/s",
+                                        self.prefs.limits().bytes_per_second / 1048576
+                                    )
                                 };
-                                let workers = self.limits.workers;
+                                let workers = self.prefs.limits().workers;
                                 text.push_str(&format!("\n\nTemporary downloads only. Up to {workers} at once. Bandwidth: {bandwidth}."));
                                 text.push_str("\nSHA-256, publisher and package identity checks. Local receipts are saved. OS trust services may use the network.");
                                 if cfg!(target_os = "macos") {
@@ -421,7 +447,7 @@ fn button(
 }
 impl Render for Desktop {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let c = colors(self.light);
+        let c = colors(self.prefs.light);
         let mut nav = div()
             .w(px(222.))
             .flex_shrink_0()
@@ -519,6 +545,9 @@ impl Render for Desktop {
                     .text_color(rgb(c.muted))
                     .child(self.data.summary.clone()),
             );
+        if self.prefs_error {
+            content=content.child(div().text_sm().child("Could not read or save your settings. Downloads are paused. Check your local preferences file and reopen PatchHandler."));
+        }
         if let Some(details) = &self.details {
             content = content
                 .child(
@@ -541,7 +570,12 @@ impl Render for Desktop {
                         .rounded_md()
                         .child(details.clone()),
                 );
-            if self.tab == 3 && self.pending.is_some() && !self.busy && !self.demo {
+            if self.tab == 3
+                && self.pending.is_some()
+                && !self.prefs_error
+                && !self.busy
+                && !self.demo
+            {
                 content = content.child(
                     button("approve-download", "Download and verify only", c)
                         .on_click(cx.listener(|this, _, _, cx| this.verify(cx))),
@@ -580,7 +614,7 @@ impl Render for Desktop {
                 content = content.child(choices);
             }
         } else if self.tab == 5 {
-            content=content.child(button("theme",if self.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.light = !this.light;cx.notify()})))
+            content=content.child(button("theme",if self.prefs.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.preference(Change::Theme,cx)})))
  .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Python and SDK installations are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Escape clears the filter. F5 checks for updates."));
             if !self.demo {
                 content = content.child(
@@ -598,10 +632,10 @@ impl Render for Desktop {
                         cx.notify();
                     })),
                 );
-                let rate = if self.limits.bytes_per_second == 0 {
+                let rate = if self.prefs.limits().bytes_per_second == 0 {
                     "Unlimited".into()
                 } else {
-                    format!("{} MiB/s", self.limits.bytes_per_second / 1048576)
+                    format!("{} MiB/s", self.prefs.limits().bytes_per_second / 1048576)
                 };
                 content = content.child(
                     div()
@@ -611,28 +645,15 @@ impl Render for Desktop {
                         .child(
                             button(
                                 "workers",
-                                format!("Parallel downloads: {}", self.limits.workers),
+                                format!("Parallel downloads: {}", self.prefs.limits().workers),
                                 c,
                             )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.limits.workers = match this.limits.workers {
-                                    1 => 2,
-                                    2 => 4,
-                                    _ => 1,
-                                };
-                                cx.notify()
-                            })),
+                            .on_click(
+                                cx.listener(|this, _, _, cx| this.preference(Change::Workers, cx)),
+                            ),
                         )
                         .child(button("rate", format!("Bandwidth: {rate}"), c).on_click(
-                            cx.listener(|this, _, _, cx| {
-                                this.limits.bytes_per_second = match this.limits.bytes_per_second {
-                                    0 => 1048576,
-                                    1048576 => 5242880,
-                                    5242880 => 10485760,
-                                    _ => 0,
-                                };
-                                cx.notify()
-                            }),
+                            cx.listener(|this, _, _, cx| this.preference(Change::Speed, cx)),
                         )),
                 );
                 if let Some(enabled) = self.data.snapshots {
