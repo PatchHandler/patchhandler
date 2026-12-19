@@ -124,6 +124,7 @@ fn schema() {
     assert!(!r.valid());
 }
 pub mod advisory;
+pub mod installer;
 pub mod inventory;
 pub mod publication;
 pub mod report;
