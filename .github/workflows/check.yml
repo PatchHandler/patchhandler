@@ -15,6 +15,12 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+      - name: Repeat verification recovery with concurrent fixtures
+        if: runner.os == 'macOS'
+        run: |
+          for i in 1 2 3 4 5; do
+            cargo test --locked --lib download:: || exit 1
+          done
 
   desktop:
     strategy:

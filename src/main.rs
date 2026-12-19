@@ -57,6 +57,80 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cache = std::path::PathBuf::from(base).join(".patchhandler/pilot-v1");
 
     match args.as_slice() {
+        [op, rest @ ..] if op == "schedule" && !json => {
+            use patchhandler::schedule::{Calendar, native};
+            use std::io::IsTerminal;
+            let (job, apply) = match rest {
+                [action] if action == "remove" => (None, true),
+                [action, time, hours, flags @ ..]
+                    if matches!(action.as_str(), "preview" | "enable")
+                        && (flags.is_empty() || flags == ["--login"]) =>
+                {
+                    let cal = Calendar::parse(time, hours, !flags.is_empty())?;
+                    eprintln!("{}", cal.description());
+                    (Some(cal), action == "enable")
+                }
+                _ => {
+                    return Err(
+                        "schedule preview|enable HH:MM HOURS [--login] or schedule remove".into(),
+                    );
+                }
+            };
+            if job.is_some() && !folder.join("publication.json").is_file() {
+                return Err("run from a directory containing the signed catalog".into());
+            }
+            let preview = native(job.as_ref(), false)?;
+            eprintln!("{preview}");
+            if apply {
+                if !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
+                    return Err("interactive scheduling confirmation required".into());
+                }
+                let verb = if job.is_some() { "ENABLE" } else { "REMOVE" };
+                eprintln!("Type {verb} to change the current user's PatchHandler schedule.");
+                let mut answer = String::new();
+                std::io::stdin().read_line(&mut answer)?;
+                if answer.trim() != verb {
+                    return Err("cancelled".into());
+                }
+                println!("{}", native(job.as_ref(), true)?)
+            }
+        }
+        [op] if op == "scheduled-check" => {
+            let _activity = patchhandler::schedule::guard(&cache)?;
+            let result = report::check(
+                inventory::scan()?,
+                folder,
+                &cache,
+                std::env::consts::OS,
+                now,
+            );
+            report::record(&cache, "scheduled-check", now, &result)?;
+            let updates = result
+                .assessments
+                .iter()
+                .filter(|a| a.status == "newer_version_listed")
+                .count();
+            let affected = result
+                .assessments
+                .iter()
+                .filter(|a| a.findings.iter().any(|f| f.status == "affected"))
+                .count();
+            let unavailable = result
+                .assessments
+                .iter()
+                .filter(|a| matches!(a.status, "catalog_unavailable" | "policy_unavailable"))
+                .count();
+            if json {
+                println!(
+                    "{}",
+                    serde_json::json!({"updates":updates,"affected":affected,"unavailable":unavailable,"unreadable":result.inventory.unreadable})
+                )
+            }
+            if unavailable > 0 {
+                return Err("scheduled check incomplete".into());
+            }
+        }
+
         [op, ids @ ..] if op == "update-plan" && !ids.is_empty() => {
             let requested = if ids == ["--all"] { &[][..] } else { ids };
             let review = patchhandler::updates::prepare(folder, &cache, requested)?;
@@ -72,6 +146,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         [op, file, ids @ ..] if op == "export" => {
             use std::io::Write;
             let text = if ids.is_empty() {
+                let _activity = patchhandler::schedule::guard(&cache)?;
                 let inv = inventory::scan()?;
                 patchhandler::portable::export(inv.instances.iter().filter_map(|i| i.id))?
             } else {
@@ -167,6 +242,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         [op] if op == "runtimes" => {
+            let _activity = patchhandler::schedule::guard(&cache)?;
             let data = patchhandler::runtime::scan();
             if json {
                 println!("{}", serde_json::to_string(&data)?)
@@ -351,6 +427,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         [op] if matches!(op.as_str(), "scan" | "check" | "vulnerabilities") => {
+            let _activity = patchhandler::schedule::guard(&cache)?;
             let inventory = inventory::scan()?;
             let result = if op == "scan" {
                 Report {
@@ -409,7 +486,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|runtimes",
-                " OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR schedule preview|enable HH:MM HOURS [--login] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

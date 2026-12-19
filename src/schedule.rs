@@ -1,0 +1,317 @@
+//! User-level calendar jobs. No shell, installer, credentials or network arguments.
+use std::{fs, io, path::Path};
+#[cfg(any(windows, target_os = "macos"))]
+use std::{io::Write, process::Command};
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+pub fn guard(dir: &Path) -> io::Result<crate::ProfileLock> {
+    fs::create_dir_all(dir)?;
+    let file = fs::File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(dir.join("activity.lock"))?;
+    file.try_lock()
+        .map_err(|_| io::Error::other("profile busy or activity lock unavailable"))?;
+    Ok(crate::ProfileLock(file))
+}
+
+#[derive(Debug)]
+pub struct Calendar {
+    hour: u8,
+    minute: u8,
+    frequency: u8,
+    login: bool,
+}
+impl Calendar {
+    pub fn parse(time: &str, hours: &str, login: bool) -> Result<Self> {
+        let (h, m) = time.split_once(':').ok_or("expected HH:MM")?;
+        if h.len() != 2 || m.len() != 2 || !h.bytes().chain(m.bytes()).all(|b| b.is_ascii_digit()) {
+            return Err("expected HH:MM".into());
+        }
+        let hour = h.parse()?;
+        let minute = m.parse()?;
+        let frequency = hours.parse()?;
+        if hour > 23 || minute > 59 || !matches!(frequency, 4 | 6 | 8 | 12 | 24) {
+            return Err("use local HH:MM and 4, 6, 8, 12 or 24 hours".into());
+        }
+        Ok(Self {
+            hour,
+            minute,
+            frequency,
+            login,
+        })
+    }
+    fn times(&self) -> impl Iterator<Item = (u8, u8)> + '_ {
+        (0..(24 / self.frequency)).map(|n| ((self.hour + n * self.frequency) % 24, self.minute))
+    }
+    pub fn description(&self) -> String {
+        let times = self
+            .times()
+            .map(|(h, m)| format!("{h:02}:{m:02}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!(
+            "Local calendar times {times} | login {} | offline checks only",
+            self.login
+        )
+    }
+    #[cfg(any(windows, test))]
+    fn windows(&self, exe: &str, root: &str, sid: &str) -> Result<String> {
+        if !sid.starts_with("S-1-") || !sid[4..].bytes().all(|b| b.is_ascii_digit() || b == b'-') {
+            return Err("invalid user identifier".into());
+        }
+        let exe = xml(exe)?;
+        let root = xml(root)?;
+        let mut triggers = String::new();
+        if self.login {
+            triggers.push_str(&format!(
+                "<LogonTrigger><UserId>{sid}</UserId></LogonTrigger>"
+            ))
+        }
+        for (h, m) in self.times() {
+            triggers.push_str(&format!("<CalendarTrigger><StartBoundary>2020-01-01T{h:02}:{m:02}:00</StartBoundary><ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay></CalendarTrigger>"));
+        }
+        Ok(format!(
+            r#"<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+<RegistrationInfo><Description>PatchHandler local software check</Description></RegistrationInfo>
+<Triggers>{triggers}</Triggers>
+<Principals><Principal id="User"><UserId>{sid}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><StartWhenAvailable>true</StartWhenAvailable><ExecutionTimeLimit>PT15M</ExecutionTimeLimit></Settings>
+<Actions Context="User"><Exec><Command>{exe}</Command><Arguments>scheduled-check</Arguments><WorkingDirectory>{root}</WorkingDirectory></Exec></Actions>
+</Task>"#
+        ))
+    }
+    #[cfg(any(target_os = "macos", test))]
+    fn mac(&self, exe: &str, root: &str) -> Result<String> {
+        let exe = xml(exe)?;
+        let root = xml(root)?;
+        let mut times = String::new();
+        for (h, m) in self.times() {
+            times.push_str(&format!("<dict><key>Hour</key><integer>{h}</integer><key>Minute</key><integer>{m}</integer></dict>"));
+        }
+        let login = self.login;
+        Ok(format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>Label</key><string>com.patchhandler.check</string>
+<key>ProgramArguments</key><array><string>{exe}</string><string>scheduled-check</string></array>
+<key>WorkingDirectory</key><string>{root}</string>
+<key>RunAtLoad</key><{login}/>
+<key>StartCalendarInterval</key><array>{times}</array>
+</dict></plist>"#
+        ))
+    }
+}
+#[cfg(any(windows, target_os = "macos", test))]
+fn xml(value: &str) -> Result<String> {
+    if value.is_empty() || value.contains(['%', '"']) || value.chars().any(char::is_control) {
+        return Err("unsupported scheduler path".into());
+    }
+    Ok(value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;"))
+}
+
+#[cfg(windows)]
+pub fn native(job: Option<&Calendar>, apply: bool) -> Result<String> {
+    let system =
+        std::path::PathBuf::from(std::env::var_os("SystemRoot").ok_or("missing Windows folder")?)
+            .join("System32");
+    let user = Command::new(system.join("whoami.exe"))
+        .args(["/user", "/fo", "csv", "/nh"])
+        .output()?;
+    if !user.status.success() {
+        return Err("cannot determine task user".into());
+    }
+    let line = String::from_utf8_lossy(&user.stdout);
+    let sid = line
+        .trim()
+        .rsplit_once(',')
+        .ok_or("missing SID")?
+        .1
+        .trim_matches('"');
+    let name = format!("PatchHandler-Check-{sid}");
+    let mut cmd = Command::new(system.join("schtasks.exe"));
+    cmd.stdin(std::process::Stdio::null());
+    if let Some(calendar) = job {
+        let body = calendar.windows(
+            std::env::current_exe()?
+                .to_str()
+                .ok_or("invalid executable path")?,
+            std::env::current_dir()?
+                .to_str()
+                .ok_or("invalid working directory")?,
+            sid,
+        )?;
+        if !apply {
+            return Ok(body);
+        }
+        let mut file = tempfile::Builder::new().suffix(".xml").tempfile()?;
+        let bytes: Vec<_> = std::iter::once(0xfeffu16)
+            .chain(body.encode_utf16())
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        file.write_all(&bytes)?;
+        file.as_file().sync_all()?;
+        if !cmd
+            .args(["/Create", "/TN", &name, "/XML"])
+            .arg(file.path())
+            .status()?
+            .success()
+        {
+            return Err("task creation failed. Remove an existing PatchHandler check before changing its times.".into());
+        }
+        Ok("Registered current-user task".into())
+    } else {
+        if !apply {
+            return Ok(name);
+        }
+        if !cmd
+            .args(["/Delete", "/TN", &name, "/F"])
+            .status()?
+            .success()
+        {
+            return Err("task removal failed".into());
+        }
+        Ok("Removed current-user task".into())
+    }
+}
+#[cfg(target_os = "macos")]
+pub fn native(job: Option<&Calendar>, apply: bool) -> Result<String> {
+    let root = std::path::PathBuf::from(std::env::var_os("HOME").ok_or("missing home")?)
+        .join("Library/LaunchAgents");
+    let path = root.join("com.patchhandler.check.plist");
+    let uid = Command::new("/usr/bin/id").arg("-u").output()?;
+    if !uid.status.success() {
+        return Err("cannot determine user".into());
+    }
+    let uid = String::from_utf8(uid.stdout)?.trim().parse::<u32>()?;
+    if uid == 0 {
+        return Err("run as a normal user".into());
+    }
+    let domain = format!("gui/{uid}");
+    let mut cmd = Command::new("/bin/launchctl");
+    if let Some(calendar) = job {
+        let body = calendar.mac(
+            std::env::current_exe()?
+                .to_str()
+                .ok_or("invalid executable path")?,
+            std::env::current_dir()?
+                .to_str()
+                .ok_or("invalid working directory")?,
+        )?;
+        if !apply {
+            return Ok(body);
+        }
+        fs::create_dir_all(&root)?;
+        let mut f = tempfile::NamedTempFile::new_in(root)?;
+        f.write_all(body.as_bytes())?;
+        f.as_file().sync_all()?;
+        f.persist_noclobber(&path)?;
+        if !cmd
+            .args(["bootstrap", &domain])
+            .arg(&path)
+            .status()?
+            .success()
+        {
+            fs::remove_file(&path)?;
+            return Err("launchd registration failed".into());
+        }
+        Ok("Registered user LaunchAgent".into())
+    } else {
+        if !apply {
+            return Ok(path.display().to_string());
+        }
+        if !path.symlink_metadata()?.is_file() {
+            return Err("unexpected agent path".into());
+        }
+        let text = fs::read_to_string(&path)?;
+        if !text.contains("<string>com.patchhandler.check</string>")
+            || !text.contains("<string>scheduled-check</string>")
+        {
+            return Err("unexpected LaunchAgent".into());
+        }
+        if !cmd
+            .args(["bootout", &domain])
+            .arg(&path)
+            .status()?
+            .success()
+        {
+            return Err("launchd removal failed".into());
+        }
+        fs::remove_file(&path)?;
+        Ok("Removed user LaunchAgent".into())
+    }
+}
+#[cfg(not(any(windows, target_os = "macos")))]
+pub fn native(_: Option<&Calendar>, _: bool) -> Result<String> {
+    Err("unsupported platform".into())
+}
+
+#[test]
+fn native_calendars() -> Result<()> {
+    let spec = Calendar::parse("23:45", "6", true)?;
+    assert_eq!(
+        spec.times().collect::<Vec<_>>(),
+        [(23, 45), (5, 45), (11, 45), (17, 45)]
+    );
+    for t in ["24:00", "00:60", "7:01", "01:1", "a1:01"] {
+        assert!(Calendar::parse(t, "24", false).is_err())
+    }
+    assert!(Calendar::parse("00:01", "3", false).is_err());
+    let win = spec.windows("C:/Apps/X & Y/ph.exe", "C:/Apps", "S-1-5-21")?;
+    assert_eq!(win.matches("<CalendarTrigger>").count(), 4);
+    assert!(
+        win.contains("<LogonTrigger>")
+            && win.contains("LeastPrivilege")
+            && win.contains("X &amp; Y")
+    );
+    assert!(!win.contains("HighestAvailable"));
+    let mac = spec.mac("/Applications/X & Y/ph", "/tmp")?;
+    assert_eq!(mac.matches("<key>Minute</key>").count(), 4);
+    assert!(mac.contains("<true/>") && mac.contains("X &amp; Y"));
+    for job in [mac, win] {
+        assert_eq!(job.matches("scheduled-check").count(), 1)
+    }
+    let daily = Calendar::parse("09:00", "24", false)?;
+    assert!(
+        !daily
+            .windows("ph", "dir", "S-1-5")?
+            .contains("LogonTrigger")
+    );
+    assert!(daily.mac("ph", "dir")?.contains("<false/>"));
+    assert!(daily.windows("ph", "dir", "S-1-5<").is_err());
+    assert!(daily.windows("ph", "%TEMP%", "S-1-5").is_err());
+    assert!(daily.mac("ph", "\ndir").is_err());
+    Ok(())
+}
+#[test]
+fn overlap() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let first = guard(dir.path())?;
+    assert!(guard(dir.path()).is_err());
+    drop(first);
+    let _next = guard(dir.path())?;
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn validate_launchagent_with_plutil() -> Result<()> {
+    let mut file = tempfile::NamedTempFile::new()?;
+    file.write_all(
+        Calendar::parse("06:45", "6", true)?
+            .mac("/Applications/PatchHandler", "/Users/fixture")?
+            .as_bytes(),
+    )?;
+    assert!(
+        Command::new("/usr/bin/plutil")
+            .arg("-lint")
+            .arg(file.path())
+            .status()?
+            .success()
+    );
+    Ok(())
+}

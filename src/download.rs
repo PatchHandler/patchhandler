@@ -232,6 +232,7 @@ pub fn check(
     limits: Limits,
     signatures: bool,
 ) -> io::Result<Vec<Outcome>> {
+    let _activity = crate::schedule::guard(dir)?;
     let artifacts = approval
         .items()
         .iter()

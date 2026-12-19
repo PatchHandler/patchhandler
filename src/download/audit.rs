@@ -135,7 +135,7 @@ impl Journal {
         changed
     }
 }
-fn acquire(dir: &Path) -> io::Result<Option<File>> {
+fn acquire(dir: &Path) -> io::Result<Option<crate::ProfileLock>> {
     fs::create_dir_all(dir)?;
     let f = File::options()
         .write(true)
@@ -143,7 +143,7 @@ fn acquire(dir: &Path) -> io::Result<Option<File>> {
         .truncate(false)
         .open(dir.join("verification.lock"))?;
     match f.try_lock() {
-        Ok(()) => Ok(Some(f)),
+        Ok(()) => Ok(Some(crate::ProfileLock(f))),
         Err(std::fs::TryLockError::WouldBlock) => Ok(None),
         Err(std::fs::TryLockError::Error(e)) => Err(e),
     }

@@ -127,3 +127,16 @@ Select an entry under Updates in the desktop application to exclude the listed v
 Major and minor mean one and two leading numeric components respectively. For calendar-style 2026.11.2, minor matches 2026.11.*. For 159.0.8154.113, minor matches 159.0.*. These prefixes make no compatibility claims. Only two to four unsigned decimal components are accepted. Exact comparison pads missing trailing components with zeros. Invalid or nonnumeric targets fail validation. Repeating an equivalent rule has no effect. To change scope remove the prior rule and add a new one.
 
 Run `cargo test --locked exclusions::` for exclusion comparison, migration and retention tests.
+
+## Native scheduled checks
+
+Scheduling is off by default. Use a trusted stable executable location and a directory containing the signed catalog. The generated job references both absolute paths. Moving the checkout or executable breaks the job. Preview output contains local paths and may include your Windows account SID.
+
+- `patchhandler schedule preview 09:30 6 --login` prints a job for 03:30, 09:30, 15:30 and 21:30 local time plus user login.
+- `patchhandler schedule enable 09:30 24` asks for interactive confirmation before registering a daily check. Intervals are 4, 6, 8, 12 or 24 hours. Login checking is optional.
+- `patchhandler schedule remove` asks before removing the current user's PatchHandler job. Remove before changing schedules.
+- `patchhandler scheduled-check --json` runs once, returning aggregate counts and recording a local summary. It never registers a job. Review results in History.
+
+Checks run in the signed-in user's context without requiring an open desktop. They use local catalog and cache data. They cannot refresh expired publications, install updates or notify outside the app yet. OS calendar handling governs missed runs. Concurrent scans and verification batches fail busy instead of overlapping. Automatic retries remain open. Settings also offers a separate four-hour refresh while the desktop is open, off by default for each session. It defers during an active review.
+
+Run `cargo test --locked --lib schedule::` for cross-platform job fixtures and overlap tests. Actual OS registration and removal need an approved test profile.

@@ -135,6 +135,13 @@ fn schema() {
     r.url.push('x');
     assert!(!r.valid());
 }
+/// Explicitly release the lock even when another thread has just forked a subprocess.
+pub struct ProfileLock(std::fs::File);
+impl Drop for ProfileLock {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
 pub mod advisory;
 pub mod download;
 pub mod exclusions;
@@ -144,4 +151,5 @@ pub mod portable;
 pub mod publication;
 pub mod report;
 pub mod runtime;
+pub mod schedule;
 pub mod updates;

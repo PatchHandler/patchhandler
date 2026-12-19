@@ -159,6 +159,7 @@ fn status(
 }
 
 pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Review> {
+    let _activity = crate::schedule::guard(cache)?;
     let inv = inventory::scan()?;
     let arch = match std::env::consts::ARCH {
         "x86_64" => "x64",

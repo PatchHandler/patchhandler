@@ -153,6 +153,7 @@ fn call(name: &str, a: &Value, folder: &Path, cache: &Path) -> Result<Value> {
             Ok(json!({"text":patchhandler::portable::export(ids.iter().map(String::as_str))?}))
         }
         "export_installed_list" => {
+            let _activity = patchhandler::schedule::guard(cache)?;
             let inv = inventory::scan()?;
             Ok(
                 json!({"text":patchhandler::portable::export(inv.instances.iter().filter_map(|i|i.id))?}),
@@ -168,6 +169,7 @@ fn call(name: &str, a: &Value, folder: &Path, cache: &Path) -> Result<Value> {
         )?)?),
         "get_audit_history" => Ok(json!({"events":report::history(cache)?})),
         "list_installed_software" | "check_updates" | "check_vulnerabilities" => {
+            let _activity = patchhandler::schedule::guard(cache)?;
             let inv = inventory::scan()?;
             let mut result = redacted(&inv);
             if name == "list_installed_software" {

@@ -10,6 +10,7 @@ pub struct Desktop {
     tab: usize,
     demo: bool,
     busy: bool,
+    refresh: bool,
     light: bool,
     query: String,
     queue: BTreeSet<&'static str>,
@@ -22,6 +23,30 @@ impl Desktop {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let demo = std::env::args().any(|s| s == "--demo");
+        if !demo {
+            cx.spawn(async move |this, cx| {
+                let mut delay = 14400;
+                loop {
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_secs(delay))
+                        .await;
+                    let Ok(next) = this.update(cx, |view, cx| {
+                        if !view.refresh {
+                            return 14400;
+                        }
+                        if view.busy || view.details.is_some() {
+                            return 900;
+                        }
+                        view.reload(cx);
+                        14400
+                    }) else {
+                        break;
+                    };
+                    delay = next;
+                }
+            })
+            .detach();
+        }
         let (tray, rx) = crate::badge::Tray::new(demo);
         cx.spawn_in(window, async move |this, cx| {
             while rx.recv().await.is_ok() {
@@ -46,6 +71,7 @@ impl Desktop {
             tab: 0,
             demo,
             busy: false,
+            refresh: false,
             light: false,
             query: String::new(),
             queue: BTreeSet::new(),
@@ -443,6 +469,21 @@ impl Render for Desktop {
             content=content.child(button("theme",if self.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.light = !this.light;cx.notify()})))
  .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Local checks only\n\nAutomatic installs are off. Python and SDK installations are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Escape clears the filter. F5 rescans."));
             if !self.demo {
+                content = content.child(
+                    button(
+                        "refresh-timer",
+                        if self.refresh {
+                            "Four-hour checks on for this session. Turn off"
+                        } else {
+                            "Enable four-hour checks for this session"
+                        },
+                        c,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.refresh = !this.refresh;
+                        cx.notify();
+                    })),
+                );
                 let mut rules = div()
                     .id("exclusion-list")
                     .flex_1()

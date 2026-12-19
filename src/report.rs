@@ -124,6 +124,8 @@ pub struct Event {
     pub unreadable: usize,
     pub unavailable: usize,
     pub affected: usize,
+    #[serde(default)]
+    pub updates: Option<usize>,
 }
 pub fn history(dir: &Path) -> Result<Vec<Event>> {
     let path = dir.join("history.json");
@@ -135,7 +137,11 @@ pub fn history(dir: &Path) -> Result<Vec<Event>> {
     }
     let events: Vec<Event> = serde_json::from_slice(&fs::read(path)?)?;
     if events.iter().any(|e| {
-        e.schema != 1 || !matches!(e.operation.as_str(), "scan" | "check" | "vulnerabilities")
+        e.schema != 1
+            || !matches!(
+                e.operation.as_str(),
+                "scan" | "check" | "vulnerabilities" | "scheduled-check"
+            )
     }) {
         return Err("unsupported audit schema".into());
     }
@@ -167,6 +173,13 @@ pub fn record(dir: &Path, operation: &str, now: u64, report: &Report) -> Result<
             .iter()
             .filter(|a| a.status == "catalog_unavailable")
             .count(),
+        updates: (operation != "scan").then(|| {
+            report
+                .assessments
+                .iter()
+                .filter(|a| a.status == "newer_version_listed")
+                .count()
+        }),
         affected: report
             .assessments
             .iter()

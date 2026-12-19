@@ -86,6 +86,11 @@ fn label(status: &str) -> &str {
 }
 pub fn scan(demo: bool) -> Result<Data, String> {
     let cache = cache()?;
+    let _activity = if demo {
+        None
+    } else {
+        Some(patchhandler::schedule::guard(&cache).map_err(|e| e.to_string())?)
+    };
     let folder = catalog();
     let time = now();
     let os = std::env::consts::OS;
@@ -277,8 +282,12 @@ pub fn scan(demo: bool) -> Result<Data, String> {
                 ),
                 &format!("{} min ago", time.saturating_sub(e.timestamp) / 60),
                 format!(
-                    "UTC epoch {}\n{} catalog lookups unavailable",
-                    e.timestamp, e.unavailable
+                    "UTC epoch {}\n{} catalog lookups unavailable\n{} updates listed",
+                    e.timestamp,
+                    e.unavailable,
+                    e.updates
+                        .map(|n| n.to_string())
+                        .unwrap_or_else(|| "Unknown".into())
                 ),
             ));
         }
