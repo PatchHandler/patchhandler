@@ -5,7 +5,7 @@ Compare a known stable version with a small, local Windows or macOS catalog. Fro
     cargo run --locked -- windows mozilla.firefox 160.0
     cargo run --locked -- macos videolan.vlc 3.0.24
 
-The version is supplied by you. Local comparisons read one product record and any corresponding advisory data. Only the explicit refresh command uses the network. This signed development sample cannot establish security status or authorize an update. See docs/CATALOG_SCHEMA.md for accepted inputs.
+The version is supplied by you. Local comparisons read one product record and any corresponding advisory data. Refresh and explicitly approved download checks use the network. This signed development sample cannot establish security status or authorize an update. See docs/CATALOG_SCHEMA.md for accepted inputs.
 
 The pilot requires a current signed publication. Expired snapshots fail closed. The CLI keeps verified records and a shared sequence checkpoint under .patchhandler/pilot-v1 in LOCALAPPDATA or HOME. It can reuse a cached record only while its signature, sequence and expiry remain valid.
 Try cargo run --locked -- windows mozilla.firefox 131.0.1 to see a known match and a separate uncertain assessment. Only two advisories are covered. Sequence 2 requires this updated client. No ESR support.
@@ -34,3 +34,4 @@ Run from a current checkout. These commands are read-only with respect to instal
     cargo run --locked -- plan macos arm64 videolan.vlc --json
 
 The pilot supports Firefox en-US and VLC metadata for Windows x64 and macOS x64 or arm64. A preview does not download, authorize or launch an installer. Refresh currently covers comparison data only. Plans require the signed installer files in the checkout.
+Interactive verify-download PLATFORM ARCH WORKERS BYTES_PER_SECOND ID... checks signed-plan hashes and discards the temporary files. Use 1â€“8 workers and 0 for unlimited speed or at least 1024 bytes per second. The aggregate average limit is divided across active slots. Approval requires a terminal. This command never installs.

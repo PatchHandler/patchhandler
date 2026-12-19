@@ -1,0 +1,268 @@
+//! Approved, non-executing download checks. Never return an installer path.
+use crate::{installer::Artifact, publication::plan::Confirmed};
+use serde::Serialize;
+use std::{
+    fs::File,
+    io::{self, Read, Seek},
+    process::{Command, Stdio},
+    thread,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+const LIMIT: u64 = 512 * 1024 * 1024;
+#[derive(Clone, Copy, Debug)]
+pub struct Limits {
+    pub workers: usize,
+    pub bytes_per_second: u64,
+}
+impl Limits {
+    fn slots(self, count: usize) -> io::Result<(usize, u64)> {
+        if !(1..=8).contains(&self.workers)
+            || count == 0
+            || self.bytes_per_second > 0 && self.bytes_per_second < 1024
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "use 1-8 workers and 0 or at least 1024 bytes/s",
+            ));
+        }
+        let slots = self.workers.min(count);
+        Ok((slots, self.bytes_per_second / slots as u64))
+    }
+}
+#[derive(Debug, PartialEq, Eq, Serialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+pub enum Failure {
+    Expired,
+    Transport,
+    Http,
+    Redirect,
+    InvalidSource,
+    Storage,
+    TooLarge,
+    DigestMismatch,
+    Worker,
+}
+#[derive(Debug, Serialize)]
+pub struct Outcome {
+    pub id: String,
+    pub version: String,
+    pub result: Result<u64, Failure>,
+}
+fn status(code: &[u8]) -> Result<(), Failure> {
+    match code {
+        b"200" => Ok(()),
+        [b'3', _, _] => Err(Failure::Redirect),
+        _ => Err(Failure::Http),
+    }
+}
+fn transfer(a: &Artifact, rate: u64, file: &mut File) -> Result<(), Failure> {
+    #[cfg(windows)]
+    let curl = std::path::PathBuf::from(std::env::var_os("SystemRoot").ok_or(Failure::Transport)?)
+        .join("System32/curl.exe");
+    #[cfg(not(windows))]
+    let curl = "/usr/bin/curl";
+    let mut cmd = Command::new(curl);
+    cmd.args([
+        "-q",
+        "-s",
+        "--proto",
+        "=https",
+        "--max-redirs",
+        "0",
+        "--connect-timeout",
+        "12",
+        "--max-time",
+        "600",
+        "--max-filesize",
+        &LIMIT.to_string(),
+        "-A",
+        "PatchHandler/0.1",
+        "-w",
+        "%{stderr}%{response_code}",
+    ]);
+    if rate > 0 {
+        cmd.args(["--limit-rate", &rate.to_string()]);
+    }
+    let mut child = cmd
+        .arg(&a.url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|_| Failure::Transport)?;
+    let mut stream = child.stdout.take().unwrap().take(LIMIT + 1);
+    let written = io::copy(&mut stream, file);
+    drop(stream);
+    if !matches!(written,Ok(n) if n<=LIMIT) {
+        let _ = child.kill();
+    }
+    let out = child.wait_with_output().map_err(|_| Failure::Transport)?;
+    if written.map_err(|_| Failure::Storage)? > LIMIT || out.status.code() == Some(63) {
+        return Err(Failure::TooLarge);
+    }
+    if !out.status.success() {
+        return Err(Failure::Transport);
+    }
+    status(&out.stderr)
+}
+fn verify(
+    a: &Artifact,
+    rate: u64,
+    expires: u64,
+    fetch: &impl Fn(&Artifact, u64, &mut File) -> Result<(), Failure>,
+    sleep: impl Fn(Duration),
+) -> Result<u64, Failure> {
+    if !a.valid() {
+        return Err(Failure::InvalidSource);
+    }
+    for attempt in 0..3 {
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|_| Failure::Expired)?
+            .as_secs();
+        if now >= expires {
+            return Err(Failure::Expired);
+        }
+        let mut file = tempfile::tempfile().map_err(|_| Failure::Storage)?;
+        match fetch(a, rate, &mut file) {
+            Err(Failure::Transport) if attempt < 2 => {
+                drop(file);
+                sleep(Duration::from_secs(1 << attempt));
+                continue;
+            }
+            Err(e) => return Err(e),
+            Ok(()) => {}
+        }
+        file.rewind().map_err(|_| Failure::Storage)?;
+        return a.verify_stream(file, LIMIT).map_err(|e| {
+            if e.kind() == io::ErrorKind::InvalidData {
+                Failure::DigestMismatch
+            } else {
+                Failure::Storage
+            }
+        });
+    }
+    Err(Failure::Transport)
+}
+fn queue(
+    items: &[&Artifact],
+    limits: Limits,
+    work: impl Fn(&Artifact, u64) -> Result<u64, Failure> + Sync,
+) -> io::Result<Vec<Outcome>> {
+    let (slots, rate) = limits.slots(items.len())?;
+    let mut outcomes = Vec::new();
+    for batch in items.chunks(slots) {
+        thread::scope(|scope| {
+            let tasks: Vec<_> = batch
+                .iter()
+                .map(|&a| scope.spawn(|| work(a, rate)))
+                .collect();
+            for (a, task) in batch.iter().zip(tasks) {
+                outcomes.push(Outcome {
+                    id: a.id.clone(),
+                    version: a.version.clone(),
+                    result: task.join().unwrap_or(Err(Failure::Worker)),
+                });
+            }
+        });
+    }
+    Ok(outcomes)
+}
+pub fn check(approval: Confirmed, limits: Limits) -> io::Result<Vec<Outcome>> {
+    let artifacts = approval
+        .items()
+        .iter()
+        .map(|i| {
+            i.artifact
+                .as_ref()
+                .ok_or_else(|| io::Error::other("unsupported selection"))
+        })
+        .collect::<io::Result<Vec<_>>>()?;
+    queue(&artifacts, limits, |a, rate| {
+        verify(a, rate, approval.expires(), &transfer, thread::sleep)
+    })
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        cell::Cell,
+        io::Write,
+        sync::atomic::{AtomicUsize, Ordering::SeqCst},
+    };
+    fn sample() -> Artifact {
+        let mut a = Artifact::expected("videolan.vlc", "3.0.24", "windows", "x64").unwrap();
+        a.sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".into();
+        a
+    }
+    #[test]
+    fn isolated_retries() {
+        let a = sample();
+        let attempts = Cell::new(0);
+        let fetch = |_: &Artifact, _, f: &mut File| {
+            attempts.set(attempts.get() + 1);
+            if attempts.get() < 3 {
+                f.write_all(b"discard").unwrap();
+                return Err(Failure::Transport);
+            }
+            f.write_all(b"abc").unwrap();
+            Ok(())
+        };
+        assert_eq!(verify(&a, 0, 0, &fetch, |_| {}), Err(Failure::Expired));
+        assert_eq!(verify(&a, 0, u64::MAX, &fetch, |_| {}), Ok(3));
+        assert_eq!(attempts.get(), 3);
+        assert_eq!(
+            verify(
+                &a,
+                0,
+                u64::MAX,
+                &|_, _, f| {
+                    f.write_all(b"bad").unwrap();
+                    Ok(())
+                },
+                |_| panic!()
+            ),
+            Err(Failure::DigestMismatch)
+        );
+        assert_eq!(status(b"302"), Err(Failure::Redirect));
+        assert_eq!(status(b"206"), Err(Failure::Http));
+    }
+    #[test]
+    fn bounded_queue() -> io::Result<()> {
+        let a = sample();
+        let mut b = sample();
+        b.id = "other".into();
+        let active = AtomicUsize::new(0);
+        let peak = AtomicUsize::new(0);
+        let result = queue(
+            &[&a, &b, &a],
+            Limits {
+                workers: 2,
+                bytes_per_second: 8192,
+            },
+            |item, rate| {
+                assert_eq!(rate, 4096);
+                peak.fetch_max(active.fetch_add(1, SeqCst) + 1, SeqCst);
+                thread::sleep(Duration::from_millis(10));
+                active.fetch_sub(1, SeqCst);
+                if item.id == "other" {
+                    Err(Failure::Redirect)
+                } else {
+                    Ok(3)
+                }
+            },
+        )?;
+        assert!(peak.load(SeqCst) <= 2);
+        assert_eq!(result[1].result, Err(Failure::Redirect));
+        assert_eq!(result[2].result, Ok(3));
+        assert!(
+            Limits {
+                workers: 0,
+                bytes_per_second: 0
+            }
+            .slots(1)
+            .is_err()
+        );
+        Ok(())
+    }
+}

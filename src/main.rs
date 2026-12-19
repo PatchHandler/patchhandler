@@ -43,6 +43,56 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cache = std::path::PathBuf::from(base).join(".patchhandler/pilot-v1");
 
     match args.as_slice() {
+        [op, platform, arch, workers, rate, ids @ ..] if op == "verify-download" => {
+            use std::io::IsTerminal;
+            if !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
+                return Err("interactive terminal required".into());
+            }
+            let limits = patchhandler::download::Limits {
+                workers: workers.parse()?,
+                bytes_per_second: rate.parse()?,
+            };
+            let plan =
+                patchhandler::publication::plan::preview(folder, &cache, platform, arch, ids, now)?;
+            eprintln!("Download for SHA-256 checks only. No installation. Files are discarded.");
+            for item in plan.items() {
+                let artifact = item.artifact.as_ref().ok_or("unsupported selection")?;
+                eprintln!(
+                    "{} {} {} {} {} {}",
+                    item.name, item.version, platform, arch, artifact.url, artifact.sha256
+                );
+            }
+            let fingerprint = plan.fingerprint()?;
+            eprintln!(
+                "Type DOWNLOAD {} to approve these temporary downloads.",
+                &fingerprint[..12]
+            );
+            let mut input = String::new();
+            std::io::stdin().read_line(&mut input)?;
+            if input.trim() != format!("DOWNLOAD {}", &fingerprint[..12]) {
+                return Err("cancelled".into());
+            }
+            let approved = plan.confirm(
+                &fingerprint,
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)?
+                    .as_secs(),
+            )?;
+            let results = patchhandler::download::check(approved, limits)?;
+            if json {
+                println!("{}", serde_json::to_string(&results)?)
+            } else {
+                for item in &results {
+                    match item.result {
+                        Ok(n) => println!("{} | SHA-256 matches | {n} bytes", item.id),
+                        Err(e) => println!("{} | failed | {e:?}", item.id),
+                    }
+                }
+            }
+            if results.iter().any(|r| r.result.is_err()) {
+                return Err("one or more checks failed".into());
+            }
+        }
         [op, query] if op == "search" => {
             let q = query.to_lowercase();
             let matches: Vec<_> = patchhandler::PRODUCTS

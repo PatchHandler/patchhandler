@@ -9,3 +9,4 @@ Signed pilot sequence 3 covers eight products on each platform. Added five inven
 Added opt-in single-product refresh using immutable GitHub commit URLs and signed digest reuse.
 Added a constrained artifact contract for Firefox en-US and VLC MSI and DMG releases.
 Signed sequence 4 includes six artifacts. Added search, batch preview, review fingerprint checks and bounded SHA-256 stream validation.
+Added approval-gated temporary download verification with bounded workers, bandwidth and retries.

@@ -45,6 +45,9 @@ impl Plan {
 }
 pub struct Confirmed(Plan);
 impl Confirmed {
+    pub(crate) fn expires(&self) -> u64 {
+        self.0.expires
+    }
     pub fn items(&self) -> &[Selection] {
         self.0.items()
     }
