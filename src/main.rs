@@ -208,6 +208,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     serde_json::json!({"operation":mode,"updates":updates,"affected":affected,"unavailable":unavailable,"unreadable":result.inventory.unreadable})
                 )
             }
+            if let Err(e) = patchhandler::schedule::alerts::notify(&cache, &result, checked) {
+                eprintln!("Scheduled check saved. Notification unavailable. {e}");
+            }
             if mode == "scheduled-refresh-failed" {
                 return Err("refresh failed, checked available local metadata".into());
             }

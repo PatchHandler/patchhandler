@@ -13,6 +13,12 @@ pub struct Preferences {
     pub light: bool,
     pub workers: usize,
     pub rate_mib: u8,
+    #[serde(default)]
+    pub update_alerts: bool,
+    #[serde(default)]
+    pub security_alerts: bool,
+    #[serde(default)]
+    pub quiet_nights: bool,
 }
 
 impl Default for Preferences {
@@ -22,12 +28,18 @@ impl Default for Preferences {
             light: false,
             workers: 2,
             rate_mib: 0,
+            update_alerts: false,
+            security_alerts: false,
+            quiet_nights: false,
         }
     }
 }
 
 #[derive(Clone, Copy)]
 pub enum Change {
+    UpdateAlerts,
+    SecurityAlerts,
+    QuietNights,
     Theme,
     Workers,
     Speed,
@@ -66,6 +78,9 @@ impl Preferences {
 
     pub fn changed(mut self, change: Change) -> Self {
         match change {
+            Change::UpdateAlerts => self.update_alerts = !self.update_alerts,
+            Change::SecurityAlerts => self.security_alerts = !self.security_alerts,
+            Change::QuietNights => self.quiet_nights = !self.quiet_nights,
             Change::Theme => self.light = !self.light,
             Change::Workers => {
                 self.workers = match self.workers {

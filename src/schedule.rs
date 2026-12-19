@@ -131,6 +131,7 @@ fn xml(value: &str) -> Result<String> {
         .replace('>', "&gt;"))
 }
 
+pub mod alerts;
 pub mod daily;
 #[cfg(any(windows, target_os = "macos"))]
 pub fn native(job: Option<&Calendar>, apply: bool) -> Result<String> {

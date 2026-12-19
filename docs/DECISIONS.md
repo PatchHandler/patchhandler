@@ -24,3 +24,6 @@ Use the existing Windows bindings with Win32_System_SystemInformation to locate 
 
 ### macOS Firefox pilot
 Use the existing transitive libc crate directly only for the macOS pilot to call renamex_np with RENAME_EXCL. This lets the filesystem reject a competing destination atomically. Ordinary rename could replace a newly created empty directory. Stage on the destination filesystem, keep quarantine metadata with ditto, and offer no fallback to overwriting or privilege escalation.
+
+### Scheduled alerts
+Enable SystemInformation in the existing Windows bindings for local time. Use the system [Windows Forms notification icon](https://learn.microsoft.com/en-us/dotnet/api/system.windows.forms.notifyicon.showballoontip) through a fixed script and [AppleScript display notification](https://developer.apple.com/library/archive/documentation/LanguagesUtilities/Conceptual/MacAutomationScriptingGuide/DisplayNotifications.html) on macOS. Pass only count summaries as data. These adapters provide best-effort delivery without a resident agent. Native appearance and OS permission behavior still require live validation.

@@ -23,7 +23,7 @@ const PILOT: [u8; 32] = [
     199, 68, 227, 186, 227, 252, 175, 33, 238, 19, 246, 245, 235, 169, 199, 62, 200, 127, 161, 14,
     90, 193, 175, 181, 116, 72, 30, 209, 218, 44, 232, 2,
 ];
-fn hash(bytes: &[u8]) -> String {
+pub(crate) fn hash(bytes: &[u8]) -> String {
     digest(&SHA256, bytes)
         .as_ref()
         .iter()

@@ -1,0 +1,298 @@
+//! Local, count-only notifications after a scheduled scan. Caller holds the activity lock.
+use crate::{preferences::Preferences, report::Report};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::BTreeSet,
+    io::{self, Write},
+    path::Path,
+};
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sent {
+    at: u64,
+    digest: String,
+}
+
+#[derive(Default, Serialize)]
+struct Findings {
+    updates: BTreeSet<(String, String)>,
+    security: BTreeSet<(String, String)>,
+}
+impl Findings {
+    fn collect(report: &Report, prefs: Preferences) -> Self {
+        let mut output = Self::default();
+        for (app, assessment) in report.inventory.instances.iter().zip(&report.assessments) {
+            let Some(id) = app.id else { continue };
+            if prefs.update_alerts
+                && assessment.status == "newer_version_listed"
+                && let Some(v) = &assessment.latest
+            {
+                output.updates.insert((id.into(), v.clone()));
+            }
+            if prefs.security_alerts {
+                for f in &assessment.findings {
+                    if f.status == "affected" {
+                        output.security.insert((id.into(), f.cve.clone()));
+                    }
+                }
+            }
+        }
+        output
+    }
+    fn message(&self) -> Option<String> {
+        let mut parts = Vec::new();
+        if !self.security.is_empty() {
+            let n = self
+                .security
+                .iter()
+                .map(|(_, c)| c)
+                .collect::<BTreeSet<_>>()
+                .len();
+            parts.push(format!(
+                "{n} {}",
+                if n == 1 {
+                    "vulnerability"
+                } else {
+                    "vulnerabilities"
+                }
+            ));
+        }
+        if !self.updates.is_empty() {
+            let n = self.updates.len();
+            parts.push(format!("{n} {}", if n == 1 { "update" } else { "updates" }));
+        }
+        (!parts.is_empty()).then(|| {
+            format!(
+                "{} found. Open PatchHandler to review.",
+                parts.join(" and ")
+            )
+        })
+    }
+}
+
+pub fn notify(dir: &Path, report: &Report, now: u64) -> io::Result<()> {
+    let prefs = Preferences::load(dir)?;
+    let findings = Findings::collect(report, prefs);
+    if findings.message().is_none() {
+        return Ok(());
+    }
+    let hour = prefs.quiet_nights.then(local_hour).transpose()?;
+    deliver(dir, &findings, now, hour, show)
+}
+
+fn deliver(
+    dir: &Path,
+    findings: &Findings,
+    now: u64,
+    hour: Option<u8>,
+    send: impl FnOnce(&str) -> io::Result<()>,
+) -> io::Result<()> {
+    if hour.is_some_and(|h| !(8..22).contains(&h)) {
+        return Ok(());
+    }
+    let Some(message) = findings.message() else {
+        return Ok(());
+    };
+    let digest = crate::publication::hash(&serde_json::to_vec(findings)?);
+    let path = dir.join("last-alert.json");
+    if path.try_exists()? {
+        let meta = path.symlink_metadata()?;
+        if !meta.is_file() || meta.len() > 256 {
+            return Err(io::Error::other("invalid alert history"));
+        }
+        let prior: Sent = serde_json::from_slice(&std::fs::read(&path)?)?;
+        if prior.digest == digest && now.saturating_sub(prior.at) < 86400 {
+            return Ok(());
+        }
+    }
+    send(&message)?;
+    let mut temp = tempfile::NamedTempFile::new_in(dir)?;
+    temp.write_all(&serde_json::to_vec(&Sent { digest, at: now })?)?;
+    temp.as_file().sync_all()?;
+    temp.persist(path)?;
+    Ok(())
+}
+
+#[cfg(windows)]
+fn local_hour() -> io::Result<u8> {
+    // SAFETY: GetLocalTime takes no arguments and returns a value owned by the caller.
+    Ok(unsafe { windows::Win32::System::SystemInformation::GetLocalTime() }.wHour as u8)
+}
+#[cfg(target_os = "macos")]
+fn local_hour() -> io::Result<u8> {
+    let out = std::process::Command::new("/bin/date")
+        .env_remove("TZ")
+        .arg("+%H")
+        .output()?;
+    if !out.status.success() {
+        return Err(io::Error::other("local time unavailable"));
+    }
+    String::from_utf8_lossy(&out.stdout)
+        .trim()
+        .parse::<u8>()
+        .map_err(io::Error::other)
+}
+#[cfg(not(any(windows, target_os = "macos")))]
+fn local_hour() -> io::Result<u8> {
+    Err(io::Error::other("unsupported platform"))
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+fn show(message: &str) -> io::Result<()> {
+    use std::process::Command;
+    #[cfg(windows)]
+    let output = {
+        use std::os::windows::process::CommandExt;
+        let root = std::env::var_os("SystemRoot")
+            .ok_or_else(|| io::Error::other("missing Windows folder"))?;
+        let desktop = std::env::current_exe()?.with_file_name("patchhandler-desktop.exe");
+        Command::new(Path::new(&root).join("System32/WindowsPowerShell/v1.0/powershell.exe"))
+            .creation_flags(0x08000000)
+            .env("PH_MESSAGE", message)
+            .env("PH_ICON", desktop)
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                include_str!("alert.ps1"),
+            ])
+            .output()?
+    };
+    #[cfg(target_os = "macos")]
+    let output = Command::new("/usr/bin/osascript")
+        .args([
+            "-e",
+            "on run argv",
+            "-e",
+            r#"display notification (item 1 of argv) with title "PatchHandler""#,
+            "-e",
+            "end run",
+            message,
+        ])
+        .output()?;
+    if !output.status.success() {
+        return Err(io::Error::other("notification request failed"));
+    }
+    Ok(())
+}
+#[cfg(not(any(windows, target_os = "macos")))]
+fn show(_: &str) -> io::Result<()> {
+    Err(io::Error::other("unsupported platform"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        inventory::{Instance, Inventory},
+        preferences::Change,
+        report::{Assessment, Notice},
+    };
+    #[test]
+    fn opt_in_counts_and_independent_exclusions() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        std::fs::write(
+            dir.path().join("preferences.json"),
+            br#"{"schema":1,"workers":2,"light":true,"rate_mib":0}"#,
+        )?;
+        let report = Report {
+            inventory: Inventory {
+                instances: (0..3)
+                    .map(|_| Instance {
+                        id: Some("mozilla.firefox"),
+                        name: "private application".into(),
+                        scope: "user",
+                        source: "registry64",
+                        version: Some("1".into()),
+                        location: None,
+                        publisher: None,
+                        identity: "private".into(),
+                    })
+                    .collect(),
+                unreadable: 0,
+            },
+            assessments: [
+                "update_excluded",
+                "newer_version_listed",
+                "newer_version_listed",
+            ]
+            .into_iter()
+            .map(|status| Assessment {
+                status,
+                latest: Some("2".into()),
+                coverage: "partial",
+                observed: None,
+                cached: true,
+                findings: vec![Notice {
+                    status: if status == "update_excluded" {
+                        "affected"
+                    } else {
+                        "unknown"
+                    },
+                    cve: "CVE-2026-1234".into(),
+                    severity: "high".into(),
+                    fixed: None,
+                    evidence: String::new(),
+                    kev_added: None,
+                    details: Default::default(),
+                }],
+            })
+            .collect(),
+        };
+        let current = || {
+            Ok::<_, io::Error>(Findings::collect(&report, Preferences::load(dir.path())?).message())
+        };
+        assert_eq!(current()?, None);
+        Preferences::update(dir.path(), Change::SecurityAlerts)?;
+        assert_eq!(
+            current()?.unwrap(),
+            "1 vulnerability found. Open PatchHandler to review."
+        );
+        Preferences::update(dir.path(), Change::UpdateAlerts)?;
+        assert_eq!(
+            current()?.unwrap(),
+            "1 vulnerability and 1 update found. Open PatchHandler to review."
+        );
+        Preferences::update(dir.path(), Change::SecurityAlerts)?;
+        assert_eq!(
+            current()?.unwrap(),
+            "1 update found. Open PatchHandler to review."
+        );
+        Ok(())
+    }
+    #[test]
+    fn quiet_hours_and_repeat_suppression() -> io::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let dir = temp.path();
+        let mut f = Findings::default();
+        f.updates.insert(("private-app".into(), "1".into()));
+        for h in [22, 23, 0, 7] {
+            deliver(dir, &f, 100, Some(h), |_| panic!())?;
+        }
+        assert!(
+            deliver(dir, &f, 101, Some(8), |_| Err(io::Error::other(
+                "unavailable"
+            )))
+            .is_err()
+        );
+        assert!(!dir.join("last-alert.json").exists());
+        deliver(dir, &f, 102, Some(8), |_| Ok(()))?;
+        let saved = std::fs::read_to_string(dir.join("last-alert.json"))?;
+        assert!(!saved.contains("private-app"));
+        deliver(dir, &f, 102 + 86399, None, |_| panic!())?;
+        let mut count = 0;
+        deliver(dir, &f, 102 + 86400, Some(21), |_| {
+            count += 1;
+            Ok(())
+        })?;
+        f.security
+            .insert(("private-app".into(), "CVE-2026-1234".into()));
+        deliver(dir, &f, 102 + 86401, None, |_| {
+            count += 1;
+            Ok(())
+        })?;
+        assert_eq!(count, 2);
+        Ok(())
+    }
+}

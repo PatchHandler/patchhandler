@@ -4,7 +4,7 @@ version="0.1.0"
 edition="2024"
 publish=false
 [features]
-firefox-pilot = ["windows/Win32_System_SystemInformation","dep:libc"]
+firefox-pilot = ["dep:libc"]
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = { version = "0.2", optional = true }
 [dependencies]
@@ -15,4 +15,4 @@ tempfile = { version = "3.27.0", default-features = false, features = ["getrando
 
 [target."cfg(windows)".dependencies]
 winreg = "0.56.0"
-windows = { version = "=0.62.2", features = ["ApplicationModel", "Management_Deployment", "Win32_Storage_FileSystem", "Win32_System_ApplicationInstallationAndServicing"] }
+windows = { version = "=0.62.2", features = ["ApplicationModel", "Management_Deployment", "Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Win32_System_ApplicationInstallationAndServicing"] }

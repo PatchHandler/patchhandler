@@ -1030,7 +1030,8 @@ impl Render for Desktop {
                 content = content.child(choices);
             }
         } else if self.tab == 5 {
-            content=content.child(button("theme",if self.prefs.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.preference(Change::Theme,cx)})))
+            let mut settings = div().flex().flex_col().gap_3();
+            settings=settings.child(button("theme",if self.prefs.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.preference(Change::Theme,cx)})))
  .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Escape clears the filter. F5 checks for updates."));
             if !self.demo {
                 if let Some(control) = self.daily {
@@ -1093,9 +1094,9 @@ impl Render for Desktop {
                         }
                         panel = panel.child(controls);
                     }
-                    content = content.child(panel);
+                    settings = settings.child(panel);
                 } else {
-                    content = content.child(
+                    settings = settings.child(
                         button(
                             "refresh-timer",
                             if self.refresh {
@@ -1111,12 +1112,43 @@ impl Render for Desktop {
                         })),
                     );
                 }
+                let mut alerts = div().flex().flex_wrap().gap_2();
+                for (key, title, enabled, change) in [
+                    (
+                        "updates-alert",
+                        "Updates",
+                        self.prefs.update_alerts,
+                        Change::UpdateAlerts,
+                    ),
+                    (
+                        "security-alert",
+                        "Security",
+                        self.prefs.security_alerts,
+                        Change::SecurityAlerts,
+                    ),
+                    (
+                        "quiet-nights",
+                        "Quiet 22:00-08:00",
+                        self.prefs.quiet_nights,
+                        Change::QuietNights,
+                    ),
+                ] {
+                    let label = format!("{title}   {}", if enabled { "On" } else { "Off" });
+                    alerts =
+                        alerts.child(button(key, label, c).on_click(
+                            cx.listener(move |this, _, _, cx| this.preference(change, cx)),
+                        ));
+                }
+                settings=settings.child(div().flex_none().flex().flex_col().gap_2().p_3().rounded_md().bg(rgb(c.panel))
+                    .child("Scheduled notifications")
+                    .child(alerts)
+                    .child(div().text_sm().text_color(rgb(c.muted)).child("Only counts appear in alerts. Quiet hours skip alerts until a later check.")));
                 let rate = if self.prefs.limits().bytes_per_second == 0 {
                     "Unlimited".into()
                 } else {
                     format!("{} MiB/s", self.prefs.limits().bytes_per_second / 1048576)
                 };
-                content = content.child(
+                settings = settings.child(
                     div()
                         .flex()
                         .flex_wrap()
@@ -1136,7 +1168,7 @@ impl Render for Desktop {
                         )),
                 );
                 if let Some(enabled) = self.data.snapshots {
-                    content = content.child(
+                    settings = settings.child(
                         button(
                             "snapshots",
                             if enabled {
@@ -1164,10 +1196,7 @@ impl Render for Desktop {
                     );
                 }
                 let mut rules = div()
-                    .id("exclusion-list")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
+                    .flex_none()
                     .p_4()
                     .bg(rgb(c.panel))
                     .rounded_md()
@@ -1207,8 +1236,16 @@ impl Render for Desktop {
                         }
                     }
                 }
-                content = content.child(rules);
+                settings = settings.child(rules);
             }
+            content = content.child(
+                div()
+                    .id("settings-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .child(settings),
+            );
         } else {
             let rows: Vec<_> = self
                 .packages
