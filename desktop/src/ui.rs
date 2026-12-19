@@ -97,6 +97,9 @@ impl Desktop {
         result
     }
     fn reload(&mut self, cx: &mut Context<Self>) {
+        self.rescan(false, cx);
+    }
+    fn rescan(&mut self, online: bool, cx: &mut Context<Self>) {
         if self.busy {
             return;
         }
@@ -108,9 +111,18 @@ impl Desktop {
         self.details = None;
         self.update_target = None;
         let demo = self.demo;
-        let work = cx
-            .background_executor()
-            .spawn(async move { model::scan(demo) });
+        let online = online && !demo;
+        if online {
+            self.data.summary = "Checking signed catalog on GitHub...".into();
+        }
+        let work = cx.background_executor().spawn(async move {
+            let status = online.then(model::sync_catalog);
+            let mut data = model::scan(demo)?;
+            if let Some(message) = status {
+                data.summary = format!("{message}   |   {}", data.summary);
+            }
+            Ok::<_, String>(data)
+        });
         cx.spawn(async move |this, cx| {
             let result = work.await;
             let _ = this.update(cx, |view, cx| {
@@ -490,6 +502,15 @@ impl Render for Desktop {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(TABS[self.tab]),
                     )
+                    .when(
+                        !self.demo && !self.busy && self.details.is_none(),
+                        |header| {
+                            header.child(
+                                button("sync-catalog", "Update catalog from GitHub", c)
+                                    .on_click(cx.listener(|this, _, _, cx| this.rescan(true, cx))),
+                            )
+                        },
+                    )
                     .child(
                         button(
                             "scan",
@@ -573,7 +594,7 @@ impl Render for Desktop {
             }
         } else if self.tab == 5 {
             content=content.child(button("theme",if self.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.light = !this.light;cx.notify()})))
- .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Local checks only\n\nAutomatic installs are off. Python and SDK installations are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Escape clears the filter. F5 rescans."));
+ .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Local scans by default\n\nAutomatic installs are off. Python and SDK installations are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Escape clears the filter. F5 rescans."));
             if !self.demo {
                 content = content.child(
                     button(

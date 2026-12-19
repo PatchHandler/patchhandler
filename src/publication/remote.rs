@@ -90,6 +90,7 @@ fn batch(
         Ok(bytes)
     };
     let mut staged = vec![];
+    let mut installers = vec![];
     for id in ids {
         let name = path(platform, id)?;
         let cached = format!("{platform}-{id}.json");
@@ -105,6 +106,24 @@ fn batch(
         } else {
             None
         };
+        let record: Record = serde_json::from_slice(&shard)?;
+        if !record.valid() || record.path() != name {
+            return Err("unexpected index record".into());
+        }
+        for arch in ["x64", "arm64"] {
+            if let Some(expected) =
+                crate::installer::Artifact::expected(id, &record.version, platform, arch)
+            {
+                let key = expected.path();
+                let file = format!("artifact-{platform}-{arch}-{id}.json");
+                let bytes = part(&key, 4096, read(&cache.join(&file), 4096).ok())?;
+                let actual: crate::installer::Artifact = serde_json::from_slice(&bytes)?;
+                if !actual.valid() || actual.path() != key || actual.version != record.version {
+                    return Err("unexpected installer metadata".into());
+                }
+                installers.push((file, bytes));
+            }
+        }
         staged.push((
             name,
             cached,
@@ -140,6 +159,9 @@ fn batch(
         point = Some(checkpoint);
     }
     let checkpoint = point.ok_or("empty catalog response")?;
+    for (file, bytes) in installers {
+        atomic(cache, &file, &bytes)?;
+    }
     for (_, cached, bundle) in staged {
         let data = serde_json::to_vec(&bundle)?;
         atomic(cache, &cached, &data)?;
@@ -172,10 +194,19 @@ fn immutable_fetch() -> Result<()> {
     let now = || Ok(manifest.issued);
     let rows = batch(dir, "windows", &ids, fetch, now)?;
     assert_eq!(rows.len(), 2);
-    assert_eq!(calls.borrow().len(), 6);
+    assert_eq!(calls.borrow().len(), 8);
+    let missing = dir.join("missing");
+    let selected = ["mozilla.firefox".to_string()];
+    let preview =
+        || super::plan::preview(&missing, dir, "windows", "x64", &selected, manifest.issued);
+    assert!(preview()?.items()[0].artifact.is_some());
     calls.borrow_mut().clear();
     batch(dir, "windows", &ids, fetch, now)?;
     assert_eq!(calls.borrow().len(), 3);
+    fs::write(dir.join("artifact-windows-x64-mozilla.firefox.json"), b"{}")?;
+    assert!(preview().is_err());
+    batch(dir, "windows", &ids, fetch, now)?;
+    preview()?;
     assert!(
         super::lookup(
             &dir.join("missing"),
@@ -205,5 +236,14 @@ fn immutable_fetch() -> Result<()> {
     assert!(!dir.join("macos-mozilla.firefox.json").exists());
     batch(dir, "macos", &ids, fetch, now)?;
     assert!(super::lookup(&dir.join("missing"), dir, "macos", ids[1], manifest.issued)?.1);
+    for arch in ["x64", "arm64"] {
+        let plan = super::plan::preview(&missing, dir, "macos", arch, &selected, manifest.issued)?;
+        assert_eq!(
+            plan.items()[0].artifact.as_ref().unwrap().architecture,
+            arch
+        );
+    }
+    fs::remove_file(dir.join("checkpoint"))?;
+    assert!(preview().is_err());
     Ok(())
 }

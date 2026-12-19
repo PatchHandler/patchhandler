@@ -85,6 +85,16 @@ fn label(status: &str) -> &str {
         _ => "Unverified",
     }
 }
+pub fn sync_catalog() -> String {
+    let Ok(dir) = cache() else {
+        return "Profile unavailable".into();
+    };
+    let ids = PRODUCTS.map(|(id, ..)| id);
+    match publication::refresh_many(&dir, std::env::consts::OS, &ids) {
+        Ok(records) => format!("GitHub verified {} apps", records.len()),
+        Err(_) => "GitHub refresh failed. Checking local data".into(),
+    }
+}
 pub fn scan(demo: bool) -> Result<Data, String> {
     let cache = cache()?;
     let _activity = if demo {

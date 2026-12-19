@@ -93,8 +93,27 @@ pub fn preview(
             return Err("duplicate product".into());
         }
         let name = path(platform, id)?;
-        let b = Bundle::local(folder, platform, id)?;
-        let (record, point, _) = b.verify(&name, now, prior.as_ref())?;
+        let local = Bundle::local(folder, platform, id).and_then(|b| {
+            let (record, point, _) = b.verify(&name, now, prior.as_ref())?;
+            Ok((b, record, point, false))
+        });
+        let (b, record, point, cached) = match local {
+            Ok(value) => value,
+            Err(error) => {
+                let Some(checkpoint) = prior.as_ref() else {
+                    return Err(error);
+                };
+                let b: Bundle = serde_json::from_slice(&read(
+                    &cache.join(format!("{platform}-{id}.json")),
+                    480000,
+                )?)?;
+                let (record, point, _) = b.verify(&name, now, Some(checkpoint))?;
+                if point.hash != checkpoint.hash {
+                    return Err("uncommitted catalog".into());
+                }
+                (b, record, point, true)
+            }
+        };
         if checkpoint.as_ref().is_some_and(|c| c.hash != point.hash) {
             return Err("mixed publications".into());
         }
@@ -105,7 +124,12 @@ pub fn preview(
             Artifact::expected(id, &record.version, platform, arch)
         {
             let relative = expected.path();
-            let bytes = read(&folder.join(&relative), 4096)?;
+            let file = if cached {
+                cache.join(format!("artifact-{platform}-{arch}-{id}.json"))
+            } else {
+                folder.join(&relative)
+            };
+            let bytes = read(&file, 4096)?;
             if manifest.files.get(&relative) != Some(&hash(&bytes)) {
                 return Err("installer metadata failed integrity check".into());
             }
