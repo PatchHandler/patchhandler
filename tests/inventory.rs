@@ -1,0 +1,69 @@
+use patchhandler::{
+    inventory::{Instance, Inventory},
+    report,
+};
+use std::{fs, path::Path};
+fn instance(version: &str, id: Option<&'static str>) -> Instance {
+    Instance {
+        name: "Fixture".into(),
+        id,
+        version: Some(version.into()),
+        identity: format!("test-{version}"),
+        source: "fixture",
+        scope: "user",
+        location: None,
+        publisher: None,
+    }
+}
+#[test]
+fn local_assessments_and_history() {
+    let now =
+        serde_json::from_str::<serde_json::Value>(include_str!("../catalog/publication.json"))
+            .unwrap()["issued"]
+            .as_u64()
+            .unwrap();
+    let cache = std::env::temp_dir().join(format!(
+        "ph-inventory-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&cache).unwrap();
+    for platform in ["windows", "macos"] {
+        let ff = Some("mozilla.firefox");
+        let items = Inventory {
+            instances: vec![
+                instance("131.0.1", ff),
+                instance("131.0.2", ff),
+                instance("130.0rc1", ff),
+                instance("5.0", None),
+            ],
+            unreadable: 1,
+        };
+        let r = report::check(items, Path::new("catalog"), &cache, platform, now);
+        assert_eq!(r.assessments.len(), 4);
+        assert!(
+            r.assessments[0]
+                .findings
+                .iter()
+                .any(|n| n.status == "affected" && n.kev_added.is_some())
+        );
+        assert!(
+            !r.assessments[1]
+                .findings
+                .iter()
+                .any(|n| n.status == "affected")
+        );
+        assert_eq!(r.assessments[2].status, "unsupported_version");
+        assert_eq!(r.assessments[3].status, "unmapped");
+        report::record(&cache, "check", now, &r).unwrap();
+    }
+    let events = report::history(&cache).unwrap();
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[1].affected, 1);
+    let saved = fs::read_to_string(cache.join("history.json")).unwrap();
+    assert!(!saved.contains("131.0") && !saved.contains("Fixture"));
+    fs::remove_dir_all(cache).unwrap();
+}

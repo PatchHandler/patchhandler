@@ -4,3 +4,4 @@ Added pilot catalog signatures, digest checks and publication sequence controls.
 Added stable Firefox advisory contracts and numeric interval checks.
 Added two reviewed Firefox advisories to signed pilot publication 2.
 Added read-only Windows and macOS inventory and native CI runners.
+Added scan, check, vulnerabilities and history with JSON output. Recorded the preferred window and checkmark design direction in docs/DESIGN.md.

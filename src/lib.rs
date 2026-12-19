@@ -101,3 +101,4 @@ fn schema() {
 pub mod advisory;
 pub mod inventory;
 pub mod publication;
+pub mod report;
