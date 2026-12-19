@@ -221,7 +221,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
 
     for (item, a) in report.inventory.instances.iter().zip(&report.assessments) {
         let v = item.version.as_deref().unwrap_or("unknown");
-        if item.id.is_some() {
+        if item.id.is_some() && a.latest.is_some() {
             mapped += 1
         }
 

@@ -1,6 +1,6 @@
 //! Local package directories can veto a direct install, never authorize one.
 #[cfg(any(windows, target_os = "macos", test))]
-use crate::PRODUCTS;
+use crate::known_products;
 use serde::Serialize;
 use std::collections::BTreeSet;
 #[cfg(any(windows, target_os = "macos", test))]
@@ -22,7 +22,7 @@ pub struct Evidence {
 
 #[cfg(any(windows, target_os = "macos", test))]
 fn alias(manager: Manager, name: &str) -> Option<&'static str> {
-    PRODUCTS.iter().find_map(|&(id, winget, brew, _)| {
+    known_products().find_map(|(id, winget, brew, _)| {
         let matched = match manager {
             Manager::WinGet => name.split_once('_').is_some_and(|(package, source)| {
                 !source.is_empty() && package.eq_ignore_ascii_case(winget)

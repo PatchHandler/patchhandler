@@ -47,10 +47,25 @@ pub fn refresh_many(cache: &Path, platform: &str, ids: &[&str]) -> Result<Vec<Re
         Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs())
     })
 }
+pub fn refresh_inventory(cache: &Path, platform: &str, ids: &[&str]) -> Result<Vec<Record>> {
+    batch_inner(cache, platform, ids, true, get, || {
+        Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs())
+    })
+}
 fn batch(
     cache: &Path,
     platform: &str,
     ids: &[&str],
+    fetch: impl FnMut(&str, usize) -> Result<Vec<u8>>,
+    clock: impl Fn() -> Result<u64>,
+) -> Result<Vec<Record>> {
+    batch_inner(cache, platform, ids, false, fetch, clock)
+}
+fn batch_inner(
+    cache: &Path,
+    platform: &str,
+    ids: &[&str],
+    inventory: bool,
     mut fetch: impl FnMut(&str, usize) -> Result<Vec<u8>>,
     clock: impl Fn() -> Result<u64>,
 ) -> Result<Vec<Record>> {
@@ -75,7 +90,11 @@ fn batch(
     let signature = fetch(&format!("{prefix}publication.sig"), 64)?;
     let verified = Bundle::authenticate(&manifest, &signature)?;
     let published = verified.products()?;
-    let ids = if ids
+    let ids = if inventory {
+        ids.into_iter()
+            .filter(|id| published.contains(id))
+            .collect()
+    } else if ids
         == crate::known_products()
             .map(|p| p.0)
             .collect::<std::collections::BTreeSet<_>>()
@@ -259,6 +278,14 @@ fn immutable_fetch() -> Result<()> {
     let all: Vec<_> = crate::known_products().map(|p| p.0).collect();
     let published = manifest.products()?;
     let full = batch(dir, "windows", &all, fetch, now)?;
+    for (id, ..) in crate::EXPANSION {
+        let mixed = ["mozilla.firefox", id];
+        let found = batch_inner(dir, "windows", &mixed, true, fetch, now)?;
+        assert_eq!(found.len(), 1 + usize::from(published.contains(&id)));
+        if !published.contains(&id) {
+            assert!(batch(dir, "windows", &mixed, fetch, now).is_err());
+        }
+    }
     assert_eq!(full.len(), published.len());
     assert!(full.iter().all(|r| published.contains(&r.id.as_str())));
     for id in all.iter().filter(|id| !published.contains(id)) {

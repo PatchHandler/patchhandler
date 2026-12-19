@@ -1,5 +1,5 @@
 //! Local notification preferences. Advisory results are independent.
-use crate::{PRODUCTS, numeric};
+use crate::{known_products, numeric};
 use serde::{Deserialize, Serialize};
 use std::{fs, io::Write, path::Path};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -38,7 +38,7 @@ impl Rule {
         Ok(rule)
     }
     fn valid(&self) -> bool {
-        PRODUCTS.iter().any(|p| p.0 == self.id)
+        known_products().any(|p| p.0 == self.id)
             && match self.kind {
                 Match::All => self.target.is_none(),
                 _ => self.target.as_deref().and_then(numeric).is_some(),

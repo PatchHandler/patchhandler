@@ -66,6 +66,7 @@ fn guid(key: &str) -> bool {
 #[cfg(any(windows, test))]
 fn windows_id(name: &str, publisher: &str, key: &str) -> Option<&'static str> {
     match (name, publisher, key) {
+        ("Microsoft Edge", "Microsoft Corporation", "Microsoft Edge") => Some("microsoft.edge"),
         ("Google Chrome", "Google LLC", "Google Chrome") => Some("google.chrome"),
         ("Discord", "Discord Inc.", "Discord") => Some("discord.discord"),
         ("OBS Studio", "OBS Project", "OBS Studio") => Some("obsproject.obsstudio"),
@@ -190,6 +191,11 @@ fn mac_id(bundle: &str, release: bool) -> Option<&'static str> {
         "org.mozilla.firefox" if release => Some("mozilla.firefox"),
         "com.bitwarden.desktop" => Some("bitwarden.bitwarden"),
         "org.audacityteam.audacity4" => Some("audacity.audacity"),
+        "com.microsoft.edgemac" => Some("microsoft.edge"),
+        "com.tinyspeck.slackmacgap" => Some("slacktechnologies.slack"),
+        "com.brave.Browser" => Some("brave.brave"),
+        "us.zoom.xos" => Some("zoom.zoom"),
+        "fr.handbrake.HandBrake" => Some("handbrake.handbrake"),
         "com.google.Chrome" => Some("google.chrome"),
         "com.microsoft.VSCode" => Some("microsoft.visualstudiocode"),
         "com.hnc.Discord" => Some("discord.discord"),
@@ -278,6 +284,40 @@ fn native_apps() -> io::Result<Inventory> {
 }
 #[test]
 fn identity_constraints() {
+    assert_eq!(
+        windows_id("Microsoft Edge", "Microsoft Corporation", "Microsoft Edge"),
+        Some("microsoft.edge")
+    );
+    for (name, publisher, key) in [
+        (
+            "Microsoft Edge WebView2 Runtime",
+            "Microsoft Corporation",
+            "Microsoft EdgeWebView",
+        ),
+        (
+            "Microsoft Edge",
+            "Microsoft Corporation",
+            "Microsoft EdgeWebView",
+        ),
+        (
+            "Microsoft Edge Beta",
+            "Microsoft Corporation",
+            "Microsoft Edge",
+        ),
+        ("Microsoft Edge", "Other", "Microsoft Edge"),
+    ] {
+        assert_eq!(windows_id(name, publisher, key), None);
+    }
+    for (bundle, id) in [
+        ("com.microsoft.edgemac", "microsoft.edge"),
+        ("com.tinyspeck.slackmacgap", "slacktechnologies.slack"),
+        ("us.zoom.xos", "zoom.zoom"),
+        ("com.brave.Browser", "brave.brave"),
+        ("fr.handbrake.HandBrake", "handbrake.handbrake"),
+    ] {
+        assert_eq!(mac_id(bundle, false), Some(id));
+        assert_eq!(mac_id(&format!("{bundle}.beta"), false), None);
+    }
     assert_eq!(
         windows_id("Google Chrome Beta", "Google LLC", "Google Chrome"),
         None

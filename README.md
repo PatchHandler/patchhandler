@@ -2,7 +2,7 @@
 
 **Catalog 2026.12.19.7 | 10 apps | 12 versions | 15 vulnerabilities**
 
-The desktop can read future signed index pairs for Edge, Brave, Slack, Zoom and HandBrake. They appear in Discover only after verification. Index support alone does not enable installed-app detection or installation. Test with `cargo test --locked optional_products` and `cargo test --locked immutable_fetch`.
+The desktop can read future signed index pairs for Edge, Brave, Slack, Zoom and HandBrake. They appear in Discover only after verification. Windows inventory recognizes the exact Microsoft Edge registry identity separately from WebView2. macOS inventory recognizes the five stable bundle IDs. These mappings authorize no installs. Scheduled refresh skips optional IDs absent from a verified manifest so other installed apps still refresh. Run `cargo test --locked identity_constraints` and `cargo test --locked immutable_fetch`. Test with `cargo test --locked optional_products` and `cargo test --locked immutable_fetch`.
 
 Count each current version once per app across Windows and macOS, and each CVE once. Run `patchhandler verify-catalog` to check the totals. Every desktop screen shows catalog app, version and vulnerability totals in the sidebar. These are separate from this computer’s findings. After a refresh it counts cached versions and advisories from the active signed revision. Opposite-platform records contribute only if all match that same revision. Otherwise a Windows or macOS label identifies platform-only totals. Incomplete or expired active data leaves totals unavailable. Run `cargo test --locked refreshed_coverage`.
 

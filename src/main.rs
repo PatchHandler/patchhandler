@@ -179,7 +179,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .collect::<Vec<_>>();
                 if ids.is_empty() {
                     "scheduled-no-matches"
-                } else if patchhandler::publication::refresh_many(&cache, platform, &ids).is_ok() {
+                } else if patchhandler::publication::refresh_inventory(&cache, platform, &ids)
+                    .is_ok()
+                {
                     "scheduled-refreshed"
                 } else {
                     "scheduled-refresh-failed"

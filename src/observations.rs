@@ -1,7 +1,7 @@
 //! Opt-in local inventory observations. Never use them as evidence to execute an action.
 use crate::{
-    PRODUCTS,
     inventory::{Instance, Inventory},
+    known_products,
     runtime::snapshot_version,
 };
 use ring::{
@@ -43,7 +43,7 @@ impl Entry {
                 .is_none_or(|v| snapshot_version(&self.source, v))
             && match self.source.as_str() {
                 "registry64" | "registry32" | "Info.plist" => {
-                    PRODUCTS.iter().any(|p| p.0 == self.product)
+                    known_products().any(|p| p.0 == self.product)
                 }
                 source => crate::runtime::family(source) == Some(self.product.as_str()),
             }

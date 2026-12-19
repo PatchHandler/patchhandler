@@ -1,11 +1,11 @@
-use crate::{PRODUCTS, publication::plan};
+use crate::{known_products, publication::plan};
 use std::{collections::BTreeSet, path::Path};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 pub const LIMIT: usize = 32768;
 const HEADER: &str = "# PatchHandler package list v1";
 
 fn supported(id: &str) -> bool {
-    PRODUCTS.iter().any(|p| p.0 == id)
+    known_products().any(|p| p.0 == id)
 }
 
 pub fn export<'a>(ids: impl IntoIterator<Item = &'a str>) -> Result<String> {
