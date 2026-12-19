@@ -296,6 +296,31 @@ impl Desktop {
         }
         cx.notify();
     }
+    fn edit_folder(&mut self, path: std::path::PathBuf, add: bool, cx: &mut Context<Self>) {
+        if self.busy || self.demo || self.tab != 5 {
+            return;
+        }
+        let Ok(cache) = model::cache() else { return };
+        self.busy = true;
+        let work = cx.background_executor().spawn(async move {
+            patchhandler::inventory::folders::change(&cache, &path, add).map_err(|e| e.to_string())
+        });
+        cx.spawn(async move |this, cx| {
+            let result = work.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                match result {
+                    Ok(()) => view.reload(cx),
+                    Err(e) => {
+                        view.data.summary = format!("Folder unchanged. {e}");
+                        cx.notify()
+                    }
+                }
+            });
+        })
+        .detach();
+        cx.notify();
+    }
     fn reload(&mut self, cx: &mut Context<Self>) {
         self.scan_mode(false, false, cx);
     }
@@ -1386,6 +1411,77 @@ impl Render for Desktop {
             settings=settings.child(button("theme",if self.prefs.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.preference(Change::Theme,cx)})))
  .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Use arrows to move, Enter for details and Space to select updates or apps. Escape goes back or clears the filter. F5 checks for updates. F6 opens downloads."));
             if !self.demo {
+                if let Some(folders) = &self.data.folders {
+                    let mut panel =
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .p_4()
+                            .rounded_md()
+                            .bg(rgb(c.panel))
+                            .child("Portable apps")
+                            .child(div().text_sm().text_color(rgb(c.muted)).child(
+                                "Scan the top level only. Removing a folder keeps its files.",
+                            ));
+                    for (index, folder) in folders.iter().enumerate() {
+                        let path = folder.clone();
+                        panel = panel.child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .truncate()
+                                        .text_sm()
+                                        .child(folder.display().to_string()),
+                                )
+                                .child(button(("remove-folder", index), "Remove", c).on_click(
+                                    cx.listener(move |this, _, _, cx| {
+                                        this.edit_folder(path.clone(), false, cx)
+                                    }),
+                                )),
+                        );
+                    }
+                    if !self.busy && folders.len() < 12 {
+                        panel = panel.child(div().flex().child(
+                            button("add-folder", "Add folder", c).on_click(cx.listener(
+                                |this, _, _, cx| {
+                                    if this.busy || this.demo || this.tab != 5 {
+                                        return;
+                                    }
+                                    let picker = cx.prompt_for_paths(gpui::PathPromptOptions {
+                                        files: false,
+                                        directories: true,
+                                        multiple: false,
+                                        prompt: Some("Scan folder".into()),
+                                    });
+                                    cx.spawn(async move |this, cx| match picker.await {
+                                        Ok(Ok(Some(mut paths))) if paths.len() == 1 => {
+                                            let path = paths.remove(0);
+                                            let _ = this.update(cx, |view, cx| {
+                                                view.edit_folder(path, true, cx)
+                                            });
+                                        }
+                                        Ok(Ok(_)) => (),
+                                        _ => {
+                                            let _ = this.update(cx, |view, cx| {
+                                                view.data.summary =
+                                                    "Folder picker unavailable".into();
+                                                cx.notify()
+                                            });
+                                        }
+                                    })
+                                    .detach();
+                                },
+                            )),
+                        ));
+                    }
+                    settings = settings.child(panel);
+                }
                 if !self.reports.is_empty() {
                     let mut actions = div().flex().flex_wrap().gap_2();
                     for (index, report) in self.reports.iter().copied().enumerate() {

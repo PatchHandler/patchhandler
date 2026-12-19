@@ -1,5 +1,11 @@
 use std::path::Path;
 pub(crate) fn resource(exe: &Path, product: &str, filename_expected: &str) -> Option<String> {
+    metadata(exe, Some((product, filename_expected)))
+}
+pub(crate) fn file_version(exe: &Path) -> Option<String> {
+    metadata(exe, None)
+}
+fn metadata(exe: &Path, identity: Option<(&str, &str)>) -> Option<String> {
     use ::windows::{
         Win32::Storage::FileSystem::{
             GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
@@ -35,6 +41,16 @@ pub(crate) fn resource(exe: &Path, product: &str, filename_expected: &str) -> Op
                 .map(|i| (data[i / 4] >> (8 * (i % 4))) as u16)
                 .collect::<Vec<_>>(),
         )
+    };
+    let Some((product, filename_expected)) = identity else {
+        let words = query(w!("\\"), false)?;
+        if words.len() < 8 || words[0] != 0x04bd || words[1] != 0xfeef {
+            return None;
+        }
+        return Some(format!(
+            "{}.{}.{}.{}",
+            words[5], words[4], words[7], words[6]
+        ));
     };
     let translations = query(w!("\\VarFileInfo\\Translation"), false)?;
     let [lang, cp] = translations.as_slice() else {

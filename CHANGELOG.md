@@ -1,4 +1,5 @@
 # Unreleased
+Choose local portable app folders in Settings or the CLI for bounded, read-only Windows and macOS inventory.
 Protect installed Python series during Windows package reviews and flag changed runtime inventories after handoff.
 Recheck approval expiry after Windows package lookups and exercise installer outcomes offline.
 Skip existing Windows packages and report exact version observations in History, CLI and inventory-enabled MCP.

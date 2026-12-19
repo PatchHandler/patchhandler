@@ -53,6 +53,7 @@ impl Row {
 }
 #[derive(Default)]
 pub struct Data {
+    pub folders: Option<Vec<PathBuf>>,
     pub badge: crate::badge::Badge,
     pub snapshots: Option<bool>,
     pub exclusions: Option<Vec<patchhandler::exclusions::Rule>>,
@@ -268,6 +269,11 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     let directory = publication::winget::Directory::current(&folder, &cache).ok();
     let mac = publication::cask::Directory::open(&folder).ok();
     let mut data = Data {
+        folders: if demo {
+            None
+        } else {
+            inventory::folders::load(&cache).ok()
+        },
         coverage: publication::snapshot::combined_counts(
             &folder,
             &cache,
@@ -320,6 +326,13 @@ pub fn scan(demo: bool) -> Result<Data, String> {
             row.winget_index = Some(p);
             row.detail
                 .push_str(&format!("\nPossible match: {}", d.packages[p].id));
+        }
+        if item.source == "portable-folder" {
+            row.status = "Portable".into();
+            row.detail = format!(
+                "Version {v}\n{}\n\nDetected in a selected folder. Updates unavailable.",
+                item.location.as_deref().unwrap_or_default()
+            );
         }
         if item.source == "msix-store" {
             store += 1;

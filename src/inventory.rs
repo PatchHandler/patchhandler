@@ -1,3 +1,4 @@
+pub mod folders;
 pub mod receipts;
 use serde::Serialize;
 use std::io;
@@ -391,5 +392,6 @@ pub fn scan() -> io::Result<Inventory> {
             location: Some(r.location.to_string_lossy().into_owned()),
         });
     }
+    folders::append(&mut inventory);
     Ok(inventory)
 }
