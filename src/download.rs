@@ -1,4 +1,5 @@
 //! Approved, non-executing download checks. Never return an installer path.
+pub mod publisher;
 use crate::{installer::Artifact, publication::plan::Confirmed};
 use serde::Serialize;
 use std::{
@@ -40,6 +41,9 @@ pub enum Failure {
     Storage,
     TooLarge,
     DigestMismatch,
+    UnsupportedPublisher,
+    PublisherRejected,
+    VerifierUnavailable,
     Worker,
 }
 #[derive(Debug, Serialize)]
@@ -111,6 +115,7 @@ fn verify(
     expires: u64,
     fetch: &impl Fn(&Artifact, u64, &mut File) -> Result<(), Failure>,
     sleep: impl Fn(Duration),
+    inspect: impl Fn(&Artifact, &mut File) -> Result<(), Failure>,
 ) -> Result<u64, Failure> {
     if !a.valid() {
         return Err(Failure::InvalidSource);
@@ -134,15 +139,67 @@ fn verify(
             Ok(()) => {}
         }
         file.rewind().map_err(|_| Failure::Storage)?;
-        return a.verify_stream(file, LIMIT).map_err(|e| {
+        let bytes = a.verify_stream(&mut file, LIMIT).map_err(|e| {
             if e.kind() == io::ErrorKind::InvalidData {
                 Failure::DigestMismatch
             } else {
                 Failure::Storage
             }
-        });
+        })?;
+        fresh(expires)?;
+        inspect(a, &mut file)?;
+        fresh(expires)?;
+        return Ok(bytes);
     }
     Err(Failure::Transport)
+}
+fn fresh(expires: u64) -> Result<(), Failure> {
+    let time = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| Failure::Expired)?
+        .as_secs();
+    if time >= expires {
+        Err(Failure::Expired)
+    } else {
+        Ok(())
+    }
+}
+fn inspect(
+    a: &Artifact,
+    file: &mut File,
+    check: impl FnOnce(&Artifact, &std::path::Path) -> Result<(), Failure>,
+) -> Result<(), Failure> {
+    let storage = |_: io::Error| Failure::Storage;
+    let mut builder = tempfile::Builder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        builder.permissions(std::fs::Permissions::from_mode(0o700));
+    }
+    let dir = builder.prefix("patchhandler-").tempdir().map_err(storage)?;
+    let path = dir.path().join(match a.format.as_str() {
+        "msi" => "package.msi",
+        "dmg" => "package.dmg",
+        _ => return Err(Failure::UnsupportedPublisher),
+    });
+    file.rewind().map_err(storage)?;
+    let mut copy = File::create_new(&path).map_err(storage)?;
+    io::copy(file, &mut copy).map_err(storage)?;
+    drop(copy);
+    let mut options = File::options();
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.share_mode(1);
+    }
+    let guard = options.open(&path).map_err(storage)?;
+    a.verify_stream(&guard, LIMIT)
+        .map_err(|_| Failure::DigestMismatch)?;
+    let result = check(a, &path);
+    drop(guard);
+    dir.close().map_err(storage)?;
+    result
 }
 fn queue(
     items: &[&Artifact],
@@ -168,7 +225,7 @@ fn queue(
     }
     Ok(outcomes)
 }
-pub fn check(approval: Confirmed, limits: Limits) -> io::Result<Vec<Outcome>> {
+pub fn check(approval: Confirmed, limits: Limits, signatures: bool) -> io::Result<Vec<Outcome>> {
     let artifacts = approval
         .items()
         .iter()
@@ -179,7 +236,23 @@ pub fn check(approval: Confirmed, limits: Limits) -> io::Result<Vec<Outcome>> {
         })
         .collect::<io::Result<Vec<_>>>()?;
     queue(&artifacts, limits, |a, rate| {
-        verify(a, rate, approval.expires(), &transfer, thread::sleep)
+        if signatures {
+            publisher::expected(a)?;
+        }
+        verify(
+            a,
+            rate,
+            approval.expires(),
+            &transfer,
+            thread::sleep,
+            |a, file| {
+                if signatures {
+                    inspect(a, file, publisher::check)
+                } else {
+                    Ok(())
+                }
+            },
+        )
     })
 }
 #[cfg(test)]
@@ -208,8 +281,14 @@ mod tests {
             f.write_all(b"abc").unwrap();
             Ok(())
         };
-        assert_eq!(verify(&a, 0, 0, &fetch, |_| {}), Err(Failure::Expired));
-        assert_eq!(verify(&a, 0, u64::MAX, &fetch, |_| {}), Ok(3));
+        assert_eq!(
+            verify(&a, 0, 0, &fetch, |_| {}, |_, _| Ok(())),
+            Err(Failure::Expired)
+        );
+        assert_eq!(
+            verify(&a, 0, u64::MAX, &fetch, |_| {}, |_, _| Ok(())),
+            Ok(3)
+        );
         assert_eq!(attempts.get(), 3);
         assert_eq!(
             verify(
@@ -220,12 +299,31 @@ mod tests {
                     f.write_all(b"bad").unwrap();
                     Ok(())
                 },
-                |_| panic!()
+                |_| panic!(),
+                |_, _| panic!()
             ),
             Err(Failure::DigestMismatch)
         );
         assert_eq!(status(b"302"), Err(Failure::Redirect));
         assert_eq!(status(b"206"), Err(Failure::Http));
+    }
+    #[test]
+    fn staged_check_and_cleanup() {
+        let mut staged = None;
+        let mut f = tempfile::tempfile().unwrap();
+        f.write_all(b"abc").unwrap();
+        let result = inspect(&sample(), &mut f, |_, path| {
+            assert_eq!(std::fs::read(path).unwrap(), b"abc");
+            staged = Some(path.to_path_buf());
+            Err(Failure::PublisherRejected)
+        });
+        assert_eq!(result, Err(Failure::PublisherRejected));
+        assert!(!staged.unwrap().exists());
+        f.write_all(b"more").unwrap();
+        assert_eq!(
+            inspect(&sample(), &mut f, |_, _| panic!()),
+            Err(Failure::DigestMismatch)
+        );
     }
     #[test]
     fn bounded_queue() -> io::Result<()> {

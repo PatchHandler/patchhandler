@@ -174,7 +174,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         }
-        [op, platform, arch, workers, rate, ids @ ..] if op == "verify-download" => {
+        [op, platform, arch, workers, rate, ids @ ..]
+            if matches!(op.as_str(), "verify-download" | "verify-publisher") =>
+        {
+            let signatures = op == "verify-publisher";
             use std::io::IsTerminal;
             if !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
                 return Err("interactive terminal required".into());
@@ -185,9 +188,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             let plan =
                 patchhandler::publication::plan::preview(folder, &cache, platform, arch, ids, now)?;
-            eprintln!("Download for SHA-256 checks only. No installation. Files are discarded.");
+            let checks = if signatures {
+                "SHA-256 and native publisher checks"
+            } else {
+                "SHA-256 only"
+            };
+            eprintln!("Temporary download for {checks}. No installation.");
             for item in plan.items() {
                 let artifact = item.artifact.as_ref().ok_or("unsupported selection")?;
+                if signatures {
+                    let signer = patchhandler::download::publisher::expected(artifact)
+                        .map_err(|_| "no reviewed native signer for this target")?;
+                    eprintln!("Expected signing identity {signer}");
+                }
                 eprintln!(
                     "{} {} {} {} {} {}",
                     item.name, item.version, platform, arch, artifact.url, artifact.sha256
@@ -209,13 +222,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .duration_since(std::time::UNIX_EPOCH)?
                     .as_secs(),
             )?;
-            let results = patchhandler::download::check(approved, limits)?;
-            if json {
+            let results = patchhandler::download::check(approved, limits, signatures)?;
+            if json && signatures {
+                println!(
+                    "{}",
+                    serde_json::json!({"checks":["sha256","publisher"],"outcomes":results})
+                )
+            } else if json {
                 println!("{}", serde_json::to_string(&results)?)
             } else {
                 for item in &results {
                     match item.result {
-                        Ok(n) => println!("{} | SHA-256 matches | {n} bytes", item.id),
+                        Ok(n) => println!("{} | {checks} passed | {n} bytes", item.id),
                         Err(e) => println!("{} | failed | {e:?}", item.id),
                     }
                 }
@@ -347,7 +365,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|runtimes",
-                " OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

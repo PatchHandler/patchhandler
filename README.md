@@ -34,7 +34,7 @@ Run from a current checkout. These commands are read-only with respect to instal
     cargo run --locked -- plan macos arm64 videolan.vlc --json
 
 The pilot supports Firefox en-US and VLC metadata for Windows x64 and macOS x64 or arm64. A preview does not download, authorize or launch an installer. Refresh currently covers comparison data only. Plans require the signed installer files in the checkout.
-Interactive verify-download PLATFORM ARCH WORKERS BYTES_PER_SECOND ID... checks signed-plan hashes and discards the temporary files. Use 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“8 workers and 0 for unlimited speed or at least 1024 bytes per second. The aggregate average limit is divided across active slots. Approval requires a terminal. This command never installs.
+Interactive verify-download PLATFORM ARCH WORKERS BYTES_PER_SECOND ID... checks signed-plan hashes and discards the temporary files. Use 1-8 workers and 0 for unlimited speed or at least 1024 bytes per second. The aggregate average limit is divided across active slots. Approval requires a terminal. This command never installs.
 
 
 
@@ -99,3 +99,9 @@ Review rescans the local machine. The signed target list includes skipped produc
 Process checks for Firefox and VLC use local tasklist or ps names. Missing process data blocks their preview. Process names are advisory evidence only. Registry view and process architecture cannot prove binary compatibility. Real execution still needs fresh checks for running state, architecture, installed identity, publisher signatures, local policy and user consent.
 
 Run `cargo test --locked updates::` for offline decision and process parsing fixtures.
+
+## Publisher verification preview
+
+Run `patchhandler verify-publisher windows x64 1 0 mozilla.firefox` or `patchhandler verify-publisher macos arm64 1 0 mozilla.firefox videolan.vlc` on the matching platform. Review the listed identities, URLs and hashes before typing the requested confirmation. These are live temporary downloads. OS trust checks may contact certificate services. Redirects, unknown publishers and unsupported targets fail closed. No installer is launched or image mounted. Existing verify-download remains digest-only.
+
+Offline fixtures run with `cargo test --locked --lib download::`. For an optional Windows trust check, set PATCHHANDLER_TEST_GH to the absolute path of an installed GitHub CLI signed by GitHub, Inc. and run `cargo test --locked --lib installed_signed_fixture -- --ignored`. This checks the expected signer and a mismatch without executing the fixture.

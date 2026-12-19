@@ -1,4 +1,5 @@
 # Unreleased
+Add explicit native publisher checks after signed SHA-256 validation, with temporary staging and expiry checks.
 Preview local update batches with explicit per-product skip reasons across CLI, desktop and opt-in MCP.
 Share versioned software lists across CLI, desktop clipboard and MCP. Import previews use signed target records.
 Add a local stdio MCP preview with opt-in inventory access and signed batch previews.
