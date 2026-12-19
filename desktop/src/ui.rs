@@ -702,6 +702,9 @@ impl Render for Desktop {
                     .text_color(rgb(c.muted))
                     .child(self.data.summary.clone()),
             );
+        if self.tab == 3 && !self.data.coverage.is_empty() {
+            content = content.child(div().text_sm().child(self.data.coverage.clone()));
+        }
         if self.prefs_error {
             content=content.child(div().text_sm().child("Could not read or save your settings. Downloads are paused. Check your local preferences file and reopen PatchHandler."));
         }

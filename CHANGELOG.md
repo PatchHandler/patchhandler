@@ -1,4 +1,5 @@
 # Unreleased
+Show verified cross-platform catalog counts in Discover and verify-catalog. Hide totals if the full local publication cannot be verified.
 Support an optional build-time daily schedule panel with whole-hour selection and explicit on/off controls.
 Warn about possible WinGet, Chocolatey and Homebrew conflicts in direct installation and update reviews.
 Check Firefox MSI registrations and both platform-specific installation roots during new-copy review.

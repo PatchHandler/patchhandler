@@ -115,6 +115,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 snapshot.artifacts.len(),
                 snapshot.digest
             );
+            println!("{}", snapshot.coverage());
         }
         [op, rest @ ..] if op == "schedule" && !json => {
             use patchhandler::schedule::{Calendar, native};

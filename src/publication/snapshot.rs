@@ -21,6 +21,28 @@ pub struct Snapshot {
     pub advisories: Vec<Feed>,
     pub artifacts: Vec<Artifact>,
 }
+impl Snapshot {
+    pub fn coverage(&self) -> String {
+        let apps = self.records.iter().map(|r| &r.id).collect::<BTreeSet<_>>();
+        let versions = self
+            .records
+            .iter()
+            .map(|r| (&r.id, &r.version))
+            .collect::<BTreeSet<_>>();
+        let cves = self
+            .advisories
+            .iter()
+            .flat_map(|feed| &feed.entries)
+            .map(|a| &a.cve)
+            .collect::<BTreeSet<_>>();
+        format!(
+            "{} apps | {} versions | {} vulnerabilities",
+            apps.len(),
+            versions.len(),
+            cves.len()
+        )
+    }
+}
 pub fn verify_snapshot(folder: &Path, state: &Path, now: u64) -> Result<Snapshot> {
     fs::create_dir_all(state)?;
     let lock = fs::File::options()
@@ -133,6 +155,11 @@ fn index_whole_publication() -> Result<()> {
     let meta: super::Manifest =
         serde_json::from_slice(&fs::read(catalog.join("publication.json"))?)?;
     let snapshot = verify_snapshot(catalog, dir.path(), meta.issued)?;
+    assert!(include_str!("../../README.md").contains(&format!(
+        "**Catalog {} | {}**",
+        snapshot.sequence,
+        snapshot.coverage()
+    )));
     assert_eq!(snapshot.records.len(), PRODUCTS.len() * 2);
     assert_eq!(snapshot.artifacts.len(), 6);
     assert_eq!(

@@ -51,6 +51,7 @@ pub struct Data {
     pub exclusions: Option<Vec<patchhandler::exclusions::Rule>>,
     pub sections: [Vec<Row>; 6],
     pub summary: String,
+    pub coverage: String,
 }
 pub fn cache() -> Result<PathBuf, String> {
     std::env::var_os("LOCALAPPDATA")
@@ -198,6 +199,9 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     };
     let report = report::check(inventory, &folder, &cache, os, time);
     let mut data = Data {
+        coverage: publication::snapshot::verify_snapshot(&folder, &cache, time)
+            .map(|s| format!("Catalog {}   |   {}", s.sequence, s.coverage()))
+            .unwrap_or_else(|_| "Catalog totals unavailable".into()),
         badge: crate::badge::Badge::from_report(&report),
         ..Default::default()
     };
