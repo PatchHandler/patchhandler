@@ -1,4 +1,5 @@
 # Unreleased
+Add a separate opt-in Firefox installation review to Discover. Standard builds and download-only consent remain unchanged.
 Extend the opt-in Firefox pilot to macOS with staged signature checks and exclusive destination creation.
 Add a disabled-by-default Windows x64 Firefox fresh-install pilot with distinct interactive consent and offline handoff tests.
 Bind local installation reviews to target evidence and recheck changes before any future execution.

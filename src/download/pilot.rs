@@ -73,128 +73,181 @@ fn system_directory() -> std::io::Result<std::path::PathBuf> {
 
 #[cfg(feature = "firefox-pilot")]
 pub fn interactive(folder: &Path, cache: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    use crate::{
-        preferences::Preferences,
-        updates::{self, InstallState, results},
-    };
-    use std::{
-        io::IsTerminal,
-        time::{SystemTime, UNIX_EPOCH},
-    };
+    use std::io::IsTerminal;
     if !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
         return Err("interactive terminal required".into());
     }
-    #[cfg(windows)]
-    let system = system_directory()?;
-    let review = updates::install_preview(folder, cache, &["mozilla.firefox".into()])?;
-    if review.states != [InstallState::NoCopyDetected] {
-        return Err("fresh install unavailable. Check install-plan mozilla.firefox".into());
-    }
-    let id = review.review_id().ok_or("missing review")?.to_owned();
-    let a = review.plan.items()[0]
-        .artifact
-        .as_ref()
-        .ok_or("missing Firefox installer")?
-        .clone();
-    let deadline = review.plan.deadline();
-    let limits = Preferences::load(cache)?.limits();
-    let (_, rate) = limits.slots(1)?;
-    #[cfg(target_os = "macos")]
-    let options = ["/Applications/Firefox.app", "exclusive-copy", "43AQ936H96"];
-    #[cfg(windows)]
-    let options = OPTIONS;
-    let fingerprint = ring::digest::digest(
-        &ring::digest::SHA256,
-        &serde_json::to_vec(&("firefox-fresh-install-v1", &id, options, rate))?,
-    );
-    let token: String = fingerprint.as_ref()[..8]
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    #[cfg(windows)]
+    let request = InstallRequest::prepare(folder, cache)?;
+    let token = request.token().to_owned();
     eprintln!(
-        "Install Mozilla Firefox {} stable x64 en-US for all users in Program Files. Administrator consent may be required.\n{}\nSHA-256 {}\nExpected signer Mozilla Corporation. Temporary download, rate limit {} bytes/s (0 unlimited).\nThe MSI runs a silent installer with shortcuts, Mozilla Maintenance Service and default browser agent. No optional extensions, distribution cleanup or forced restart. No automatic rollback.\nType INSTALL FIREFOX {token} to download, verify and install.",
-        a.version, a.url, a.sha256, rate
-    );
-    #[cfg(target_os = "macos")]
-    eprintln!(
-        "Install Mozilla Firefox {} stable {} en-US at /Applications/Firefox.app for all users. Requires write access. No elevation, overwrite, launch or automatic rollback.\n{}\nSHA-256 {}\nExpected team 43AQ936H96. Temporary download, rate limit {} bytes/s (0 unlimited).\nType INSTALL FIREFOX {token} to download, verify and install.",
-        a.version, a.architecture, a.url, a.sha256, rate
+        "{}\nType INSTALL FIREFOX {token} to download, verify and install.",
+        request.summary()
     );
     let mut input = String::new();
     std::io::stdin().read_line(&mut input)?;
     if input.trim() != format!("INSTALL FIREFOX {token}") {
         return Err("cancelled before download".into());
     }
-    let _guard = crate::schedule::guard(cache)?;
-    results::history(cache)?;
-    if Preferences::load(cache)?.limits().slots(1)?.1 != rate {
-        return Err("transfer settings changed".into());
-    }
-    review.recheck_locked(cache, &id)?;
-    let mut staged = super::stage(
-        &a,
-        rate,
-        deadline,
-        &|a, r, file| super::transfer(a, r, file, deadline),
-        std::thread::sleep,
-    )
-    .map_err(Failure::guidance)?;
-    #[cfg(target_os = "macos")]
-    {
-        let mut copied = false;
-        let checked = super::inspect(&a, &mut staged.file, |artifact, path| {
-            super::fresh(deadline)?;
-            super::publisher::macos::install_firefox(artifact, path, || {
-                review
-                    .recheck_locked(cache, &id)
-                    .map_err(|_| Failure::Expired)
-            })?;
-            copied = true;
-            Ok(())
-        });
-        if copied {
-            let at = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-            results::record_exit(cache,&a,at,Some(0)).map_err(|_|"Firefox copied but result could not be saved. Check Applications before retrying")?;
-            eprintln!("Firefox copied. Version verification pending the next scan.");
-        }
-        checked.map_err(Failure::guidance)?;
-    }
-    #[cfg(windows)]
-    {
-        let mut outcome = None;
-        let checked = handoff(
-            &a,
-            &mut staged.file,
-            |artifact, path| {
-                super::fresh(deadline)?;
-                super::publisher::check(artifact, path)
-            },
-            || {
-                review
-                    .recheck_locked(cache, &id)
-                    .map_err(|_| Failure::Expired)
-            },
-            |path| outcome = Some(command(&system, path).status()),
-        );
-        if let Some(exit) = outcome {
-            let code = exit.as_ref().ok().and_then(|status| status.code());
-            let at = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-            results::record_exit(cache,&a,at,code).map_err(|_|format!("installer attempted, exit {code:?}, result could not be saved. Check installed apps before retrying"))?;
-            eprintln!(
-                "Installer exit {code:?}. Check installation history and the next scan before retrying."
-            );
-            checked.map_err(|_| "installer attempted but temporary package cleanup failed")?;
-            exit?;
-            if !matches!(code, Some(0 | 3010 | 1641)) {
-                return Err("installer did not report success".into());
-            }
-        } else {
-            checked.map_err(Failure::guidance)?;
-            return Err("installer was not started".into());
-        }
-    }
+    request.install(&token)?;
+    eprintln!("Version verification pending the next scan.");
     Ok(())
+}
+
+#[cfg(feature = "firefox-pilot")]
+pub struct InstallRequest {
+    review: crate::updates::InstallPreview,
+    cache: std::path::PathBuf,
+    token: String,
+    summary: String,
+    rate: u64,
+}
+#[cfg(feature = "firefox-pilot")]
+impl InstallRequest {
+    pub fn summary(&self) -> &str {
+        &self.summary
+    }
+    pub fn token(&self) -> &str {
+        &self.token
+    }
+    pub fn prepare(folder: &Path, cache: &Path) -> Result<Self, Box<dyn std::error::Error>> {
+        use crate::{
+            preferences::Preferences,
+            updates::{self, InstallState},
+        };
+        #[cfg(windows)]
+        system_directory()?;
+        let review = updates::install_preview(folder, cache, &["mozilla.firefox".into()])?;
+        if review.states != [InstallState::NoCopyDetected] {
+            return Err("fresh install unavailable. Check install-plan mozilla.firefox".into());
+        }
+        let id = review.review_id().ok_or("missing review")?.to_owned();
+        let a = review.plan.items()[0]
+            .artifact
+            .as_ref()
+            .ok_or("missing Firefox installer")?
+            .clone();
+
+        let limits = Preferences::load(cache)?.limits();
+        let (_, rate) = limits.slots(1)?;
+        #[cfg(target_os = "macos")]
+        let options = ["/Applications/Firefox.app", "exclusive-copy", "43AQ936H96"];
+        #[cfg(windows)]
+        let options = OPTIONS;
+        let fingerprint = ring::digest::digest(
+            &ring::digest::SHA256,
+            &serde_json::to_vec(&("firefox-fresh-install-v1", &id, options, rate))?,
+        );
+        let token: String = fingerprint.as_ref()[..8]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        #[cfg(windows)]
+        let summary = format!(
+            "Install Mozilla Firefox {} stable x64 en-US for all users in Program Files. Administrator consent may be required.\n{}\nSHA-256 {}\nExpected signer Mozilla Corporation. Temporary download, rate limit {} bytes/s (0 unlimited).\nThe MSI runs a silent installer with shortcuts, Mozilla Maintenance Service and default browser agent. No optional extensions, distribution cleanup or forced restart. No automatic rollback.",
+            a.version, a.url, a.sha256, rate
+        );
+        #[cfg(target_os = "macos")]
+        let summary = format!(
+            "Install Mozilla Firefox {} stable {} en-US at /Applications/Firefox.app for all users. Requires write access. No elevation, overwrite, launch or automatic rollback.\n{}\nSHA-256 {}\nExpected team 43AQ936H96. Temporary download, rate limit {} bytes/s (0 unlimited).",
+            a.version, a.architecture, a.url, a.sha256, rate
+        );
+
+        Ok(Self {
+            review,
+            cache: cache.to_owned(),
+            token,
+            summary,
+            rate,
+        })
+    }
+    pub fn install(self, approved: &str) -> Result<(), Box<dyn std::error::Error>> {
+        use crate::{preferences::Preferences, updates::results};
+        use std::time::{SystemTime, UNIX_EPOCH};
+        if approved != self.token {
+            return Err("installation approval does not match review".into());
+        }
+        let cache = &self.cache;
+        let rate = self.rate;
+        let review = self.review;
+        let id = review.review_id().ok_or("missing review")?.to_owned();
+        let a = review.plan.items()[0]
+            .artifact
+            .as_ref()
+            .ok_or("missing installer")?
+            .clone();
+        let deadline = review.plan.deadline();
+        #[cfg(windows)]
+        let system = system_directory()?;
+        let _guard = crate::schedule::guard(cache)?;
+        results::history(cache)?;
+        if Preferences::load(cache)?.limits().slots(1)?.1 != rate {
+            return Err("transfer settings changed".into());
+        }
+        review.recheck_locked(cache, &id)?;
+        let mut staged = super::stage(
+            &a,
+            rate,
+            deadline,
+            &|a, r, file| super::transfer(a, r, file, deadline),
+            std::thread::sleep,
+        )
+        .map_err(Failure::guidance)?;
+        #[cfg(target_os = "macos")]
+        {
+            let mut copied = false;
+            let checked = super::inspect(&a, &mut staged.file, |artifact, path| {
+                super::fresh(deadline)?;
+                super::publisher::macos::install_firefox(artifact, path, || {
+                    review
+                        .recheck_locked(cache, &id)
+                        .map_err(|_| Failure::Expired)
+                })?;
+                copied = true;
+                Ok(())
+            });
+            if copied {
+                let at = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+                results::record_exit(cache,&a,at,Some(0)).map_err(|_|"Firefox copied but result could not be saved. Check Applications before retrying")?;
+                eprintln!("Firefox copied. Version verification pending the next scan.");
+            }
+            checked.map_err(Failure::guidance)?;
+        }
+        #[cfg(windows)]
+        {
+            let mut outcome = None;
+            let checked = handoff(
+                &a,
+                &mut staged.file,
+                |artifact, path| {
+                    super::fresh(deadline)?;
+                    super::publisher::check(artifact, path)
+                },
+                || {
+                    review
+                        .recheck_locked(cache, &id)
+                        .map_err(|_| Failure::Expired)
+                },
+                |path| outcome = Some(command(&system, path).status()),
+            );
+            if let Some(exit) = outcome {
+                let code = exit.as_ref().ok().and_then(|status| status.code());
+                let at = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+                results::record_exit(cache,&a,at,code).map_err(|_|format!("installer attempted, exit {code:?}, result could not be saved. Check installed apps before retrying"))?;
+                eprintln!(
+                    "Installer exit {code:?}. Check installation history and the next scan before retrying."
+                );
+                checked.map_err(|_| "installer attempted but temporary package cleanup failed")?;
+                exit?;
+                if !matches!(code, Some(0 | 3010 | 1641)) {
+                    return Err("installer did not report success".into());
+                }
+            } else {
+                checked.map_err(Failure::guidance)?;
+                return Err("installer was not started".into());
+            }
+        }
+        Ok(())
+    }
 }
 
 #[cfg(all(test, windows))]
