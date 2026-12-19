@@ -689,6 +689,31 @@ fn classify_install(
         Ok(()) => NoCopyDetected,
     }
 }
+#[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
+pub(crate) fn restore_checks(cache: &Path, installed: &str, target: &str) -> Result<()> {
+    let id = "mozilla.firefox";
+    let inv = inventory::scan()?;
+    let mut exact = inv.instances.iter().filter(|i| i.id == Some(id));
+    let app = exact.next().ok_or("no Firefox installation")?;
+    if inv.unreadable != 0
+        || exact.next().is_some()
+        || app.scope != "machine"
+        || app.source != "Info.plist"
+        || app.location.as_deref() != Some("/Applications/Firefox.app")
+        || app.version.as_deref() != Some(installed)
+        || conflicting_copy(id, "Firefox", &inv).is_some()
+        || manager_warning(&crate::managers::scan(), id).is_some()
+    {
+        return Err("cannot confirm a single unmanaged Firefox installation".into());
+    }
+    if Policy::load(cache)?.excluded(id, target) {
+        return Err("recovery version is excluded".into());
+    }
+    if processes().is_none_or(|active| active.contains(id)) {
+        return Err("cannot confirm Firefox is closed".into());
+    }
+    Ok(())
+}
 fn manager_warning(evidence: &crate::managers::Evidence, id: &str) -> Option<InstallState> {
     match evidence.sources(id).as_slice() {
         [one] => Some(InstallState::ManagerRecord(*one)),

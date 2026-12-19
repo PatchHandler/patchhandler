@@ -230,6 +230,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         [op] if op == "update-firefox" && !json => {
             patchhandler::download::pilot::interactive(folder, &cache, true)?;
         }
+        #[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
+        [op] if matches!(op.as_str(), "rollback-plan" | "rollback-firefox") && !json => {
+            patchhandler::download::pilot::rollback(folder, &cache, op == "rollback-firefox")?;
+        }
         [op, ids @ ..] if op == "install-plan" && !ids.is_empty() => {
             let preview = patchhandler::updates::install_preview(folder, &cache, ids)?;
             if json {

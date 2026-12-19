@@ -346,3 +346,12 @@ mod tests {
         );
     }
 }
+
+#[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
+pub fn rollback(
+    folder: &Path,
+    cache: &Path,
+    apply: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    super::publisher::macos::update::rollback(folder, cache, apply)
+}

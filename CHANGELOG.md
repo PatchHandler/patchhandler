@@ -1,4 +1,5 @@
 # Unreleased
+Add opt-in macOS Firefox rollback review with vulnerability warnings, time-limited confirmation and one-use recovery evidence.
 Read Firefox macOS channel and locale evidence from signed bundle resources. Reject conflicting overrides and unsupported layouts.
 Add a gated macOS CLI Firefox update review and preserve the old bundle during atomic exchange.
 Add opt-in scheduled update and security alerts with quiet nights, duplicate suppression and scrollable Settings.

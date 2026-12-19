@@ -95,7 +95,8 @@ mod native {
     use super::*;
     use std::os::unix::fs::MetadataExt;
 
-    #[derive(serde::Serialize, PartialEq, Eq)]
+    #[derive(serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+    #[serde(deny_unknown_fields)]
     pub(in crate::download) struct Existing {
         pub(in crate::download) version: String,
         device: u64,
@@ -185,6 +186,7 @@ mod native {
         if &existing(a)? != prior {
             return Err(Failure::PackageMismatch);
         }
+        recovery::save(dir.path(), prior, a, new)?;
         recheck()?;
         commit(
             Path::new("/Applications"),
@@ -193,6 +195,9 @@ mod native {
             new,
         )
     }
+
+    mod recovery;
+    pub(in crate::download) use recovery::rollback;
 
     #[test]
     fn guarded_handoff_preserves_old_copy_and_rejects_collisions() {
@@ -224,7 +229,7 @@ mod native {
     }
 }
 #[cfg(target_os = "macos")]
-pub(in crate::download) use native::{Existing, existing, replace};
+pub(in crate::download) use native::{Existing, existing, replace, rollback};
 
 #[test]
 fn guarded_handoff_requires_stable_english_upgrade() {
