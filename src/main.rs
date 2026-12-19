@@ -212,41 +212,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             patchhandler::download::code::interactive(folder, &cache)?;
         }
         [op] if op == "catalog-counts" => {
-            let counts = patchhandler::publication::snapshot::catalog_counts(
+            let summary = patchhandler::publication::snapshot::directory_summary(
                 folder,
                 &cache,
                 std::env::consts::OS,
                 now,
             )?;
             if json {
-                let mut summary = counts.summary();
-                if let Ok(d) = patchhandler::publication::cask::Directory::open(folder) {
-                    summary["homebrew"] = d.summary();
-                }
-                if let Ok(directory) =
-                    patchhandler::publication::winget::Directory::current(folder, &cache)
-                {
-                    summary["winget"] = directory.summary();
-                }
                 println!("{summary}");
             } else {
-                println!("{} | {}", counts.label(), counts.totals());
-                if let Ok(d) = patchhandler::publication::cask::Directory::open(folder) {
-                    println!(
-                        "Homebrew | {} casks | {} versions",
-                        d.casks.len(),
-                        d.summary()["versions"]
-                    );
-                }
-                if let Ok(directory) =
-                    patchhandler::publication::winget::Directory::current(folder, &cache)
-                {
-                    println!(
-                        "WinGet directory | {} packages | {} versions",
-                        directory.packages.len(),
-                        directory.version_count()
-                    );
-                }
+                println!(
+                    "{} apps | {} versions | {} vulnerabilities",
+                    summary["apps"], summary["versions"], summary["vulnerabilities"]
+                );
             }
         }
         [op] if op == "verify-catalog" && !json => {

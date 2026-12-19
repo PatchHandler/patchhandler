@@ -139,7 +139,15 @@ fn stdio_boundaries() {
         if (meta["issued"].as_u64().unwrap()..meta["expires"].as_u64().unwrap()).contains(&now) {
             assert_ne!(r[13]["result"]["isError"], true);
             let counts = &r[13]["result"]["structuredContent"];
-            assert_eq!(counts["apps"], ids.len());
+            assert_eq!(counts["reviewed"]["apps"], ids.len());
+            assert!(counts["apps"].as_u64().unwrap() >= ids.len() as u64);
+            if let Some(n) = counts["winget"]["packages"].as_u64() {
+                assert!(counts["apps"].as_u64().unwrap() >= n);
+                assert!(
+                    counts["versions"].as_u64().unwrap()
+                        >= counts["winget"]["versions"].as_u64().unwrap()
+                );
+            }
             assert_eq!(counts["scope"], "all");
             assert!(counts["versions"].as_u64().unwrap() >= ids.len() as u64);
             assert!(counts["vulnerabilities"].is_u64());

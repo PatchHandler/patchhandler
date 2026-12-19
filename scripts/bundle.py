@@ -127,8 +127,10 @@ def build(profile):
             raise RuntimeError("Mac directory verification failed")
         if winget.is_dir() and query("verify-winget") != totals["winget"]:
             raise RuntimeError("WinGet verification failed")
-        if totals["scope"] != "all" or totals["apps"] != sum(not r.get("listing_only") for r in query("search", ".")):
+        if totals["scope"] != "all" or totals["reviewed"]["apps"] != sum(not r.get("listing_only") for r in query("search", ".")):
             raise RuntimeError("Extracted directory and catalog totals differ")
+        if totals["apps"] != len(query("search", "")):
+            raise RuntimeError("Combined catalog does not match searchable listings")
         cve = json.loads((extracted / "catalog/vulnerabilities/google.chrome.json").read_bytes())["entries"][0]["cve"]
         fresh = query("advisory", cve)
         if fresh["cached"] or fresh["advisory"]["cve"] != cve:

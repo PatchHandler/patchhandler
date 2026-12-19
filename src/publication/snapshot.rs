@@ -126,8 +126,39 @@ pub fn combined_counts(
     windows: Option<&super::winget::Directory>,
     mac: Option<&super::cask::Directory>,
 ) -> Result<Coverage> {
-    let (mut totals, records) = coverage_records(folder, state, platform, now)?;
-    let totals_for_records = (totals.apps, totals.versions);
+    let (reviewed, records) = coverage_records(folder, state, platform, now)?;
+    merge(reviewed, records, windows, mac)
+}
+
+/// The app, CLI and MCP use the same identity and version counting rules.
+pub fn directory_summary(
+    folder: &Path,
+    state: &Path,
+    platform: &str,
+    now: u64,
+) -> Result<serde_json::Value> {
+    let (reviewed, records) = coverage_records(folder, state, platform, now)?;
+    let windows = super::winget::Directory::current(folder, state).ok();
+    let mac = super::cask::Directory::open(folder).ok();
+    let mut summary = merge(reviewed, records, windows.as_ref(), mac.as_ref())?.summary();
+    summary["reviewed"] = reviewed.summary();
+    if let Some(d) = windows {
+        summary["winget"] = d.summary();
+    }
+    if let Some(d) = mac {
+        summary["homebrew"] = d.summary();
+    }
+    Ok(summary)
+}
+
+fn merge(
+    mut totals: Coverage,
+    records: Vec<Record>,
+    windows: Option<&super::winget::Directory>,
+    mac: Option<&super::cask::Directory>,
+) -> Result<Coverage> {
+    totals.apps = 0;
+    totals.versions = 0;
     let mut keys: BTreeSet<(String, String)> =
         records.into_iter().map(|r| (r.id, r.version)).collect();
     let mut apps: BTreeSet<String> = keys.iter().map(|(id, _)| id.clone()).collect();
@@ -155,8 +186,8 @@ pub fn combined_counts(
             }
         }
     }
-    totals.apps += apps.len() - totals_for_records.0;
-    totals.versions += keys.len() - totals_for_records.1;
+    totals.apps += apps.len();
+    totals.versions += keys.len();
     Ok(totals)
 }
 fn coverage_records(
@@ -346,6 +377,24 @@ fn index_whole_publication() -> Result<()> {
     let meta: super::Manifest =
         serde_json::from_slice(&fs::read(catalog.join("publication.json"))?)?;
     let snapshot = verify_snapshot(catalog, dir.path(), meta.issued)?;
+    let summary = directory_summary(catalog, dir.path(), "windows", meta.issued)?;
+    let grouped = |n: &serde_json::Value| {
+        let digits = n.as_u64().unwrap().to_string();
+        let mut out = String::new();
+        for (i, c) in digits.chars().enumerate() {
+            if i > 0 && (digits.len() - i).is_multiple_of(3) {
+                out.push(',');
+            }
+            out.push(c);
+        }
+        out
+    };
+    assert!(include_str!("../../README.md").contains(&format!(
+        "**{} apps · {} versions · {} vulnerabilities**",
+        grouped(&summary["apps"]),
+        grouped(&summary["versions"]),
+        grouped(&summary["vulnerabilities"])
+    )));
     assert!(include_str!("../../README.md").contains(&format!(
         "**Catalog {} | {}**",
         snapshot.revision,

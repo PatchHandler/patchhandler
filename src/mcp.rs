@@ -146,16 +146,7 @@ fn call(
             Ok(result)
         }
         "get_catalog_counts" => {
-            let mut result =
-                publication::snapshot::catalog_counts(folder, cache, std::env::consts::OS, now)?
-                    .summary();
-            if let Ok(d) = publication::winget::Directory::current(folder, cache) {
-                result["winget"] = d.summary();
-            }
-            if let Ok(d) = publication::cask::Directory::open(folder) {
-                result["homebrew"] = d.summary();
-            }
-            Ok(result)
+            publication::snapshot::directory_summary(folder, cache, std::env::consts::OS, now)
         }
         "get_software_details" => {
             let (record, cached, _) =

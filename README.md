@@ -5,11 +5,15 @@
 
 # PatchHandler
 
+**17,470 apps · 213,159 versions · 15 vulnerabilities**
+
 [Light icon](desktop/mark.svg) · [Dark icon](desktop/mark-dark.svg) · [App icons and credits](icons/)
 
 This revision adds Windows and macOS listings for Edge, Brave, Slack, Zoom and HandBrake. They appear in Discover only after verification. Windows inventory recognizes the exact Microsoft Edge registry identity separately from WebView2. macOS inventory recognizes the five stable bundle IDs. These mappings authorize no installs. Scheduled refresh skips optional IDs absent from a verified manifest so other installed apps still refresh. Test with `cargo test --locked identity_constraints`, `cargo test --locked optional_products` and `cargo test --locked immutable_fetch`.
 
-Count each current version once per app across Windows and macOS, and each CVE once. Run `patchhandler verify-catalog` to check the totals. Every desktop screen shows catalog app, version and vulnerability totals in the sidebar. These are separate from this computer’s findings. After a refresh it counts cached versions and advisories from the active signed revision. Opposite-platform records contribute only if all match that same revision. Otherwise a Windows or macOS label identifies platform-only totals. Incomplete or expired active data leaves totals unavailable. Run `cargo test --locked refreshed_coverage`.
+The sidebar counts searchable listings, distinct app/version pairs and tracked CVEs. These totals describe the catalog, not the current device. Matching product IDs share one entry across sources. Runtime series keep their separate IDs. Unmapped packages can represent multiple editions of the same app.
+
+Run `patchhandler catalog-counts` for the same totals. In `--json` and MCP `get_catalog_counts`, the top-level counts now cover the combined catalog. Use the **reviewed** object for the smaller set of reviewed mappings previously reported at the top level. The revision and scope describe those reviewed records. Source breakdowns can overlap. Missing or expired reviewed data leaves totals unavailable.
 
 ## Windows directory
 
