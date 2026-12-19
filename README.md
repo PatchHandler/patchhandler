@@ -5,7 +5,7 @@
 
 # PatchHandler
 
-**17,470 apps · 213,159 versions · 15 vulnerabilities**
+**21,797 apps · 217,680 versions · 15 vulnerabilities**
 
 [Light icon](desktop/mark.svg) · [Dark icon](desktop/mark-dark.svg) · [App icons and credits](icons/)
 
@@ -55,7 +55,7 @@ Try cargo run --locked -- windows mozilla.firefox 131.0.1 to see a known match a
 The desktop counts confirmed and unverified findings separately. When every finding is unverified, the sidebar labels the total as possible. The tray uses only confirmed matches for urgent security alerts. The list orders confirmed matches first, then known exploitation, severity, availability of a fix, CVSS score and publication date. Open a row to see the sources and attribution. Assessment JSON includes advisory metadata and version intervals under findings[].details. Run `cargo test --locked --test inventory chrome_evidence_and_fix_boundary` to check the signed Chrome fix boundary and Firefox priority on both platform fixtures.
 
 ## Optional package manager evidence
-When a signed Homebrew directory is bundled, Discover and CLI search include Mac listings. Run `patchhandler verify-cask` for counts and `patchhandler cask-versions TOKEN` for per-platform labels. A null label means unknown. Casks may overlap reviewed products. These separate listings confer no installation or vulnerability coverage. Test with `cargo test --locked signed_casks`.
+The [Mac directory](cask/) contains 4,342 software listings from [Homebrew](https://github.com/Homebrew/homebrew-cask/tree/378cd6be5a59ca27ce816b92bb78bf6182ff36ce) under the [BSD 2-Clause license](cask/LICENSE.txt). Discover and CLI search include Mac listings without requiring Homebrew. Run `patchhandler verify-cask` for counts and `patchhandler cask-versions TOKEN` for per-platform labels. A null label means unknown. Casks may overlap reviewed products. These separate listings confer no installation or vulnerability coverage. Test with `cargo test --locked signed_casks`.
 
 Use `patchhandler refresh-winget` or press F5 in the desktop app. A successful manual catalog refresh also checks the Windows directory. Startup and scheduled scans stay local for this directory. Requests use a fixed GitHub commit and reuse files matching the signed hashes. A separate cache slot becomes active only after all 64 history files verify. A changed bundled index resets the selection. CLI, desktop and MCP use the same saved listings. `verify-winget` checks the bundle alone. Directory signatures authenticate a snapshot without proving it is the newest. These listings never grant installation permission. Test with `cargo test --locked refresh_keeps_verified_slot`.
 
