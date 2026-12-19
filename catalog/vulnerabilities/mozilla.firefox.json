@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "id": "mozilla.firefox",
+  "channel": "stable",
+  "verified": 1797703362,
+  "kev_source": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+  "entries": [
+    {
+      "cve": "CVE-2024-9680",
+      "vendor_advisory": "https://www.mozilla.org/security/advisories/mfsa2024-51/",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [
+        {
+          "start": null,
+          "include_start": false,
+          "end": "131.0.2",
+          "include_end": false
+        }
+      ],
+      "fixed": "131.0.2",
+      "severity": "critical",
+      "published": "2024-10-09T12:59:07.108Z",
+      "updated": "2026-08-04T03:55:28.598Z",
+      "reporter": "Damien Schaeffer from ESET",
+      "discovery": "unknown",
+      "kev_added": "2024-10-15",
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "score": 9.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2024-9680"
+    },
+    {
+      "cve": "CVE-2025-2857",
+      "vendor_advisory": "https://www.mozilla.org/security/advisories/mfsa2025-19/",
+      "platforms": [
+        "windows"
+      ],
+      "affected": [],
+      "fixed": "136.0.4",
+      "severity": "critical",
+      "published": "2025-03-27T13:27:57.377Z",
+      "updated": "2026-06-09T16:23:02.233Z",
+      "reporter": "Andrew McCreight",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
+      "score": 10.0,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2025-2857"
+    }
+  ]
+}

@@ -13,7 +13,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .or_else(|| std::env::var_os("HOME"))
         .ok_or("no local profile")?;
     let cache = std::path::PathBuf::from(base).join(".patchhandler/pilot-v1");
-    let (r, fallback) =
+    let (r, fallback, feed) =
         publication::lookup(std::path::Path::new("catalog"), &cache, &platform, &id, now)?;
     println!(
         "Verified {} | observation age {} hours",
@@ -32,5 +32,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "{} installed {} | catalog {} | {status}",
         r.name, installed, r.version
     );
+    if let Some(feed) = feed {
+        println!(
+            "Partial advisory coverage | {} records | verified {} hours ago",
+            feed.entries.len(),
+            (now - feed.verified) / 3600
+        );
+        for a in feed.entries {
+            use patchhandler::advisory::Finding;
+            let status = match a.assess(&platform, &r.channel, &installed) {
+                Finding::Affected => "affected",
+                Finding::Unknown => "unverified",
+                Finding::OutsideRange | Finding::NotApplicable => continue,
+            };
+            println!(
+                "{} | {} | {} | fixed in {} | {}{}",
+                a.cve,
+                status,
+                a.severity,
+                a.fixed.as_deref().unwrap_or("unknown"),
+                a.vendor_advisory,
+                if a.kev_added.is_some() {
+                    " | CISA KEV"
+                } else {
+                    ""
+                }
+            );
+        }
+    } else {
+        println!("No advisory coverage for this product")
+    }
+    println!("Absence of a match does not establish safety.");
     Ok(())
 }

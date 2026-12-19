@@ -1,4 +1,5 @@
-use crate::{PRODUCTS, Record};
+use crate::{PRODUCTS, Record, advisory::Feed};
+const SECURITY: &str = "vulnerabilities/mozilla.firefox.json";
 use ring::{
     digest::{SHA256, digest},
     signature::{ED25519, UnparsedPublicKey},
@@ -41,6 +42,7 @@ pub struct Bundle {
     manifest: Vec<u8>,
     signature: Vec<u8>,
     shard: Vec<u8>,
+    advisories: Option<Vec<u8>>,
 }
 fn read(path: &Path, limit: u64) -> Result<Vec<u8>> {
     let mut data = Vec::new();
@@ -65,6 +67,11 @@ impl Bundle {
             manifest: read(&folder.join("publication.json"), 65536)?,
             signature: read(&folder.join("publication.sig"), 64)?,
             shard: read(&folder.join(name), 8192)?,
+            advisories: if id == "mozilla.firefox" {
+                Some(read(&folder.join(SECURITY), 32768)?)
+            } else {
+                None
+            },
         })
     }
     fn verify(
@@ -72,17 +79,17 @@ impl Bundle {
         name: &str,
         now: u64,
         prior: Option<&Checkpoint>,
-    ) -> Result<(Record, Checkpoint)> {
+    ) -> Result<(Record, Checkpoint, Option<Feed>)> {
         UnparsedPublicKey::new(&ED25519, PILOT)
             .verify(&self.manifest, &self.signature)
             .map_err(|_| "untrusted catalog signature")?;
         let m: Manifest = serde_json::from_slice(&self.manifest)?;
         if m.schema != 1
-            || m.sequence == 0
+            || m.sequence < 2
             || m.issued > now
             || m.expires <= now
             || m.expires - m.issued > 604800
-            || m.files.len() != PRODUCTS.len() * 2
+            || m.files.len() != PRODUCTS.len() * 2 + 1
         {
             return Err("invalid or expired publication".into());
         }
@@ -102,7 +109,23 @@ impl Bundle {
         if !r.valid() || r.path() != name || r.retrieved_unix > m.issued {
             return Err("invalid shard identity or timestamp".into());
         }
-        Ok((r, checkpoint))
+        let feed = if r.id == "mozilla.firefox" {
+            let data = self
+                .advisories
+                .as_ref()
+                .ok_or("missing Firefox advisory data")?;
+            if m.files.get(SECURITY) != Some(&hash(data)) {
+                return Err("advisory digest mismatch".into());
+            }
+            let feed: Feed = serde_json::from_slice(data)?;
+            if !feed.valid(m.issued) || feed.id != r.id || feed.channel != r.channel {
+                return Err("invalid advisory shard".into());
+            }
+            Some(feed)
+        } else {
+            None
+        };
+        Ok((r, checkpoint, feed))
     }
 }
 fn atomic(dir: &Path, name: &str, data: &[u8]) -> Result<()> {
@@ -120,7 +143,7 @@ pub fn lookup(
     platform: &str,
     id: &str,
     now: u64,
-) -> Result<(Record, bool)> {
+) -> Result<(Record, bool, Option<Feed>)> {
     let name = path(platform, id)?;
     fs::create_dir_all(cache)?;
     let lock = fs::File::options()
@@ -137,23 +160,23 @@ pub fn lookup(
     };
     let cached = format!("{platform}-{id}.json");
     let candidate = Bundle::local(folder, platform, id).and_then(|b| {
-        let (r, c) = b.verify(&name, now, prior.as_ref())?;
-        Ok((b, r, c))
+        let (r, c, feed) = b.verify(&name, now, prior.as_ref())?;
+        Ok((b, r, c, feed))
     });
     match candidate {
-        Ok((b, r, c)) => {
+        Ok((b, r, c, feed)) => {
             atomic(cache, "checkpoint", &serde_json::to_vec(&c)?)?;
             atomic(cache, &cached, &serde_json::to_vec(&b)?)?;
-            Ok((r, false))
+            Ok((r, false, feed))
         }
         Err(e) => {
             if prior.is_none() || !cache.join(&cached).try_exists()? {
                 return Err(e);
             }
             eprintln!("Catalog unavailable: {e}");
-            let backup: Bundle = serde_json::from_slice(&read(&cache.join(cached), 320000)?)?;
-            let (r, _) = backup.verify(&name, now, prior.as_ref())?;
-            Ok((r, true))
+            let backup: Bundle = serde_json::from_slice(&read(&cache.join(cached), 480000)?)?;
+            let (r, _, feed) = backup.verify(&name, now, prior.as_ref())?;
+            Ok((r, true, feed))
         }
     }
 }
@@ -190,7 +213,7 @@ mod tests {
                 let mut b = Bundle::local(Path::new("catalog"), platform, id)?;
                 let name = path(platform, id)?;
                 let m: Manifest = serde_json::from_slice(&b.manifest)?;
-                let (_, mut point) = b.verify(&name, m.issued, None)?;
+                let (_, mut point, _) = b.verify(&name, m.issued, None)?;
                 b.verify(&name, m.expires - 1, Some(&point))?;
                 assert!(b.verify(&name, m.expires, None).is_err());
                 assert!(b.verify(&name, m.issued - 1, None).is_err());
@@ -198,6 +221,11 @@ mod tests {
                 assert!(b.verify(&name, m.issued, Some(&point)).is_err());
                 point.sequence += 1;
                 assert!(b.verify(&name, m.issued, Some(&point)).is_err());
+                if let Some(data) = b.advisories.as_mut() {
+                    data.push(32);
+                    assert!(b.verify(&name, m.issued, None).is_err());
+                    b.advisories.as_mut().unwrap().pop();
+                }
                 b.shard.push(32);
                 assert!(b.verify(&name, m.issued, None).is_err());
                 b.shard.pop();
