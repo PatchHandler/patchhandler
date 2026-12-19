@@ -1,6 +1,6 @@
 # Privacy
 Version input and comparison stay local. Shell history may retain arguments. No telemetry, inventory upload or resident service. Redact paths and identifiers in reports.
-Local cache filenames reveal requested product IDs. No installed versions are stored in this cache.
+Local cache filenames reveal requested product IDs. Downloaded catalog data contains published versions. Local history and optional snapshots can contain versions associated with this device.
 Local history keeps up to 100 scan summaries with timestamps and aggregate counts under the pilot cache. Scan output may contain private paths and installed versions. Do not attach raw JSON to public issues.
 The desktop Check for updates button, F5 or optional four-hour check requests the supported product set for this platform independently of inventory. Unchanged files can be skipped. Refresh includes installer metadata without fetching installer binaries. Explicit refresh sends a public commit request and requests for selected catalog paths to GitHub. GitHub can observe the IP address, platform and requested product ID. No installed version, inventory list, path or account token is submitted. Default scans remain offline. With --refresh a scheduled check requests metadata for mapped IDs, so GitHub could infer some installed applications from the requests. No unmapped names or local paths are included.
 
@@ -21,3 +21,13 @@ Windows current-user Store package metadata is part of local inventory. Raw scan
 On macOS, installer receipt IDs, recorded versions and install times may reveal previously installed software. These on-demand queries use local pkgutil and temporary output. They are excluded from snapshots, portable exports, catalog refreshes and MCP.
 
 Manager evidence is computed from local directory entries during reviews. The CLI diagnostic returns aggregate counts and recognized product IDs with possible managers. It excludes raw package paths and unrelated folder names. Inventory-enabled MCP update previews can indicate that the original source needs review.
+
+## Portable apps and command-line tools
+
+Adding a folder saves its full path to search-folders.json in your local profile until you remove it. Scans read immediate entries in those folders and look for known command names on the process PATH. These checks do not launch the programs or send paths to a catalog server. Selecting a mounted or cloud-synced folder can cause its filesystem provider to access remote data. Removing the folder does not delete files or clear earlier reports.
+
+Raw scan output can contain executable locations. The inventory-enabled MCP tool shares names (including portable filenames without extensions), versions and scope with the connected client. It omits executable locations. Leave inventory access disabled if those names are sensitive.
+
+## Windows package reviews
+
+Selecting Install in Discover requests package details from Windows Package Manager. That service may contact Microsoft for package and source information. Confirmation can also contact installer publishers and dependency sources. Local manager-actions.jsonl holds the last 100 actions, including package ID, requested version, reviewed checksum, time and outcome. Inventory-enabled MCP shares the ID, version, time and outcome without the checksum.
