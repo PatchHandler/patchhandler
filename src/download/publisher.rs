@@ -1,3 +1,5 @@
+#[cfg(any(target_os = "macos", test))]
+mod macos;
 use super::{Artifact, Failure};
 use std::path::Path;
 #[cfg(any(windows, target_os = "macos"))]
@@ -20,10 +22,14 @@ pub fn expected(a: &Artifact) -> Result<&'static str, Failure> {
 
 #[cfg(any(windows, target_os = "macos"))]
 fn run(cmd: &mut Command) -> Result<(), Failure> {
+    run_output(cmd, Stdio::null())
+}
+#[cfg(any(windows, target_os = "macos"))]
+fn run_output(cmd: &mut Command, output: Stdio) -> Result<(), Failure> {
     use std::time::{Duration, Instant};
     let mut child = cmd
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
+        .stdout(output)
         .stderr(Stdio::null())
         .spawn()
         .map_err(|_| Failure::VerifierUnavailable)?;
@@ -96,10 +102,14 @@ fn package(path: &Path, a: &Artifact) -> Result<(), Failure> {
         .arg(include_str!("firefox-msi.ps1")))
 }
 #[cfg(target_os = "macos")]
-fn native(path: &Path, team: &str) -> Result<(), Failure> {
-    let requirement = format!(
+fn requirement(team: &str) -> String {
+    format!(
         r#"-R=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "{team}""#
-    );
+    )
+}
+#[cfg(target_os = "macos")]
+fn native(path: &Path, team: &str) -> Result<(), Failure> {
+    let requirement = requirement(team);
     run(Command::new("/usr/bin/codesign")
         .args(["--verify", "--strict", &requirement])
         .arg(path))?;
@@ -113,7 +123,10 @@ fn native(_: &Path, _: &str) -> Result<(), Failure> {
 }
 
 pub(super) fn check(a: &Artifact, path: &Path) -> Result<(), Failure> {
-    native(path, expected(a)?)?;
+    let signer = expected(a)?;
+    native(path, signer)?;
+    #[cfg(target_os = "macos")]
+    macos::verify(a, path, signer)?;
     #[cfg(windows)]
     package(path, a)?;
     Ok(())

@@ -102,7 +102,7 @@ Run `cargo test --locked updates::` for offline decision and process parsing fix
 
 ## Publisher verification preview
 
-Run `patchhandler verify-publisher windows x64 1 0 mozilla.firefox` or `patchhandler verify-publisher macos arm64 1 0 mozilla.firefox videolan.vlc` on the matching platform. Review the listed identities, URLs and hashes before typing the requested confirmation. These are live temporary downloads. OS trust checks may contact certificate services. Redirects, unknown publishers and unsupported targets fail closed. No installer is launched or image mounted. Existing verify-download remains digest-only.
+Run `patchhandler verify-publisher windows x64 1 0 mozilla.firefox` or `patchhandler verify-publisher macos arm64 1 0 mozilla.firefox videolan.vlc` on the matching platform. Review the listed identities, URLs and hashes before typing the requested confirmation. These are live temporary downloads. OS trust checks may contact certificate services. Redirects, unknown publishers and unsupported targets fail closed. On macOS, after the image passes hash and native trust checks, this command temporarily mounts it read-only for app verification. It does not launch the app. Existing verify-download remains digest-only.
 
 Offline fixtures run with `cargo test --locked --lib download::`. For an optional Windows trust check, set PATCHHANDLER_TEST_GH to the absolute path of an installed GitHub CLI signed by GitHub, Inc. and run `cargo test --locked --lib installed_signed_fixture -- --ignored`. This checks the expected signer and a mismatch without executing the fixture.
 

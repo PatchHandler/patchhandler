@@ -47,6 +47,8 @@ pub enum Failure {
     VerifierUnavailable,
     PackageMismatch,
     PackageUnreadable,
+    AttachFailed,
+    DetachFailed,
     Worker,
 }
 #[derive(Debug, Serialize)]

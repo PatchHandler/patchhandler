@@ -310,7 +310,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let checks = if signatures && platform == "windows" {
                 "SHA-256, native publisher and MSI identity checks"
             } else if signatures {
-                "SHA-256 and native publisher checks"
+                "SHA-256, native publisher and app bundle checks (temporary read-only DMG mount)"
             } else {
                 "SHA-256 only"
             };
@@ -353,7 +353,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if json && signatures {
                 println!(
                     "{}",
-                    serde_json::json!({"checks":if platform=="windows"{vec!["sha256","publisher","msi_identity"]}else{vec!["sha256","publisher"]},"outcomes":results})
+                    serde_json::json!({"checks":if platform=="windows"{vec!["sha256","publisher","msi_identity"]}else{vec!["sha256","publisher","bundle_identity"]},"outcomes":results})
                 )
             } else if json {
                 println!("{}", serde_json::to_string(&results)?)

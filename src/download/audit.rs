@@ -41,6 +41,8 @@ pub struct Receipt {
     pub publisher: bool,
     #[serde(default)]
     pub msi_identity: bool,
+    #[serde(default)]
+    pub bundle_identity: bool,
     pub workers: usize,
     pub bytes_per_second: u64,
     pub artifact: Artifact,
@@ -50,6 +52,8 @@ impl Receipt {
     pub fn summary(&self) -> String {
         let check = if self.msi_identity {
             "SHA-256 + publisher + MSI identity"
+        } else if self.bundle_identity {
+            "SHA-256 + publisher + app bundle"
         } else if self.publisher {
             "SHA-256 + publisher"
         } else {
@@ -70,6 +74,10 @@ impl Receipt {
                     && self.artifact.platform == "windows"
                     && self.artifact.id == "mozilla.firefox"
                     && self.artifact.format == "msi"))
+            && (!self.bundle_identity
+                || (self.publisher
+                    && self.artifact.platform == "macos"
+                    && self.artifact.format == "dmg"))
             && self.event > 0
             && self.plan.len() == 64
             && self.plan.bytes().all(|b| b.is_ascii_hexdigit())
@@ -198,6 +206,7 @@ pub(super) fn record(
             completed: None,
             plan: plan.into(),
             publisher,
+            bundle_identity: publisher && a.platform == "macos" && a.format == "dmg",
             msi_identity: publisher
                 && a.platform == "windows"
                 && a.id == "mozilla.firefox"
