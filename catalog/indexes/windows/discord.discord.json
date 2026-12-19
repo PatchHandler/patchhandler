@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "discord.discord",
+  "name": "Discord",
+  "platform": "windows",
+  "alias": "Discord.Discord",
+  "version": "1.0.9275",
+  "channel": "stable",
+  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/d/Discord/Discord/1.0.9275/Discord.Discord.yaml",
+  "retrieved_unix": 1797703717
+}

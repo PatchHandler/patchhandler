@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "blenderfoundation.blender",
+  "name": "Blender",
+  "platform": "macos",
+  "alias": "blender",
+  "version": "5.3.1",
+  "channel": "stable",
+  "url": "https://formulae.brew.sh/api/cask/blender.json",
+  "retrieved_unix": 1797703717
+}

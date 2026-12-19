@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "microsoft.visualstudiocode",
+  "name": "Visual Studio Code",
+  "platform": "macos",
+  "alias": "visual-studio-code",
+  "version": "1.151.1",
+  "channel": "stable",
+  "url": "https://formulae.brew.sh/api/cask/visual-studio-code.json",
+  "retrieved_unix": 1797703717
+}

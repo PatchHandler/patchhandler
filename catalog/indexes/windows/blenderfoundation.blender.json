@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "blenderfoundation.blender",
+  "name": "Blender",
+  "platform": "windows",
+  "alias": "BlenderFoundation.Blender",
+  "version": "5.3.1",
+  "channel": "stable",
+  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/b/BlenderFoundation/Blender/5.3.1/BlenderFoundation.Blender.yaml",
+  "retrieved_unix": 1797703717
+}

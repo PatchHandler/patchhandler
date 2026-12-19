@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "discord.discord",
+  "name": "Discord",
+  "platform": "macos",
+  "alias": "discord",
+  "version": "0.0.429",
+  "channel": "stable",
+  "url": "https://formulae.brew.sh/api/cask/discord.json",
+  "retrieved_unix": 1797703717
+}

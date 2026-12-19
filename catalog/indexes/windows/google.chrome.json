@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "google.chrome",
+  "name": "Google Chrome",
+  "platform": "windows",
+  "alias": "Google.Chrome",
+  "version": "159.0.8154.113",
+  "channel": "stable",
+  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/g/Google/Chrome/159.0.8154.113/Google.Chrome.yaml",
+  "retrieved_unix": 1797703717
+}

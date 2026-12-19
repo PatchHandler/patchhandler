@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "google.chrome",
+  "name": "Google Chrome",
+  "platform": "macos",
+  "alias": "google-chrome",
+  "version": "159.0.8154.113",
+  "channel": "stable",
+  "url": "https://formulae.brew.sh/api/cask/google-chrome.json",
+  "retrieved_unix": 1797703717
+}

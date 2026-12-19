@@ -18,8 +18,38 @@ pub struct Inventory {
     pub unreadable: usize,
 }
 #[cfg(any(windows, test))]
+fn guid(key: &str) -> bool {
+    let Some(s) = key.strip_prefix('{').and_then(|v| v.strip_suffix('}')) else {
+        return false;
+    };
+    s.len() == 36
+        && s.bytes().enumerate().all(|(i, b)| {
+            if matches!(i, 8 | 13 | 18 | 23) {
+                b == b'-'
+            } else {
+                b.is_ascii_hexdigit()
+            }
+        })
+}
+#[cfg(any(windows, test))]
 fn windows_id(name: &str, publisher: &str, key: &str) -> Option<&'static str> {
     match (name, publisher, key) {
+        ("Google Chrome", "Google LLC", "Google Chrome") => Some("google.chrome"),
+        ("Discord", "Discord Inc.", "Discord") => Some("discord.discord"),
+        ("OBS Studio", "OBS Project", "OBS Studio") => Some("obsproject.obsstudio"),
+        (
+            "Microsoft Visual Studio Code" | "Microsoft Visual Studio Code (User)",
+            "Microsoft Corporation",
+            k,
+        ) if k.strip_suffix("_is1").is_some_and(guid) => Some("microsoft.visualstudiocode"),
+        (n, "Blender Foundation", k)
+            if n.strip_prefix("Blender ")
+                .and_then(crate::numeric)
+                .is_some()
+                && guid(k) =>
+        {
+            Some("blenderfoundation.blender")
+        }
         ("VLC media player", "VideoLAN", "VLC media player") => Some("videolan.vlc"),
         ("Obsidian", "Obsidian" | "Dynalist Inc." | "Dynalist Inc", "Obsidian") => {
             Some("obsidian.obsidian")
@@ -111,6 +141,11 @@ pub fn scan() -> io::Result<Inventory> {
 fn mac_id(bundle: &str, release: bool) -> Option<&'static str> {
     match bundle {
         "org.mozilla.firefox" if release => Some("mozilla.firefox"),
+        "com.google.Chrome" => Some("google.chrome"),
+        "com.microsoft.VSCode" => Some("microsoft.visualstudiocode"),
+        "com.hnc.Discord" => Some("discord.discord"),
+        "com.obsproject.obs-studio" => Some("obsproject.obsstudio"),
+        "org.blenderfoundation.blender" => Some("blenderfoundation.blender"),
         "org.videolan.vlc" => Some("videolan.vlc"),
         "md.obsidian" => Some("obsidian.obsidian"),
         _ => None,
@@ -193,6 +228,27 @@ pub fn scan() -> io::Result<Inventory> {
 }
 #[test]
 fn identity_constraints() {
+    assert_eq!(
+        windows_id("Google Chrome Beta", "Google LLC", "Google Chrome"),
+        None
+    );
+    assert_eq!(
+        windows_id("Discord", "Discord Inc.", "Discord"),
+        Some("discord.discord")
+    );
+    assert_eq!(
+        windows_id(
+            "Microsoft Visual Studio Code (User)",
+            "Microsoft Corporation",
+            "{00000000-0000-0000-0000-000000000001}_is1"
+        ),
+        Some("microsoft.visualstudiocode")
+    );
+    assert_eq!(mac_id("com.google.Chrome.beta", false), None);
+    assert_eq!(
+        mac_id("com.microsoft.VSCode", false),
+        Some("microsoft.visualstudiocode")
+    );
     assert_eq!(
         windows_id(
             "Mozilla Firefox (x64 en-US)",

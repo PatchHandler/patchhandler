@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "obsproject.obsstudio",
+  "name": "OBS Studio",
+  "platform": "windows",
+  "alias": "OBSProject.OBSStudio",
+  "version": "33.0.3",
+  "channel": "stable",
+  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/o/OBSProject/OBSStudio/33.0.3/OBSProject.OBSStudio.yaml",
+  "retrieved_unix": 1797703717
+}

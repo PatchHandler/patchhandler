@@ -1,5 +1,30 @@
 use serde::{Deserialize, Serialize};
-pub const PRODUCTS: [(&str, &str, &str, &str); 3] = [
+pub const PRODUCTS: [(&str, &str, &str, &str); 8] = [
+    (
+        "google.chrome",
+        "Google.Chrome",
+        "google-chrome",
+        "Google Chrome",
+    ),
+    (
+        "microsoft.visualstudiocode",
+        "Microsoft.VisualStudioCode",
+        "visual-studio-code",
+        "Visual Studio Code",
+    ),
+    (
+        "obsproject.obsstudio",
+        "OBSProject.OBSStudio",
+        "obs",
+        "OBS Studio",
+    ),
+    ("discord.discord", "Discord.Discord", "discord", "Discord"),
+    (
+        "blenderfoundation.blender",
+        "BlenderFoundation.Blender",
+        "blender",
+        "Blender",
+    ),
     ("mozilla.firefox", "Mozilla.Firefox", "firefox", "Firefox"),
     (
         "obsidian.obsidian",

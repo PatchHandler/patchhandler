@@ -89,7 +89,8 @@ impl Bundle {
             || m.issued > now
             || m.expires <= now
             || m.expires - m.issued > 604800
-            || m.files.len() != PRODUCTS.len() * 2 + 1
+            || m.files.is_empty()
+            || m.files.len() > 512
         {
             return Err("invalid or expired publication".into());
         }
