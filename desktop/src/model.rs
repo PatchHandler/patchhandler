@@ -43,6 +43,7 @@ impl Row {
 #[derive(Default)]
 pub struct Data {
     pub badge: crate::badge::Badge,
+    pub snapshots: Option<bool>,
     pub exclusions: Option<Vec<patchhandler::exclusions::Rule>>,
     pub sections: [Vec<Row>; 6],
     pub summary: String,
@@ -233,6 +234,20 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     data.sections[3].sort_by_key(|r| (r.id.is_none(), r.name.clone()));
     let saved = demo || report::record(&cache, "check", time, &report).is_ok();
     if !demo {
+        if let Ok(v) = patchhandler::observations::view(&cache) {
+            data.snapshots = Some(v.enabled);
+            if let Some(at) = v.incomplete {
+                data.sections[4].push(Row::new(
+                    "Incomplete inventory",
+                    "Previous baseline retained".into(),
+                    "Unknown",
+                    format!("UTC epoch {at}"),
+                ));
+            }
+            for change in v.changes.iter().rev() {
+                data.sections[4].push(Row::new(&change.description(),"Inventory observation".into(),&format!("{} min ago",time.saturating_sub(change.at)/60),format!("{}\nUTC epoch {}\nA registration change alone does not verify installation or removal.",change.description(),change.at)));
+            }
+        }
         if let Ok(policy) = patchhandler::exclusions::Policy::load(&cache) {
             for change in policy.changes.iter().rev() {
                 let action = if change.removed {

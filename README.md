@@ -148,3 +148,9 @@ Preview with `patchhandler schedule preview 09:30 6 --refresh`. Use the same fla
 One public commit lookup pins the whole batch. The client verifies the publication signature and reuses individual cached shards only if their hashes match. It verifies every requested entry before writing, then advances the checkpoint last. File replacement is atomic per file. An interrupted batch can require a new refresh. On refresh failure, the scheduled check records a failure, assesses still-valid local data and returns a nonzero exit code. A newer checkpoint can invalidate previews from an older checkout. Keep the checkout current for installer plans.
 
 Run `cargo test --locked --lib immutable_fetch` to reproduce cold and warm request counts, mixed-platform isolation and rejection of damaged responses.
+
+## Local version history
+
+Use Settings or `patchhandler snapshots enable` to opt in. The next complete persisted scan creates a baseline. View changes under History or run `patchhandler snapshots show --json`. Use `patchhandler snapshots disable` to stop recording and retain prior observations. The first scan after re-enabling compares with the last saved baseline. Run `cargo test --locked --lib observations::` for instance and partial-scan fixtures.
+
+Changes describe observed registrations. A changed registration key or path can appear as a disappearance and a new observation. This does not establish that an installation or uninstall succeeded.

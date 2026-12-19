@@ -423,6 +423,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("Verified {} {} for {}", r.name, r.version, r.platform);
             }
         }
+        [op, action] if op == "snapshots" => {
+            use patchhandler::observations;
+            match action.as_str() {
+                "enable" | "disable" => observations::configure(&cache, action == "enable")?,
+                "show" => {}
+                _ => return Err("snapshots enable|disable|show".into()),
+            }
+            let v = observations::view(&cache)?;
+            if json {
+                println!("{}", serde_json::to_string(&v)?)
+            } else {
+                println!(
+                    "Local snapshots {} | last complete {:?} | incomplete {:?}",
+                    v.enabled, v.baseline, v.incomplete
+                );
+                for i in v.items {
+                    println!(
+                        "{} {} | {} | {} | {}",
+                        i.product,
+                        i.version.as_deref().unwrap_or("unknown"),
+                        i.scope,
+                        i.source,
+                        i.confidence()
+                    )
+                }
+                for change in v.changes.iter().rev() {
+                    println!("{} | {}", change.at, change.description())
+                }
+            }
+        }
         [op] if op == "verification-history" => {
             let events = patchhandler::download::audit::history(&cache)?;
             if json {
@@ -522,7 +552,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|runtimes",
-                " OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

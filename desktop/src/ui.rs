@@ -484,6 +484,34 @@ impl Render for Desktop {
                         cx.notify();
                     })),
                 );
+                if let Some(enabled) = self.data.snapshots {
+                    content = content.child(
+                        button(
+                            "snapshots",
+                            if enabled {
+                                "Stop recording versions (keep history)"
+                            } else {
+                                "Save mapped app and runtime versions locally"
+                            },
+                            c,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if this.busy {
+                                return;
+                            }
+                            match model::cache().and_then(|p| {
+                                patchhandler::observations::configure(&p, !enabled)
+                                    .map_err(|e| e.to_string())
+                            }) {
+                                Ok(()) => this.reload(cx),
+                                Err(e) => {
+                                    this.details = Some(format!("Cannot change snapshots. {e}"));
+                                    cx.notify();
+                                }
+                            }
+                        })),
+                    );
+                }
                 let mut rules = div()
                     .id("exclusion-list")
                     .flex_1()
