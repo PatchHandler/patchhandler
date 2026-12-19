@@ -1,9 +1,17 @@
 use crate::model::{self, Data, TABS};
 use gpui::{Context, FocusHandle, FontWeight, KeyDownEvent, Window, div, prelude::*, px, rgb};
+use patchhandler::download::{Limits, Review, audit};
 use patchhandler::exclusions::{Policy, Rule, Source};
 use std::collections::BTreeSet;
+struct Pending {
+    request: Review,
+    fingerprint: String,
+}
 
 pub struct Desktop {
+    pending: Option<Pending>,
+    verifying: bool,
+    limits: Limits,
     tray: crate::badge::Tray,
     focus: FocusHandle,
     data: Data,
@@ -65,6 +73,12 @@ impl Desktop {
         })
         .detach();
         let mut result = Self {
+            pending: None,
+            verifying: false,
+            limits: Limits {
+                workers: 2,
+                bytes_per_second: 0,
+            },
             tray,
             focus,
             data: Data::default(),
@@ -90,6 +104,7 @@ impl Desktop {
         self.tray.show(self.data.badge);
         self.busy = true;
         self.offset = 0;
+        self.pending = None;
         self.details = None;
         self.update_target = None;
         let demo = self.demo;
@@ -163,6 +178,7 @@ impl Desktop {
         self.tab = tab;
         self.query.clear();
         self.offset = 0;
+        self.pending = None;
         self.details = None;
         self.update_target = None;
     }
@@ -210,7 +226,51 @@ impl Desktop {
         });
         cx.notify();
     }
+    fn verify(&mut self, cx: &mut Context<Self>) {
+        if self.demo || self.busy || self.tab != 3 {
+            return;
+        }
+        let Some(pending) = self.pending.take() else {
+            return;
+        };
+        self.busy = true;
+        self.verifying = true;
+        self.details=Some("Downloading temporary files and checking publisher identities. No apps will be installed.".into());
+        let work = cx.background_executor().spawn(async move {
+            let path = model::cache()?;
+            let results = pending
+                .request
+                .verify(&path, &pending.fingerprint)
+                .map_err(|e| e.to_string())?;
+            Ok::<_, String>(model::verification_summary(&results))
+        });
+        cx.spawn(async move |this, cx| {
+            let result = work.await;
+            let _ = this.update(cx, |view, cx| {
+                view.verifying = false;
+                view.busy = false;
+                let text = result.unwrap_or_else(|e| format!("Verification incomplete. {e}"));
+                if view.tab == 3 && view.details.is_some() {
+                    view.details = Some(text)
+                } else {
+                    view.data.summary = text
+                        .lines()
+                        .next()
+                        .unwrap_or("Check verification history")
+                        .into();
+                }
+                model::refresh_receipts(&mut view.data, model::now());
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
     fn review(&mut self) {
+        if self.busy {
+            return;
+        }
+        self.pending = None;
         let ids = self.queue.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let arch = match std::env::consts::ARCH {
             "aarch64" => "arm64",
@@ -230,8 +290,7 @@ impl Desktop {
                 .map_err(|e| e.to_string())
             }) {
                 Ok(plan) => {
-                    let mut text =
-                        "Installation preview    /    No changes will be made".to_string();
+                    let mut text = "Review downloads    /    No installation".to_string();
                     for item in plan.items() {
                         text.push_str(&format!(
                             "\n\n{} {}    ·    {}\n{}\n{}",
@@ -241,7 +300,45 @@ impl Desktop {
                             text.push_str("\nInstaller unsupported");
                         }
                         if let Some(a) = &item.artifact {
-                            text.push_str(&format!("\n{}\nSHA-256  {}", a.url, a.sha256))
+                            text.push_str(&format!("\n{}\nSHA-256  {}", a.url, a.sha256));
+                            if let Ok(signer) = patchhandler::download::publisher::expected(a) {
+                                text.push_str(&format!("\nExpected publisher identity {signer}"))
+                            }
+                        }
+                    }
+                    if !self.demo {
+                        let request = Review::new(plan, self.limits, true, audit::Source::Desktop);
+                        let pending = request.and_then(|request| {
+                            let fingerprint = request.fingerprint()?;
+                            Ok(Pending {
+                                fingerprint,
+                                request,
+                            })
+                        });
+                        match pending {
+                            Ok(pending) => {
+                                let bandwidth = if self.limits.bytes_per_second == 0 {
+                                    "Unlimited".to_string()
+                                } else {
+                                    format!("{} MiB/s", self.limits.bytes_per_second / 1048576)
+                                };
+                                let workers = self.limits.workers;
+                                text.push_str(&format!("\n\nTemporary downloads only. Up to {workers} at once. Bandwidth: {bandwidth}."));
+                                text.push_str("\nSHA-256, publisher and package identity checks. Local receipts are saved. OS trust services may use the network.");
+                                if cfg!(target_os = "macos") {
+                                    text.push_str(
+                                        "\nDisk images will be mounted read-only for inspection.",
+                                    )
+                                }
+                                text.push_str(&format!(
+                                    "\nReview reference {}",
+                                    &pending.fingerprint[..12]
+                                ));
+                                self.pending = Some(pending);
+                            }
+                            Err(e) => {
+                                text.push_str(&format!("\n\nVerification unavailable: {e}. Remove unsupported selections and review again."));
+                            }
                         }
                     }
                     text
@@ -372,7 +469,7 @@ impl Render for Desktop {
                     .child(if self.demo {
                         "DEMO   /   Test inventory"
                     } else {
-                        "LOCAL   /   Preview 0.1"
+                        "LOCAL"
                     }),
             );
         let mut content = div()
@@ -396,7 +493,9 @@ impl Render for Desktop {
                     .child(
                         button(
                             "scan",
-                            if self.busy {
+                            if self.verifying {
+                                "Verifying downloads"
+                            } else if self.busy {
                                 "Scanning…"
                             } else {
                                 "Scan again"
@@ -418,6 +517,7 @@ impl Render for Desktop {
                     button("back", "Back to list   ·   Esc", c).on_click(cx.listener(
                         |this, _, _, cx| {
                             this.update_target = None;
+                            this.pending = None;
                             this.details = None;
                             cx.notify()
                         },
@@ -433,6 +533,12 @@ impl Render for Desktop {
                         .rounded_md()
                         .child(details.clone()),
                 );
+            if self.tab == 3 && self.pending.is_some() && !self.busy && !self.demo {
+                content = content.child(
+                    button("approve-download", "Download and verify only", c)
+                        .on_click(cx.listener(|this, _, _, cx| this.verify(cx))),
+                );
+            }
             if self.tab == 1
                 && !self.demo
                 && !self.busy
@@ -483,6 +589,43 @@ impl Render for Desktop {
                         this.refresh = !this.refresh;
                         cx.notify();
                     })),
+                );
+                let rate = if self.limits.bytes_per_second == 0 {
+                    "Unlimited".into()
+                } else {
+                    format!("{} MiB/s", self.limits.bytes_per_second / 1048576)
+                };
+                content = content.child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap_2()
+                        .child(
+                            button(
+                                "workers",
+                                format!("Parallel downloads: {}", self.limits.workers),
+                                c,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.limits.workers = match this.limits.workers {
+                                    1 => 2,
+                                    2 => 4,
+                                    _ => 1,
+                                };
+                                cx.notify()
+                            })),
+                        )
+                        .child(button("rate", format!("Bandwidth: {rate}"), c).on_click(
+                            cx.listener(|this, _, _, cx| {
+                                this.limits.bytes_per_second = match this.limits.bytes_per_second {
+                                    0 => 1048576,
+                                    1048576 => 5242880,
+                                    5242880 => 10485760,
+                                    _ => 0,
+                                };
+                                cx.notify()
+                            }),
+                        )),
                 );
                 if let Some(enabled) = self.data.snapshots {
                     content = content.child(
@@ -751,6 +894,7 @@ impl Render for Desktop {
                     "f5" => this.reload(cx),
                     "escape" => {
                         this.update_target = None;
+                        this.pending = None;
                         if this.details.take().is_none() {
                             this.query.clear();
                             this.offset = 0

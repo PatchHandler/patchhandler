@@ -25,10 +25,11 @@ pub enum State {
     Passed { bytes: u64 },
     Failed(Failure),
 }
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub enum Source {
     Cli,
+    Desktop,
 }
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -176,6 +177,7 @@ pub fn history(dir: &Path) -> io::Result<Vec<Receipt>> {
 pub(super) fn record(
     dir: &Path,
     plan: &str,
+    source: Source,
     publisher: bool,
     limits: Limits,
     items: &[&Artifact],
@@ -200,7 +202,7 @@ pub(super) fn record(
             .checked_add(1)
             .ok_or_else(|| io::Error::other("verification history exhausted"))?;
         let entry = Receipt {
-            source: Source::Cli,
+            source,
             event,
             timestamp,
             completed: None,
@@ -269,9 +271,9 @@ mod tests {
         let p = dir.path();
         let a = sample();
         let key = "a".repeat(64);
-        let run = record(p, &key, true, LIMITS, &[&a], || {
+        let run = record(p, &key, Source::Cli, true, LIMITS, &[&a], || {
             assert_eq!(history(p)?[0].state, State::Approved);
-            assert!(record(p, &key, false, LIMITS, &[&a], || panic!()).is_err());
+            assert!(record(p, &key, Source::Desktop, false, LIMITS, &[&a], || panic!()).is_err());
             Err(io::Error::other("simulated interruption"))
         });
         assert!(run.is_err());
@@ -279,7 +281,7 @@ mod tests {
         assert_eq!(history(p)?[0].state, State::Interrupted);
         let mut b = Artifact::expected("videolan.vlc", "3.0.24", "windows", "x64").unwrap();
         b.sha256 = "3".repeat(64);
-        record(p, &key, false, LIMITS, &[&a, &b], || {
+        record(p, &key, Source::Desktop, false, LIMITS, &[&a, &b], || {
             Ok(vec![
                 outcome(&a, Ok(123)),
                 outcome(&b, Err(Failure::Redirect)),
@@ -289,6 +291,7 @@ mod tests {
         assert_eq!(events[1].state, State::Passed { bytes: 123 });
         assert_eq!(events[2].state, State::Failed(Failure::Redirect));
         assert_eq!(events[2].event, 3);
+        assert_eq!(events[2].source, Source::Desktop);
         assert!(events[0].publisher && !events[1].publisher);
         assert!(events[0].msi_identity && !events[1].msi_identity);
         let mut old = serde_json::to_value(&events[0])?;
@@ -305,7 +308,7 @@ mod tests {
         let a = sample();
         let key = "a".repeat(64);
         for _ in 0..4 {
-            record(p, &key, false, LIMITS, &[&a; 32], || {
+            record(p, &key, Source::Desktop, false, LIMITS, &[&a; 32], || {
                 Ok((0..32).map(|_| outcome(&a, Ok(1))).collect())
             })?;
         }
@@ -315,7 +318,7 @@ mod tests {
         assert_eq!(events[99].event, 128);
         let path = p.join("verification.json");
         fs::write(&path, b"invalid")?;
-        assert!(record(p, &key, true, LIMITS, &[&a], || panic!()).is_err());
+        assert!(record(p, &key, Source::Cli, true, LIMITS, &[&a], || panic!()).is_err());
         assert_eq!(fs::read(path)?, b"invalid");
         Ok(())
     }

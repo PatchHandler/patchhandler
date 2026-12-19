@@ -333,7 +333,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     item.name, item.version, platform, arch, artifact.url, artifact.sha256
                 );
             }
-            let fingerprint = plan.fingerprint()?;
+            let request = patchhandler::download::Review::new(
+                plan,
+                limits,
+                signatures,
+                patchhandler::download::audit::Source::Cli,
+            )?;
+            let fingerprint = request.fingerprint()?;
             eprintln!(
                 "Type DOWNLOAD {} to approve these temporary downloads.",
                 &fingerprint[..12]
@@ -343,13 +349,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if input.trim() != format!("DOWNLOAD {}", &fingerprint[..12]) {
                 return Err("cancelled".into());
             }
-            let approved = plan.confirm(
-                &fingerprint,
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)?
-                    .as_secs(),
-            )?;
-            let results = patchhandler::download::check(&cache, approved, limits, signatures)?;
+            let results = request.verify(&cache, &fingerprint)?;
             if json && signatures {
                 println!(
                     "{}",

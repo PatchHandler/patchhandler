@@ -45,8 +45,12 @@ impl Plan {
 }
 pub struct Confirmed(Plan);
 impl Confirmed {
-    pub(crate) fn fingerprint(&self) -> Result<String> {
-        self.0.fingerprint()
+    pub(crate) fn ensure_current(&self, cache: &Path) -> Result<()> {
+        let point: Checkpoint = serde_json::from_slice(&read(&cache.join("checkpoint"), 512)?)?;
+        if point.sequence != self.0.sequence || point.hash != self.0.publication {
+            return Err("catalog changed, review again".into());
+        }
+        Ok(())
     }
     pub(crate) fn expires(&self) -> u64 {
         self.0.expires

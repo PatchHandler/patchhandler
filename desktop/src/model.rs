@@ -261,31 +261,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
             }
             data.exclusions = Some(policy.rules);
         }
-        match patchhandler::download::audit::history(&cache) {
-            Ok(receipts) => {
-                for e in receipts.into_iter().rev() {
-                    let title = format!("Verify {} {}", e.artifact.id, e.artifact.version);
-                    let age = format!("{} min ago", time.saturating_sub(e.timestamp) / 60);
-                    let detail = format!(
-                        "CLI verification #{}\n{}\n{} {}\n{}\nSHA-256 {}\nPlan {}\nNo installation requested.",
-                        e.event,
-                        e.summary(),
-                        e.artifact.platform,
-                        e.artifact.architecture,
-                        e.artifact.url,
-                        e.artifact.sha256,
-                        e.plan
-                    );
-                    data.sections[4].push(Row::new(&title, e.summary(), &age, detail));
-                }
-            }
-            Err(_) => data.sections[4].push(Row::new(
-                "Verification history unavailable",
-                String::new(),
-                "Error",
-                "Could not read the local verification log.".into(),
-            )),
-        }
+        refresh_receipts(&mut data, time);
     }
     if !demo && let Ok(events) = report::history(&cache) {
         for e in events.into_iter().rev() {
@@ -325,4 +301,72 @@ pub fn scan(demo: bool) -> Result<Data, String> {
 fn unknown_is_not_current() {
     assert_ne!(label("unmapped"), label("matches_catalog"));
     assert_eq!(label("preserve_side_by_side"), "Protected runtime");
+}
+
+pub fn refresh_receipts(data: &mut Data, time: u64) {
+    let Ok(cache) = cache() else { return };
+    data.sections[4]
+        .retain(|r| !r.name.starts_with("Verify ") && r.name != "Verification history unavailable");
+    let mut rest = std::mem::take(&mut data.sections[4]);
+    match patchhandler::download::audit::history(&cache) {
+        Ok(receipts) => {
+            for e in receipts.into_iter().rev() {
+                let title = format!("Verify {} {}", e.artifact.id, e.artifact.version);
+                let age = format!("{} min ago", time.saturating_sub(e.timestamp) / 60);
+                let detail = format!(
+                    "{:?} verification #{}\n{}\n{} {}\n{}\nSHA-256 {}\nPlan {}\nNo installation requested.",
+                    e.source,
+                    e.event,
+                    e.summary(),
+                    e.artifact.platform,
+                    e.artifact.architecture,
+                    e.artifact.url,
+                    e.artifact.sha256,
+                    e.plan
+                );
+                data.sections[4].push(Row::new(&title, e.summary(), &age, detail));
+            }
+        }
+        Err(_) => data.sections[4].push(Row::new(
+            "Verification history unavailable",
+            String::new(),
+            "Error",
+            "Could not read the local verification log.".into(),
+        )),
+    }
+    data.sections[4].append(&mut rest);
+}
+pub fn verification_summary(results: &[patchhandler::download::Outcome]) -> String {
+    let passed = results.iter().filter(|r| r.result.is_ok()).count();
+    let mut text = format!("{passed} of {} verified. No apps installed.", results.len());
+    for outcome in results {
+        let state = match outcome.result {
+            Ok(bytes) => format!("Verified ({bytes} bytes)"),
+            Err(e) => format!("Failed: {e:?}"),
+        };
+        text.push_str(&format!(
+            "\n\n{} {}    /    {state}",
+            outcome.id, outcome.version
+        ));
+    }
+    text
+}
+
+#[test]
+fn mixed_verification_results() {
+    use patchhandler::download::{Failure, Outcome};
+    let result = verification_summary(&[
+        Outcome {
+            id: "first".into(),
+            version: "2.0".into(),
+            result: Err(Failure::DigestMismatch),
+        },
+        Outcome {
+            id: "second".into(),
+            version: "3.0".into(),
+            result: Ok(100),
+        },
+    ]);
+    assert!(result.starts_with("1 of 2 verified. No apps installed."));
+    assert!(result.contains("DigestMismatch") && result.contains("100 bytes"));
 }

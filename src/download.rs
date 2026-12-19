@@ -1,7 +1,10 @@
 //! Approved, non-executing download checks. Never return an installer path.
 pub mod audit;
 pub mod publisher;
-use crate::{installer::Artifact, publication::plan::Confirmed};
+use crate::{
+    installer::Artifact,
+    publication::plan::{Confirmed, Plan},
+};
 use serde::Serialize;
 use std::{
     fs::File,
@@ -11,7 +14,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 const LIMIT: u64 = 512 * 1024 * 1024;
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize)]
 pub struct Limits {
     pub workers: usize,
     pub bytes_per_second: u64,
@@ -230,47 +233,117 @@ fn queue(
     }
     Ok(outcomes)
 }
-pub fn check(
-    dir: &std::path::Path,
-    approval: Confirmed,
+/// One immutable request for temporary verification. No installation capability.
+#[derive(Serialize)]
+pub struct Review {
+    plan: Plan,
     limits: Limits,
     signatures: bool,
-) -> io::Result<Vec<Outcome>> {
-    let _activity = crate::schedule::guard(dir)?;
-    let artifacts = approval
-        .items()
-        .iter()
-        .map(|i| {
-            i.artifact
+    source: audit::Source,
+}
+impl Review {
+    pub fn new(
+        plan: Plan,
+        limits: Limits,
+        signatures: bool,
+        source: audit::Source,
+    ) -> io::Result<Self> {
+        limits.slots(plan.items().len())?;
+        if source == audit::Source::Desktop && !signatures {
+            return Err(io::Error::other("desktop requires publisher checks"));
+        }
+        for item in plan.items() {
+            let a = item
+                .artifact
                 .as_ref()
-                .ok_or_else(|| io::Error::other("unsupported selection"))
-        })
-        .collect::<io::Result<Vec<_>>>()?;
-    fresh(approval.expires()).map_err(|_| io::Error::other("expired approval"))?;
-    let fingerprint = approval
-        .fingerprint()
-        .map_err(|_| io::Error::other("unavailable plan reference"))?;
-    audit::record(dir, &fingerprint, signatures, limits, &artifacts, || {
-        queue(&artifacts, limits, |a, rate| {
+                .ok_or_else(|| io::Error::other("unsupported installer"))?;
             if signatures {
-                publisher::expected(a)?;
+                publisher::expected(a)
+                    .map_err(|_| io::Error::other("no reviewed native signer"))?;
             }
-            verify(
-                a,
-                rate,
-                approval.expires(),
-                &transfer,
-                thread::sleep,
-                |a, file| {
-                    if signatures {
-                        inspect(a, file, publisher::check)
-                    } else {
-                        Ok(())
-                    }
-                },
-            )
+        }
+        Ok(Self {
+            plan,
+            limits,
+            signatures,
+            source,
         })
-    })
+    }
+    pub fn fingerprint(&self) -> io::Result<String> {
+        use ring::digest::{SHA256, digest};
+        Ok(
+            digest(&SHA256, &serde_json::to_vec(&("verify-only-v1", self))?)
+                .as_ref()
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect(),
+        )
+    }
+    fn approve(self, reviewed: &str, now: u64, dir: &std::path::Path) -> io::Result<Confirmed> {
+        if self.fingerprint()? != reviewed {
+            return Err(io::Error::other("verification choices changed"));
+        }
+        let key = self
+            .plan
+            .fingerprint()
+            .map_err(|_| io::Error::other("cannot validate review"))?;
+        let approval = self
+            .plan
+            .confirm(&key, now)
+            .map_err(|e| io::Error::other(e.to_string()))?;
+        approval
+            .ensure_current(dir)
+            .map_err(|_| io::Error::other("catalog changed or unavailable, review again"))?;
+        Ok(approval)
+    }
+    pub fn verify(self, dir: &std::path::Path, reviewed: &str) -> io::Result<Vec<Outcome>> {
+        let _activity = crate::schedule::guard(dir)?;
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(io::Error::other)?
+            .as_secs();
+        let (limits, signatures, source) = (self.limits, self.signatures, self.source);
+        let approval = self.approve(reviewed, now, dir)?;
+        let artifacts = approval
+            .items()
+            .iter()
+            .map(|i| {
+                i.artifact
+                    .as_ref()
+                    .ok_or_else(|| io::Error::other("unsupported selection"))
+            })
+            .collect::<io::Result<Vec<_>>>()?;
+        fresh(approval.expires()).map_err(|_| io::Error::other("expired approval"))?;
+        audit::record(
+            dir,
+            reviewed,
+            source,
+            signatures,
+            limits,
+            &artifacts,
+            || {
+                queue(&artifacts, limits, |a, rate| {
+                    if signatures {
+                        publisher::expected(a)?;
+                    }
+                    verify(
+                        a,
+                        rate,
+                        approval.expires(),
+                        &transfer,
+                        thread::sleep,
+                        |a, file| {
+                            if signatures {
+                                inspect(a, file, publisher::check)
+                            } else {
+                                Ok(())
+                            }
+                        },
+                    )
+                })
+            },
+        )
+    }
 }
 #[cfg(test)]
 mod tests {
@@ -284,6 +357,79 @@ mod tests {
         let mut a = Artifact::expected("videolan.vlc", "3.0.24", "windows", "x64").unwrap();
         a.sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".into();
         a
+    }
+    #[test]
+    fn approval_scope() {
+        use crate::publication::plan::preview;
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path();
+        let issued =
+            serde_json::from_str::<serde_json::Value>(include_str!("../catalog/publication.json"))
+                .unwrap()["issued"]
+                .as_u64()
+                .unwrap();
+        let platform = if cfg!(target_os = "macos") {
+            "macos"
+        } else {
+            "windows"
+        };
+        let plan = || {
+            preview(
+                std::path::Path::new("catalog"),
+                cache,
+                platform,
+                "x64",
+                &["mozilla.firefox".into()],
+                issued,
+            )
+            .unwrap()
+        };
+        let limits = Limits {
+            workers: 1,
+            bytes_per_second: 0,
+        };
+        let cli = || Review::new(plan(), limits, false, audit::Source::Cli).unwrap();
+        let fingerprint = cli().fingerprint().unwrap();
+        assert!(cli().approve(&fingerprint, issued, cache).is_ok());
+        assert!(cli().approve(&fingerprint, issued + 600, cache).is_err());
+        for changed in [
+            Limits {
+                workers: 2,
+                ..limits
+            },
+            Limits {
+                bytes_per_second: 4096,
+                ..limits
+            },
+        ] {
+            assert!(
+                Review::new(plan(), changed, false, audit::Source::Cli)
+                    .unwrap()
+                    .approve(&fingerprint, issued, cache)
+                    .is_err()
+            );
+        }
+        assert!(Review::new(plan(), limits, false, audit::Source::Desktop).is_err());
+        #[cfg(any(windows, target_os = "macos"))]
+        {
+            let native = Review::new(plan(), limits, true, audit::Source::Cli).unwrap();
+            let desktop = Review::new(plan(), limits, true, audit::Source::Desktop).unwrap();
+            assert_ne!(
+                native.fingerprint().unwrap(),
+                desktop.fingerprint().unwrap()
+            );
+            assert!(native.approve(&fingerprint, issued, cache).is_err());
+            let token = desktop.fingerprint().unwrap();
+            assert!(desktop.approve(&token, issued, cache).is_ok());
+        }
+        let pending = cli();
+        std::fs::write(
+            cache.join("checkpoint"),
+            br#"{"sequence":9999,"hash":"different"}"#,
+        )
+        .unwrap();
+        assert!(pending.approve(&fingerprint, issued, cache).is_err());
+        assert!(!cache.join("verification.json").exists());
     }
     #[test]
     fn isolated_retries() {
