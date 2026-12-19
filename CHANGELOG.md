@@ -6,3 +6,4 @@ Added two reviewed Firefox advisories to signed pilot publication 2.
 Added read-only Windows and macOS inventory and native CI runners.
 Added scan, check, vulnerabilities and history with JSON output. Recorded the preferred window and checkmark design direction in docs/DESIGN.md.
 Signed pilot sequence 3 covers eight products on each platform. Added five inventory identity mappings and accepted additive signed manifest entries.
+Added opt-in single-product refresh using immutable GitHub commit URLs and signed digest reuse.

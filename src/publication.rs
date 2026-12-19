@@ -60,7 +60,15 @@ fn path(platform: &str, id: &str) -> Result<String> {
     }
     Ok(format!("indexes/{platform}/{id}.json"))
 }
+mod remote;
+pub use remote::refresh;
 impl Bundle {
+    fn authenticate(bytes: &[u8], sig: &[u8]) -> Result<Manifest> {
+        UnparsedPublicKey::new(&ED25519, PILOT)
+            .verify(bytes, sig)
+            .map_err(|_| "untrusted catalog signature")?;
+        Ok(serde_json::from_slice(bytes)?)
+    }
     pub fn local(folder: &Path, platform: &str, id: &str) -> Result<Self> {
         let name = path(platform, id)?;
         Ok(Self {
@@ -80,10 +88,7 @@ impl Bundle {
         now: u64,
         prior: Option<&Checkpoint>,
     ) -> Result<(Record, Checkpoint, Option<Feed>)> {
-        UnparsedPublicKey::new(&ED25519, PILOT)
-            .verify(&self.manifest, &self.signature)
-            .map_err(|_| "untrusted catalog signature")?;
-        let m: Manifest = serde_json::from_slice(&self.manifest)?;
+        let m = Self::authenticate(&self.manifest, &self.signature)?;
         if m.schema != 1
             || m.sequence < 2
             || m.issued > now

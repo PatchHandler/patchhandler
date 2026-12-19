@@ -42,38 +42,101 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ok_or("no local profile")?;
     let cache = std::path::PathBuf::from(base).join(".patchhandler/pilot-v1");
 
-    match args.as_slice(){
- [op] if op=="history"=>{
- let events=report::history(&cache)?;
- if json{println!("{}",serde_json::to_string(&events)?)}else{
- for e in events{println!("{} {} | {} instances | {} mapped | {} unreadable | {} unavailable | {} affected",e.timestamp,e.operation,e.instances,e.mapped,e.unreadable,e.unavailable,e.affected)}
- }
- },
- [op] if matches!(op.as_str(),"scan"|"check"|"vulnerabilities")=>{
- let inventory=inventory::scan()?;
- let result=if op=="scan"{Report{inventory,assessments:vec![]}}else{report::check(inventory,folder,&cache,std::env::consts::OS,now)};
- report::record(&cache,op,now,&result)?;
- if json{println!("{}",serde_json::to_string(&result)?)}else{
- println!("{} instances | {} unreadable",result.inventory.instances.len(),result.inventory.unreadable);
- for (i,item)in result.inventory.instances.iter().enumerate(){
- let assessment=result.assessments.get(i);
- if op=="vulnerabilities"&&item.id.is_none(){continue}
- println!("{} {} | {} | {} | {}",item.name.escape_debug(),item.version.as_deref().unwrap_or("?").escape_debug(),item.scope,item.source,item.id.unwrap_or("unmapped"));
- if let Some(a)=assessment{print_assessment(a)}
- }
- }
- },
- [platform,id,version]=>{
- let a=report::assess(folder,&cache,platform,id,version,now)?;
- if json{println!("{}",serde_json::to_string(&a)?)}else{
- if let Some(t)=a.observed{println!("Verified catalog | observation age {} hours",(now-t)/3600)}
- println!("{} installed {}",id.escape_debug(),version.escape_debug());print_assessment(&a);
- }
- },
- _=>return Err("usage: patchhandler scan|check|vulnerabilities|history OR windows|macos ID VERSION [--json]".into())
- }
-    if !json {
-        println!("Absence of a match does not establish safety.")
+    match args.as_slice() {
+        [op, platform, id] if op == "refresh" => {
+            let r = patchhandler::publication::refresh(&cache, platform, id)?;
+            if json {
+                println!("{}", serde_json::to_string(&r)?);
+            } else {
+                println!("Verified {} {} for {}", r.name, r.version, r.platform);
+            }
+        }
+        [op] if op == "history" => {
+            let events = report::history(&cache)?;
+            if json {
+                println!("{}", serde_json::to_string(&events)?);
+            } else {
+                for e in events {
+                    println!(
+                        "{} {} | {} instances | {} mapped | {} unreadable | {} unavailable | {} affected",
+                        e.timestamp,
+                        e.operation,
+                        e.instances,
+                        e.mapped,
+                        e.unreadable,
+                        e.unavailable,
+                        e.affected
+                    );
+                }
+            }
+        }
+        [op] if matches!(op.as_str(), "scan" | "check" | "vulnerabilities") => {
+            let inventory = inventory::scan()?;
+            let result = if op == "scan" {
+                Report {
+                    inventory,
+                    assessments: vec![],
+                }
+            } else {
+                report::check(inventory, folder, &cache, std::env::consts::OS, now)
+            };
+            report::record(&cache, op, now, &result)?;
+            if json {
+                println!("{}", serde_json::to_string(&result)?);
+            } else {
+                println!(
+                    "{} instances | {} unreadable",
+                    result.inventory.instances.len(),
+                    result.inventory.unreadable
+                );
+                for (i, item) in result.inventory.instances.iter().enumerate() {
+                    if op == "vulnerabilities" && item.id.is_none() {
+                        continue;
+                    }
+                    println!(
+                        "{} {} | {} | {} | {}",
+                        item.name.escape_debug(),
+                        item.version.as_deref().unwrap_or("?").escape_debug(),
+                        item.scope,
+                        item.source,
+                        item.id.unwrap_or("unmapped")
+                    );
+                    if let Some(a) = result.assessments.get(i) {
+                        print_assessment(a);
+                    }
+                }
+                if op != "scan" {
+                    caution();
+                }
+            }
+        }
+        [platform, id, version] => {
+            let a = report::assess(folder, &cache, platform, id, version, now)?;
+            if json {
+                println!("{}", serde_json::to_string(&a)?);
+            } else {
+                if let Some(t) = a.observed {
+                    println!(
+                        "Verified catalog | observation age {} hours",
+                        (now - t) / 3600
+                    );
+                }
+                println!("{} installed {}", id.escape_debug(), version.escape_debug());
+                print_assessment(&a);
+                caution();
+            }
+        }
+        _ => {
+            return Err(concat!(
+                "usage: patchhandler scan|check|vulnerabilities|history",
+                " OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+            )
+            .into());
+        }
     }
     Ok(())
+}
+
+fn caution() {
+    println!("Absence of a match does not establish safety.");
 }
