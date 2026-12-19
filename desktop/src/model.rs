@@ -212,7 +212,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
                 "No current verified entry.".into(),
             ),
         };
-        if matches!(id, "mozilla.firefox" | "videolan.vlc") && row.status != "Unavailable" {
+        if row.status != "Unavailable" {
             row.id = Some(id)
         }
         data.sections[3].push(row)

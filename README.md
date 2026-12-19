@@ -62,3 +62,30 @@ By default search_catalog searches built-in IDs and aliases. get_software_detail
 Only add a second argument `--inventory` for a trusted client. This enables list_installed_software, check_updates, check_vulnerabilities and get_audit_history. That client may share results with its provider. Results can include app names, versions, scopes, IDs, runtime families and architectures, comparison and exclusion status, findings, timestamps and scan totals. Location and registration identity fields are omitted. Display names may still contain sensitive or untrusted text. No inventory goes to PatchHandler. Missing findings do not establish safety.
 
 Run `cargo test --locked --test mcp` for the offline protocol and permission tests.
+
+## Portable software lists
+
+Run from the checkout with the current signed catalog. Export creates a new file and refuses to overwrite an existing one.
+
+```text
+patchhandler export selected.txt mozilla.firefox videolan.vlc
+patchhandler export installed.txt
+patchhandler import selected.txt windows x64 --json
+patchhandler import selected.txt macos arm64
+```
+
+Without IDs, export includes all confidently mapped installed products. Without a target, import uses the current OS and process architecture. In the desktop, use Installed > Copy mapped IDs for the entire mapped inventory, or select products under Discover and choose Copy list. Discover > Preview clipboard reads list text only on request. Clipboard contents can be visible to other applications or synced by the OS.
+
+MCP export_software_list takes selected IDs. import_software_list takes text, platform and architecture. Only mcp --inventory enables export_installed_list. No MCP file paths are accepted.
+
+The UTF-8 file starts with the exact header below, followed by one lowercase canonical ID per line. Blank lines are ignored and duplicates collapse.
+
+```text
+# PatchHandler package list v1
+mozilla.firefox
+videolan.vlc
+```
+
+V1 accepts up to 256 distinct IDs within 32 KiB. It omits paths, versions, unmapped software and protected runtimes. Review the product list before sharing. Imports resolve current stable listings for the target. Unknown IDs and missing installer support are shown separately. Preview never installs, removes or changes defaults. Version pins and alternate channels are unsupported.
+
+Run `cargo test --locked --test portable --test mcp` to check signed cross-platform previews, overwrite protection and the stdio interface.

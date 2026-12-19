@@ -29,6 +29,9 @@ fn run(local: bool) -> Vec<Value> {
  ("tools/call",json!({"name":"get_audit_history"})),
  ("tools/call",json!({"name":"get_software_details","arguments":{"id":"../escape","platform":"windows"}})),
  ("ping",json!({})),
+ ("tools/call",json!({"name":"export_software_list","arguments":{"ids":["mozilla.firefox"]}})),
+ ("tools/call",json!({"name":"import_software_list","arguments":{"text":"# PatchHandler package list v1\nunknown.app","platform":"macos","architecture":"arm64"}})),
+
  ].into_iter().enumerate(){
  let mut request=json!({"jsonrpc":"2.0","method":method,"params":params});
  if i!=3{request["id"]=json!(i)}
@@ -47,14 +50,14 @@ fn run(local: bool) -> Vec<Value> {
 fn stdio_boundaries() {
     for local in [false, true] {
         let r = run(local);
-        assert_eq!(r.len(), 11);
+        assert_eq!(r.len(), 13);
         assert_eq!(r[0]["error"]["code"], -32700);
         assert_eq!(r[1]["error"]["code"], -32002);
         assert_eq!(r[2]["result"]["protocolVersion"], "2025-11-25");
         assert_eq!(r[3]["error"]["code"], -32002);
         assert_eq!(
             r[4]["result"]["tools"].as_array().unwrap().len(),
-            if local { 8 } else { 4 }
+            if local { 11 } else { 6 }
         );
         assert_eq!(
             r[5]["result"]["structuredContent"]["matches"][0]["id"],
@@ -68,6 +71,14 @@ fn stdio_boundaries() {
         } else {
             assert_eq!(r[8]["error"]["code"], -32602)
         }
+        assert_eq!(
+            r[11]["result"]["structuredContent"]["text"],
+            "# PatchHandler package list v1\nmozilla.firefox\n"
+        );
+        assert_eq!(
+            r[12]["result"]["structuredContent"]["unsupported"],
+            json!(["unknown.app"])
+        );
         assert_eq!(r[10]["result"], json!({}));
     }
 }

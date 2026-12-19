@@ -69,6 +69,50 @@ impl Desktop {
         self.offset = 0;
         self.details = None;
     }
+    fn copy_list(&mut self, cx: &mut Context<Self>) {
+        let list = if self.tab == 0 {
+            patchhandler::portable::export(self.data.sections[0].iter().filter_map(|row| row.id))
+        } else {
+            patchhandler::portable::export(self.queue.iter().copied())
+        };
+        self.details = Some(match list {
+            Ok(text) => {
+                cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
+                format!(
+                    "Copied mapped product IDs to the clipboard. Unmapped apps and runtimes are omitted.\n\n{text}"
+                )
+            }
+            Err(e) => e.to_string(),
+        });
+        cx.notify();
+    }
+    fn paste_list(&mut self, cx: &mut Context<Self>) {
+        let arch = match std::env::consts::ARCH {
+            "x86_64" => "x64",
+            "aarch64" => "arm64",
+            _ => "unsupported",
+        };
+        let result = cx
+            .read_from_clipboard()
+            .and_then(|item| item.text())
+            .ok_or_else(|| "Copy a package list first.".to_string())
+            .and_then(|text| {
+                patchhandler::portable::review(
+                    &text,
+                    &model::catalog(),
+                    &model::cache()?,
+                    std::env::consts::OS,
+                    arch,
+                    model::now(),
+                )
+                .map_err(|e| e.to_string())
+            });
+        self.details = Some(match result {
+            Ok(review) => review.summary(),
+            Err(e) => format!("Cannot import list. {e}"),
+        });
+        cx.notify();
+    }
     fn review(&mut self) {
         let ids = self.queue.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let arch = match std::env::consts::ARCH {
@@ -96,6 +140,9 @@ impl Desktop {
                             "\n\n{} {}    ·    {}\n{}\n{}",
                             item.name, item.version, arch, item.privileges, item.interaction
                         ));
+                        if item.artifact.is_none() {
+                            text.push_str("\nInstaller unsupported");
+                        }
                         if let Some(a) = &item.artifact {
                             text.push_str(&format!("\n{}\nSHA-256  {}", a.url, a.sha256))
                         }
@@ -297,7 +344,7 @@ impl Render for Desktop {
                 .collect();
             let hint = match self.tab {
                 2 => "Count shows affected entries only. Coverage is partial.",
-                3 => "Select Firefox or VLC to preview a batch.",
+                3 => "Select apps to review or copy.",
                 _ => "Type to filter   ·   Esc to clear",
             };
             content = content.child(
@@ -313,6 +360,24 @@ impl Render for Desktop {
                             format!("Filter: {}    ·    {} rows", self.query, rows.len())
                         },
                     ))
+                    .when(self.tab == 0, |el| {
+                        el.child(
+                            button("copy-installed", "Copy mapped IDs", c)
+                                .on_click(cx.listener(|this, _, _, cx| this.copy_list(cx))),
+                        )
+                    })
+                    .when(self.tab == 3, |el| {
+                        el.child(
+                            button("paste-list", "Preview clipboard", c)
+                                .on_click(cx.listener(|this, _, _, cx| this.paste_list(cx))),
+                        )
+                    })
+                    .when(self.tab == 3 && !self.queue.is_empty(), |el| {
+                        el.child(
+                            button("copy-list", "Copy list", c)
+                                .on_click(cx.listener(|this, _, _, cx| this.copy_list(cx))),
+                        )
+                    })
                     .when(self.tab == 3 && !self.queue.is_empty(), |el| {
                         el.child(
                             button("review", format!("Review ({})", self.queue.len()), c).on_click(
@@ -391,7 +456,7 @@ impl Render for Desktop {
                                 .child(if picked {
                                     "Selected".to_string()
                                 } else if selectable {
-                                    "Add to plan".to_string()
+                                    "Select".to_string()
                                 } else {
                                     r.status.clone()
                                 }),

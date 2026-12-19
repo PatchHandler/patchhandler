@@ -57,6 +57,57 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cache = std::path::PathBuf::from(base).join(".patchhandler/pilot-v1");
 
     match args.as_slice() {
+        [op, file, ids @ ..] if op == "export" => {
+            use std::io::Write;
+            let text = if ids.is_empty() {
+                let inv = inventory::scan()?;
+                patchhandler::portable::export(inv.instances.iter().filter_map(|i| i.id))?
+            } else {
+                patchhandler::portable::export(ids.iter().map(String::as_str))?
+            };
+            let parent = Path::new(file)
+                .parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .unwrap_or(Path::new("."));
+            let mut tmp = tempfile::NamedTempFile::new_in(parent)?;
+            tmp.write_all(text.as_bytes())?;
+            tmp.as_file().sync_all()?;
+            tmp.persist_noclobber(file)?;
+            let count = text.lines().count() - 1;
+            if json {
+                println!("{}", serde_json::json!({"exported":count}))
+            } else {
+                println!(
+                    "Exported {count} mapped products. Unmapped software and runtimes omitted."
+                )
+            }
+        }
+        [op, file, target @ ..] if op == "import" => {
+            use std::io::Read;
+            let (platform, arch) = match target {
+                [] => (
+                    std::env::consts::OS,
+                    match std::env::consts::ARCH {
+                        "x86_64" => "x64",
+                        "aarch64" => "arm64",
+                        _ => "unsupported",
+                    },
+                ),
+                [p, a] => (p.as_str(), a.as_str()),
+                _ => return Err("import FILE [PLATFORM ARCH]".into()),
+            };
+            let mut text = String::new();
+            std::fs::File::open(file)?
+                .take(patchhandler::portable::LIMIT as u64 + 1)
+                .read_to_string(&mut text)?;
+            let review =
+                patchhandler::portable::review(&text, folder, &cache, platform, arch, now)?;
+            if json {
+                println!("{}", serde_json::to_string(&review)?)
+            } else {
+                println!("{platform} {arch} | {}", review.summary())
+            }
+        }
         [op, options @ ..]
             if op == "mcp" && !json && (options.is_empty() || options == ["--inventory"]) =>
         {
@@ -284,7 +335,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|runtimes",
-                " OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }
