@@ -52,3 +52,13 @@ Use exclusions to list preferences and exclude ID all to ignore all updates for 
 On Windows or macOS, run cargo run --locked --manifest-path desktop/Cargo.toml from this checkout. Add -- --demo to exercise example installations without reading installed software or writing history. Both modes read and validate the local catalog. A packaged app will need a catalog directory next to its executable.
 
 Tab cycles the six sections. Type to filter and press Escape to clear. F5 rescans. Click a row for details. In Discover select Firefox and VLC to review a batch. This preview cannot launch installers. Theme choice lasts for the current session. Windows was exercised locally. Full macOS UI verification, screen-reader support, release packaging and code signing remain open.
+
+## Local MCP preview
+
+Build with `cargo build --locked`. Configure your chosen MCP client to launch the absolute path to target/debug/patchhandler (patchhandler.exe on Windows), with this checkout as working directory and `mcp` as its only argument. Run as your normal user. The server uses newline-delimited JSON-RPC on stdio, accepts frames up to 64 KiB and supports 2025-11-25 and 2025-06-18. Disconnect by closing stdin.
+
+By default search_catalog searches built-in IDs and aliases. get_software_details, get_vulnerability_details (selected Firefox CVEs) and prepare_install use local signed data. Verification may update the profile checkpoint and cache. Plan fingerprints and expiries are for review only. The server cannot execute, approve, download or change software. Unavailable or expired data can cause tool errors.
+
+Only add a second argument `--inventory` for a trusted client. This enables list_installed_software, check_updates, check_vulnerabilities and get_audit_history. That client may share results with its provider. Results can include app names, versions, scopes, IDs, runtime families and architectures, comparison and exclusion status, findings, timestamps and scan totals. Location and registration identity fields are omitted. Display names may still contain sensitive or untrusted text. No inventory goes to PatchHandler. Missing findings do not establish safety.
+
+Run `cargo test --locked --test mcp` for the offline protocol and permission tests.

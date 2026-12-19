@@ -1,3 +1,17 @@
+mod mcp;
+fn search(query: &str) -> Vec<serde_json::Value> {
+    let q = query.to_lowercase();
+    let matches: Vec<_> = patchhandler::PRODUCTS
+        .iter()
+        .filter(|(id, w, m, name)| {
+            [id, w, m, name]
+                .iter()
+                .any(|s| s.to_lowercase().contains(&q))
+        })
+        .map(|(id, _, _, name)| serde_json::json!({"id":id,"name":name}))
+        .collect();
+    matches
+}
 use patchhandler::{
     inventory,
     report::{self, Assessment, Report},
@@ -43,6 +57,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cache = std::path::PathBuf::from(base).join(".patchhandler/pilot-v1");
 
     match args.as_slice() {
+        [op, options @ ..]
+            if op == "mcp" && !json && (options.is_empty() || options == ["--inventory"]) =>
+        {
+            mcp::serve(folder, &cache, !options.is_empty())?
+        }
         [op, rest @ ..] if matches!(op.as_str(), "exclude" | "unexclude" | "exclusions") => {
             use patchhandler::exclusions::{Policy, Rule};
             let policy =
@@ -143,16 +162,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         [op, query] if op == "search" => {
-            let q = query.to_lowercase();
-            let matches: Vec<_> = patchhandler::PRODUCTS
-                .iter()
-                .filter(|(id, w, m, name)| {
-                    [id, w, m, name]
-                        .iter()
-                        .any(|s| s.to_lowercase().contains(&q))
-                })
-                .map(|(id, _, _, name)| serde_json::json!({"id":id,"name":name}))
-                .collect();
+            let matches = search(query);
             if json {
                 println!("{}", serde_json::to_string(&matches)?)
             } else {
@@ -274,7 +284,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|runtimes",
-                " OR search QUERY OR plan PLATFORM ARCH ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }
