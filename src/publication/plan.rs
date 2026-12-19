@@ -127,10 +127,9 @@ pub fn preview(
         let manifest = Bundle::authenticate(&b.manifest, &b.signature)?;
         expires = expires.min(manifest.expires);
         checkpoint = Some(point);
-        let artifact = if let Some(expected) =
-            Artifact::expected(id, &record.version, platform, arch)
+        let artifact = if let Some(relative) =
+            Artifact::published_path(id, &record.version, platform, arch, &manifest.files)
         {
-            let relative = expected.path();
             let file = if cached {
                 cache.join(format!("artifact-{platform}-{arch}-{id}.json"))
             } else {
@@ -150,6 +149,15 @@ pub fn preview(
         };
         let (privileges, interaction, status) = match (&artifact, platform) {
             (None, _) => ("unknown", "unknown", "unsupported"),
+            (Some(_), _) if id == "microsoft.visualstudiocode" => (
+                if platform == "windows" {
+                    "current user only"
+                } else {
+                    "universal app archive"
+                },
+                "Hash verification only. Use VS Code to update.",
+                "hash_only",
+            ),
             (Some(_), "windows") if id == "mozilla.firefox" => (
                 "administrator for machine-wide install",
                 "MSI wraps a silent installer. Defaults include shortcuts, maintenance service, optional extensions, default agent and removal of distribution files. Execution disabled.",

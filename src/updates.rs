@@ -295,6 +295,9 @@ fn status(
     if policy.excluded(&target.id, &target.version) {
         return "update_excluded";
     }
+    if target.id == "microsoft.visualstudiocode" {
+        return "unsupported_installer";
+    }
     let Some(a) = &target.artifact else {
         return "unsupported_installer";
     };

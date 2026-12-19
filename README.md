@@ -199,6 +199,9 @@ On Windows run `cargo test --locked --lib inspect_synthetic_msi` to test a gener
 
 The desktop library accepts an optional compiled daily scheduling control. The public executable supplies none. It contains no operator backend or dynamic plugin loader. Demo mode disables that control. Run cargo test --locked --manifest-path desktop/Cargo.toml for desktop checks.
 
+## VS Code download evidence
+When included in a signed catalog, VS Code metadata identifies the Windows per-user EXE or macOS universal ZIP. Only the stable Microsoft release URL, matching build ID, exact package name and SHA-256 are accepted. Hash verification is available through the CLI. Native signer checks and installation remain unavailable for VS Code. Use its built-in updater. Catalog 7 predates these records. Test with `cargo test --locked code_updates_bind`.
+
 ## Desktop installer pilot
 Standard desktop builds keep installation disabled. The optional `firefox-pilot` desktop feature adds a separate **Review Firefox installation** action in Discover for a single eligible fresh Firefox selection. **Download and verify only** retains its existing behavior. The installation action creates a fresh local review and displays the actual destination, publisher checks, privileges and side effects. Only **Install Firefox** on that screen starts a real installation. Back, Escape, tab changes and rescans discard pending consent. Leaving the screen after approval does not stop the operation. Check the next scan for version confirmation. No existing installations can be updated through this pilot.
 

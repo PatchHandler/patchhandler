@@ -111,10 +111,13 @@ fn batch(
             return Err("unexpected index record".into());
         }
         for arch in ["x64", "arm64"] {
-            if let Some(expected) =
-                crate::installer::Artifact::expected(id, &record.version, platform, arch)
-            {
-                let key = expected.path();
+            if let Some(key) = crate::installer::Artifact::published_path(
+                id,
+                &record.version,
+                platform,
+                arch,
+                &verified.files,
+            ) {
                 let file = format!("artifact-{platform}-{arch}-{id}.json");
                 let bytes = part(&key, 4096, read(&cache.join(&file), 4096).ok())?;
                 let actual: crate::installer::Artifact = serde_json::from_slice(&bytes)?;

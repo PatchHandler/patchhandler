@@ -13,6 +13,80 @@ pub struct Artifact {
     pub sha256: String,
 }
 impl Artifact {
+    pub fn code_source(platform: &str, arch: &str) -> Option<String> {
+        let target = match (platform, arch) {
+            ("windows", "x64") => "win32-x64-user",
+            ("windows", "arm64") => "win32-arm64-user",
+            ("macos", "x64" | "arm64") => "darwin-universal",
+            _ => return None,
+        };
+        Some(format!(
+            "https://update.code.visualstudio.com/api/update/{target}/stable/{}",
+            "0".repeat(40)
+        ))
+    }
+    fn code(version: &str, platform: &str, arch: &str, commit: &str, hash: &str) -> Option<Self> {
+        let checksum_source = Self::code_source(platform, arch)?;
+        numeric(version)?;
+        if commit.len() != 40
+            || !commit
+                .bytes()
+                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+            || commit.bytes().all(|c| c == b'0')
+        {
+            return None;
+        }
+        let (file, format) = if platform == "windows" {
+            (format!("VSCodeUserSetup-{arch}-{version}.exe"), "exe")
+        } else {
+            ("VSCode-darwin-universal.zip".into(), "zip")
+        };
+        Some(Self {
+            id: "microsoft.visualstudiocode".into(),
+            version: version.into(),
+            platform: platform.into(),
+            architecture: arch.into(),
+            format: format.into(),
+            url: format!(
+                "https://vscode.download.prss.microsoft.com/dbazure/download/stable/{commit}/{file}"
+            ),
+            checksum_source,
+            sha256: hash.into(),
+        })
+    }
+    pub fn code_update(version: &str, platform: &str, arch: &str, body: &str) -> Option<Self> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Update {
+            name: String,
+            product_version: String,
+            version: String,
+            url: String,
+            sha256hash: String,
+        }
+        let data: Update = serde_json::from_str(body).ok()?;
+        let item = Self::code(version, platform, arch, &data.version, &data.sha256hash)?;
+        (data.name == version
+            && data.product_version == version
+            && data.url == item.url
+            && item.valid())
+        .then_some(item)
+    }
+    pub(crate) fn published_path(
+        id: &str,
+        version: &str,
+        platform: &str,
+        arch: &str,
+        files: &std::collections::BTreeMap<String, String>,
+    ) -> Option<String> {
+        if id == "microsoft.visualstudiocode" {
+            Self::code_source(platform, arch)?;
+            let key = format!("installers/{platform}/{arch}/{id}.json");
+            return files.contains_key(&key).then_some(key);
+        }
+        Self::expected(id, version, platform, arch).map(|a| a.path())
+    }
+
     pub fn expected(id: &str, v: &str, platform: &str, arch: &str) -> Option<Self> {
         numeric(v)?;
         let base = format!("https://archive.mozilla.org/pub/firefox/releases/{v}");
@@ -54,6 +128,20 @@ impl Artifact {
             || self.sha256.bytes().all(|c| c == b'0')
         {
             return false;
+        }
+        if self.id == "microsoft.visualstudiocode" {
+            let Some(commit) = self.url.rsplit('/').nth(1) else {
+                return false;
+            };
+            return Self::code(
+                &self.version,
+                &self.platform,
+                &self.architecture,
+                commit,
+                &self.sha256,
+            )
+            .as_ref()
+                == Some(self);
         }
         let Some(mut expected) =
             Self::expected(&self.id, &self.version, &self.platform, &self.architecture)
@@ -141,4 +229,43 @@ fn stream_integrity() {
     assert!(a.verify_stream(&b"ab"[..], 3).is_err());
     assert!(a.verify_stream(&b"abd"[..], 3).is_err());
     assert!(a.verify_stream(std::io::empty(), 3).is_err());
+}
+
+#[test]
+fn code_updates_bind_publisher_build_and_scope() {
+    for (platform, arch) in [
+        ("windows", "x64"),
+        ("windows", "arm64"),
+        ("macos", "x64"),
+        ("macos", "arm64"),
+    ] {
+        let version = "1.151.1";
+        let commit = "a".repeat(40);
+        let a = Artifact::code(version, platform, arch, &commit, &"b".repeat(64)).unwrap();
+        let json = serde_json::json!({"name":version,"productVersion":version,"url":a.url,"version":commit,"sha256hash":a.sha256});
+        let parse = |s: &str| Artifact::code_update(version, platform, arch, s);
+        assert_eq!(parse(&json.to_string()), Some(a.clone()));
+        for (key, value) in [
+            ("name", "1.0"),
+            ("productVersion", "1.151.2"),
+            ("version", &"c".repeat(40)),
+            ("sha256hash", "invalid"),
+            ("url", &a.url.replace("microsoft.com", "example.org")),
+            ("url", &a.url.replace("stable", "insiders")),
+        ] {
+            let mut bad = json.clone();
+            bad[key] = value.into();
+            assert!(parse(&bad.to_string()).is_none());
+        }
+        let mut other = a.clone();
+        other.checksum_source.push_str("?other");
+        assert!(!other.valid());
+        let mut files = std::collections::BTreeMap::new();
+        assert!(Artifact::published_path(&a.id, version, platform, arch, &files).is_none());
+        files.insert(a.path(), String::new());
+        assert_eq!(
+            Artifact::published_path(&a.id, version, platform, arch, &files),
+            Some(a.path())
+        );
+    }
 }

@@ -91,10 +91,12 @@ pub fn verify_snapshot(folder: &Path, state: &Path, now: u64) -> Result<Snapshot
                 snapshot.advisories.push(feed)
             }
             for arch in ["x64", "arm64"] {
-                let Some(expected) = Artifact::expected(id, &record.version, platform, arch) else {
+                let Some(key) =
+                    Artifact::published_path(id, &record.version, platform, arch, &m.files)
+                else {
                     continue;
                 };
-                let key = expected.path();
+
                 let bytes = read(&folder.join(&key), 4096)?;
                 if m.files.get(&key) != Some(&hash(&bytes)) {
                     return Err("installer integrity check failed".into());
@@ -161,7 +163,14 @@ fn index_whole_publication() -> Result<()> {
         snapshot.coverage()
     )));
     assert_eq!(snapshot.records.len(), PRODUCTS.len() * 2);
-    assert_eq!(snapshot.artifacts.len(), 6);
+    assert_eq!(
+        snapshot
+            .artifacts
+            .iter()
+            .filter(|a| a.id != "microsoft.visualstudiocode")
+            .count(),
+        6
+    );
     assert_eq!(
         snapshot.advisories.len(),
         meta.files
