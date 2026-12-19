@@ -38,6 +38,13 @@ impl Review {
             for (d, t) in self.decisions.iter().zip(plan.items()) {
                 let advice = match d.status {
                     "current" | "ahead_of_catalog" | "not_installed" => continue,
+                    "store_conflict" => {
+                        "A similar Microsoft Store app was found. Check which copy needs updating."
+                    }
+                    "possible_conflict" => {
+                        "Another edition may be installed. Check each copy before updating."
+                    }
+                    "incomplete_scan" => "Some apps could not be read. Scan again before updating.",
                     "review_install_source" => {
                         "Check the original package manager before updating this app."
                     }
@@ -505,21 +512,11 @@ fn destination(id: &str) -> Clear {
 fn destination(_: &str) -> Clear {
     Err(InstallState::DestinationUnknown)
 }
-fn classify_install(
-    t: &plan::Selection,
-    inv: &inventory::Inventory,
-    policy: &Policy,
-    active: Option<&BTreeSet<&str>>,
-    clear: impl FnOnce(&str) -> Clear,
-) -> InstallState {
+fn conflicting_copy(t: &plan::Selection, inv: &inventory::Inventory) -> Option<InstallState> {
     use InstallState::*;
-    if inv.unreadable != 0 {
-        return IncompleteScan;
-    }
-    let mut exact = Vec::new();
+    let mut conflict = None;
     for item in &inv.instances {
         if item.id == Some(&t.id) {
-            exact.push(item);
             continue;
         }
         // Similar names can veto a proposed new copy, never prove an identity.
@@ -534,13 +531,48 @@ fn classify_install(
             _ => item.name.eq_ignore_ascii_case(&t.name),
         };
         if similar {
-            return if item.source == "msix-store" {
-                StoreManaged
-            } else {
-                PossibleConflict
-            };
+            if item.source == "msix-store" {
+                return Some(StoreManaged);
+            }
+            conflict = Some(PossibleConflict);
         }
     }
+    conflict
+}
+fn update_guard(
+    t: &plan::Selection,
+    inv: &inventory::Inventory,
+    initial: &'static str,
+) -> &'static str {
+    if !matches!(initial, "preview_only" | "unsupported_installer") {
+        return initial;
+    }
+    match conflicting_copy(t, inv) {
+        Some(InstallState::StoreManaged) => "store_conflict",
+        Some(_) => "possible_conflict",
+        None if inv.unreadable != 0 => "incomplete_scan",
+        None => initial,
+    }
+}
+fn classify_install(
+    t: &plan::Selection,
+    inv: &inventory::Inventory,
+    policy: &Policy,
+    active: Option<&BTreeSet<&str>>,
+    clear: impl FnOnce(&str) -> Clear,
+) -> InstallState {
+    use InstallState::*;
+    if inv.unreadable != 0 {
+        return IncompleteScan;
+    }
+    if let Some(conflict) = conflicting_copy(t, inv) {
+        return conflict;
+    }
+    let exact: Vec<_> = inv
+        .instances
+        .iter()
+        .filter(|i| i.id == Some(t.id.as_str()))
+        .collect();
     if !exact.is_empty() {
         return match status(t, &exact, policy, active) {
             "multiple_installations" => MultipleCopies,
@@ -678,7 +710,7 @@ pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Revi
                     .cloned(),
                 scope: item.map(|i| i.scope),
                 source: item.map(|i| i.source),
-                status: match status(t, &matches, &policy, active.as_ref()) {
+                status: match update_guard(t, &inv, status(t, &matches, &policy, active.as_ref())) {
                     "preview_only" | "unsupported_installer"
                         if manager_warning(&managers, &t.id).is_some() =>
                     {
@@ -915,8 +947,28 @@ fn installation_preflight_never_promotes_ambiguous_copies() {
     inv.instances[0].id = None;
     inv.instances[0].name = "Firefox ESR".into();
     assert_eq!(inspect(&inv), PossibleConflict);
+    assert_eq!(
+        update_guard(&target, &inv, "preview_only"),
+        "possible_conflict"
+    );
+    assert_eq!(
+        update_guard(&target, &inv, "update_excluded"),
+        "update_excluded"
+    );
     inv.instances[0].source = "msix-store";
     assert_eq!(inspect(&inv), StoreManaged);
+    assert_eq!(
+        update_guard(&target, &inv, "unsupported_installer"),
+        "store_conflict"
+    );
+    inv.instances.remove(0);
+    inv.unreadable = 1;
+    assert_eq!(
+        update_guard(&target, &inv, "preview_only"),
+        "incomplete_scan"
+    );
+    inv.unreadable = 0;
+    assert_eq!(update_guard(&target, &inv, "preview_only"), "preview_only");
 }
 
 #[test]
