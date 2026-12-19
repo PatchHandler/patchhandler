@@ -2,6 +2,7 @@
 use crate::numeric;
 #[cfg(any(windows, target_os = "macos", test))]
 mod node;
+mod rustup;
 use serde::Serialize;
 use std::{
     io,
@@ -205,11 +206,19 @@ fn frameworks(root: &Path, scope: &'static str, out: &mut Runtimes) {
     }
 }
 
+pub(crate) fn snapshot_version(source: &str, v: &str) -> bool {
+    if source == "rustup-toolchain" {
+        rustup::version(v)
+    } else {
+        numeric(v).is_some()
+    }
+}
 pub(crate) fn family(source: &str) -> Option<&'static str> {
     match source {
         "pep514-64" | "pep514-32" | "python-framework" => Some("python"),
         "sdk-directory" => Some("dotnet-sdk"),
         "java-release" => Some("java"),
+        "rustup-toolchain" => Some("rust"),
         "node-resource" | "node-header" => Some("nodejs"),
         _ => None,
     }
@@ -344,6 +353,14 @@ pub fn scan() -> Runtimes {
     }
     if let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
         let home = PathBuf::from(home);
+        if cfg!(any(windows, target_os = "macos")) {
+            let rustup = std::env::var_os("RUSTUP_HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| home.join(".rustup"));
+            if rustup.is_absolute() {
+                rustup::scan(&rustup.join("toolchains"), cfg!(windows), &mut out);
+            }
+        }
         #[cfg(windows)]
         for root in [
             home.join("AppData/Roaming/nvm"),

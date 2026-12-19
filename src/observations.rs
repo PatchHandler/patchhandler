@@ -2,7 +2,7 @@
 use crate::{
     PRODUCTS,
     inventory::{Instance, Inventory},
-    numeric,
+    runtime::snapshot_version,
 };
 use ring::{
     hmac,
@@ -37,7 +37,10 @@ impl Entry {
     }
     fn valid(&self) -> bool {
         matches!(self.scope.as_str(), "machine" | "user")
-            && self.version.as_deref().is_none_or(|v| numeric(v).is_some())
+            && self
+                .version
+                .as_deref()
+                .is_none_or(|v| snapshot_version(&self.source, v))
             && match self.source.as_str() {
                 "registry64" | "registry32" | "Info.plist" => {
                     PRODUCTS.iter().any(|p| p.0 == self.product)
@@ -176,7 +179,7 @@ impl Store {
                 product: product.into(),
                 scope: i.scope.into(),
                 source: i.source.into(),
-                version: i.version.clone().filter(|v| numeric(v).is_some()),
+                version: i.version.clone().filter(|v| snapshot_version(i.source, v)),
             };
             if !entry.valid() || items.len() >= 4096 || items.insert(self.key(i), entry).is_some() {
                 self.incomplete = Some(at);
