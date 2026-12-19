@@ -9,6 +9,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
 };
+mod matches;
 const DOMAIN: &[u8] = b"PatchHandler WinGet directory v1\n";
 
 #[derive(Deserialize)]
@@ -233,8 +234,41 @@ mod tests {
         assert_eq!(d.search("python 3.12", 1)[0]["listing_only"], true);
         assert_eq!(d.versions(id)?, ["3.12.0", "3.12.1"]);
         assert!(d.versions("Python.Python.3.11").is_err());
+        let item = |version: &str| crate::inventory::Instance {
+            name: "python 3.12".into(),
+            publisher: Some("PSF".into()),
+            version: Some(version.into()),
+            staged_version: None,
+            id: None,
+            scope: "user",
+            source: "registry64",
+            identity: "fixture".into(),
+            location: None,
+        };
+        let mut items = [
+            item("3.12.0"),
+            item("3.12.1"),
+            item("3.11.0"),
+            item("3.12.0"),
+            item("3.12.0"),
+            item("3.12.0"),
+        ];
+        items[3].publisher = Some("other".into());
+        items[4].source = "Info.plist";
+        items[5].id = Some("reviewed");
+        assert_eq!(d.local_matches(&items)?, BTreeMap::from([(0, 0), (1, 0)]));
+        let mut ambiguous = load()?;
+        ambiguous.packages.push(Listing {
+            id: "Other.Python".into(),
+            name: "Python 3.12".into(),
+            publisher: "PSF".into(),
+            count: 2,
+            shard: n,
+        });
+        assert!(ambiguous.local_matches(&items)?.is_empty());
         fs::write(root.join(format!("versions-{n:02}.json")), b"[]")?;
         assert!(d.versions(id).is_err());
+        assert!(d.local_matches(&items).is_err());
         fs::write(root.join("packages.json"), b"[]")?;
         assert!(load().is_err());
         Ok(())

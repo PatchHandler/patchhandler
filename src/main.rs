@@ -135,6 +135,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             d.verify_all()?;
             println!("{}", d.summary());
         }
+        [op] if op == "winget-matches" => {
+            let d = patchhandler::publication::winget::Directory::open(folder)?;
+            let inventory = patchhandler::inventory::scan()?;
+            let matches = d.local_matches(&inventory.instances)?;
+            let mut rows = Vec::new();
+            for (i, p) in matches {
+                let item = &inventory.instances[i];
+                let id = &d.packages[p].id;
+                if json {
+                    rows.push(serde_json::json!({"possible_id":id,"version":item.version,"source":item.source,"scope":item.scope}));
+                } else {
+                    println!(
+                        "Possible match | {id} | {} | {} | {}",
+                        item.version.as_deref().unwrap_or_default(),
+                        item.source,
+                        item.scope
+                    );
+                }
+            }
+            if json {
+                println!("{}", serde_json::to_string(&rows)?);
+            }
+        }
         [op, id] if op == "winget-versions" => {
             let d = patchhandler::publication::winget::Directory::open(folder)?;
             let versions = d.versions(id)?;
@@ -777,7 +800,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|install-history|runtimes",
-                " OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR verify-winget OR winget-versions ID OR catalog-counts [--json] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR verify-winget OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

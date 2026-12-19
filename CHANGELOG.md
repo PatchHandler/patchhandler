@@ -1,4 +1,5 @@
 # Unreleased
+Show possible local WinGet matches in Windows inventory details and the CLI.
 Include 17,470 Windows package IDs and 213,155 versions in a separate signed WinGet directory in Discover, CLI, MCP and native packages. Load historical versions by shard.
 Track per-app download verification stages and reopen progress or unread results with F6.
 Review eligible downloads alongside skipped selections and report EXE and ZIP publisher checks accurately in history.

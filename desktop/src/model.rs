@@ -274,7 +274,18 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     let mut store = 0;
     let mut notices = Vec::new();
 
-    for (item, a) in report.inventory.instances.iter().zip(&report.assessments) {
+    let directory = publication::winget::Directory::open(&folder).ok();
+    let hints = directory
+        .as_ref()
+        .and_then(|d| d.local_matches(&report.inventory.instances).ok())
+        .unwrap_or_default();
+    for (index, (item, a)) in report
+        .inventory
+        .instances
+        .iter()
+        .zip(&report.assessments)
+        .enumerate()
+    {
         let v = item.version.as_deref().unwrap_or("unknown");
         if item.id.is_some() && a.latest.is_some() {
             mapped += 1
@@ -294,6 +305,12 @@ pub fn scan(demo: bool) -> Result<Data, String> {
                 a.coverage
             ),
         );
+        if let Some(&p) = hints.get(&index)
+            && let Some(d) = &directory
+        {
+            row.winget_index = Some(p);
+            row.detail.push_str(&format!("\nPossible WinGet match: {} (name, publisher and version only). Installation source unknown.",d.packages[p].id));
+        }
         if item.source == "msix-store" {
             store += 1;
             if let Some(arch) = item.store_architecture() {
@@ -360,7 +377,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
         }
         data.sections[3].push(row)
     }
-    if let Ok(directory) = publication::winget::Directory::open(&folder) {
+    if let Some(directory) = directory {
         data.add_winget(directory);
     }
     data.sections[3].sort_by_cached_key(|r| (r.id.is_none(), r.name.to_lowercase()));
