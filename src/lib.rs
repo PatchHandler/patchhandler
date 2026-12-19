@@ -99,4 +99,5 @@ fn schema() {
     assert!(!r.valid());
 }
 pub mod advisory;
+pub mod inventory;
 pub mod publication;

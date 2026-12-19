@@ -1,0 +1,225 @@
+use serde::Serialize;
+use std::io;
+
+#[derive(Serialize, Debug)]
+pub struct Instance {
+    pub name: String,
+    pub publisher: Option<String>,
+    pub version: Option<String>,
+    pub id: Option<&'static str>,
+    pub scope: &'static str,
+    pub source: &'static str,
+    pub identity: String,
+    pub location: Option<String>,
+}
+#[derive(Default, Serialize)]
+pub struct Inventory {
+    pub instances: Vec<Instance>,
+    pub unreadable: usize,
+}
+#[cfg(any(windows, test))]
+fn windows_id(name: &str, publisher: &str, key: &str) -> Option<&'static str> {
+    match (name, publisher, key) {
+        ("VLC media player", "VideoLAN", "VLC media player") => Some("videolan.vlc"),
+        ("Obsidian", "Obsidian" | "Dynalist Inc." | "Dynalist Inc", "Obsidian") => {
+            Some("obsidian.obsidian")
+        }
+        (n, "Mozilla", k)
+            if n.starts_with("Mozilla Firefox (")
+                && n.ends_with(')')
+                && k.starts_with("Mozilla Firefox ")
+                && ["x64", "x86", "aarch64"]
+                    .iter()
+                    .any(|arch| n.starts_with(&format!("Mozilla Firefox ({arch} ")))
+                && !k.to_ascii_lowercase().contains("esr") =>
+        {
+            Some("mozilla.firefox")
+        }
+        _ => None,
+    }
+}
+#[cfg(windows)]
+pub fn scan() -> io::Result<Inventory> {
+    use winreg::{RegKey, enums::*};
+    let mut result = Inventory::default();
+    for (root, scope) in [(HKEY_CURRENT_USER, "user"), (HKEY_LOCAL_MACHINE, "machine")] {
+        let mut seen = std::collections::BTreeSet::new();
+        for (flag, source) in [
+            (KEY_WOW64_64KEY, "registry64"),
+            (KEY_WOW64_32KEY, "registry32"),
+        ] {
+            let parent = match RegKey::predef(root).open_subkey_with_flags(
+                r"Software\Microsoft\Windows\CurrentVersion\Uninstall",
+                KEY_READ | flag,
+            ) {
+                Ok(p) => p,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                Err(_) => {
+                    result.unreadable += 1;
+                    continue;
+                }
+            };
+            for key in parent.enum_keys() {
+                let Ok(key) = key else {
+                    result.unreadable += 1;
+                    continue;
+                };
+                let Ok(entry) = parent.open_subkey_with_flags(&key, KEY_READ | flag) else {
+                    result.unreadable += 1;
+                    continue;
+                };
+                let get = |field: &str| {
+                    entry
+                        .get_value::<String, _>(field)
+                        .ok()
+                        .filter(|v| !v.trim().is_empty())
+                };
+                let Some(name) = get("DisplayName") else {
+                    continue;
+                };
+                let version = get("DisplayVersion");
+                let location = get("InstallLocation");
+                let publisher = get("Publisher");
+                if scope == "user"
+                    && !seen.insert((
+                        key.clone(),
+                        name.clone(),
+                        version.clone(),
+                        location.clone(),
+                        publisher.clone(),
+                    ))
+                {
+                    continue;
+                }
+                let id = windows_id(&name, publisher.as_deref().unwrap_or_default(), &key);
+                result.instances.push(Instance {
+                    name,
+                    publisher,
+                    version,
+                    id,
+                    scope,
+                    source,
+                    identity: key,
+                    location,
+                });
+            }
+        }
+    }
+    Ok(result)
+}
+#[cfg(any(target_os = "macos", test))]
+fn mac_id(bundle: &str, release: bool) -> Option<&'static str> {
+    match bundle {
+        "org.mozilla.firefox" if release => Some("mozilla.firefox"),
+        "org.videolan.vlc" => Some("videolan.vlc"),
+        "md.obsidian" => Some("obsidian.obsidian"),
+        _ => None,
+    }
+}
+#[cfg(target_os = "macos")]
+pub fn scan() -> io::Result<Inventory> {
+    use std::path::PathBuf;
+    let home = std::env::var_os("HOME").ok_or_else(|| io::Error::other("HOME missing"))?;
+    let mut result = Inventory::default();
+    for (root, scope) in [
+        (PathBuf::from("/Applications"), "machine"),
+        (PathBuf::from(home).join("Applications"), "user"),
+    ] {
+        let files = match std::fs::read_dir(root) {
+            Ok(f) => f,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+            Err(_) => {
+                result.unreadable += 1;
+                continue;
+            }
+        };
+        for file in files {
+            let Ok(file) = file else {
+                result.unreadable += 1;
+                continue;
+            };
+            let path = file.path();
+            if path.extension().is_none_or(|v| v != "app") || !file.file_type()?.is_dir() {
+                continue;
+            }
+            let contents = path.join("Contents");
+            let plist = contents.join("Info.plist");
+            let get = |field: &str| -> Option<String> {
+                let out = std::process::Command::new("/usr/bin/plutil")
+                    .args(["-extract", field, "raw", "-o", "-", "--"])
+                    .arg(&plist)
+                    .output()
+                    .ok()?;
+                if !out.status.success() {
+                    return None;
+                }
+                let value = String::from_utf8(out.stdout).ok()?.trim().to_string();
+                (!value.is_empty()).then_some(value)
+            };
+            let identity = get("CFBundleIdentifier").unwrap_or_default();
+            if identity.is_empty() {
+                result.unreadable += 1
+            }
+            let release = identity == "org.mozilla.firefox"
+                && std::fs::read_to_string(
+                    contents.join("Resources/defaults/pref/channel-prefs.js"),
+                )
+                .is_ok_and(|s| {
+                    s.lines()
+                        .any(|l| l.trim() == "pref(\"app.update.channel\", \"release\");")
+                });
+            let id = mac_id(&identity, release);
+            result.instances.push(Instance {
+                name: get("CFBundleName")
+                    .unwrap_or_else(|| file.file_name().to_string_lossy().into_owned()),
+                publisher: None,
+                version: get("CFBundleShortVersionString"),
+                id,
+                scope,
+                source: "Info.plist",
+                identity,
+                location: Some(path.to_string_lossy().into_owned()),
+            });
+        }
+    }
+    Ok(result)
+}
+#[cfg(not(any(windows, target_os = "macos")))]
+pub fn scan() -> io::Result<Inventory> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "inventory supports Windows and macOS",
+    ))
+}
+#[test]
+fn identity_constraints() {
+    assert_eq!(
+        windows_id(
+            "Mozilla Firefox (x64 en-US)",
+            "Mozilla",
+            "Mozilla Firefox 131.0 (x64 en-US)"
+        ),
+        Some("mozilla.firefox")
+    );
+    assert_eq!(
+        windows_id(
+            "Mozilla Firefox ESR (x64 en-US)",
+            "Mozilla",
+            "Mozilla Firefox ESR"
+        ),
+        None
+    );
+    assert_eq!(
+        windows_id("VLC media player", "Unknown", "VLC media player"),
+        None
+    );
+    assert_eq!(mac_id("org.mozilla.firefox", false), None);
+    assert_eq!(mac_id("org.mozilla.firefox", true), Some("mozilla.firefox"));
+    assert_eq!(mac_id("org.mozilla.firefoxbeta", true), None);
+}
+#[cfg(any(windows, target_os = "macos"))]
+#[test]
+fn native_read() {
+    let result = scan().unwrap();
+    assert!(result.instances.iter().all(|r| !r.name.is_empty()));
+}
