@@ -42,7 +42,7 @@ Run from a current checkout. These commands are read-only with respect to instal
     cargo run --locked -- plan macos arm64 videolan.vlc --json
 
 The pilot supports Firefox en-US and VLC metadata for Windows x64 and macOS x64 or arm64. A preview does not download, authorize or launch an installer. Use **Check for updates** or F5 in the desktop to refresh the supported products for this platform. Scans stay local unless you request a refresh. The CLI and desktop cache signed comparison, advisory and installer metadata together. If the bundled catalog falls behind, plans can use the current verified cache. A new product identity still requires client support.
-Interactive verify-download PLATFORM ARCH WORKERS BYTES_PER_SECOND ID... checks signed-plan hashes and discards the temporary files. Use 1-8 workers and 0 for unlimited speed or at least 1024 bytes per second. The aggregate average limit is divided across active slots. Approval requires a terminal. This command never installs.
+Interactive verify-download PLATFORM ARCH WORKERS BYTES_PER_SECOND ID... checks signed-plan hashes and discards the temporary files. Use 1-8 workers and 0 for unlimited speed or at least 1024 bytes per second. The aggregate average limit is divided across active slots. Downloads and hashing can overlap. Native inspections run one at a time in review order. Waiting files remain temporary and an invalidated approval stops further checks. Approval requires a terminal. This command never installs.
 
 
 

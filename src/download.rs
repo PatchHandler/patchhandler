@@ -117,14 +117,19 @@ fn transfer(a: &Artifact, rate: u64, file: &mut File) -> Result<(), Failure> {
     }
     status(&out.stderr)
 }
-fn verify(
+/// Own the anonymous temporary file until the ordered consumer finishes.
+/// No installer path or approval is exposed to callers.
+struct Staged {
+    file: File,
+    bytes: u64,
+}
+fn stage(
     a: &Artifact,
     rate: u64,
     expires: u64,
     fetch: &impl Fn(&Artifact, u64, &mut File) -> Result<(), Failure>,
     sleep: impl Fn(Duration),
-    inspect: impl Fn(&Artifact, &mut File) -> Result<(), Failure>,
-) -> Result<u64, Failure> {
+) -> Result<Staged, Failure> {
     if !a.valid() {
         return Err(Failure::InvalidSource);
     }
@@ -155,9 +160,7 @@ fn verify(
             }
         })?;
         fresh(expires)?;
-        inspect(a, &mut file)?;
-        fresh(expires)?;
-        return Ok(bytes);
+        return Ok(Staged { file, bytes });
     }
     Err(Failure::Transport)
 }
@@ -209,10 +212,29 @@ fn inspect(
     dir.close().map_err(storage)?;
     result
 }
-fn queue(
+fn finish_stage(
+    artifact: &Artifact,
+    mut staged: Staged,
+    signatures: bool,
+    current: impl Fn() -> Result<(), Failure>,
+    check: impl FnOnce(&Artifact, &std::path::Path) -> Result<(), Failure>,
+) -> Result<u64, Failure> {
+    current()?;
+    if signatures {
+        inspect(artifact, &mut staged.file, |a, path| {
+            current()?;
+            check(a, path)
+        })?;
+    }
+    current()?;
+    Ok(staged.bytes)
+}
+
+fn queue<T: Send>(
     items: &[&Artifact],
     limits: Limits,
-    work: impl Fn(&Artifact, u64) -> Result<u64, Failure> + Sync,
+    work: impl Fn(&Artifact, u64) -> Result<T, Failure> + Sync,
+    finish: impl Fn(&Artifact, T) -> Result<u64, Failure> + Sync,
 ) -> io::Result<Vec<Outcome>> {
     let (slots, rate) = limits.slots(items.len())?;
     let mut outcomes = Vec::new();
@@ -222,11 +244,23 @@ fn queue(
                 .iter()
                 .map(|&a| scope.spawn(|| work(a, rate)))
                 .collect();
-            for (a, task) in batch.iter().zip(tasks) {
+            // Only one native inspection may run at a time. Isolate a panicking
+            // inspector so later packages still receive a decision and cleanup.
+            let finish = &finish;
+            for (&a, task) in batch.iter().zip(tasks) {
+                let result = task
+                    .join()
+                    .unwrap_or(Err(Failure::Worker))
+                    .and_then(|package| {
+                        scope
+                            .spawn(move || finish(a, package))
+                            .join()
+                            .unwrap_or(Err(Failure::Worker))
+                    });
                 outcomes.push(Outcome {
                     id: a.id.clone(),
                     version: a.version.clone(),
-                    result: task.join().unwrap_or(Err(Failure::Worker)),
+                    result,
                 });
             }
         });
@@ -322,25 +356,30 @@ impl Review {
             limits,
             &artifacts,
             || {
-                queue(&artifacts, limits, |a, rate| {
-                    if signatures {
-                        publisher::expected(a)?;
-                    }
-                    verify(
-                        a,
-                        rate,
-                        approval.expires(),
-                        &transfer,
-                        thread::sleep,
-                        |a, file| {
-                            if signatures {
-                                inspect(a, file, publisher::check)
-                            } else {
-                                Ok(())
-                            }
-                        },
-                    )
-                })
+                let current = || {
+                    fresh(approval.expires())?;
+                    approval.ensure_current(dir).map_err(|_| Failure::Expired)
+                };
+                queue(
+                    &artifacts,
+                    limits,
+                    |a, rate| {
+                        if signatures {
+                            publisher::expected(a)?;
+                        }
+                        stage(
+                            a,
+                            rate,
+                            approval.expires(),
+                            &|a, rate, file| {
+                                current()?;
+                                transfer(a, rate, file)
+                            },
+                            thread::sleep,
+                        )
+                    },
+                    |a, staged| finish_stage(a, staged, signatures, current, publisher::check),
+                )
             },
         )
     }
@@ -445,16 +484,16 @@ mod tests {
             Ok(())
         };
         assert_eq!(
-            verify(&a, 0, 0, &fetch, |_| {}, |_, _| Ok(())),
+            stage(&a, 0, 0, &fetch, |_| {}).map(|s| s.bytes),
             Err(Failure::Expired)
         );
         assert_eq!(
-            verify(&a, 0, u64::MAX, &fetch, |_| {}, |_, _| Ok(())),
+            stage(&a, 0, u64::MAX, &fetch, |_| {}).map(|s| s.bytes),
             Ok(3)
         );
         assert_eq!(attempts.get(), 3);
         assert_eq!(
-            verify(
+            stage(
                 &a,
                 0,
                 u64::MAX,
@@ -463,8 +502,8 @@ mod tests {
                     Ok(())
                 },
                 |_| panic!(),
-                |_, _| panic!()
-            ),
+            )
+            .map(|s| s.bytes),
             Err(Failure::DigestMismatch)
         );
         assert_eq!(status(b"302"), Err(Failure::Redirect));
@@ -512,6 +551,7 @@ mod tests {
                     Ok(3)
                 }
             },
+            |_, bytes| Ok(bytes),
         )?;
         assert!(peak.load(SeqCst) <= 2);
         assert_eq!(result[1].result, Err(Failure::Redirect));
@@ -524,6 +564,98 @@ mod tests {
             .slots(1)
             .is_err()
         );
+        Ok(())
+    }
+
+    #[test]
+    fn queued_expiry_never_passes() {
+        let a = sample();
+        for cutoff in 1..=4 {
+            let staged = stage(
+                &a,
+                0,
+                u64::MAX,
+                &|_, _, file| {
+                    file.write_all(b"abc").unwrap();
+                    Ok(())
+                },
+                |_| panic!(),
+            )
+            .unwrap();
+            let checks = Cell::new(0);
+            let mut inspected = None;
+            let result = finish_stage(
+                &a,
+                staged,
+                true,
+                || {
+                    checks.set(checks.get() + 1);
+                    if checks.get() == cutoff {
+                        Err(Failure::Expired)
+                    } else {
+                        Ok(())
+                    }
+                },
+                |_, path| {
+                    assert_eq!(std::fs::read(path).unwrap(), b"abc");
+                    inspected = Some(path.to_owned());
+                    Ok(())
+                },
+            );
+            assert_eq!(
+                result,
+                if cutoff <= 3 {
+                    Err(Failure::Expired)
+                } else {
+                    Ok(3)
+                }
+            );
+            assert_eq!(inspected.is_some(), cutoff >= 3);
+            if let Some(path) = inspected {
+                assert!(!path.exists());
+            }
+        }
+    }
+
+    #[test]
+    fn ordered_stages_continue_after_rejection_and_panic() -> io::Result<()> {
+        use std::sync::Mutex;
+        let a = sample();
+        let mut b = a.clone();
+        b.id = "second".into();
+        let mut c = a.clone();
+        c.id = "third".into();
+        let seen = Mutex::new(Vec::new());
+        let paths = Mutex::new(Vec::new());
+        let outcomes = queue(
+            &[&a, &b, &c],
+            Limits {
+                workers: 3,
+                bytes_per_second: 0,
+            },
+            |item, _| {
+                if item.id == a.id {
+                    thread::sleep(Duration::from_millis(15));
+                }
+                let temp = tempfile::NamedTempFile::new().unwrap();
+                paths.lock().unwrap().push(temp.path().to_owned());
+                Ok(temp)
+            },
+            |item, temp| {
+                assert!(temp.path().exists());
+                seen.lock().unwrap().push(item.id.clone());
+                match item.id.as_str() {
+                    "second" => panic!("fixture"),
+                    "third" => Ok(3),
+                    _ => Err(Failure::PublisherRejected),
+                }
+            },
+        )?;
+        assert_eq!(*seen.lock().unwrap(), [a.id, b.id, c.id]);
+        assert_eq!(outcomes[0].result, Err(Failure::PublisherRejected));
+        assert_eq!(outcomes[1].result, Err(Failure::Worker));
+        assert_eq!(outcomes[2].result, Ok(3));
+        assert!(paths.lock().unwrap().iter().all(|p| !p.exists()));
         Ok(())
     }
 }
