@@ -273,6 +273,7 @@ fn inspect(
     }
     let dir = builder.prefix("patchhandler-").tempdir().map_err(storage)?;
     let path = dir.path().join(match a.format.as_str() {
+        "exe" if a.id == "microsoft.visualstudiocode" => "package.exe",
         "msi" => "package.msi",
         "dmg" => "package.dmg",
         _ => return Err(Failure::UnsupportedPublisher),

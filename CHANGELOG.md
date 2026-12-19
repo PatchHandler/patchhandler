@@ -1,4 +1,5 @@
 # Unreleased
+Verify Windows VS Code setup signatures and version resources without launching the installer. macOS ZIPs remain hash-only.
 Use current signed advisory shards after a catalog refresh in CLI and MCP. Check directory counts and advisory fallback in extracted native packages.
 Publish signed catalog 2026.12.19.8 with Edge, Brave, HandBrake, Slack and Zoom, four VS Code download records and refreshed advisory checks. Rebuild older clients for the daily revision field.
 Keep full update reviews available when installed apps lack signed entries. Report staged Chrome builds and recognize running apps across all fifteen product identities.

@@ -149,12 +149,13 @@ pub fn preview(
         };
         let (privileges, interaction, status) = match (&artifact, platform) {
             (None, _) => ("unknown", "unknown", "unsupported"),
+            (Some(_), "windows") if id == "microsoft.visualstudiocode" => (
+                "current user only",
+                "Check the Microsoft signature and setup version. Installation is disabled.",
+                "verify_only",
+            ),
             (Some(_), _) if id == "microsoft.visualstudiocode" => (
-                if platform == "windows" {
-                    "current user only"
-                } else {
-                    "architecture-specific app archive"
-                },
+                "architecture-specific app archive",
                 "Hash verification only. Use VS Code to update.",
                 "hash_only",
             ),
@@ -211,6 +212,16 @@ fn approval_binds_selection() -> Result<()> {
     fs::create_dir(&temp)?;
     let ids = ["mozilla.firefox".into(), "videolan.vlc".into()];
     let make = |os, arch, ids: &[String]| preview(folder, &temp, os, arch, ids, now);
+    for arch in ["x64", "arm64"] {
+        for (os, mode) in [("windows", "verify_only"), ("macos", "hash_only")] {
+            let review = make(os, arch, &["microsoft.visualstudiocode".into()])?;
+            assert_eq!(review.items()[0].status, mode);
+            assert_eq!(
+                review.items()[0].artifact.as_ref().unwrap().architecture,
+                arch
+            );
+        }
+    }
     let list = make("windows", "x64", &ids)?;
     let digest = list.fingerprint()?;
     assert!(

@@ -305,6 +305,14 @@ mod tests {
         let mut f = tempfile::tempfile().unwrap();
         f.write_all(b"abc").unwrap();
         let never = |_: &Path| panic!("unexpected launch");
+        let code: Artifact = serde_json::from_str(include_str!(
+            "../../catalog/installers/windows/x64/microsoft.visualstudiocode.json"
+        ))
+        .unwrap();
+        assert_eq!(
+            handoff(&code, &mut f, |_, _| panic!(), || panic!(), never),
+            Err(Failure::UnsupportedPublisher)
+        );
         assert_eq!(
             handoff(
                 &a,

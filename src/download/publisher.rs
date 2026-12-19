@@ -7,6 +7,7 @@ use std::process::{Command, Stdio};
 
 fn identity(a: &Artifact) -> Result<&'static str, Failure> {
     match (a.id.as_str(), a.platform.as_str(), a.format.as_str()) {
+        ("microsoft.visualstudiocode", "windows", "exe") => Ok("Microsoft Corporation"),
         ("mozilla.firefox", "windows", "msi") => Ok("Mozilla Corporation"),
         ("mozilla.firefox", "macos", "dmg") => Ok("43AQ936H96"),
         ("videolan.vlc", "macos", "dmg") => Ok("75GAHG3SZQ"),
@@ -83,6 +84,16 @@ fn native(path: &Path, signer: &str) -> Result<(), Failure> {
 }
 #[cfg(windows)]
 fn package(path: &Path, a: &Artifact) -> Result<(), Failure> {
+    if a.id == "microsoft.visualstudiocode"
+        && a.platform == "windows"
+        && a.format == "exe"
+        && a.valid()
+    {
+        return run(powershell()?
+            .env("PATCHHANDLER_SETUP", path)
+            .env("PATCHHANDLER_VERSION", &a.version)
+            .arg(include_str!("code-setup.ps1")));
+    }
     if a.id != "mozilla.firefox"
         || a.architecture != "x64"
         || a.platform != "windows"
@@ -145,6 +156,53 @@ mod tests {
         let mac = Artifact::expected("videolan.vlc", "3.0.24", "macos", "arm64").unwrap();
         assert_eq!(identity(&mac), Ok("75GAHG3SZQ"));
     }
+    #[cfg(windows)]
+    #[test]
+    fn reject_other_executable_metadata() {
+        let a: Artifact = serde_json::from_str(include_str!(
+            "../../catalog/installers/windows/x64/microsoft.visualstudiocode.json"
+        ))
+        .unwrap();
+        assert_eq!(expected(&a), Ok("Microsoft Corporation"));
+        assert_eq!(
+            package(&std::env::current_exe().unwrap(), &a),
+            Err(Failure::PackageMismatch)
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires a local Microsoft-signed VS Code setup fixture"]
+    fn signed_code_setup_fixture() {
+        let file =
+            std::path::PathBuf::from(std::env::var_os("PATCHHANDLER_TEST_CODE_SETUP").unwrap());
+        let version = std::env::var("PATCHHANDLER_TEST_CODE_VERSION").unwrap();
+        let mut a: Artifact = serde_json::from_str(include_str!(
+            "../../catalog/installers/windows/x64/microsoft.visualstudiocode.json"
+        ))
+        .unwrap();
+        let adjust = |a: &mut Artifact, v: &str| {
+            a.url = a
+                .url
+                .replace(&format!("-{}.exe", a.version), &format!("-{v}.exe"));
+            a.version = v.into();
+        };
+        adjust(&mut a, &version);
+        a.sha256 = std::env::var("PATCHHANDLER_TEST_CODE_SHA256").unwrap();
+        let mut staged = std::fs::File::open(file).unwrap();
+        assert_eq!(super::super::inspect(&a, &mut staged, check), Ok(()));
+        adjust(&mut a, "0.0.1");
+        assert_eq!(
+            super::super::inspect(&a, &mut staged, check),
+            Err(Failure::PackageMismatch)
+        );
+        a.sha256 = "ab".repeat(32);
+        assert_eq!(
+            super::super::inspect(&a, &mut staged, |_, _| panic!("hash must fail first")),
+            Err(Failure::DigestMismatch)
+        );
+    }
+
     #[cfg(windows)]
     #[test]
     fn inspect_synthetic_msi() {
