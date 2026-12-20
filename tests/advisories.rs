@@ -62,3 +62,30 @@ fn chrome_is_optional_and_product_bound() {
     feed.entries[0].vendor_advisory.push_str("?untrusted");
     assert!(!feed.valid(feed.verified));
 }
+
+#[test]
+fn chrome_desktop_excludes_android_and_unreviewed_ids() {
+    let mut feed: Feed = serde_json::from_str(include_str!(
+        "../catalog/vulnerabilities/google.chrome.json"
+    ))
+    .unwrap();
+    feed.entries.truncate(1);
+    for n in 155241..=155258 {
+        let a = &mut feed.entries[0];
+        a.cve = format!("CVE-2026-{n}");
+        a.evidence = format!("https://www.cve.org/CVERecord?id={}", a.cve);
+        a.discovery = if n == 155243 {
+            "ai_assisted"
+        } else {
+            "unknown"
+        }
+        .into();
+        assert_eq!(
+            feed.valid(feed.verified),
+            !matches!(n, 155241 | 155255 | 155258),
+            "{n}"
+        );
+        feed.entries[0].discovery = "ai_discovered".into();
+        assert!(!feed.valid(feed.verified));
+    }
+}

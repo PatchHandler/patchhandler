@@ -1,4 +1,5 @@
 # Provenance
+The December 17 Chrome desktop bulletin includes an Android-only record, CVE-2026-155255. Exclude it from desktop validation. Older pilots reject an expanded Chrome feed and must upgrade before refresh. Run `cargo test --locked --test advisories` for the ID and attribution boundaries.
 [WinGet](https://github.com/microsoft/winget-pkgs) (MIT) and [Homebrew Cask](https://github.com/Homebrew/homebrew-cask) (BSD-2-Clause) supply factual observations. Each record points to its source. URLs can change in place. Preserve immutable evidence before production use.
 
 Mozilla.Firefox maps to firefox at www.mozilla.org, VideoLAN.VLC to vlc at www.videolan.org, and Obsidian.Obsidian to obsidian at obsidian.md. These are curated stable aliases. Do not infer other editions from names. Review build suffixes separately. No installer, description or artwork rights are implied.

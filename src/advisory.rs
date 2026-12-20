@@ -100,7 +100,11 @@ impl Advisory {
                 const BULLETIN: &str = "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html";
                 let discovery = match self.cve.as_str() {
                     "CVE-2026-155243" => "ai_assisted",
-                    "CVE-2026-155242" | "CVE-2026-155244" => "unknown",
+                    "CVE-2026-155242" | "CVE-2026-155244" | "CVE-2026-155245"
+                    | "CVE-2026-155246" | "CVE-2026-155247" | "CVE-2026-155248"
+                    | "CVE-2026-155249" | "CVE-2026-155250" | "CVE-2026-155251"
+                    | "CVE-2026-155252" | "CVE-2026-155253" | "CVE-2026-155254"
+                    | "CVE-2026-155256" | "CVE-2026-155257" => "unknown",
                     _ => return false,
                 };
                 self.vendor_advisory == BULLETIN
