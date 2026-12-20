@@ -181,12 +181,37 @@ pub struct Review {
     pub mappings: Vec<Mapping>,
     pub unsupported: Vec<String>,
     pub listings: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub excluded_listings: Vec<String>,
     pub other_platform: Vec<String>,
     pub manual_sdk_bands: Vec<String>,
     pub manual_python_series: Vec<String>,
     pub plan: Option<plan::Plan>,
 }
 impl Review {
+    // Directory imports do not select an installer version until separate review.
+    pub fn apply_listing_exclusions(&mut self, cache: &Path) -> Result<()> {
+        if self.listings.is_empty() {
+            return Ok(());
+        }
+        let policy = crate::exclusions::Policy::load(cache)?;
+        self.listings.retain(|key| {
+            let Some((platform, token)) = listing(key) else {
+                return true;
+            };
+            let id = crate::exclusions::listing_id(platform, token);
+            if policy
+                .rules
+                .iter()
+                .any(|r| r.id == id && r.kind == crate::exclusions::Match::All)
+            {
+                self.excluded_listings.push(key.clone());
+                return false;
+            }
+            true
+        });
+        Ok(())
+    }
     pub fn summary(&self) -> String {
         let mut out = String::from("Preview only. No changes made.");
         for mapping in &self.mappings {
@@ -199,6 +224,9 @@ impl Review {
                     item.id, item.version, item.status, item.interaction
                 ));
             }
+        }
+        for key in &self.excluded_listings {
+            out.push_str(&format!("\n{key} | excluded on this computer"));
         }
         for key in &self.listings {
             out.push_str(&format!(
@@ -352,6 +380,7 @@ pub fn review(
     Ok(Review {
         mappings,
         listings,
+        excluded_listings: Vec::new(),
         other_platform,
         unsupported,
         plan,
@@ -489,6 +518,41 @@ fn portable_exact_listings() {
     ] {
         assert!(parse(&format!("{HEADER}\n{bad}")).is_err());
     }
+}
+
+#[test]
+fn portable_local_listing_rules() -> Result<()> {
+    use crate::exclusions::{Policy, Rule};
+    let tmp = tempfile::tempdir()?;
+    let cache = tmp.path();
+    for id in ["windows:Git.Git", "mozilla.firefox", "macos:godot@3"] {
+        Policy::edit(cache, Rule::new(id, "all", None)?, false)?;
+    }
+    Policy::edit(
+        cache,
+        Rule::new("windows:Microsoft.PowerToys", "version", Some("1.0"))?,
+        false,
+    )?;
+    let folder = Path::new("catalog");
+    let ids = [
+        "windows:Git.Git",
+        "windows:Mozilla.Firefox",
+        "windows:Microsoft.PowerToys",
+        "macos:godot@3",
+    ];
+    let text = export_selected(folder, cache, ids)?;
+    assert_eq!(text.lines().count(), 5);
+    let mut win = review(&text, folder, cache, "windows", "x64", 1)?;
+    assert_eq!(win.listings.len(), 3);
+    win.apply_listing_exclusions(cache)?;
+    assert_eq!(win.listings, [ids[2]]);
+    assert_eq!(win.excluded_listings, [ids[0], ids[1]]);
+    assert!(win.summary().contains("excluded on this computer"));
+    let mac_text = export_selected(folder, cache, [ids[0], ids[3]])?;
+    let mut mac = review(&mac_text, folder, cache, "macos", "arm64", 1)?;
+    mac.apply_listing_exclusions(cache)?;
+    assert_eq!(mac.excluded_listings, [ids[3]]);
+    Ok(())
 }
 
 #[test]

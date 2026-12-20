@@ -547,8 +547,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             std::fs::File::open(file)?
                 .take(patchhandler::portable::LIMIT as u64 + 1)
                 .read_to_string(&mut text)?;
-            let review =
+            let mut review =
                 patchhandler::portable::review(&text, folder, &cache, platform, arch, now)?;
+            if target.is_empty() {
+                review.apply_listing_exclusions(&cache)?;
+            }
             if json {
                 println!("{}", serde_json::to_string(&review)?)
             } else {

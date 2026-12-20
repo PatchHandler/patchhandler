@@ -1,4 +1,6 @@
 # Unreleased
+Flag local all-version exclusions in directory imports and skip them when grouping Windows installation reviews.
+
 Exclude individual directory suggestions by exact version or listing on Windows and Mac. Keep runtime branches independent.
 
 Apply exclusions and signed advisory checks to additional Windows and Mac update suggestions before displaying them.

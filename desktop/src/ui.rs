@@ -1662,14 +1662,19 @@ impl Desktop {
                     "aarch64" => "arm64",
                     _ => "unsupported",
                 };
+                let cache = model::cache()?;
                 patchhandler::portable::review(
                     &text,
                     &model::catalog(),
-                    &model::cache()?,
+                    &cache,
                     std::env::consts::OS,
                     arch,
                     model::now(),
                 )
+                .and_then(|mut review| {
+                    review.apply_listing_exclusions(&cache)?;
+                    Ok(review)
+                })
                 .map_err(|e| e.to_string())
             },
             Self::finish_import,

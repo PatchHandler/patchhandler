@@ -1110,6 +1110,11 @@ impl ImportedList {
                 .text
                 .push_str(&format!("\n{key}  |  Different platform"));
         }
+        for key in &review.excluded_listings {
+            result
+                .text
+                .push_str(&format!("\n{key}  |  Excluded on this computer"));
+        }
         for key in &review.listings {
             #[cfg(windows)]
             if let Some(id) = key.strip_prefix("windows:") {
@@ -1928,6 +1933,7 @@ fn sdk_bands_are_compared_without_install_actions() {
     let review = patchhandler::portable::Review {
         mappings: vec![],
         listings: vec![],
+        excluded_listings: vec![],
         other_platform: vec![],
         manual_python_series: vec![],
         manual_sdk_bands: vec!["8.0.1xx".into(), "8.0.2xx".into()],
@@ -1969,6 +1975,7 @@ fn parallel_python_rows_keep_identity_without_install_actions() {
             &patchhandler::portable::Review {
                 mappings: vec![],
                 listings: vec![],
+                excluded_listings: vec![],
                 other_platform: vec![],
                 manual_sdk_bands: vec![],
                 manual_python_series: vec!["3.11".into(), "3.14".into()],
@@ -2141,6 +2148,7 @@ fn imported_windows_reviews_are_separate_and_bounded() {
     let mut review = patchhandler::portable::Review {
         mappings: vec![],
         listings: (0..5).map(|i| format!("windows:App.{i}")).collect(),
+        excluded_listings: vec!["windows:Git.Git".into()],
         other_platform: vec!["macos:inkscape".into()],
         unsupported: vec!["windows:unknown".into()],
         manual_sdk_bands: vec![],
@@ -2148,6 +2156,8 @@ fn imported_windows_reviews_are_separate_and_bounded() {
         plan: None,
     };
     let list = ImportedList::preview(&review, &[], &[]);
+    assert!(list.text.contains("Git.Git  |  Excluded on this computer"));
+    assert!(!list.windows.iter().any(|id| id == "Git.Git"));
     assert_eq!(list.windows.len(), 5);
     assert_eq!(list.windows[0], "App.0");
     assert!(list.ids.is_empty());
