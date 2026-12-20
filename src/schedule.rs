@@ -131,6 +131,42 @@ fn xml(value: &str) -> Result<String> {
         .replace('>', "&gt;"))
 }
 
+/// Accept only our exact generated XML for this executable and directory.
+#[cfg(any(target_os = "macos", test))]
+fn owned_mac_agent(text: &str, exe: &str, work: &str) -> Result<()> {
+    if text.len() > 65536 {
+        return Err("unexpected LaunchAgent size".into());
+    }
+    let integer = |key: &str| -> Result<u8> {
+        let prefix = format!("<key>{key}</key><integer>");
+        let value = text
+            .split_once(&prefix)
+            .and_then(|(_, rest)| rest.split_once("</integer>"))
+            .map(|(value, _)| value)
+            .ok_or("missing calendar field")?;
+        Ok(value.parse()?)
+    };
+    let count = text.matches("<key>Hour</key>").count();
+    let frequency = match count {
+        1 => 24,
+        2 => 12,
+        3 => 8,
+        4 => 6,
+        6 => 4,
+        _ => return Err("unexpected calendar".into()),
+    };
+    let calendar = Calendar::parse(
+        &format!("{:02}:{:02}", integer("Hour")?, integer("Minute")?),
+        &frequency.to_string(),
+        text.contains("<key>RunAtLoad</key><true/>"),
+    )?
+    .with_refresh(text.contains("<string>--refresh</string>"));
+    if calendar.mac(exe, work)? != text {
+        return Err("LaunchAgent does not match this PatchHandler executable and settings".into());
+    }
+    Ok(())
+}
+
 pub mod alerts;
 pub mod daily;
 pub mod power;
@@ -248,15 +284,20 @@ fn native_for(job: Option<&Calendar>, apply: bool, exe: &Path, work: &Path) -> R
         if !apply {
             return Ok(path.display().to_string());
         }
-        if !path.symlink_metadata()?.is_file() {
+        let metadata = path.symlink_metadata()?;
+        if !metadata.is_file() || metadata.len() > 65536 {
             return Err("unexpected agent path".into());
         }
-        let text = fs::read_to_string(&path)?;
-        if !text.contains("<string>com.patchhandler.check</string>")
-            || !text.contains("<string>scheduled-check</string>")
-        {
-            return Err("unexpected LaunchAgent".into());
-        }
+        use std::io::Read;
+        let mut text = String::new();
+        fs::File::open(&path)?
+            .take(65537)
+            .read_to_string(&mut text)?;
+        owned_mac_agent(
+            &text,
+            exe.to_str().ok_or("invalid executable path")?,
+            work.to_str().ok_or("invalid working directory")?,
+        )?;
         if !cmd
             .args(["bootout", &domain])
             .arg(&path)
@@ -329,6 +370,45 @@ fn overlap() -> Result<()> {
     assert!(guard(dir.path()).is_err());
     drop(first);
     let _next = guard(dir.path())?;
+    Ok(())
+}
+
+#[test]
+fn mac_agent_removal_requires_the_complete_owned_definition() -> Result<()> {
+    let exe = "/Applications/PatchHandler & QA.app/Contents/MacOS/patchhandler";
+    let work = "/Applications/PatchHandler & QA.app/Contents/MacOS";
+    for frequency in ["4", "6", "8", "12", "24"] {
+        for time in ["00:00", "09:37", "23:59"] {
+            for login in [false, true] {
+                for refresh in [false, true] {
+                    let text = Calendar::parse(time, frequency, login)?
+                        .with_refresh(refresh)
+                        .mac(exe, work)?;
+                    owned_mac_agent(&text, exe, work)?;
+                    for changed in [
+                        text.replace("scheduled-check", "other-command"),
+                        text.replace("com.patchhandler.check", "com.other.check"),
+                        text.replace(
+                            "</dict></plist>",
+                            "<key>KeepAlive</key><true/></dict></plist>",
+                        ),
+                        text.replace(
+                            "</array>\n<key>WorkingDirectory",
+                            "<string>--unexpected</string></array>\n<key>WorkingDirectory",
+                        ),
+                        text.replace("<integer>", "<integer>-"),
+                        format!("{text}\n"),
+                    ] {
+                        assert!(owned_mac_agent(&changed, exe, work).is_err());
+                    }
+                    assert!(owned_mac_agent(&text, "/other/patchhandler", work).is_err());
+                    assert!(owned_mac_agent(&text, exe, "/other").is_err());
+                }
+            }
+        }
+    }
+    assert!(owned_mac_agent(&"x".repeat(65537), exe, work).is_err());
+    assert!(owned_mac_agent("com.patchhandler.check scheduled-check", exe, work).is_err());
     Ok(())
 }
 

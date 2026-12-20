@@ -239,6 +239,8 @@ Only the last requested findings digest and timestamp are saved in last-alert.js
 
 ### Optional scheduled metadata refresh
 
+On macOS, schedule removal accepts only an exact PatchHandler-generated LaunchAgent definition for the current CLI path and working directory. Edited definitions and jobs from another app location require manual review. It checks the stored definition; it does not attest that launchd’s loaded configuration still matches it. `cargo test --locked mac_agent_removal` validates calendar and rejection fixtures without registering or removing a job.
+
 Preview with `patchhandler schedule preview 09:30 6 --refresh`. Use the same flag when enabling to request signed comparison metadata for mapped apps before each scheduled scan. GitHub can infer products from requested paths. The client never sends installed versions or unmapped inventory. The default remains offline. For one run use `patchhandler scheduled-check --refresh --json`. For explicit IDs use `patchhandler refresh-many windows mozilla.firefox videolan.vlc`.
 
 One public commit lookup pins the whole batch. The client verifies the publication signature and reuses individual cached shards only if their hashes match. It verifies every requested entry before writing, then advances the checkpoint last. File replacement is atomic per file. An interrupted batch can require a new refresh. On refresh failure, the scheduled check records a failure, assesses still-valid local data and returns a nonzero exit code. A newer checkpoint can invalidate previews from an older checkout. Keep the checkout current for installer plans.

@@ -1,4 +1,5 @@
 # Unreleased
+Require an exact generated Mac LaunchAgent definition for the current executable and working directory before CLI schedule removal; bound the definition read.
 Explain checked inventory locations and bounded scan limits in Installed, and keep partial-scan warnings visible without exposing local paths.
 Validate extracted Mac application metadata, executable permissions and all ten decoded icon sizes during native packaging.
 Find separate macOS app copies in nested Applications folders with bounded traversal; keep bundle helpers and links outside inventory and flag truncated scans as incomplete.
