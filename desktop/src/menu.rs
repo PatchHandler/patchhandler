@@ -9,7 +9,20 @@ pub(crate) fn install(cx: &mut gpui::App) {
     use gpui::{KeyBinding, Menu, MenuItem, actions};
     actions!(patchhandler, [Hide, HideOthers, ShowAll]);
 
-    cx.on_action(|_: &Quit, cx| cx.quit());
+    cx.on_action(|_: &Quit, cx| {
+        // Hidden Mac windows do not receive the focused-window action handler.
+        // Keep the same work guard when App dispatches directly to this fallback.
+        let idle = cx.windows().into_iter().all(|window| {
+            window
+                .read(cx, |view: gpui::Entity<crate::ui::Desktop>, cx| {
+                    view.read(cx).can_quit()
+                })
+                .unwrap_or(false)
+        });
+        if idle {
+            cx.quit();
+        }
+    });
     cx.on_action(|_: &Hide, cx| cx.hide());
     cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
     cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());

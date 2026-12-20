@@ -340,7 +340,7 @@ fn quit_requires_a_deliberate_shortcut() {
     assert!(!quit_shortcut("w", ctrl, false));
 }
 impl Desktop {
-    fn can_quit(&self) -> bool {
+    pub(crate) fn can_quit(&self) -> bool {
         !self.busy && !self.daily_wait && !self.installing && self.progress.is_none()
     }
     fn quit_if_idle(&self, cx: &mut Context<Self>) {

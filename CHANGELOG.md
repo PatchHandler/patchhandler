@@ -3,6 +3,8 @@ Show protected runtime versions, scope and searchable locations in Installed. Re
 Skip Windows runtime installs while shared tools are open. Extend Java series preservation to AdoptOpenJDK, IBM Semeru, OpenLogic, SAP SapMachine and ojdkbuild OpenJDK.
 Explain whether the listed release covers each fix and whether an exclusion applies in desktop, CLI and MCP findings.
 Read short Chrome titles and summaries from verified feeds while retaining built-in descriptions for legacy records.
+Exercise offline scheduled CLI checks, local history preservation and desktop activation cleanup in native Mac package fixtures.
+Apply the Mac active-work quit guard even when no window is focused, including hidden resident windows.
 Recognize 12 additional Chrome desktop advisory IDs from December 17. Exclude Android-only CVE-2026-155255.
 Add a full exit control in Settings and Ctrl+Q on Windows. Disable tray exit during scheduled task changes as well as active checks and installations.
 Refresh the resident desktop and tray after scheduled checks without opening a window or duplicating network checks and scan history.
