@@ -398,7 +398,7 @@ fn call(
                     .zip(checked.assessments)
                 {
                     row["assessment"] = if name == "check_updates" {
-                        json!({"status":status.status,"latest":status.latest,"cached":status.cached})
+                        json!({"status":status.status,"latest":status.latest,"cached":status.cached,"blocked_by":status.blocked_by})
                     } else {
                         json!({"coverage":status.coverage,"findings":status.findings,"cached":status.cached})
                     };

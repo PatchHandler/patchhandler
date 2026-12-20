@@ -202,6 +202,49 @@ fn chrome_evidence_and_fix_boundary() {
 }
 
 #[test]
+fn staged_chrome_guidance_keeps_installed_findings() {
+    use report::Remediation::*;
+    let now =
+        serde_json::from_str::<serde_json::Value>(include_str!("../catalog/publication.json"))
+            .unwrap()["issued"]
+            .as_u64()
+            .unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    for (platform, version, expected) in [
+        ("windows", "159.0.8154.111", StagedBelowFix),
+        ("windows", "159.0.8154.112", StagedFix),
+        ("windows", "159.0.8154.113", StagedFix),
+        ("macos", "159.0.8154.112", ListedUpdate),
+        ("windows", "158.0.0.1", ListedUpdate),
+        ("windows", "159.0", ListedUpdate),
+    ] {
+        let mut app = instance("158.0.8127.108", Some("google.chrome"));
+        app.staged_version = Some(version.into());
+        let scan = report::check(
+            Inventory {
+                instances: vec![app],
+                unreadable: 0,
+            },
+            Path::new("catalog"),
+            cache.path(),
+            platform,
+            now,
+        );
+        let issue = scan.assessments[0]
+            .findings
+            .iter()
+            .find(|f| f.cve == "CVE-2026-155242")
+            .unwrap();
+        assert_eq!(issue.status, "unverified");
+        assert_eq!(issue.details.remediation, expected);
+        assert_eq!(
+            issue.details.staged_version.as_deref(),
+            (expected != ListedUpdate).then_some(version)
+        );
+    }
+}
+
+#[test]
 fn store_source_keeps_package_version_separate() {
     let mut app = instance("4.3.2.1", None);
     app.name = "Google Chrome".into();

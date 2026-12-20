@@ -34,6 +34,9 @@ fn print_assessment(a: &Assessment) {
                 ""
             }
         );
+        if let Some(staged) = &f.details.staged_version {
+            println!("    Pending Chrome version {staged}");
+        }
         println!("    {}", f.details.remediation.guidance());
     }
 }

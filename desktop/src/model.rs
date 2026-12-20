@@ -336,6 +336,10 @@ fn notice_row(f: &report::Notice, name: &str, version: &str, time: u64) -> Row {
         Some(v) => format!("Fixed in {v}. {}", d.remediation.guidance()),
         None => d.remediation.guidance().to_owned(),
     };
+    let fix = match &d.staged_version {
+        Some(version) => format!("Pending Chrome version {version}.\n{fix}"),
+        None => fix,
+    };
     let exploited = f
         .kev_added
         .as_ref()
@@ -359,6 +363,9 @@ fn notice_row(f: &report::Notice, name: &str, version: &str, time: u64) -> Row {
         "Unverified"
     } else {
         match d.remediation {
+            StagedFix => "Fix staged",
+            StagedAffected | StagedBelowFix => "Newer fix needed",
+            StagedUnknown => "Check publisher",
             ListedUpdate => "Fix available",
             BlockedRelease => "Update blocked",
             NoFixListed => "No fix listed",
@@ -2043,6 +2050,10 @@ fn advisory_summary_separates_fix_status_and_technical_evidence() {
         },
     };
     for (state, label) in [
+        (StagedFix, "Fix staged"),
+        (StagedAffected, "Newer fix needed"),
+        (StagedBelowFix, "Newer fix needed"),
+        (StagedUnknown, "Check publisher"),
         (ListedUpdate, "Fix available"),
         (BlockedRelease, "Update blocked"),
         (Excluded, "Fix excluded"),

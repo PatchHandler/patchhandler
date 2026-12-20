@@ -29,6 +29,8 @@ pub struct Evidence {
     #[serde(skip)]
     pub links: Option<crate::advisory::SourceLinks>,
     pub remediation: Remediation,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub staged_version: Option<String>,
     pub description: Option<crate::advisory::Description>,
     pub published: String,
     pub updated: String,
@@ -52,8 +54,28 @@ pub enum Remediation {
     PolicyUnavailable,
     ListedVersionInsufficient,
     BlockedRelease,
+    StagedFix,
+    StagedBelowFix,
+    StagedAffected,
+    StagedUnknown,
 }
 impl Remediation {
+    fn staged(advisory: &crate::advisory::Advisory, version: &str) -> Self {
+        use crate::advisory::ReleaseStatus::*;
+        match advisory.release_status("windows", version) {
+            Some(Affected) => Self::StagedAffected,
+            Some(Fixed | Earlier) => Self::StagedFix,
+            _ if advisory
+                .fixed
+                .as_deref()
+                .and_then(numeric)
+                .is_some_and(|fix| numeric(version).is_some_and(|v| v < fix)) =>
+            {
+                Self::StagedBelowFix
+            }
+            _ => Self::StagedUnknown,
+        }
+    }
     fn for_release(
         advisory: &crate::advisory::Advisory,
         platform: &str,
@@ -89,6 +111,18 @@ impl Remediation {
     }
     pub fn guidance(self) -> &'static str {
         match self {
+            Self::StagedFix => {
+                "The pending Chrome build includes this fix. Save work, relaunch Chrome and scan again to confirm the installed version."
+            }
+            Self::StagedBelowFix => {
+                "The pending Chrome build is older than this fix. Check Help > About Google Chrome for a newer release."
+            }
+            Self::StagedAffected => {
+                "The pending Chrome build also matches this affected range. Check Google for a newer release."
+            }
+            Self::StagedUnknown => {
+                "This fix could not be verified for the pending Chrome build. Check the publisher advisory."
+            }
             Self::ListedUpdate => {
                 "The listed update includes this fix. Check the app's updater for availability."
             }
@@ -183,9 +217,28 @@ pub fn assess(
     installed: &str,
     now: u64,
 ) -> Result<Assessment> {
+    assess_copy(folder, cache, platform, id, installed, None, now)
+}
+
+fn assess_copy(
+    folder: &Path,
+    cache: &Path,
+    platform: &str,
+    id: &str,
+    installed: &str,
+    staged: Option<&str>,
+    now: u64,
+) -> Result<Assessment> {
     let Some(v) = numeric(installed) else {
         return Ok(Assessment::unknown("unsupported_version"));
     };
+    let staged = staged.filter(|s| {
+        platform == "windows"
+            && id == "google.chrome"
+            && installed.split('.').count() == 4
+            && s.split('.').count() == 4
+            && numeric(s).is_some_and(|next| next > v)
+    });
     let (r, cached, feed) = publication::lookup(folder, cache, platform, id, now)?;
     let status = match v.cmp(&numeric(&r.version).ok_or("invalid record")?) {
         std::cmp::Ordering::Less => "newer_version_listed",
@@ -219,7 +272,10 @@ pub fn assess(
                 Finding::Unknown => "unverified",
                 _ => continue,
             };
-            let remediation = Remediation::for_release(&a, platform, &r.channel, &out);
+            let remediation = match staged {
+                Some(version) => Remediation::staged(&a, version),
+                None => Remediation::for_release(&a, platform, &r.channel, &out),
+            };
             let description = a.description(id);
             let links = a.source_links(id);
             out.findings.push(Notice {
@@ -232,6 +288,7 @@ pub fn assess(
                 details: Evidence {
                     links,
                     remediation,
+                    staged_version: staged.map(str::to_owned),
                     description,
                     published: a.published,
                     updated: a.updated,
@@ -344,8 +401,16 @@ pub fn check(
         .instances
         .iter()
         .map(|item| match (item.id, item.version.as_deref()) {
-            (Some(id), Some(v)) => assess(folder, cache, platform, id, v, now)
-                .unwrap_or_else(|_| Assessment::unknown("catalog_unavailable")),
+            (Some(id), Some(v)) => assess_copy(
+                folder,
+                cache,
+                platform,
+                id,
+                v,
+                item.staged_version.as_deref(),
+                now,
+            )
+            .unwrap_or_else(|_| Assessment::unknown("catalog_unavailable")),
             (None, _) if item.source == "msix-store" => Assessment::unknown("store_managed"),
             (None, _) if item.protected_runtime() => Assessment::unknown("preserve_side_by_side"),
             (None, _) => Assessment::unknown("unmapped"),
@@ -577,8 +642,10 @@ fn remediation_requires_a_suitable_release_and_policy() {
         end: Some("161.0".into()),
         include_end: false,
     });
+    assert_eq!(Remediation::staged(a, "160.0.0.0"), StagedAffected);
     assert_eq!(check(a, "160.0", listed), ListedVersionInsufficient);
     assert_eq!(check(a, "161.0", listed), ListedUpdate);
     a.fixed = None;
+    assert_eq!(Remediation::staged(a, "161.0.0.0"), StagedUnknown);
     assert_eq!(check(a, "161.0", listed), NoFixListed);
 }
