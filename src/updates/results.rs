@@ -209,7 +209,11 @@ fn observed(
         && compatible(i, a) == Some(true)
 }
 pub(crate) fn reconcile(dir: &Path, inv: &Inventory, now: u64) -> io::Result<()> {
-    reconcile_with(dir, inv, now, std::env::consts::OS, super::compatible)
+    #[cfg(windows)]
+    let check = |i: &Instance, a: &Artifact| super::windows_compatible(i, a, true);
+    #[cfg(not(windows))]
+    let check = super::compatible;
+    reconcile_with(dir, inv, now, std::env::consts::OS, check)
 }
 fn reconcile_with(
     dir: &Path,

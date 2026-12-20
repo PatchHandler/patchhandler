@@ -192,6 +192,8 @@ fn running(output: &str, windows: bool) -> Option<BTreeSet<&'static str>> {
         };
         count += 1;
         let id = match name.to_ascii_lowercase().as_str() {
+            "7zfm.exe" | "7zg.exe" | "7z.exe" if windows => "7zip.7zip",
+            "notepad++.exe" if windows => "Notepad++.Notepad++",
             "firefox.exe" | "firefox" | "firefox-bin" => "mozilla.firefox",
             "chrome.exe" | "google chrome" => "google.chrome",
             "msedge.exe" | "microsoft edge" => "microsoft.edge",
@@ -215,11 +217,14 @@ fn running(output: &str, windows: bool) -> Option<BTreeSet<&'static str>> {
 }
 #[cfg(any(windows, target_os = "macos"))]
 fn processes() -> Option<BTreeSet<&'static str>> {
+    #[cfg(windows)]
+    use std::os::windows::process::CommandExt;
     use std::process::Command;
     #[cfg(windows)]
     let output = Command::new(
         std::path::PathBuf::from(std::env::var_os("SystemRoot")?).join("System32/tasklist.exe"),
     )
+    .creation_flags(0x08000000)
     .args(["/FO", "CSV", "/NH"])
     .output()
     .ok()?;
@@ -307,7 +312,10 @@ fn code_user_status(
 }
 
 #[cfg(windows)]
-fn installed_code(item: &Instance) -> Option<(String, &'static str)> {
+fn installed_code(
+    item: &Instance,
+    receipt: Option<&crate::installer::Artifact>,
+) -> Option<(String, &'static str)> {
     let root = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
     if !root.is_absolute() {
         return None;
@@ -330,9 +338,10 @@ fn installed_code(item: &Instance) -> Option<(String, &'static str)> {
     {
         return None;
     }
+    let file = checked_executable(&exe, receipt)?;
     let version =
         crate::runtime::windows_version::resource(&exe, "Visual Studio Code", "electron.exe")?;
-    let arch = pe_arch(std::fs::File::open(exe).ok()?)?;
+    let arch = pe_arch(file)?;
     Some((version, arch))
 }
 
@@ -353,13 +362,42 @@ fn firefox_registration_matches(item: &Instance, binary_version: &str) -> bool {
 
 #[cfg(windows)]
 fn compatible(item: &Instance, a: &crate::installer::Artifact) -> Option<bool> {
+    windows_compatible(item, a, false)
+}
+
+#[cfg(windows)]
+fn checked_executable(
+    path: &Path,
+    receipt: Option<&crate::installer::Artifact>,
+) -> Option<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut options = std::fs::File::options();
+    options.read(true);
+    if receipt.is_some() {
+        // Deny writes and deletion during the signature, resource and architecture checks.
+        options.share_mode(1);
+    }
+    let file = options.open(path).ok()?;
+    if let Some(artifact) = receipt {
+        crate::download::publisher::installed_executable(artifact, path).ok()?;
+    }
+    Some(file)
+}
+
+#[cfg(windows)]
+fn windows_compatible(
+    item: &Instance,
+    a: &crate::installer::Artifact,
+    after_install: bool,
+) -> Option<bool> {
+    let receipt = after_install.then_some(a);
     if a.platform != "windows" || a.architecture != "x64" {
         return None;
     }
     if a.id == "microsoft.visualstudiocode" {
         return Some(
             a.format == "exe"
-                && code_user_status(item, &a.architecture, || installed_code(item))
+                && code_user_status(item, &a.architecture, || installed_code(item, receipt))
                     == "verify_only",
         );
     }
@@ -388,13 +426,14 @@ fn compatible(item: &Instance, a: &crate::installer::Artifact) -> Option<bool> {
     {
         return None;
     }
+    let file = checked_executable(&binary, receipt)?;
     if a.id == "mozilla.firefox" {
         let version = crate::runtime::windows_version::resource(&binary, "Firefox", "firefox.exe")?;
         if !firefox_registration_matches(item, &version) {
             return None;
         }
     }
-    x64_executable(std::fs::File::open(binary).ok()?)
+    x64_executable(file)
 }
 
 #[cfg(target_os = "macos")]
@@ -486,7 +525,7 @@ fn status(
             if active.is_none() {
                 return "running_state_unknown";
             }
-            return code_user_status(item, &a.architecture, || installed_code(item));
+            return code_user_status(item, &a.architecture, || installed_code(item, None));
         }
         return "unsupported_installer";
     }
@@ -781,6 +820,66 @@ fn destination(id: &str) -> Clear {
 fn destination(_: &str) -> Clear {
     Err(InstallState::DestinationUnknown)
 }
+// A process or inventory hint can veto a fresh handoff, never authorize it.
+#[cfg(any(windows, test))]
+fn manager_checks(
+    cache: &Path,
+    package: &str,
+    version: &str,
+    inventory: impl FnOnce() -> std::io::Result<inventory::Inventory>,
+    running: impl FnOnce() -> Option<BTreeSet<&'static str>>,
+) -> Result<()> {
+    let id = if let Some((id, _, _, title)) = crate::known_products().find(|p| p.1 == package) {
+        let policy = Policy::load(cache)?;
+        if policy.excluded(id, version) {
+            return Err("Skipped by your update settings.".into());
+        }
+        let inv = inventory()?;
+        if inv.unreadable != 0 {
+            return Err("Local scan incomplete. Check Installed before trying again.".into());
+        }
+        if inv.instances.iter().any(|item| item.id == Some(id))
+            || conflicting_copy(id, title, &inv).is_some()
+        {
+            return Err("Possible existing copy. Check Installed before trying again.".into());
+        }
+        id
+    } else if matches!(package, "7zip.7zip" | "Notepad++.Notepad++") {
+        package
+    } else {
+        return Ok(());
+    };
+    let active = running().ok_or("Unable to check running apps. Try again.")?;
+    if active.contains(id) {
+        return Err(
+            "Skipped while open. Save your work and close the app before reviewing again.".into(),
+        );
+    }
+    Ok(())
+}
+
+#[cfg(any(windows, test))]
+fn fresh_source(package: &str, evidence: &crate::managers::Evidence) -> Result<()> {
+    if let Some((id, _, _, _)) = crate::known_products().find(|p| p.1 == package)
+        && let Some(reason) = manager_warning(evidence, id)
+    {
+        return Err(reason.message().into());
+    }
+    if let Some(manager) = evidence.windows_conflict(package) {
+        return Err(InstallState::ManagerRecord(manager).message().into());
+    }
+    if evidence.unreadable != 0 {
+        return Err(InstallState::ManagerUnavailable.message().into());
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+pub(crate) fn check_manager_install(cache: &Path, package: &str, version: &str) -> Result<()> {
+    fresh_source(package, &crate::managers::scan())?;
+    manager_checks(cache, package, version, inventory::scan, processes)
+}
+
 fn conflicting_copy(id: &str, title: &str, inv: &inventory::Inventory) -> Option<InstallState> {
     use InstallState::*;
     let mut conflict = None;
@@ -1631,4 +1730,148 @@ fn firefox_registration_requires_matching_binary_version() {
     item.publisher = Some("Mozilla".into());
     item.scope = "user";
     assert!(!firefox_registration_matches(&item, "131.0"));
+}
+
+#[test]
+fn manager_checks_preserve_open_and_excluded_apps() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let dir = tmp.path();
+    let empty = || {
+        Ok(inventory::Inventory {
+            instances: vec![],
+            unreadable: 0,
+        })
+    };
+    let running_apps = || {
+        running(
+            r#""7zFM.exe","10","Console"
+"Notepad++.exe","11","Console"
+"firefox.exe","12","Console""#,
+            true,
+        )
+    };
+    for package in ["Mozilla.Firefox", "7zip.7zip", "Notepad++.Notepad++"] {
+        assert!(
+            manager_checks(dir, package, "1.2", empty, running_apps)
+                .unwrap_err()
+                .to_string()
+                .contains("while open")
+        );
+        assert!(manager_checks(dir, package, "1.2", empty, || None).is_err());
+        manager_checks(dir, package, "1.2", empty, || Some(BTreeSet::new()))?;
+    }
+    manager_checks(dir, "Demo.App", "1.2", || panic!(), || panic!())?;
+    let package = "Mozilla.Firefox";
+    let incomplete = || {
+        Ok(inventory::Inventory {
+            instances: vec![],
+            unreadable: 1,
+        })
+    };
+    assert!(manager_checks(dir, package, "1.2", incomplete, || panic!()).is_err());
+    let conflicting = || {
+        Ok(inventory::Inventory {
+            instances: vec![Instance {
+                name: "Firefox Portable".into(),
+                id: None,
+                identity: "fixture".into(),
+                source: "portable-folder",
+                scope: "user",
+                version: None,
+                staged_version: None,
+                publisher: None,
+                location: None,
+            }],
+            unreadable: 0,
+        })
+    };
+    assert!(manager_checks(dir, package, "1.2", conflicting, || panic!()).is_err());
+    Policy::edit(
+        dir,
+        crate::exclusions::Rule::new("mozilla.firefox", "version", Some("1.2"))?,
+        false,
+    )?;
+    assert!(
+        manager_checks(dir, package, "1.2", || panic!(), || panic!())
+            .unwrap_err()
+            .to_string()
+            .contains("settings")
+    );
+    manager_checks(dir, package, "1.3", empty, || Some(BTreeSet::new()))?;
+    Ok(())
+}
+
+#[test]
+fn fresh_package_respects_other_manager_evidence() -> Result<()> {
+    use crate::managers::{Evidence, Manager};
+    let mut evidence = Evidence::default();
+    fresh_source("Mozilla.Firefox", &evidence)?;
+    evidence
+        .matches
+        .insert(("mozilla.firefox", Manager::Chocolatey));
+    assert!(
+        fresh_source("Mozilla.Firefox", &evidence)
+            .unwrap_err()
+            .to_string()
+            .contains("Chocolatey")
+    );
+    fresh_source("Mozilla.FirefoxESR", &evidence)?;
+    evidence.unreadable = 1;
+    assert!(fresh_source("Other.App", &evidence).is_err());
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "requires a registered Microsoft-signed x64 VS Code user installation"]
+fn installed_code_publisher_fixture() {
+    let scan = inventory::scan().unwrap();
+    let item = scan
+        .instances
+        .into_iter()
+        .find(|i| i.id == Some("microsoft.visualstudiocode") && i.scope == "user")
+        .unwrap();
+    let artifact: crate::installer::Artifact = serde_json::from_str(include_str!(
+        "../catalog/installers/windows/x64/microsoft.visualstudiocode.json"
+    ))
+    .unwrap();
+    assert_eq!(windows_compatible(&item, &artifact, true), Some(true));
+    let other: crate::installer::Artifact = serde_json::from_str(include_str!(
+        "../catalog/installers/windows/x64/mozilla.firefox.json"
+    ))
+    .unwrap();
+    assert!(installed_code(&item, Some(&other)).is_none());
+    // Synthetic receipt in an isolated profile for the version already on disk.
+    let mut local = artifact;
+    let version = item.version.as_deref().unwrap();
+    local.url = local.url.replace(
+        &format!("-{}.exe", local.version),
+        &format!("-{version}.exe"),
+    );
+    local.version = version.to_string();
+    let dir = tempfile::tempdir().unwrap();
+    results::record_exit(dir.path(), &local, 10, Some(0)).unwrap();
+    let inv = inventory::Inventory {
+        instances: vec![item],
+        unreadable: 0,
+    };
+    results::reconcile(dir.path(), &inv, 11).unwrap();
+    assert_eq!(
+        results::history(dir.path()).unwrap()[0].state,
+        results::State::Verified
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn installed_executable_rejects_unsigned_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let exe = dir.path().join("firefox.exe");
+    std::fs::write(&exe, b"unsigned fixture").unwrap();
+    let artifact: crate::installer::Artifact = serde_json::from_str(include_str!(
+        "../catalog/installers/windows/x64/mozilla.firefox.json"
+    ))
+    .unwrap();
+    assert!(checked_executable(&exe, None).is_some());
+    assert!(checked_executable(&exe, Some(&artifact)).is_none());
 }

@@ -16,6 +16,10 @@ pub enum Manager {
 #[derive(Default, Serialize)]
 pub struct Evidence {
     pub directories: usize,
+    // Directory names are local veto evidence only. Never serialize this inventory.
+    #[cfg(any(windows, test))]
+    #[serde(skip)]
+    windows_names: BTreeSet<(Manager, String)>,
     pub unreadable: usize,
     pub matches: BTreeSet<(&'static str, Manager)>,
 }
@@ -93,6 +97,11 @@ impl Evidence {
             if kind.is_dir() {
                 self.directories += 1;
             }
+            #[cfg(any(windows, test))]
+            if matches!(manager, Manager::WinGet | Manager::Chocolatey) {
+                self.windows_names
+                    .insert((manager, name.to_ascii_lowercase()));
+            }
             if let Some(id) = alias(manager, name) {
                 self.matches.insert((id, manager));
             }
@@ -101,6 +110,39 @@ impl Evidence {
 }
 
 impl Evidence {
+    #[cfg(any(windows, test))]
+    pub(crate) fn windows_conflict(&self, package: &str) -> Option<Manager> {
+        // Compare the entire selected ID first. Package IDs and source suffixes can both contain underscores.
+        let key = package.to_ascii_lowercase();
+        self.windows_names.iter().find_map(|(manager, name)| {
+            let matches = match manager {
+                Manager::WinGet => {
+                    // For the standard source, split from the right to preserve underscores in IDs.
+                    // Other source names are ambiguous and can only trigger a manual check.
+                    if let Some(id) = name.strip_suffix("_microsoft.winget.source_8wekyb3d8bbwe") {
+                        id == key
+                    } else {
+                        name.strip_prefix(&key)
+                            .and_then(|rest| rest.strip_prefix('_'))
+                            .is_some_and(|source| !source.is_empty())
+                    }
+                }
+                Manager::Chocolatey => matches!(
+                    (key.as_str(), name.as_str()),
+                    ("7zip.7zip", "7zip" | "7zip.install" | "7zip.portable")
+                        | (
+                            "notepad++.notepad++",
+                            "notepadplusplus"
+                                | "notepadplusplus.install"
+                                | "notepadplusplus.portable"
+                        )
+                ),
+                Manager::Homebrew => false,
+            };
+            matches.then_some(*manager)
+        })
+    }
+
     pub fn sources(&self, id: &str) -> Vec<Manager> {
         self.matches
             .iter()
@@ -175,5 +217,40 @@ fn aliases_can_only_warn() {
         !serde_json::to_string(&evidence)
             .unwrap()
             .contains("source_123")
+    );
+}
+
+#[test]
+fn manager_directory_vetoes_are_local_and_package_specific() {
+    let dir = tempfile::tempdir().unwrap();
+    for name in [
+        "Example.Tools_CLI_Microsoft.Winget.Source_8wekyb3d8bbwe",
+        "Beta.App.Preview_source",
+        "Other.App_",
+        "7zip.install",
+        "NotepadPlusPlus.Portable",
+    ] {
+        std::fs::create_dir(dir.path().join(name)).unwrap();
+    }
+    let mut evidence = Evidence::default();
+    evidence.inspect(dir.path(), Manager::WinGet);
+    assert_eq!(
+        evidence.windows_conflict("example.tools_CLI"),
+        Some(Manager::WinGet)
+    );
+    assert_eq!(evidence.windows_conflict("Example.Tools"), None);
+    for id in ["Beta.App", "Other.App", "7zip.7zip", "Notepad++.Notepad++"] {
+        assert_eq!(evidence.windows_conflict(id), None);
+    }
+    evidence.inspect(dir.path(), Manager::Chocolatey);
+    for id in ["7zip.7zip", "Notepad++.Notepad++"] {
+        assert_eq!(evidence.windows_conflict(id), Some(Manager::Chocolatey));
+    }
+    assert_eq!(evidence.windows_conflict("7zip.7zip.Beta"), None);
+    let json = serde_json::to_string(&evidence).unwrap();
+    assert!(
+        !json.contains("windows_names")
+            && !json.contains("example.tools")
+            && !json.contains("notepadplusplus")
     );
 }
