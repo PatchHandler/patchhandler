@@ -312,7 +312,10 @@ fn code_user_status(
 }
 
 #[cfg(windows)]
-fn installed_code(item: &Instance) -> Option<(String, &'static str)> {
+fn installed_code(
+    item: &Instance,
+    receipt: Option<&crate::installer::Artifact>,
+) -> Option<(String, &'static str)> {
     let root = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
     if !root.is_absolute() {
         return None;
@@ -335,9 +338,10 @@ fn installed_code(item: &Instance) -> Option<(String, &'static str)> {
     {
         return None;
     }
+    let file = checked_executable(&exe, receipt)?;
     let version =
         crate::runtime::windows_version::resource(&exe, "Visual Studio Code", "electron.exe")?;
-    let arch = pe_arch(std::fs::File::open(exe).ok()?)?;
+    let arch = pe_arch(file)?;
     Some((version, arch))
 }
 
@@ -358,13 +362,42 @@ fn firefox_registration_matches(item: &Instance, binary_version: &str) -> bool {
 
 #[cfg(windows)]
 fn compatible(item: &Instance, a: &crate::installer::Artifact) -> Option<bool> {
+    windows_compatible(item, a, false)
+}
+
+#[cfg(windows)]
+fn checked_executable(
+    path: &Path,
+    receipt: Option<&crate::installer::Artifact>,
+) -> Option<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut options = std::fs::File::options();
+    options.read(true);
+    if receipt.is_some() {
+        // Deny writes and deletion during the signature, resource and architecture checks.
+        options.share_mode(1);
+    }
+    let file = options.open(path).ok()?;
+    if let Some(artifact) = receipt {
+        crate::download::publisher::installed_executable(artifact, path).ok()?;
+    }
+    Some(file)
+}
+
+#[cfg(windows)]
+fn windows_compatible(
+    item: &Instance,
+    a: &crate::installer::Artifact,
+    after_install: bool,
+) -> Option<bool> {
+    let receipt = after_install.then_some(a);
     if a.platform != "windows" || a.architecture != "x64" {
         return None;
     }
     if a.id == "microsoft.visualstudiocode" {
         return Some(
             a.format == "exe"
-                && code_user_status(item, &a.architecture, || installed_code(item))
+                && code_user_status(item, &a.architecture, || installed_code(item, receipt))
                     == "verify_only",
         );
     }
@@ -393,13 +426,14 @@ fn compatible(item: &Instance, a: &crate::installer::Artifact) -> Option<bool> {
     {
         return None;
     }
+    let file = checked_executable(&binary, receipt)?;
     if a.id == "mozilla.firefox" {
         let version = crate::runtime::windows_version::resource(&binary, "Firefox", "firefox.exe")?;
         if !firefox_registration_matches(item, &version) {
             return None;
         }
     }
-    x64_executable(std::fs::File::open(binary).ok()?)
+    x64_executable(file)
 }
 
 #[cfg(target_os = "macos")]
@@ -491,7 +525,7 @@ fn status(
             if active.is_none() {
                 return "running_state_unknown";
             }
-            return code_user_status(item, &a.architecture, || installed_code(item));
+            return code_user_status(item, &a.architecture, || installed_code(item, None));
         }
         return "unsupported_installer";
     }
@@ -1785,4 +1819,59 @@ fn fresh_package_respects_other_manager_evidence() -> Result<()> {
     evidence.unreadable = 1;
     assert!(fresh_source("Other.App", &evidence).is_err());
     Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "requires a registered Microsoft-signed x64 VS Code user installation"]
+fn installed_code_publisher_fixture() {
+    let scan = inventory::scan().unwrap();
+    let item = scan
+        .instances
+        .into_iter()
+        .find(|i| i.id == Some("microsoft.visualstudiocode") && i.scope == "user")
+        .unwrap();
+    let artifact: crate::installer::Artifact = serde_json::from_str(include_str!(
+        "../catalog/installers/windows/x64/microsoft.visualstudiocode.json"
+    ))
+    .unwrap();
+    assert_eq!(windows_compatible(&item, &artifact, true), Some(true));
+    let other: crate::installer::Artifact = serde_json::from_str(include_str!(
+        "../catalog/installers/windows/x64/mozilla.firefox.json"
+    ))
+    .unwrap();
+    assert!(installed_code(&item, Some(&other)).is_none());
+    // Synthetic receipt in an isolated profile for the version already on disk.
+    let mut local = artifact;
+    let version = item.version.as_deref().unwrap();
+    local.url = local.url.replace(
+        &format!("-{}.exe", local.version),
+        &format!("-{version}.exe"),
+    );
+    local.version = version.to_string();
+    let dir = tempfile::tempdir().unwrap();
+    results::record_exit(dir.path(), &local, 10, Some(0)).unwrap();
+    let inv = inventory::Inventory {
+        instances: vec![item],
+        unreadable: 0,
+    };
+    results::reconcile(dir.path(), &inv, 11).unwrap();
+    assert_eq!(
+        results::history(dir.path()).unwrap()[0].state,
+        results::State::Verified
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn installed_executable_rejects_unsigned_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let exe = dir.path().join("firefox.exe");
+    std::fs::write(&exe, b"unsigned fixture").unwrap();
+    let artifact: crate::installer::Artifact = serde_json::from_str(include_str!(
+        "../catalog/installers/windows/x64/mozilla.firefox.json"
+    ))
+    .unwrap();
+    assert!(checked_executable(&exe, None).is_some());
+    assert!(checked_executable(&exe, Some(&artifact)).is_none());
 }

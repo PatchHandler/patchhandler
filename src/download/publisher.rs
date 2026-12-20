@@ -134,6 +134,13 @@ fn native(_: &Path, _: &str) -> Result<(), Failure> {
     Err(Failure::VerifierUnavailable)
 }
 
+/// Check the installed executable's signer. MSI and setup metadata checks
+/// apply only to the downloaded installer, not the installed executable.
+#[cfg(windows)]
+pub(crate) fn installed_executable(a: &Artifact, path: &Path) -> Result<(), Failure> {
+    native(path, expected(a)?)
+}
+
 pub(super) fn check(a: &Artifact, path: &Path) -> Result<(), Failure> {
     let signer = expected(a)?;
     // ZIP is an unsigned transport. Verify the extracted bundle instead.
