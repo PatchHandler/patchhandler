@@ -47,7 +47,19 @@ fn search_preserves_runtime_series_and_exact_aliases() {
     assert_eq!(code.len(), 1);
     assert_eq!(code[0]["listings"][0]["id"], "Microsoft.VisualStudioCode");
     assert_eq!(code[0]["listings"][1]["id"], "visual-studio-code");
+    assert_eq!(search("chrome")[0]["id"], "google.chrome");
+    assert_eq!(search(" git ")[0]["id"], "Git.Git");
+    assert_eq!(search("Python 3.1")[0]["id"], "Python.Python.3.1");
+    assert!(
+        search("python")[0]["id"]
+            .as_str()
+            .unwrap()
+            .starts_with("Python.Python.")
+    );
     let rows = search("Python.Python");
+    let position = |id: &str| rows.iter().position(|r| r["id"] == id).unwrap();
+    assert!(position("Python.Python.3.14") < position("Python.Python.3.9"));
+    assert!(position("Python.Python.3.9") < position("Python.Python.2"));
     for id in ["Python.Python.3.12", "Python.Python.3.13"] {
         let row = rows.iter().find(|row| row["id"] == id).unwrap();
         assert_eq!(row["listing_only"], true);

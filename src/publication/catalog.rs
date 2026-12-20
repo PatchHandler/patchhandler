@@ -24,6 +24,56 @@ impl Source {
     }
 }
 
+/// Display order only. Callers supply a lowercase query and use stable sorting.
+pub fn search_rank(query: &str, id: &str, name: &str) -> (u8, std::cmp::Reverse<[u32; 2]>) {
+    use std::cmp::Reverse;
+    let plain = |tier| (tier, Reverse([0, 0]));
+    if query.is_empty() {
+        return plain(0);
+    }
+    let name = name.to_lowercase();
+    let key = id.to_lowercase();
+    if key == query || name == query {
+        return plain(0);
+    }
+    if name.split_whitespace().next_back() == Some(query) {
+        return plain(2);
+    }
+    if name.starts_with(query) || key.starts_with(query) {
+        if query.starts_with("python")
+            && let Some(branch) = id.strip_prefix("Python.Python.")
+        {
+            let version = if branch == "2" {
+                Some([2, 0, 0, 0])
+            } else {
+                crate::numeric(branch).filter(|_| branch.split('.').count() == 2)
+            };
+            if let Some([major, minor, ..]) = version {
+                return (1, Reverse([major, minor]));
+            }
+        }
+        return plain(3);
+    }
+    if name.contains(query) || key.contains(query) {
+        plain(4)
+    } else {
+        plain(5)
+    }
+}
+
+fn result_rank(query: &str, row: &serde_json::Value) -> (u8, std::cmp::Reverse<[u32; 2]>) {
+    let name = row["name"].as_str().unwrap_or_default();
+    let mut rank = search_rank(query, row["id"].as_str().unwrap_or_default(), name);
+    if let Some(listings) = row["listings"].as_array() {
+        for item in listings {
+            if let Some(alias) = item["id"].as_str() {
+                rank = rank.min(search_rank(query, alias, name));
+            }
+        }
+    }
+    rank
+}
+
 /// Keep reviewed identities distinct from directory-only matches.
 #[derive(serde::Serialize)]
 pub struct Search {
@@ -32,6 +82,19 @@ pub struct Search {
     pub winget_listings: Option<Vec<serde_json::Value>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub homebrew_listings: Option<Vec<serde_json::Value>>,
+}
+
+impl Search {
+    pub fn combined(self, query: &str) -> Vec<serde_json::Value> {
+        let term = query.trim().to_lowercase();
+        let mut rows = self.matches;
+        rows.extend(self.homebrew_listings.unwrap_or_default());
+        rows.extend(self.winget_listings.unwrap_or_default());
+        if !term.is_empty() {
+            rows.sort_by_cached_key(|r| result_rank(&term, r));
+        }
+        rows
+    }
 }
 
 pub fn search(
@@ -69,6 +132,7 @@ pub fn search(
         }
         matches.push(json!({"id":id,"name":name,"listings":listings}));
     }
+    matches.sort_by_cached_key(|r| result_rank(&query, r));
     // Reserve room for every possible reviewed alias before removing duplicates.
     let fetch = limit.saturating_add(products.len());
     let winget_listings = windows.map(|d| {

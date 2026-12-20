@@ -180,6 +180,43 @@ impl Data {
             Err(_) => format!("{detail}\n\nVersion history could not be verified."),
         }
     }
+    pub fn visible_rows<'a>(
+        &'a self,
+        tab: usize,
+        overlay: Option<&'a [Row]>,
+        query: &str,
+    ) -> Vec<&'a Row> {
+        let discover = tab == 3 && overlay.is_none();
+        let term = if discover { query.trim() } else { query };
+        let mut rows: Vec<_> = overlay
+            .unwrap_or(&self.sections[tab])
+            .iter()
+            .filter(|r| r.matches(term))
+            .collect();
+        if discover && !term.is_empty() {
+            rows.sort_by_cached_key(|row| {
+                let rank = |id: &str| publication::catalog::search_rank(term, id, &row.name);
+                let mut best = rank(row.id.or(row.cask_token.as_deref()).unwrap_or_default());
+                if let Some(index) = row.winget_index
+                    && let Some(package) = self.winget.as_ref().and_then(|d| d.packages.get(index))
+                {
+                    best = best.min(publication::catalog::search_rank(
+                        term,
+                        &package.id,
+                        &package.name,
+                    ));
+                }
+                if let Some(id) = row.id
+                    && let Some(product) = patchhandler::known_products().find(|p| p.0 == id)
+                {
+                    best = best.min(rank(product.2)).min(rank(product.1));
+                }
+                best
+            });
+        }
+        rows
+    }
+
     fn add_winget(&mut self, d: publication::winget::Directory) {
         let rows = &mut self.sections[3];
         for (i, p) in d.packages.iter().enumerate() {
@@ -2712,4 +2749,20 @@ fn imported_windows_groups_cover_each_entry_once() {
         }
         assert_eq!(seen, ids);
     }
+}
+
+#[test]
+fn discover_ranking_is_shared_without_reordering_inventory() {
+    let mut data = Data::default();
+    let rows = vec![
+        Row::new("Digital", "x".into(), "", String::new()),
+        Row::new("GitHub", "y".into(), "", String::new()),
+        Row::new("Git", "z".into(), "", String::new()),
+    ];
+    data.sections[3] = rows.clone();
+    data.sections[0] = rows;
+    assert_eq!(data.visible_rows(3, None, " git ")[0].name, "Git");
+    assert_eq!(data.visible_rows(3, None, "git")[1].name, "GitHub");
+    assert_eq!(data.visible_rows(0, None, "git")[0].name, "Digital");
+    assert_eq!(data.visible_rows(3, None, "")[0].name, "Digital");
 }

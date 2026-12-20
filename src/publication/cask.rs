@@ -157,9 +157,7 @@ impl Directory {
             .iter()
             .filter(|(id, (name, _))| id.contains(&q) || name.to_lowercase().contains(&q))
             .collect::<Vec<_>>();
-        rows.sort_by_key(|(id, (name, _))| {
-            !(id.eq_ignore_ascii_case(&q) || name.eq_ignore_ascii_case(&q))
-        });
+        rows.sort_by_cached_key(|(id, (name, _))| super::catalog::search_rank(&q, id, name));
         rows.into_iter().take(limit).map(|(id,(name,_))|json!({"id":id,"name":name,"source":"homebrew","platform":"macos","listing_only":true})).collect()
     }
 }

@@ -70,9 +70,7 @@ impl Directory {
                     .any(|v| v.to_lowercase().contains(&needle))
             })
             .collect::<Vec<_>>();
-        matches.sort_by_key(|p| {
-            !(p.id.eq_ignore_ascii_case(query) || p.name.eq_ignore_ascii_case(query))
-        });
+        matches.sort_by_cached_key(|p| super::catalog::search_rank(&needle, &p.id, &p.name));
         matches.into_iter().take(limit).map(|p|serde_json::json!({"id":p.id,"name":p.name,"publisher":p.publisher,"versions":p.count,"source":"winget","platform":"windows","listing_only":true})).collect()
     }
     pub fn open(catalog: &Path) -> Result<Self> {

@@ -1755,14 +1755,13 @@ impl Desktop {
     }
 
     fn list_key(&mut self, key: &str, cx: &mut Context<Self>) {
-        let rows: Vec<_> = self
-            .packages
-            .as_ref()
-            .or_else(|| self.extra.as_ref().map(|extra| &extra.rows))
-            .unwrap_or(&self.data.sections[self.tab])
-            .iter()
-            .filter(|r| r.matches(&self.query))
-            .collect();
+        let rows = self.data.visible_rows(
+            self.tab,
+            self.packages
+                .as_deref()
+                .or_else(|| self.extra.as_ref().map(|extra| extra.rows.as_slice())),
+            &self.query,
+        );
         if matches!(key, "enter" | "space") {
             let Some(row) = self.cursor.and_then(|i| rows.get(i)) else {
                 return;
@@ -4094,14 +4093,13 @@ impl Render for Desktop {
                     .child(settings),
             );
         } else {
-            let rows: Vec<_> = self
-                .packages
-                .as_ref()
-                .or_else(|| self.extra.as_ref().map(|extra| &extra.rows))
-                .unwrap_or(&self.data.sections[self.tab])
-                .iter()
-                .filter(|r| r.matches(&self.query))
-                .collect();
+            let rows = self.data.visible_rows(
+                self.tab,
+                self.packages
+                    .as_deref()
+                    .or_else(|| self.extra.as_ref().map(|extra| extra.rows.as_slice())),
+                &self.query,
+            );
             let count =
                 model::review_ids(&self.data.sections[1], &self.query, &self.chosen_updates).len();
             let review_label = if !self.chosen_updates.is_empty() {

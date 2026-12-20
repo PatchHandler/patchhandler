@@ -802,9 +802,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 query,
                 usize::MAX,
             );
-            let mut matches = result.matches;
-            matches.extend(result.homebrew_listings.unwrap_or_default());
-            matches.extend(result.winget_listings.unwrap_or_default());
+            let matches = result.combined(query);
             if json {
                 println!("{}", serde_json::to_string(&matches)?)
             } else {

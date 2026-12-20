@@ -1,5 +1,7 @@
 # Unreleased
 
+Prioritize exact catalog matches and numeric Python branches in Discover, CLI and MCP. Use the same result order for keyboard and pointer selection.
+
 Dismiss pending reviews on Mac Hide and prevent late archive checks from reopening a dismissed review on either desktop.
 
 Clear expired download and direct installation reviews on Windows and Mac using the signed plan deadline.
