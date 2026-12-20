@@ -1,7 +1,6 @@
 //! Settings manages local and online checks for the CLI next to this desktop.
 #[cfg(any(windows, target_os = "macos", test))]
 use super::{Calendar, Result};
-#[cfg(any(windows, target_os = "macos", test))]
 use std::path::Path;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,19 +63,21 @@ impl Options {
             _ => 24,
         };
     }
-    pub fn local_times(self, time: Time) -> String {
+    fn slots(self, time: Time) -> Vec<String> {
         let Ok(cal) =
             super::Calendar::parse(&time.to_string(), &self.hours.to_string(), self.login)
         else {
-            return String::new();
+            return Vec::new();
         };
         let mut times = cal.times().collect::<Vec<_>>();
         times.sort_unstable();
         times
             .into_iter()
             .map(|(hour, minute)| Time { hour, minute }.to_string())
-            .collect::<Vec<_>>()
-            .join(", ")
+            .collect()
+    }
+    pub fn local_times(self, time: Time) -> String {
+        self.slots(time).join(", ")
     }
     pub fn label(self) -> String {
         let interval = if self.hours == 24 {
@@ -89,6 +90,73 @@ impl Options {
         } else {
             interval
         }
+    }
+}
+
+/// Excludes executable paths, task owner and native scheduler identifiers.
+#[derive(serde::Serialize, Debug, PartialEq, Eq)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum Registration {
+    Off,
+    Scheduled {
+        interval_hours: u8,
+        local_times: Vec<String>,
+        at_sign_in: bool,
+        refresh: bool,
+    },
+}
+
+impl From<Option<(Time, Options)>> for Registration {
+    fn from(value: Option<(Time, Options)>) -> Self {
+        match value {
+            None => Self::Off,
+            Some((time, options)) => Self::Scheduled {
+                interval_hours: options.hours,
+                local_times: options.slots(time),
+                at_sign_in: options.login,
+                refresh: options.refresh,
+            },
+        }
+    }
+}
+
+impl std::fmt::Display for Registration {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Off => write!(f, "Scheduled checks are off."),
+            Self::Scheduled {
+                local_times,
+                at_sign_in,
+                refresh,
+                ..
+            } => write!(
+                f,
+                "{} at {} local time{}.",
+                if *refresh {
+                    "Online checks"
+                } else {
+                    "Local checks"
+                },
+                local_times.join(", "),
+                if *at_sign_in { " and at sign-in" } else { "" }
+            ),
+        }
+    }
+}
+
+/// Only inspect the current CLI's registration. Unknown definitions fail closed.
+pub fn registration(work: &Path) -> std::result::Result<Registration, String> {
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        let cli = std::env::current_exe().map_err(|_| "Cannot identify this CLI.")?;
+        status(&cli, work)
+            .map(Registration::from)
+            .map_err(|_| "Cannot verify the schedule for this installation.".to_owned())
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = work;
+        Err("Unsupported platform.".into())
     }
 }
 
@@ -283,6 +351,34 @@ pub fn apply(_: Action) -> std::result::Result<Option<Time>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn registration_report_matches_calendar_and_omits_native_details() -> Result<()> {
+        assert_eq!(
+            serde_json::to_value(Registration::from(None))?,
+            serde_json::json!({"state":"off"})
+        );
+        for refresh in [false, true] {
+            let options = Options {
+                hours: 6,
+                login: true,
+                refresh,
+            };
+            let registration = Registration::from(Some(("23:37".parse()?, options)));
+            assert_eq!(
+                serde_json::to_value(&registration)?,
+                serde_json::json!({
+                    "state":"scheduled","interval_hours":6,"local_times":["05:37","11:37","17:37","23:37"],
+                    "at_sign_in":true,"refresh":refresh
+                })
+            );
+            assert_eq!(
+                registration.to_string().starts_with("Online checks"),
+                refresh
+            );
+            assert!(registration.to_string().ends_with("and at sign-in."));
+        }
+        Ok(())
+    }
     #[test]
     fn online_schedule_round_trip() -> Result<()> {
         let exe = Path::new("/Applications/PH/patchhandler");

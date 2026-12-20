@@ -64,6 +64,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ok_or("no local profile")?;
     let cache = std::path::PathBuf::from(base).join(".patchhandler/pilot-v1");
 
+    let schedule_work = |legacy: bool| -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
+        if !legacy && folder == bundled {
+            Ok(executable
+                .parent()
+                .ok_or("missing executable directory")?
+                .to_owned())
+        } else {
+            Ok(std::env::current_dir()?)
+        }
+    };
     match args.as_slice() {
         [op] if op == "test-notification" => {
             patchhandler::schedule::alerts::test_notification()?;
@@ -331,6 +341,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
             println!("{}", snapshot.coverage());
         }
+        [op, action] if op == "schedule" && action == "status" => {
+            let status = patchhandler::schedule::daily::registration(&schedule_work(false)?)?;
+            if json {
+                println!("{}", serde_json::to_string(&status)?);
+            } else {
+                println!("{status}");
+            }
+        }
         [op, rest @ ..] if op == "schedule" && !json => {
             use patchhandler::schedule::{Calendar, native};
             use std::io::IsTerminal;
@@ -361,21 +379,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 _ => {
                     return Err(
-                        "schedule preview|enable HH:MM HOURS [--login] [--refresh] or schedule remove [--legacy-cwd]".into(),
+                        "schedule status [--json] or schedule preview|enable HH:MM HOURS [--login] [--refresh] or schedule remove [--legacy-cwd]".into(),
                     );
                 }
             };
             if job.is_some() && !folder.join("publication.json").is_file() {
                 return Err("run from a directory containing the signed catalog".into());
             }
-            let work = if !legacy && folder == bundled {
-                executable
-                    .parent()
-                    .ok_or("missing executable directory")?
-                    .to_owned()
-            } else {
-                std::env::current_dir()?
-            };
+            let work = schedule_work(legacy)?;
             if job.is_none() {
                 eprintln!("Expected working directory {}", work.display());
             }
@@ -997,7 +1008,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|install-history|manager-history|runtimes|test-notification",
-                " OR folders [add|remove PATH] OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-cask OR refresh-winget OR verify-cask OR cask-updates OR cask-versions TOKEN OR review-winget ID... [--json] OR install-winget ID... [--json] OR recheck-winget ID OR verify-winget OR winget-updates [--json] OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR review-release FOLDER [--json] OR verify-staged-release [--json] OR stage-release FOLDER OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove [--legacy-cwd] OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR rollback-plan ID VERSION OR install-plan ID... OR update-plan --all|ID... OR export FILE [[--include-python] [--include-sdks]|ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR folders [add|remove PATH] OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-cask OR refresh-winget OR verify-cask OR cask-updates OR cask-versions TOKEN OR review-winget ID... [--json] OR install-winget ID... [--json] OR recheck-winget ID OR verify-winget OR winget-updates [--json] OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR review-release FOLDER [--json] OR verify-staged-release [--json] OR stage-release FOLDER OR verify-catalog OR snapshots enable|disable|show OR schedule status [--json] OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove [--legacy-cwd] OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR rollback-plan ID VERSION OR install-plan ID... OR update-plan --all|ID... OR export FILE [[--include-python] [--include-sdks]|ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

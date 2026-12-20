@@ -1,4 +1,6 @@
 # Unreleased
+Read the active Windows or Mac check schedule with `schedule status` or `schedule status --json`. The output omits account identifiers and executable paths.
+
 Choose local-only or online scheduled checks in Settings on Windows and Mac. Existing offline CLI schedules for the same bundle are recognized.
 
 Identify failed manual refreshes by catalog component and skip downloading unchanged Windows directory indexes after signature and local file checks.
