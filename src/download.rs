@@ -501,6 +501,9 @@ impl Review {
         request.skipped = skipped;
         Ok(request)
     }
+    pub fn source(&self) -> audit::Source {
+        self.source
+    }
     pub fn skipped(&self) -> &[Skipped] {
         &self.skipped
     }
@@ -514,7 +517,7 @@ impl Review {
         source: audit::Source,
     ) -> io::Result<Self> {
         limits.slots(plan.items().len())?;
-        if source == audit::Source::Desktop && !signatures {
+        if source != audit::Source::Cli && !signatures {
             return Err(io::Error::other("desktop requires publisher checks"));
         }
         for item in plan.items() {
@@ -730,6 +733,7 @@ mod tests {
             );
         }
         assert!(Review::new(plan(), limits, false, audit::Source::Desktop).is_err());
+        assert!(Review::new(plan(), limits, false, audit::Source::DesktopUpdates).is_err());
         #[cfg(any(windows, target_os = "macos"))]
         {
             let native = Review::new(plan(), limits, true, audit::Source::Cli).unwrap();
@@ -740,6 +744,9 @@ mod tests {
             );
             assert!(native.approve(&fingerprint, issued, cache).is_err());
             let token = desktop.fingerprint().unwrap();
+            let update = Review::new(plan(), limits, true, audit::Source::DesktopUpdates).unwrap();
+            assert_ne!(update.fingerprint().unwrap(), token);
+            assert!(update.approve(&token, issued, cache).is_err());
             assert!(desktop.approve(&token, issued, cache).is_ok());
         }
         let pending = cli();

@@ -30,6 +30,7 @@ pub enum State {
 pub enum Source {
     Cli,
     Desktop,
+    DesktopUpdates,
 }
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -303,6 +304,31 @@ mod tests {
             r.publisher = false;
             assert!(!r.valid());
         }
+        Ok(())
+    }
+    #[test]
+    fn update_retry_source_survives_history_reload() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let a = sample();
+        let sources = [Source::Desktop, Source::DesktopUpdates];
+        for source in sources {
+            record(
+                dir.path(),
+                &"a".repeat(64),
+                source,
+                true,
+                LIMITS,
+                &[&a],
+                || Ok(vec![outcome(&a, Err(Failure::Transport))]),
+            )?;
+        }
+        let saved = history(dir.path())?;
+        assert_eq!(saved.iter().map(|r| r.source).collect::<Vec<_>>(), sources);
+        assert!(
+            saved
+                .iter()
+                .all(|r| r.publisher && r.state == State::Failed(Failure::Transport))
+        );
         Ok(())
     }
     #[test]

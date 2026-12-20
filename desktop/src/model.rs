@@ -20,7 +20,7 @@ pub struct Row {
     pub id: Option<&'static str>,
     pub alert: bool,
     pub available: bool,
-    pub retry: Option<&'static str>,
+    pub retry: Option<Retry>,
     pub target: Option<String>,
     pub can_recheck: bool,
     pub installed: bool,
@@ -696,7 +696,7 @@ pub fn refresh_receipts(data: &mut Data, time: u64) {
                     && e.publisher
                     && e.artifact.platform == std::env::consts::OS
                 {
-                    row.retry = retry_id(&e.artifact.id, reason);
+                    row.retry = retry_id(&e.artifact.id, reason).map(|id| Retry::new(id, e.source));
                 }
                 data.sections[4].push(row);
             }
@@ -714,6 +714,46 @@ fn product_name(id: &str) -> &str {
     patchhandler::known_products()
         .find(|p| p.0 == id)
         .map_or(id, |p| p.3)
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Retry {
+    Update(&'static str),
+    Download(&'static str),
+}
+impl Retry {
+    pub fn new(id: &'static str, source: patchhandler::download::audit::Source) -> Self {
+        match source {
+            patchhandler::download::audit::Source::DesktopUpdates => Self::Update(id),
+            _ => Self::Download(id),
+        }
+    }
+}
+pub fn retry_selection(
+    retry: &[Retry],
+) -> Option<(usize, std::collections::BTreeSet<&'static str>)> {
+    let updates = matches!(retry.first()?, Retry::Update(_));
+    let mut ids = std::collections::BTreeSet::new();
+    for item in retry {
+        ids.insert(match *item {
+            Retry::Update(id) if updates => id,
+            Retry::Download(id) if !updates => id,
+            _ => return None,
+        });
+    }
+    Some((if updates { 1 } else { 3 }, ids))
+}
+#[test]
+fn retries_preserve_review_context() {
+    use patchhandler::download::audit::Source;
+    let update = Retry::new("mozilla.firefox", Source::DesktopUpdates);
+    let download = Retry::new("mozilla.firefox", Source::Desktop);
+    assert_eq!(
+        retry_selection(&[update, update]),
+        Some((1, std::collections::BTreeSet::from(["mozilla.firefox"])))
+    );
+    assert_eq!(retry_selection(&[download]).unwrap().0, 3);
+    assert!(retry_selection(&[update, download]).is_none());
+    assert!(retry_selection(&[]).is_none());
 }
 fn retry_id(id: &str, reason: patchhandler::download::Failure) -> Option<&'static str> {
     PRODUCTS

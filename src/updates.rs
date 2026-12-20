@@ -62,8 +62,13 @@ impl Review {
         if plan.items().is_empty() {
             return Ok(None);
         }
-        crate::download::Review::batch(plan, limits, true, crate::download::audit::Source::Desktop)
-            .map(Some)
+        crate::download::Review::batch(
+            plan,
+            limits,
+            true,
+            crate::download::audit::Source::DesktopUpdates,
+        )
+        .map(Some)
     }
     pub fn desktop_summary(&self) -> String {
         let mut text = String::from("Update review");

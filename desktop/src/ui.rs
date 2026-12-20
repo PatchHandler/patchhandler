@@ -142,13 +142,13 @@ pub struct Desktop {
         String,
         std::time::Instant,
     )>,
-    retry: Vec<&'static str>,
+    retry: Vec<model::Retry>,
     installing: bool,
     install_progress: Option<String>,
     progress: Option<model::VerificationProgress>,
     stop_queue: patchhandler::download::QueueStop,
     viewing_progress: bool,
-    unread_results: Option<(String, Vec<&'static str>)>,
+    unread_results: Option<(String, Vec<model::Retry>)>,
     preflight: bool,
     prefs: Preferences,
     prefs_error: bool,
@@ -599,6 +599,30 @@ impl Desktop {
             "\nReview reference {}",
             &pending.fingerprint[..12]
         ));
+    }
+    fn review_retry(&mut self, cx: &mut Context<Self>) {
+        if self.busy || self.demo || self.prefs_error {
+            return;
+        }
+        let Some((tab, ids)) = model::retry_selection(&self.retry) else {
+            return;
+        };
+        self.select(tab);
+        if tab == 1 {
+            self.chosen_updates = ids;
+            if model::review_ids(&self.data.sections[1], "", &self.chosen_updates).len()
+                != self.chosen_updates.len()
+            {
+                self.details = Some(
+                    "The available updates changed. Check again and review the current list."
+                        .into(),
+                );
+            } else {
+                self.review_updates(cx);
+            }
+        } else {
+            self.review_ids(ids.into_iter().map(String::from).collect(), cx);
+        }
     }
     fn review_updates(&mut self, cx: &mut Context<Self>) {
         if self.busy || self.demo {
@@ -1205,6 +1229,7 @@ impl Desktop {
         let (tx, rx) = async_channel::bounded(pending.request.items().len() * 4);
         let work = cx.background_executor().spawn(async move {
             let path = model::cache()?;
+            let source = pending.request.source();
             let skipped = pending.request.skipped().to_vec();
             let results = pending
                 .request
@@ -1214,7 +1239,10 @@ impl Desktop {
                 .map_err(|e| e.to_string())?;
             Ok::<_, String>((
                 model::batch_summary(&results, &skipped),
-                model::retry_ids(&results),
+                model::retry_ids(&results)
+                    .into_iter()
+                    .map(|id| model::Retry::new(id, source))
+                    .collect(),
             ))
         });
         cx.spawn(async move |this, cx| {
@@ -1767,9 +1795,7 @@ impl Render for Desktop {
                         c,
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
-                        let ids = this.retry.iter().map(|id| id.to_string()).collect();
-                        this.select(3);
-                        this.review_ids(ids, cx);
+                        this.review_retry(cx);
                         cx.notify();
                     })),
                 );
