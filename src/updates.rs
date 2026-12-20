@@ -32,6 +32,53 @@ struct Decision {
 const RETRYABLE: &[&str] = &["running", "running_state_unknown", "incomplete_scan"];
 
 impl Decision {
+    // A local review can rule out unattended work, never authorize it.
+    fn unattended_blocker(&self, target: Option<&plan::Selection>) -> &'static str {
+        if !self.can_verify() {
+            return self.status;
+        }
+        let Some(artifact) = target
+            .filter(|t| t.id == self.id)
+            .and_then(|t| t.artifact.as_ref())
+        else {
+            return "missing_installer_metadata";
+        };
+        match (artifact.platform.as_str(), artifact.format.as_str()) {
+            ("windows", "msi") => "administrator_required",
+            ("windows", "exe") if self.id == "microsoft.visualstudiocode" => "interactive_setup",
+            ("macos", "dmg") => "manual_app_replacement",
+            _ => "unsupported_installer",
+        }
+    }
+
+    fn review_guidance(&self, target: &plan::Selection) -> &'static str {
+        match self.unattended_blocker(Some(target)) {
+            "administrator_required" => "This installer requires administrator approval.",
+            "interactive_setup" => {
+                "VS Code needs interactive setup. You can also use Help > Check for Updates."
+            }
+            "manual_app_replacement" => "Replacing this Mac app requires a separate review.",
+            _ => self.guidance(),
+        }
+    }
+
+    fn check_receipts(&mut self, history: Option<&[results::Receipt]>) {
+        if !self.can_verify() {
+            return;
+        }
+        let Some(history) = history else {
+            self.status = "installer_history_unavailable";
+            return;
+        };
+        if history
+            .iter()
+            .rev()
+            .find(|r| r.artifact.id == self.id)
+            .is_some_and(|r| r.state == results::State::Pending)
+        {
+            self.status = "pending_verification";
+        }
+    }
     // A recommendation for the next human review, never an installer command.
     fn next_step(&self) -> &'static str {
         match self.status {
@@ -40,6 +87,7 @@ impl Decision {
             "review_install_source" | "store_conflict" => "check_source",
             "unsupported_installer" => "check_publisher",
             "missing_installer_metadata" => "refresh_catalog",
+            "pending_verification" => "rescan",
             status if RETRYABLE.contains(&status) => "retry_review",
             _ if self.can_verify() => "review_download",
             _ => "investigate",
@@ -49,6 +97,10 @@ impl Decision {
     fn guidance(&self) -> &'static str {
         match self.status {
             "current" => "Already current.",
+            "pending_verification" => InstallState::PendingVerification.message(),
+            "installer_history_unavailable" => {
+                "Could not read local installer history. Check History before retrying."
+            }
             "missing_installer_metadata" => {
                 "Skipped. Installer details are missing. Refresh the catalog and review again."
             }
@@ -186,7 +238,8 @@ impl Review {
     /// only, never permission to launch an installer.
     pub fn preview_json(&self) -> Result<serde_json::Value> {
         let mut steps = std::collections::BTreeMap::new();
-        for decision in &self.decisions {
+        for (index, decision) in self.decisions.iter().enumerate() {
+            let target = self.targets.as_ref().and_then(|p| p.items().get(index));
             let step = decision.next_step();
             let guidance = match step {
                 "none" => None,
@@ -197,12 +250,14 @@ impl Review {
             };
             steps.insert(
                 &decision.id,
-                serde_json::json!({"action":step,"guidance":guidance}),
+                serde_json::json!({"action":step,"guidance":guidance,
+                    "unattended_blocker":decision.unattended_blocker(target)}),
             );
         }
         for id in &self.unavailable {
             steps.insert(id, serde_json::json!({
                 "action":"refresh_catalog",
+                "unattended_blocker":"catalog_unavailable",
                 "guidance":"Refresh the catalog and check again. No verified record was available."
             }));
         }
@@ -225,7 +280,7 @@ impl Review {
                 if matches!(d.status, "current" | "ahead_of_catalog" | "not_installed") {
                     continue;
                 }
-                let advice = d.guidance();
+                let advice = d.review_guidance(t);
                 count += 1;
                 text.push_str(&format!(
                     "\n\n{}    {}  \u{2192}  {}\n{}",
@@ -270,6 +325,14 @@ impl Review {
                     t.version,
                     d.status
                 ));
+                if d.can_verify()
+                    || matches!(
+                        d.status,
+                        "pending_verification" | "installer_history_unavailable"
+                    )
+                {
+                    text.push_str(&format!("\n{}", d.review_guidance(t)));
+                }
                 if let Some(security) = &t.security {
                     text.push_str(&format!("\n{}", security.notice().trim()));
                 }
@@ -1648,6 +1711,7 @@ pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Revi
     };
     let mut decisions = vec![];
     if let Some(plan) = &targets {
+        let history = results::history(cache).ok();
         for t in plan.items() {
             let matches: Vec<_> = inv
                 .instances
@@ -1659,7 +1723,7 @@ pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Revi
             } else {
                 None
             };
-            decisions.push(Decision {
+            let mut decision = Decision {
                 id: t.id.clone(),
                 installed: item
                     .and_then(|i| i.version.as_ref())
@@ -1676,7 +1740,9 @@ pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Revi
                     }
                     other => other,
                 },
-            });
+            };
+            decision.check_receipts(history.as_deref());
+            decisions.push(decision);
         }
     }
     let protected = inv
@@ -2197,6 +2263,57 @@ fn package_evidence_can_only_restrict() {
 }
 
 #[test]
+fn unattended_review_keeps_receipt_and_platform_constraints() -> Result<()> {
+    let now = serde_json::from_str::<serde_json::Value>(include_str!(
+        "../catalog/publication.json"
+    ))?["issued"]
+        .as_u64()
+        .unwrap();
+    for (os, id, reason) in [
+        ("windows", "microsoft.visualstudiocode", "interactive_setup"),
+        ("windows", "mozilla.firefox", "administrator_required"),
+        ("macos", "mozilla.firefox", "manual_app_replacement"),
+    ] {
+        let tmp = tempfile::tempdir()?;
+        let cache = tmp.path();
+        let plan = plan::preview(Path::new("catalog"), cache, os, "x64", &[id.into()], now)?;
+        let target = &plan.items()[0];
+        let decision = |status| Decision {
+            id: id.into(),
+            installed: Some("1.0".into()),
+            staged_version: None,
+            source: None,
+            scope: None,
+            status,
+        };
+        let mut d = decision("preview_only");
+        assert_eq!(d.unattended_blocker(Some(target)), reason);
+        assert_eq!(d.unattended_blocker(None), "missing_installer_metadata");
+        results::record_exit(cache, target.artifact.as_ref().unwrap(), now, Some(0))?;
+        let history = results::history(cache)?;
+        d.check_receipts(Some(&history));
+        assert_eq!(d.next_step(), "rescan");
+        assert!(!d.can_verify());
+        assert_eq!(d.unattended_blocker(Some(target)), "pending_verification");
+        let mut unreadable = decision("verify_only");
+        unreadable.check_receipts(None);
+        assert_eq!(unreadable.status, "installer_history_unavailable");
+        assert!(!unreadable.can_verify());
+        for status in [
+            "running",
+            "update_excluded",
+            "multiple_installations",
+            "unknown_version",
+        ] {
+            let mut skipped = decision(status);
+            skipped.check_receipts(Some(&history));
+            assert_eq!(skipped.unattended_blocker(Some(target)), status);
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn local_binding_tracks_only_selected_installer_attempts() -> Result<()> {
     use InstallState::*;
     let folder = Path::new("catalog");
@@ -2607,6 +2724,8 @@ fn update_verification_keeps_only_reviewed_targets() {
         ("current", "none"),
         ("unsupported_installer", "check_publisher"),
         ("missing_installer_metadata", "refresh_catalog"),
+        ("pending_verification", "rescan"),
+        ("installer_history_unavailable", "investigate"),
         ("review_install_source", "check_source"),
         ("multiple_installations", "investigate"),
         ("blocked_affected", "investigate"),
@@ -2664,6 +2783,8 @@ fn update_verification_keeps_only_reviewed_targets() {
     for status in [
         "running",
         "missing_installer_metadata",
+        "pending_verification",
+        "installer_history_unavailable",
         "current",
         "update_excluded",
         "local_copy_unverified",

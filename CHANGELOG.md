@@ -1,5 +1,7 @@
 # Unreleased
 
+Explain per-app unattended installation limits and hold redundant downloads while a previous install awaits verification.
+
 Invalidate stale WinGet confirmations when the selected package has a newer local result.
 
 Prevent repeat direct installations while verification is pending and invalidate approvals after a new attempt for the same product.
