@@ -229,19 +229,21 @@ fn scheduled_refresh_stays_offline_without_duplicate_history() {
     assert_eq!(ScanMode::Online { manual: true }.sync(false), Some(true));
     assert_eq!(ScanMode::Online { manual: false }.sync(true), None);
 }
-#[cfg(windows)]
 #[derive(Default)]
-struct WindowsResults {
+struct SessionResults {
     latest: Option<String>,
     unread: bool,
+    retry: Vec<model::Retry>,
+    #[cfg(windows)]
     working: bool,
 }
-#[cfg(windows)]
-impl WindowsResults {
+impl SessionResults {
+    #[cfg(windows)]
     fn end_work(&mut self, tab: usize, details: Option<&str>, current: &str) -> bool {
         std::mem::take(&mut self.working) && tab == 3 && details == Some(current)
     }
-    fn finish(&mut self, message: &str, visible: bool) {
+    fn finish(&mut self, message: &str, visible: bool, retry: &[model::Retry]) {
+        self.retry = retry.to_vec();
         self.latest = Some(message.to_owned());
         self.unread = !visible;
     }
@@ -254,10 +256,32 @@ impl WindowsResults {
     }
 }
 
+#[test]
+fn download_reports_preserve_retry_scope_across_reopens() {
+    let mut reports = SessionResults::default();
+    let retry = [
+        model::Retry::Update("mozilla.firefox"),
+        model::Retry::Open("google.chrome"),
+    ];
+    reports.finish("completed in background", false, &retry);
+    assert!(reports.available(1));
+    for _ in 0..2 {
+        assert_eq!(reports.open().as_deref(), Some("completed in background"));
+        assert!(!reports.available(1));
+        assert!(reports.available(4));
+        assert_eq!(reports.retry, retry);
+        assert_eq!(model::retry_selection(&reports.retry).unwrap().0, 1);
+    }
+    reports.finish("latest visible report", true, &[]);
+    assert!(reports.retry.is_empty());
+    assert!(!reports.available(3));
+    assert_eq!(reports.open().as_deref(), Some("latest visible report"));
+}
+
 #[cfg(windows)]
 #[test]
 fn windows_reports_survive_dismissal_and_stay_in_history() {
-    let mut reports = WindowsResults::default();
+    let mut reports = SessionResults::default();
     assert!(!reports.available(4));
     for (tab, details, visible) in [
         (3, None, false),
@@ -269,13 +293,13 @@ fn windows_reports_survive_dismissal_and_stay_in_history() {
         assert_eq!(reports.end_work(tab, details, "checking"), visible);
         assert!(!reports.end_work(3, Some("checking"), "checking"));
     }
-    reports.finish("background batch", false);
+    reports.finish("background batch", false, &[]);
     assert!(reports.available(3));
     assert_eq!(reports.open().as_deref(), Some("background batch"));
     assert!(!reports.available(3));
     assert!(reports.available(4));
     assert_eq!(reports.open().as_deref(), Some("background batch"));
-    reports.finish("visible batch", true);
+    reports.finish("visible batch", true, &[]);
     assert!(!reports.available(3));
     assert_eq!(reports.open().as_deref(), Some("visible batch"));
 }
@@ -312,7 +336,7 @@ pub struct Desktop {
     progress: Option<model::VerificationProgress>,
     stop_queue: patchhandler::download::QueueStop,
     viewing_progress: bool,
-    unread_results: Option<(String, Vec<model::Retry>)>,
+    download_results: SessionResults,
     preflight: bool,
     prefs: Preferences,
     prefs_error: bool,
@@ -341,7 +365,7 @@ pub struct Desktop {
     queue: BTreeSet<&'static str>,
     portable_listings: BTreeSet<String>,
     #[cfg(windows)]
-    manager_results: WindowsResults,
+    manager_results: SessionResults,
     #[cfg(windows)]
     manager_retry: Vec<String>,
     #[cfg(windows)]
@@ -488,7 +512,9 @@ impl Desktop {
         if !self.resident || !self.tray.ready() {
             return false;
         }
-        let checking = self.preflight;
+        let checking = self.preflight || self.viewing_progress;
+        self.viewing_progress = false;
+        self.retry.clear();
         self.pending = None;
         self.clear_install_reviews();
         self.preflight = false;
@@ -667,7 +693,7 @@ impl Desktop {
             progress: None,
             stop_queue: Default::default(),
             viewing_progress: false,
-            unread_results: None,
+            download_results: SessionResults::default(),
             preflight: false,
             prefs_error: prefs.is_err(),
             prefs: prefs.unwrap_or_default(),
@@ -696,7 +722,7 @@ impl Desktop {
             queue: BTreeSet::new(),
             portable_listings: BTreeSet::new(),
             #[cfg(windows)]
-            manager_results: WindowsResults::default(),
+            manager_results: SessionResults::default(),
             #[cfg(windows)]
             manager_retry: Vec::new(),
             #[cfg(windows)]
@@ -1327,7 +1353,7 @@ impl Desktop {
                     Err(e) => e,
                 };
                 if approval_was_given {
-                    view.manager_results.finish(&message, active);
+                    view.manager_results.finish(&message, active, &[]);
                 }
                 if active {
                     view.details_scroll.set_offset(Default::default());
@@ -1855,7 +1881,6 @@ impl Desktop {
         self.viewing_progress = true;
         self.install_progress = Some(initial.clone());
         self.details = Some(initial);
-        self.unread_results = None;
         // At most eight named stages; no paths or package bytes cross the UI channel.
         let (tx, rx) = async_channel::bounded(8);
         let work = cx.background_executor().spawn(async move { run(tx) });
@@ -1875,17 +1900,22 @@ impl Desktop {
                 view.installing = false;
                 view.install_progress = None;
                 let message = result.unwrap_or_else(|e| e);
-                if std::mem::take(&mut view.viewing_progress) {
-                    view.details = Some(message);
-                } else {
-                    view.unread_results = Some((message, Vec::new()));
-                }
+                view.finish_download(message, Vec::new());
                 model::refresh_receipts(&mut view.data, model::now());
                 cx.notify();
             });
         })
         .detach();
         cx.notify();
+    }
+    fn finish_download(&mut self, text: String, retry: Vec<model::Retry>) {
+        let visible = std::mem::take(&mut self.viewing_progress);
+        self.download_results.finish(&text, visible, &retry);
+        if visible {
+            self.details_scroll.set_offset(Default::default());
+            self.retry = retry;
+            self.details = Some(text);
+        }
     }
     fn show_downloads(&mut self, cx: &mut Context<Self>) {
         if let Some(text) = self.install_progress.clone() {
@@ -1899,11 +1929,12 @@ impl Desktop {
             self.details = Some(text);
         } else if !self.busy
             && self.details.is_none()
-            && let Some((text, retry)) = self.unread_results.take()
+            && let Some(text) = self.download_results.open()
         {
-            self.select(3);
+            self.select(4);
+            self.details_scroll.set_offset(Default::default());
             self.details = Some(text);
-            self.retry = retry;
+            self.retry = self.download_results.retry.clone();
         }
         cx.notify();
     }
@@ -1937,7 +1968,6 @@ impl Desktop {
         self.progress = Some(progress);
         self.stop_queue = Default::default();
         let stop = self.stop_queue.clone();
-        self.unread_results = None;
         // Four transitions per approved item, no byte payloads or blocking UI callbacks.
         let (tx, rx) = async_channel::bounded(pending.request.items().len() * 4);
         let installation_warnings = pending.installation_warnings;
@@ -1981,12 +2011,7 @@ impl Desktop {
                 model::append_skipped(&mut text, &skipped);
                 text.push_str(&installation_warnings);
                 retry.extend(open_apps);
-                if std::mem::take(&mut view.viewing_progress) {
-                    view.retry = retry;
-                    view.details = Some(text)
-                } else {
-                    view.unread_results = Some((text, retry));
-                }
+                view.finish_download(text, retry);
                 model::refresh_receipts(&mut view.data, model::now());
                 cx.notify();
             });
@@ -2516,9 +2541,9 @@ impl Render for Desktop {
                     ),
             );
         }
-        if !self.busy && self.unread_results.is_some() && self.details.is_none() {
+        if !self.busy && self.download_results.available(self.tab) && self.details.is_none() {
             content = content.child(
-                button("download-results", "View results", c)
+                button("download-results", "View download results", c)
                     .on_click(cx.listener(|this, _, _, cx| this.show_downloads(cx))),
             );
         }

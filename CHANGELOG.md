@@ -1,4 +1,6 @@
 # Unreleased
+Reopen the latest download or direct installation report from History or F6, including after hiding the window.
+
 Keep the latest Windows batch report in History for the session. Closing to the tray dismisses pending installer reviews while approved work continues.
 
 Review skipped, failed or expired Windows installations separately from the Discover selection.
