@@ -82,81 +82,167 @@ pub fn interactive(folder: &Path, cache: &Path) -> Result<()> {
     if !io::stdin().is_terminal() || !io::stderr().is_terminal() {
         return Err("Interactive terminal required".into());
     }
-    let dest = destination()?;
-    let (review, current) = updates::code_update_review(folder, cache)?;
-    let id = review.review_id().ok_or("Missing local review")?;
-    let a = review.plan.items()[0]
-        .artifact
-        .as_ref()
-        .ok_or("Missing User Setup")?;
-    let deadline = review.plan.deadline();
-    let rate = Preferences::load(cache)?.limits().slots(1)?.1;
-    let token = &id[..12];
+    let request = InstallRequest::prepare(folder, cache)?;
+    let token = request.token().to_owned();
     eprintln!(
-        "Update Visual Studio Code {current} -> {} (Windows x64, current user)\n{}\nMicrosoft Corporation\n{}\nSHA-256 {}\n\nPatchHandler checks the temporary download and opens Microsoft User Setup. Keep the existing location and settings. Cancel if asked to elevate, change PATH or close apps. Setup may change shortcuts or open Code. No automatic rollback.\nType UPDATE VSCODE {token} to proceed or press Enter to cancel.",
-        a.version,
-        dest.display(),
-        a.url,
-        a.sha256
+        "{}\nType UPDATE VSCODE {token} to proceed or press Enter to cancel.",
+        request.summary()
     );
     let mut input = String::new();
     io::stdin().read_line(&mut input)?;
-    if !approved(&input, token) {
+    if !approved(&input, &token) {
         return Err("Cancelled before download".into());
     }
-    let _guard = crate::schedule::guard(cache)?;
-    results::history(cache)?;
-    let check = || -> Result<()> {
-        if destination()? != dest || Preferences::load(cache)?.limits().slots(1)?.1 != rate {
-            return Err("Update settings changed".into());
-        }
-        review.recheck_locked(cache, id)
-    };
-    check()?;
-    eprintln!("Downloading Microsoft User Setup…");
-    let mut staged = super::stage(
-        a,
-        rate,
-        deadline,
-        &|a, r, file| super::transfer(a, r, file, deadline),
-        std::thread::sleep,
-    )
-    .map_err(Failure::guidance)?;
-    let mut outcome = None;
-    let checked = handoff(
-        a,
-        &mut staged.file,
-        publisher::check,
-        || {
-            check().map_err(|_| Failure::Expired)?;
-            super::fresh(deadline)
-        },
-        |path| {
-            outcome = Some(setup(path).status());
-        },
+    println!(
+        "{}",
+        request.install_with_progress(&token, |stage| eprintln!("{}", stage.text()))?
     );
-    let Some(exit) = outcome else {
-        checked.map_err(Failure::guidance)?;
-        return Err("Setup did not start".into());
-    };
-    let code = exit.as_ref().ok().and_then(|s| s.code());
-    let at = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-    results::record_exit(cache, a, at, code).map_err(
-        |_| "Setup attempted. Could not save result. Check installed apps before retrying.",
-    )?;
-    checked.map_err(
+    Ok(())
+}
+
+pub enum InstallStage {
+    CheckingReview,
+    Downloading,
+    Verifying,
+    Setup,
+    CheckingResult,
+}
+impl InstallStage {
+    pub fn text(self) -> String {
+        match self {
+            Self::CheckingReview => "Checking the VS Code update approval",
+            Self::Downloading => "Downloading Microsoft User Setup",
+            Self::Verifying => "Checking Microsoft signature and setup version",
+            Self::Setup => "Complete the update in Microsoft User Setup",
+            Self::CheckingResult => "Checking the installed version and publisher",
+        }
+        .into()
+    }
+}
+
+pub struct InstallRequest {
+    cache: PathBuf,
+    dest: PathBuf,
+    review: updates::InstallPreview,
+    rate: u64,
+    summary: String,
+    token: String,
+}
+impl InstallRequest {
+    pub fn prepare(folder: &Path, cache: &Path) -> Result<Self> {
+        let dest = destination()?;
+        let (review, current) = updates::code_update_review(folder, cache)?;
+        let id = review.review_id().ok_or("Missing local review")?;
+        let a = review.plan.items()[0]
+            .artifact
+            .as_ref()
+            .ok_or("Missing User Setup")?;
+        let rate = Preferences::load(cache)?.limits().slots(1)?.1;
+        let token = crate::publication::hash(&serde_json::to_vec(&(
+            "update-code-user-v1",
+            id,
+            &dest,
+            rate,
+        ))?)[..12]
+            .to_owned();
+        let summary = format!(
+            "Update Visual Studio Code {current} -> {} (Windows x64, current user)\n{}\nMicrosoft Corporation\n{}\nSHA-256 {}\n\nPatchHandler checks the temporary download and opens Microsoft User Setup. Keep the existing location and settings. Cancel if asked to elevate, change PATH or close apps. Setup may change shortcuts or open Code. No automatic rollback.",
+            a.version,
+            dest.display(),
+            a.url,
+            a.sha256
+        );
+
+        Ok(Self {
+            cache: cache.into(),
+            dest,
+            review,
+            rate,
+            summary,
+            token,
+        })
+    }
+    pub fn summary(&self) -> &str {
+        &self.summary
+    }
+    pub fn token(&self) -> &str {
+        &self.token
+    }
+    pub fn install_with_progress(
+        self,
+        approved: &str,
+        progress: impl Fn(InstallStage),
+    ) -> Result<String> {
+        if approved != self.token || approved.is_empty() {
+            return Err("Update approval does not match review".into());
+        }
+        progress(InstallStage::CheckingReview);
+        let cache = &self.cache;
+        let dest = self.dest;
+        let rate = self.rate;
+        let review = self.review;
+        let id = review.review_id().ok_or("Missing local review")?;
+        let a = review.plan.items()[0]
+            .artifact
+            .as_ref()
+            .ok_or("Missing User Setup")?;
+        let deadline = review.plan.deadline();
+        let _guard = crate::schedule::guard(cache)?;
+        results::history(cache)?;
+        let check = || -> Result<()> {
+            if destination()? != dest || Preferences::load(cache)?.limits().slots(1)?.1 != rate {
+                return Err("Update settings changed".into());
+            }
+            review.recheck_locked(cache, id)
+        };
+        check()?;
+        progress(InstallStage::Downloading);
+        let mut staged = super::stage(
+            a,
+            rate,
+            deadline,
+            &|a, r, file| super::transfer(a, r, file, deadline),
+            std::thread::sleep,
+        )
+        .map_err(Failure::guidance)?;
+        progress(InstallStage::Verifying);
+        let mut outcome = None;
+        let checked = handoff(
+            a,
+            &mut staged.file,
+            publisher::check,
+            || {
+                check().map_err(|_| Failure::Expired)?;
+                super::fresh(deadline)
+            },
+            |path| {
+                progress(InstallStage::Setup);
+                outcome = Some(setup(path).status());
+            },
+        );
+        let Some(exit) = outcome else {
+            checked.map_err(Failure::guidance)?;
+            return Err("Setup did not start".into());
+        };
+        let code = exit.as_ref().ok().and_then(|s| s.code());
+        let at = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+        results::record_exit(cache, a, at, code).map_err(
+            |_| "Setup attempted. Could not save result. Check installed apps before retrying.",
+        )?;
+        checked.map_err(
         |_| "Setup attempted. Temporary file cleanup failed. Check installed apps before retrying.",
     )?;
-    exit?;
-    if code != Some(0) {
-        return Err(format!("Setup exited with {code:?}. Check installation history.").into());
+        exit?;
+        if code != Some(0) {
+            return Err(format!("Setup exited with {code:?}. Check installation history.").into());
+        }
+        progress(InstallStage::CheckingResult);
+        Ok(if results::confirm_windows(cache, a, at)? {
+            format!("VS Code {} verified with Microsoft signature.", a.version)
+        } else {
+            "Setup finished. Scan again to confirm the installed version before retrying.".into()
+        })
     }
-    if results::confirm_windows(cache, a, at)? {
-        println!("VS Code {} verified with Microsoft signature.", a.version);
-    } else {
-        println!("Setup finished. Scan again to confirm the installed version before retrying.");
-    }
-    Ok(())
 }
 
 #[test]
@@ -218,5 +304,34 @@ fn code_windows_guarded_handoff() {
         "INSTALL VSCODE abc\n",
     ] {
         assert!(!approved(input, "abc"))
+    }
+}
+
+#[test]
+fn code_windows_stale_consent_never_starts_work() {
+    let temp = tempfile::tempdir().unwrap();
+    let cache = temp.path().join("untouched");
+    let manifest: serde_json::Value =
+        serde_json::from_str(include_str!("../../catalog/publication.json")).unwrap();
+    let plan = crate::publication::plan::preview(
+        Path::new("catalog"),
+        temp.path(),
+        "windows",
+        "x64",
+        &["microsoft.visualstudiocode".into()],
+        manifest["issued"].as_u64().unwrap(),
+    )
+    .unwrap();
+    for input in ["", "different"] {
+        let request = InstallRequest {
+            cache: cache.clone(),
+            dest: temp.path().into(),
+            review: updates::InstallPreview::demo(plan.clone()),
+            rate: 0,
+            summary: "fixture".into(),
+            token: "expected".into(),
+        };
+        assert!(request.install_with_progress(input, |_| panic!()).is_err());
+        assert!(!cache.exists());
     }
 }

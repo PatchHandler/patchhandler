@@ -1,16 +1,37 @@
+#[cfg(all(target_os = "macos", feature = "code-pilot"))]
+use patchhandler::download::code;
+#[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+use patchhandler::download::code_windows as code;
+#[cfg(all(target_os = "macos", feature = "code-pilot"))]
+const CODE_TAB: usize = 3;
+#[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+const CODE_TAB: usize = 1;
 use crate::model::{self, Data, TABS};
 use gpui::{Context, FocusHandle, FontWeight, KeyDownEvent, Window, div, prelude::*, px, rgb};
 use patchhandler::download::{Review, audit};
 use patchhandler::exclusions::{Policy, Rule, Source};
 use patchhandler::preferences::{Change, Preferences};
 use std::collections::BTreeSet;
-#[cfg(all(target_os = "macos", feature = "code-pilot"))]
+#[cfg(all(
+    any(target_os = "macos", all(windows, target_arch = "x86_64")),
+    feature = "code-pilot"
+))]
 fn code_review_text(summary: &str) -> String {
+    #[cfg(windows)]
+    {
+        format!(
+            "Review VS Code update\n\n{summary}\n\nChoose Update VS Code to download, verify and open setup. Escape cancels this review."
+        )
+    }
+    #[cfg(target_os = "macos")]
     format!(
         "Review VS Code installation\n\n{summary}\n\nChoose Install VS Code to download, verify and install. Escape cancels this review."
     )
 }
-#[cfg(all(target_os = "macos", feature = "code-pilot"))]
+#[cfg(all(
+    any(target_os = "macos", all(windows, target_arch = "x86_64")),
+    feature = "code-pilot"
+))]
 fn code_confirmation_ready(
     displayed: Option<&str>,
     summary: &str,
@@ -19,7 +40,11 @@ fn code_confirmation_ready(
     elapsed >= std::time::Duration::from_millis(800)
         && displayed == Some(code_review_text(summary).as_str())
 }
-#[cfg(all(test, target_os = "macos", feature = "code-pilot"))]
+#[cfg(all(
+    test,
+    any(target_os = "macos", all(windows, target_arch = "x86_64")),
+    feature = "code-pilot"
+))]
 #[test]
 fn code_install_requires_current_visible_confirmation() {
     use std::time::Duration;
@@ -88,8 +113,47 @@ fn install_requires_current_visible_confirmation() {
         ready
     ));
 }
+#[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+fn single_code_update(
+    selected: usize,
+    source: audit::Source,
+    skipped: usize,
+    ids: impl IntoIterator<Item = impl AsRef<str>>,
+) -> bool {
+    selected == 1
+        && source == audit::Source::DesktopUpdates
+        && skipped == 0
+        && ids
+            .into_iter()
+            .map(|id| id.as_ref() == "microsoft.visualstudiocode")
+            .eq([true])
+}
+
+#[cfg(all(test, windows, target_arch = "x86_64", feature = "code-pilot"))]
+#[test]
+fn code_update_requires_exact_selection() {
+    use audit::Source::{Desktop, DesktopUpdates};
+    let id = "microsoft.visualstudiocode";
+    assert!(single_code_update(1, DesktopUpdates, 0, [id]));
+    assert!(!single_code_update(2, DesktopUpdates, 0, [id]));
+    assert!(!single_code_update(1, Desktop, 0, [id]));
+    assert!(!single_code_update(1, DesktopUpdates, 1, [id]));
+    assert!(!single_code_update(
+        1,
+        DesktopUpdates,
+        0,
+        [id, "mozilla.firefox"]
+    ));
+    assert!(!single_code_update(
+        1,
+        DesktopUpdates,
+        0,
+        ["mozilla.firefox"]
+    ));
+}
+
 impl Pending {
-    fn update(request: Review) -> std::io::Result<Self> {
+    fn update(request: Review, _selected: usize) -> std::io::Result<Self> {
         Ok(Self {
             tab: 1,
             summary: String::new(),
@@ -98,8 +162,15 @@ impl Pending {
                 any(target_os = "macos", all(windows, target_arch = "x86_64"))
             ))]
             fresh_firefox: false,
+            #[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+            code_eligible: single_code_update(
+                _selected,
+                request.source(),
+                request.skipped().len(),
+                request.items().iter().map(|i| i.id.as_str()),
+            ),
             #[cfg(all(target_os = "macos", feature = "code-pilot"))]
-            fresh_code: false,
+            code_eligible: false,
             fingerprint: request.fingerprint()?,
             request,
         })
@@ -116,8 +187,11 @@ struct Pending {
         any(target_os = "macos", all(windows, target_arch = "x86_64"))
     ))]
     fresh_firefox: bool,
-    #[cfg(all(target_os = "macos", feature = "code-pilot"))]
-    fresh_code: bool,
+    #[cfg(all(
+        any(target_os = "macos", all(windows, target_arch = "x86_64")),
+        feature = "code-pilot"
+    ))]
+    code_eligible: bool,
     request: Review,
     fingerprint: String,
 }
@@ -136,12 +210,11 @@ pub struct Desktop {
         String,
         std::time::Instant,
     )>,
-    #[cfg(all(target_os = "macos", feature = "code-pilot"))]
-    code_install: Option<(
-        patchhandler::download::code::InstallRequest,
-        String,
-        std::time::Instant,
-    )>,
+    #[cfg(all(
+        any(target_os = "macos", all(windows, target_arch = "x86_64")),
+        feature = "code-pilot"
+    ))]
+    code_install: Option<(code::InstallRequest, String, std::time::Instant)>,
     retry: Vec<model::Retry>,
     installing: bool,
     install_progress: Option<String>,
@@ -281,7 +354,10 @@ impl Desktop {
                 any(target_os = "macos", all(windows, target_arch = "x86_64"))
             ))]
             install: None,
-            #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+            #[cfg(all(
+                any(target_os = "macos", all(windows, target_arch = "x86_64")),
+                feature = "code-pilot"
+            ))]
             code_install: None,
             retry: Vec::new(),
             installing: false,
@@ -391,7 +467,10 @@ impl Desktop {
         {
             self.install = None;
         }
-        #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+        #[cfg(all(
+            any(target_os = "macos", all(windows, target_arch = "x86_64")),
+            feature = "code-pilot"
+        ))]
         {
             self.code_install = None;
         }
@@ -705,9 +784,14 @@ impl Desktop {
                         Err(e) => format!("Update review unavailable. {e}"),
                         Ok(review) => {
                             let mut text = review.desktop_summary();
-                            let pending = review
-                                .verification(view.prefs.limits())
-                                .and_then(|request| request.map(Pending::update).transpose());
+                            let pending =
+                                review
+                                    .verification(view.prefs.limits())
+                                    .and_then(|request| {
+                                        request
+                                            .map(|request| Pending::update(request, reviewed.len()))
+                                            .transpose()
+                                    });
                             match pending {
                                 Ok(Some(mut pending)) => {
                                     text.push_str(
@@ -1104,13 +1188,19 @@ impl Desktop {
             cx,
         );
     }
-    #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+    #[cfg(all(
+        any(target_os = "macos", all(windows, target_arch = "x86_64")),
+        feature = "code-pilot"
+    ))]
     fn review_code(&mut self, cx: &mut Context<Self>) {
         if self.busy
             || self.prefs_error
             || self.demo
-            || self.tab != 3
-            || !self.pending.as_ref().is_some_and(|p| p.fresh_code)
+            || self.tab != CODE_TAB
+            || !self
+                .pending
+                .as_ref()
+                .is_some_and(|p| p.code_eligible && p.visible(self.tab, self.details.as_deref()))
         {
             return;
         }
@@ -1118,17 +1208,16 @@ impl Desktop {
         self.pending = None;
         self.busy = true;
         self.preflight = true;
-        self.details = Some("Checking whether VS Code can be installed for this user...".into());
+        self.details = Some("Checking VS Code and the current user account…".into());
         let work = cx.background_executor().spawn(async move {
             let cache = model::cache()?;
-            patchhandler::download::code::InstallRequest::prepare(&model::catalog(), &cache)
-                .map_err(|e| e.to_string())
+            code::InstallRequest::prepare(&model::catalog(), &cache).map_err(|e| e.to_string())
         });
         cx.spawn(async move |this, cx| {
             let result = work.await;
             let _ = this.update(cx, |view, cx| {
                 view.busy = false;
-                if view.preflight && view.tab == 3 {
+                if view.preflight && view.tab == CODE_TAB {
                     view.preflight = false;
                     view.details = Some(match result {
                         Ok(request) => {
@@ -1150,9 +1239,17 @@ impl Desktop {
         .detach();
         cx.notify();
     }
-    #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+    #[cfg(all(
+        any(target_os = "macos", all(windows, target_arch = "x86_64")),
+        feature = "code-pilot"
+    ))]
     fn install_code(&mut self, cx: &mut Context<Self>) {
-        if self.busy || self.prefs_error || self.demo || self.tab != 3 || self.pending.is_some() {
+        if self.busy
+            || self.prefs_error
+            || self.demo
+            || self.tab != CODE_TAB
+            || self.pending.is_some()
+        {
             return;
         }
         let Some((request, token, shown)) = self.code_install.as_ref() else {
@@ -1167,7 +1264,7 @@ impl Desktop {
             return;
         };
         self.run_installation(
-            patchhandler::download::code::InstallStage::CheckingReview.text(),
+            code::InstallStage::CheckingReview.text(),
             move |tx| request.install_with_progress(&token, |stage| {
                 let _ = tx.try_send(stage.text());
             }).map_err(|e| format!("VS Code installation could not be confirmed. {e} Check installed apps before retrying.")),
@@ -1179,7 +1276,10 @@ impl Desktop {
             feature = "firefox-pilot",
             any(target_os = "macos", all(windows, target_arch = "x86_64"))
         ),
-        all(target_os = "macos", feature = "code-pilot")
+        all(
+            any(target_os = "macos", all(windows, target_arch = "x86_64")),
+            feature = "code-pilot"
+        )
     ))]
     fn run_installation(
         &mut self,
@@ -1413,9 +1513,12 @@ impl Desktop {
                         == [patchhandler::updates::InstallState::NoCopyDetected]
                         && plan.items().len() == 1
                         && plan.items()[0].id == "mozilla.firefox";
-                    #[cfg(all(target_os = "macos", feature = "code-pilot"))]
-                    let fresh_code = states
-                        == [patchhandler::updates::InstallState::NoCopyDetected]
+                    #[cfg(all(
+                        any(target_os = "macos", all(windows, target_arch = "x86_64")),
+                        feature = "code-pilot"
+                    ))]
+                    let code_eligible = cfg!(target_os = "macos")
+                        && states == [patchhandler::updates::InstallState::NoCopyDetected]
                         && plan.items().len() == 1
                         && plan.items()[0].id == "microsoft.visualstudiocode";
                     let request =
@@ -1430,8 +1533,11 @@ impl Desktop {
                                 any(target_os = "macos", all(windows, target_arch = "x86_64"))
                             ))]
                             fresh_firefox,
-                            #[cfg(all(target_os = "macos", feature = "code-pilot"))]
-                            fresh_code,
+                            #[cfg(all(
+                                any(target_os = "macos", all(windows, target_arch = "x86_64")),
+                                feature = "code-pilot"
+                            ))]
+                            code_eligible,
                             fingerprint,
                             request,
                         })
@@ -1867,11 +1973,22 @@ impl Render for Desktop {
                 } else {
                     actions
                 };
-                #[cfg(all(target_os = "macos", feature = "code-pilot"))]
-                let actions = if self.pending.as_ref().is_some_and(|p| p.fresh_code) {
+                #[cfg(all(
+                    any(target_os = "macos", all(windows, target_arch = "x86_64")),
+                    feature = "code-pilot"
+                ))]
+                let actions = if self.pending.as_ref().is_some_and(|p| p.code_eligible) {
                     actions.child(
-                        button("review-code", "Review VS Code installation", c)
-                            .on_click(cx.listener(|this, _, _, cx| this.review_code(cx))),
+                        button(
+                            "review-code",
+                            if cfg!(windows) {
+                                "Review VS Code update"
+                            } else {
+                                "Review VS Code installation"
+                            },
+                            c,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.review_code(cx))),
                     )
                 } else {
                     actions
@@ -1902,8 +2019,11 @@ impl Render for Desktop {
                     ),
                 );
             }
-            #[cfg(all(target_os = "macos", feature = "code-pilot"))]
-            if self.tab == 3
+            #[cfg(all(
+                any(target_os = "macos", all(windows, target_arch = "x86_64")),
+                feature = "code-pilot"
+            ))]
+            if self.tab == CODE_TAB
                 && !self.prefs_error
                 && !self.busy
                 && !self.demo
@@ -1916,8 +2036,16 @@ impl Render for Desktop {
             {
                 content = content.child(
                     div().flex().justify_end().child(
-                        button("install-code", "Install VS Code", c)
-                            .on_click(cx.listener(|this, _, _, cx| this.install_code(cx))),
+                        button(
+                            "install-code",
+                            if cfg!(windows) {
+                                "Update VS Code"
+                            } else {
+                                "Install VS Code"
+                            },
+                            c,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.install_code(cx))),
                     ),
                 );
             }

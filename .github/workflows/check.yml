@@ -64,8 +64,7 @@ jobs:
         run: |
           cargo clippy --locked --all-targets --features firefox-pilot -- -D warnings
           cargo test --locked --features firefox-pilot install_requires_current_visible_confirmation
-      - name: Check both Mac installation pilots without installing
-        if: runner.os == 'macOS'
+      - name: Check both desktop pilots without installing
         run: |
           cargo clippy --locked --all-targets --features firefox-pilot,code-pilot -- -D warnings
           cargo test --locked --features firefox-pilot,code-pilot
