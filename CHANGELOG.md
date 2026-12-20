@@ -1,5 +1,7 @@
 # Unreleased
 
+Bind the interactive Windows VS Code pilot to fixed setup options requesting no restart, app closure or PATH addition.
+
 Explain per-app unattended installation limits and hold redundant downloads while a previous install awaits verification.
 
 Invalidate stale WinGet confirmations when the selected package has a newer local result.

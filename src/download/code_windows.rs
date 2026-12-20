@@ -40,9 +40,19 @@ exit 0
     Ok(path)
 }
 
+// Fixed Inno Setup preferences. Never take switches from a catalog field.
+const SETUP_OPTIONS: [&str; 5] = [
+    "/NORESTART",
+    "/NOCLOSEAPPLICATIONS",
+    "/NOFORCECLOSEAPPLICATIONS",
+    "/NORESTARTAPPLICATIONS",
+    "/MERGETASKS=!addtopath,!runcode",
+];
+
 fn setup(path: &Path) -> Command {
     let mut cmd = Command::new(path);
-    cmd.current_dir(path.parent().expect("internal staging path"))
+    cmd.args(SETUP_OPTIONS)
+        .current_dir(path.parent().expect("internal staging path"))
         .stdin(Stdio::null());
     cmd
 }
@@ -139,14 +149,15 @@ impl InstallRequest {
             .ok_or("Missing User Setup")?;
         let rate = Preferences::load(cache)?.limits().slots(1)?.1;
         let token = crate::publication::hash(&serde_json::to_vec(&(
-            "update-code-user-v1",
+            "update-code-user-v2",
+            SETUP_OPTIONS,
             id,
             &dest,
             rate,
         ))?)[..12]
             .to_owned();
         let summary = format!(
-            "Update Visual Studio Code {current} -> {} (Windows x64, current user)\n{}\nMicrosoft Corporation\n{}\nSHA-256 {}\n\nPatchHandler checks the temporary download and opens Microsoft User Setup. Keep the existing location and settings. Cancel if asked to elevate, change PATH or close apps. Setup may change shortcuts or open Code. No automatic rollback.",
+            "Update Visual Studio Code {current} -> {} (Windows x64, current user)\n{}\nMicrosoft Corporation\n{}\nSHA-256 {}\n\nPatchHandler checks the download and opens Microsoft User Setup. It asks Setup to leave apps open, avoid restarts and skip adding to PATH. Keep the existing location and settings. Cancel if asked to elevate, change PATH or close apps. Setup may change shortcuts or open Code. No automatic rollback.",
             a.version,
             dest.display(),
             a.url,
@@ -304,7 +315,13 @@ fn code_windows_guarded_handoff() {
             called = true;
             let cmd = setup(path);
             assert_eq!(cmd.get_program(), path);
-            assert_eq!(cmd.get_args().count(), 0);
+            assert!(cmd.get_args().eq([
+                "/NORESTART",
+                "/NOCLOSEAPPLICATIONS",
+                "/NOFORCECLOSEAPPLICATIONS",
+                "/NORESTARTAPPLICATIONS",
+                "/MERGETASKS=!addtopath,!runcode",
+            ]));
             assert_eq!(cmd.get_current_dir(), path.parent());
             assert!(std::fs::File::options().write(true).open(path).is_err());
         },
