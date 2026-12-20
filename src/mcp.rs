@@ -90,6 +90,11 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
             json!({"ids":{"type":"array","items":id,"minItems":1,"maxItems":32,"uniqueItems":true}}),
         );
         add(
+            "export_installed_with_python_and_sdks",
+            "Export mapped apps, Python series and stable .NET SDK feature bands together. Runtime entries are manual reminders only. No paths or patch versions.",
+            json!({}),
+        );
+        add(
             "export_installed_with_sdks",
             "Export mapped apps and stable .NET SDK feature bands as manual reminders. No paths or patch versions.",
             json!({}),
@@ -322,11 +327,15 @@ fn call(
                 json!({"text":patchhandler::portable::export_selected(folder,cache,ids.iter().map(String::as_str))?}),
             )
         }
-        "export_installed_list" | "export_installed_with_python" | "export_installed_with_sdks" => {
+        "export_installed_list"
+        | "export_installed_with_python"
+        | "export_installed_with_sdks"
+        | "export_installed_with_python_and_sdks" => {
+            let both = name == "export_installed_with_python_and_sdks";
             let _activity = patchhandler::schedule::guard(cache)?;
             let inv = inventory::scan()?;
             Ok(
-                json!({"text":patchhandler::portable::installed_with(&inv,name=="export_installed_with_python",name=="export_installed_with_sdks")?}),
+                json!({"text":patchhandler::portable::installed_with(&inv,both || name=="export_installed_with_python",both || name=="export_installed_with_sdks")?}),
             )
         }
         "import_local_software_list" => Ok(serde_json::to_value(

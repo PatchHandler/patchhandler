@@ -492,6 +492,62 @@ enum ListExtras {
     None,
     Python,
     Sdk,
+    Both,
+}
+impl ListExtras {
+    fn export(self, rows: &[model::Row]) -> Result<String, String> {
+        patchhandler::portable::export(rows.iter().flat_map(|row| {
+            let python = matches!(self, Self::Python | Self::Both);
+            let sdk = matches!(self, Self::Sdk | Self::Both);
+            [
+                row.id,
+                row.python_id.as_deref().filter(|_| python),
+                row.sdk_id.as_deref().filter(|_| sdk),
+            ]
+            .into_iter()
+            .flatten()
+        }))
+        .map_err(|e| e.to_string())
+    }
+}
+
+#[test]
+fn combined_runtime_export_keeps_parallel_series_private() {
+    let mut app = model::Row::new(
+        "private-name",
+        "private-path".into(),
+        "",
+        "private-details".into(),
+    );
+    app.id = Some("mozilla.firefox");
+    let mut rows = vec![app];
+    for series in ["3.11", "3.14", "3.11"] {
+        let mut row = model::Row::new("private-name", String::new(), "", String::new());
+        row.python_id = Some(format!("python.series.{series}"));
+        rows.push(row);
+    }
+    let mut sdk = model::Row::new("private-name", String::new(), "", String::new());
+    sdk.sdk_id = Some("dotnet.sdk.8.0.1xx".into());
+    rows.push(sdk);
+    let combined = ListExtras::Both.export(&rows).unwrap();
+    assert_eq!(
+        combined.lines().skip(1).collect::<Vec<_>>(),
+        [
+            "dotnet.sdk.8.0.1xx",
+            "mozilla.firefox",
+            "python.series.3.11",
+            "python.series.3.14"
+        ]
+    );
+    assert!(!combined.contains("private"));
+    assert_eq!(ListExtras::None.export(&rows).unwrap().lines().count(), 2);
+    assert!(!ListExtras::Sdk.export(&rows).unwrap().contains("python."));
+    assert!(
+        !ListExtras::Python
+            .export(&rows)
+            .unwrap()
+            .contains("dotnet.")
+    );
 }
 
 fn schedule_summary(
@@ -1732,15 +1788,7 @@ impl Desktop {
             return;
         }
         if self.tab == 0 {
-            let list =
-                patchhandler::portable::export(self.data.sections[0].iter().filter_map(|row| {
-                    match extras {
-                        ListExtras::Python => row.id.or(row.python_id.as_deref()),
-                        ListExtras::Sdk => row.id.or(row.sdk_id.as_deref()),
-                        ListExtras::None => row.id,
-                    }
-                }))
-                .map_err(|e| e.to_string());
+            let list = extras.export(&self.data.sections[0]);
             self.finish_copy(list, extras, cx);
         } else if self.tab == 3 {
             let selected = self.selected_list();
@@ -1768,7 +1816,11 @@ impl Desktop {
         self.details = Some(match list {
             Ok(text) => {
                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
-                if matches!(extras, ListExtras::Sdk) {
+                if matches!(extras, ListExtras::Both) {
+                    format!(
+                        "Copied apps, Python series and .NET SDK bands. Set up runtimes manually.\n\n{text}"
+                    )
+                } else if matches!(extras, ListExtras::Sdk) {
                     format!("Copied apps and stable .NET SDK bands for manual setup.\n\n{text}")
                 } else if matches!(extras, ListExtras::Python) {
                     format!(
@@ -4009,6 +4061,20 @@ impl Render for Desktop {
                             el.child(button("copy-sdk", "Copy with .NET SDKs", c).on_click(
                                 cx.listener(|this, _, _, cx| this.copy_list(ListExtras::Sdk, cx)),
                             ))
+                        },
+                    )
+                    .when(
+                        self.tab == 0
+                            && self.data.sections[0].iter().any(|r| r.sdk_id.is_some())
+                            && self.data.sections[0].iter().any(|r| r.python_id.is_some()),
+                        |el| {
+                            el.child(
+                                button("copy-both", "Copy with Python and .NET SDKs", c).on_click(
+                                    cx.listener(|this, _, _, cx| {
+                                        this.copy_list(ListExtras::Both, cx)
+                                    }),
+                                ),
+                            )
                         },
                     )
                     .when(self.tab == 3 && !self.busy, |el| {

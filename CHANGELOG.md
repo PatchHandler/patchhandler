@@ -1,5 +1,7 @@
 # Unreleased
 
+Export Python series and stable .NET SDK bands together from Installed or inventory-enabled MCP. Runtime entries remain manual reminders.
+
 Suggest an alert-friendly check time for fully muted schedules and list remaining alert times for partially muted schedules.
 
 Reject redirected application release folders and lock files before staging, including Windows reparse points.

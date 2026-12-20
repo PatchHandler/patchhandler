@@ -315,9 +315,17 @@ fn stdio_boundaries() {
             local
         );
         assert_eq!(
+            r[4]["result"]["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|t| t["name"] == "export_installed_with_python_and_sdks"),
+            local
+        );
+        assert_eq!(
             r[4]["result"]["tools"].as_array().unwrap().len(),
             if local {
-                24 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
+                25 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
             } else {
                 8
             }
