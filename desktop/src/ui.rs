@@ -3313,6 +3313,21 @@ impl Render for Desktop {
                                     .text_color(rgb(c.muted))
                                     .child(summary),
                             );
+                            if self.resident && active.is_some() {
+                                let last = self
+                                    .data
+                                    .background
+                                    .label(model::now(), self.schedule_options.hours);
+                                panel = panel.child(
+                                    div()
+                                        .id("last-scheduled-check")
+                                        .role(gpui::Role::Status)
+                                        .aria_label(last.clone())
+                                        .text_sm()
+                                        .text_color(rgb(c.muted))
+                                        .child(last),
+                                );
+                            }
                         }
                         if self.resident
                             && !self.prefs_error
