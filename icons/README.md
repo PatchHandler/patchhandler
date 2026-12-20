@@ -4,6 +4,8 @@ These local SVG files identify third-party applications. All trademarks belong t
 
 | Icon | Application | Credit and source | License or usage terms |
 | --- | --- | --- | --- |
+| <img src="Apache.NetBeans.svg" width="36" alt="NetBeans"> | Apache NetBeans | [Apache Software Foundation, original cube](https://www.apache.org/logos/originals/netbeans-cubeonly.svg) | [Apache trademark guidance](https://www.apache.org/foundation/marks/faq/) |
+| <img src="Apache.CouchDB.svg" width="36" alt="CouchDB"> | Apache CouchDB | [Apache Software Foundation, original logo](https://www.apache.org/logos/originals/couchdb-1.svg) | [Apache trademark guidance](https://www.apache.org/foundation/marks/faq/) |
 | <img src="Git.Git.svg" width="36" alt="Git"> | Git | Git Logo by Jason Long, [Git downloads](https://git-scm.com/community/logos) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | <img src="GodotEngine.GodotEngine.svg" width="36" alt="Godot"> | Godot Engine | Godot Engine contributors, [press kit](https://godotengine.org/press/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | <img src="Microsoft.VisualStudioCode.svg" width="36" alt="Visual Studio Code"> | Visual Studio Code | Microsoft | [Brand guidelines and assets](https://code.visualstudio.com/brand) |
@@ -30,6 +32,8 @@ These local SVG files identify third-party applications. All trademarks belong t
 | <img src="Rustlang.Rust.svg" width="36" alt="Rust"> | Rust | [Rust Foundation, unmodified logo](https://github.com/rust-lang/rust-artwork/blob/7b54b6689dc310db2f301d7bcda847f016bd447c/logo/rust-logo-single-path.svg) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and [trademark policy](https://rustfoundation.org/policy/rust-trademark-policy/) |
 | <img src="Alacritty.Alacritty.svg" width="36" alt="Alacritty"> | Alacritty | [Alacritty contributors, original SVG](https://github.com/alacritty/alacritty/blob/6d8db6b9dfadd6164c4be7a053f25db8ef6b7998/extra/logo/alacritty-simple.svg) | [Apache License 2.0](Alacritty-LICENSE.txt) |
 | <img src="DenoLand.Deno.svg" width="36" alt="Deno"> | Deno | [Deno, original light-background mark](https://deno.com/logos/icon-light.svg) | [Brand guidelines](https://deno.com/brand) |
+
+Apache NetBeans, Apache CouchDB and their logos are trademarks of the Apache Software Foundation. The original artwork identifies the listed products. The local CouchDB SVG omits its external XML document type declaration.
 
 The desktop build renders every icon at 24 and 28 pixels and rejects blank output. The desktop app embeds these images. Installed and Updates use confirmed app identities. Possible matches and other listings use initials. Run `cargo test --locked --manifest-path desktop/Cargo.toml exact_icons` to check this distinction. No icon is downloaded during searches.
 

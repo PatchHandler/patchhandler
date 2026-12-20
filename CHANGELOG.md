@@ -1,4 +1,6 @@
 # Unreleased
+Embed Apache NetBeans artwork on Windows and Mac and Apache CouchDB artwork on Mac.
+
 Expose known disk image signature failures to the website exporter through the shared Rust core.
 
 Report known unsigned Mac images in CLI, MCP and desktop installation and update reviews before prompting users to close an app.

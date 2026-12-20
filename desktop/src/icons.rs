@@ -49,6 +49,7 @@ impl Icons {
             "DenoLand.Deno",
             "Rustlang.Rust.MSVC",
             "macos:kiwix",
+            "macos:apache-couchdb",
             "Vivaldi.Vivaldi",
             "KandoMenu.Kando",
             "Debian.Debian",
@@ -175,6 +176,15 @@ fn cask_artwork_requires_an_exact_listing() {
     let catalog = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../catalog");
     let directory = patchhandler::publication::cask::Directory::open(&catalog).unwrap();
     assert_eq!(directory.casks["inkscape"].0, "Inkscape");
+    assert_eq!(directory.casks["netbeans"].0, "NetBeans IDE");
+    assert_eq!(directory.casks["apache-couchdb"].0, "Apache CouchDB");
+    assert!(icons.needs_backplate(&icons.get("macos:apache-couchdb").unwrap()));
+    assert!(Arc::ptr_eq(
+        &icons.get("Apache.NetBeans").unwrap(),
+        &icons.get("macos:netbeans").unwrap()
+    ));
+    assert!(icons.get("Codelerity.NetBeans").is_none());
+    assert!(icons.get("FriendsOfApacheNetBeans.NetBeans").is_none());
     assert_eq!(directory.casks["luanti"].0, "Luanti");
     let mut count = 0;
     for line in include_str!("../../icons/index.tsv").lines() {
