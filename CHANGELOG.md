@@ -1,4 +1,5 @@
 # Unreleased
+Ask the existing desktop to come forward on repeat launches in the same profile.
 Protect installed Java and PHP series during Windows package review, including Zulu and Liberica.
 Recognize .NET preview SDKs and guard installed feature bands against replacement during WinGet review.
 Retry a failed catalog transfer once after a brief network interruption.

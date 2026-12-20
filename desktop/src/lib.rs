@@ -1,5 +1,6 @@
 mod badge;
 mod icons;
+mod instance;
 mod model;
 mod ui;
 use gpui::{App, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size};
@@ -48,6 +49,22 @@ pub fn run_with_action(
     reports: &'static [ReportView],
     action: Option<ManualAction>,
 ) {
+    let primary = if daily.is_none()
+        && reports.is_empty()
+        && action.is_none()
+        && !std::env::args().any(|arg| arg == "--demo")
+    {
+        match model::cache().and_then(|root| instance::claim(&root).map_err(|e| e.to_string())) {
+            Ok(Some(owner)) => Some(owner),
+            Ok(None) => return,
+            Err(error) => {
+                eprintln!("Desktop activation unavailable: {error}");
+                None
+            }
+        }
+    } else {
+        None
+    };
     let daily = daily.or_else(bundled_control);
     gpui_platform::application().run(move |cx: &mut App| {
         cx.on_window_closed(|cx, _| {
@@ -67,7 +84,7 @@ pub fn run_with_action(
                 }),
                 ..Default::default()
             },
-            move |w, cx| cx.new(|cx| ui::Desktop::open(w, cx, daily, reports, action)),
+            move |w, cx| cx.new(|cx| ui::Desktop::open(w, cx, daily, reports, action, primary)),
         )
         .detach_and_log_err(cx);
         cx.activate(true);

@@ -114,7 +114,25 @@ impl Desktop {
         daily: Option<crate::DailyControl>,
         reports: &'static [crate::ReportView],
         action: Option<crate::ManualAction>,
+        primary: Option<crate::instance::Primary>,
     ) -> Self {
+        if let Some(owner) = primary {
+            cx.spawn_in(window, async move |this, cx| {
+                while owner.requests.recv().await.is_ok() {
+                    if this
+                        .update_in(cx, |_, window, cx| {
+                            cx.activate(true);
+                            window.activate_window();
+                        })
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+                drop(owner);
+            })
+            .detach();
+        }
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let demo = std::env::args().any(|s| s == "--demo");

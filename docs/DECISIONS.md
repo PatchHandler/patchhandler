@@ -46,3 +46,7 @@ Treat .NET SDK major, minor and hundreds digit of the patch as a protected featu
 ## Java and PHP coexistence
 
 For recognized Windows package IDs, guard Java by major version (including legacy 1.8) and PHP by major and minor. Detection cannot always distinguish JDK from JRE, vendor or PHP thread safety, so the review guard conservatively protects the entire detected series. Mismatched package and version labels require separate review. This applies only to recognized families and scanned installation roots. Run `cargo test --locked protect_java_and_php_series` with offline fixtures.
+
+## Repeat desktop launches
+
+The public desktop uses a profile file lock and notify 8.2 for native directory events without polling. tempfile creates unique empty activation signals with automatic cleanup. No command payloads or network sockets are accepted. An unavailable profile or watcher falls back to normal startup. Demo and operator windows remain independent. Earlier builds do not hold the lock. Test with cargo test --locked repeated_launch_signals_owner_and_releases_lock in desktop.
