@@ -12,6 +12,8 @@ use std::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 #[derive(Debug, PartialEq)]
 struct Offer {
+    architecture: Option<&'static str>,
+    scope: Option<&'static str>,
     security: Option<Security>,
     preserve: Option<Preservation>,
     exe: PathBuf,
@@ -223,7 +225,9 @@ fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
             "Installer identity, version or checksum unavailable. Refresh and try again.".into(),
         );
     }
-    let offer = Offer {
+    let mut offer = Offer {
+        architecture: None,
+        scope: None,
         security: Security::lookup(
             folder,
             cache,
@@ -246,11 +250,37 @@ fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
         .args(offer.selection()?)
         .arg("--disable-interactivity"))?;
     confirm_selection(&pinned, &offer)?;
+    offer.pin_filters(|candidate| {
+        run(Command::new(&candidate.exe)
+            .arg("show")
+            .args(candidate.selection()?)
+            .arg("--disable-interactivity"))
+    })?;
     Ok(offer)
 }
 impl Offer {
-    fn selection(&self) -> Result<[&str; 9]> {
-        Ok([
+    // Filters constrain WinGet's selection. They do not attest to the binary or its privileges.
+    fn pin_filters(&mut self, mut show: impl FnMut(&Self) -> Result<String>) -> Result<()> {
+        self.architecture = match std::env::consts::ARCH {
+            "x86_64" => Some("x64"),
+            "aarch64" => Some("arm64"),
+            "x86" => Some("x86"),
+            _ => None,
+        };
+        if self.architecture.is_some() && confirm_selection(&show(self)?, self).is_err() {
+            self.architecture = None;
+        }
+        for scope in ["user", "machine"] {
+            self.scope = Some(scope);
+            if confirm_selection(&show(self)?, self).is_ok() {
+                return Ok(());
+            }
+        }
+        self.scope = None;
+        Ok(())
+    }
+    fn selection(&self) -> Result<Vec<&str>> {
+        let mut args = vec![
             "--id",
             &self.id,
             "--exact",
@@ -260,7 +290,14 @@ impl Offer {
             "winget",
             "--installer-type",
             selector(&self.kind)?,
-        ])
+        ];
+        if let Some(arch) = self.architecture {
+            args.extend(["--architecture", arch]);
+        }
+        if let Some(scope) = self.scope {
+            args.extend(["--scope", scope]);
+        }
+        Ok(args)
     }
     fn args(&self) -> Result<Vec<&str>> {
         let mut args = vec!["install"];
@@ -422,6 +459,8 @@ impl Batch {
                 let o = &review.offer;
                 serde_json::json!({
                     "id":o.id,"version":o.version,"installer_type":o.kind,
+                    "architecture_filter":o.architecture,"scope_filter":o.scope,
+                    "interactive":true,"may_request_elevation":true,
                     "url":o.url,"sha256":o.sha,
                     "security":o.security,
                     "process_check":crate::updates::has_process_check(&o.id),
@@ -604,8 +643,14 @@ impl Review {
         } else {
             "Close this app first. PatchHandler cannot check whether it is open.\n\n"
         };
+        let arch = o.architecture.unwrap_or("Automatic architecture");
+        let scope = match o.scope {
+            Some("user") => "Current user",
+            Some("machine") => "All users",
+            _ => "Automatic scope",
+        };
         let summary = format!(
-            "Install {}  |  {}\n\n{security}{notice}{process_notice}Windows Package Manager will run the {} installer. It may request administrator access, install dependencies or change PATH and defaults. No upgrade requested. No automatic rollback.\n\n{}\nSHA-256  {}\n\nWinGet handles download and verification. Publisher signature not independently checked by PatchHandler.",
+            "Install {}  |  {}\nRequested: {arch} · {scope} · Interactive\n\n{security}{notice}{process_notice}Windows Package Manager will run the {} installer. It may request administrator access, install dependencies or change PATH and defaults. No upgrade requested. No automatic rollback.\n\n{}\nSHA-256  {}\n\nWinGet handles download and verification. Publisher signature not independently checked by PatchHandler.",
             o.id, o.version, o.kind, o.url, o.sha
         );
         Ok(Self {
@@ -821,6 +866,8 @@ fn bounded_manager_query() -> Result<()> {
 #[test]
 fn exact_install_arguments() {
     let o = Offer {
+        architecture: Some("x64"),
+        scope: Some("user"),
         security: None,
         preserve: None,
         exe: "winget.exe".into(),
@@ -843,6 +890,10 @@ fn exact_install_arguments() {
             "winget",
             "--installer-type",
             "burn",
+            "--architecture",
+            "x64",
+            "--scope",
+            "user",
             "--interactive",
             "--no-upgrade",
             "--disable-interactivity"
@@ -856,6 +907,8 @@ mod workflow {
     use super::*;
     fn sample() -> Offer {
         Offer {
+            architecture: None,
+            scope: None,
             security: None,
             preserve: None,
             exe: "fixture.exe".into(),
@@ -955,6 +1008,48 @@ mod workflow {
         assert!(Review::from_offer(sample(), |_| Ok(Some(Vec::new()))).is_err());
         assert!(Review::from_offer(sample(), |_| Err("offline".into())).is_err());
         assert!(Review::from_offer(sample(), |_| Ok(None)).is_ok());
+    }
+
+    #[test]
+    fn manager_filters_require_same_artifact_and_bind_approval() -> Result<()> {
+        let mut o = sample();
+        let text = format!(
+            "Found Demo [Demo.App]\nVersion: 1.2\nInstaller:\n  Installer Type: msi\n  Installer Url: {}\n  Installer SHA256: {}",
+            o.url, o.sha
+        );
+        o.pin_filters(|candidate| {
+            Ok(if candidate.scope == Some("user") {
+                text.replace("example.org", "different.org")
+            } else {
+                text.clone()
+            })
+        })?;
+        assert_eq!(o.scope, Some("machine"));
+        assert!(o.architecture.is_some());
+        assert!(o.args()?.windows(2).any(|w| w == ["--scope", "machine"]));
+        let mut another = sample();
+        another.pin_filters(|_| Ok("No applicable installer found".into()))?;
+        assert_eq!(another, sample());
+        let mut user = sample();
+        user.pin_filters(|_| Ok(text.clone()))?;
+        assert_eq!(user.scope, Some("user"));
+        let cache = tempfile::tempdir()?;
+        let review = Review::from_offer(user, |_| Ok(None))?;
+        assert!(review.summary.contains("Current user"));
+        let displayed = review.summary.clone();
+        assert!(
+            review
+                .execute_at(
+                    (cache.path(), &crate::schedule::guard(cache.path())?),
+                    &displayed,
+                    |_| Ok(o),
+                    |_| panic!(),
+                    |_| panic!(),
+                    || 2
+                )
+                .is_err()
+        );
+        Ok(())
     }
 
     #[test]

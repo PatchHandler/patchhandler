@@ -1,5 +1,7 @@
 # Unreleased
 
+Show and recheck WinGet architecture and scope filters, interactive setup and potential elevation before a Windows package handoff.
+
 Clear the desktop green check when the signed catalog expires, including when the window is hidden or the scan used a cached record. Preserve existing update and security alerts.
 
 Skip Windows Python package handoffs when a recognized versioned, debug or free-threaded interpreter is open. Check pyenv preservation in Windows and Mac package builds.
