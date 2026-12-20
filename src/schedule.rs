@@ -334,13 +334,8 @@ pub mod alerts;
 pub mod daily;
 pub mod power;
 #[cfg(any(windows, target_os = "macos"))]
-pub fn native(job: Option<&Calendar>, apply: bool) -> Result<String> {
-    native_for(
-        job,
-        apply,
-        &std::env::current_exe()?,
-        &std::env::current_dir()?,
-    )
+pub fn native(job: Option<&Calendar>, apply: bool, work: &Path) -> Result<String> {
+    native_for(job, apply, &std::env::current_exe()?, work)
 }
 #[cfg(windows)]
 fn native_for(job: Option<&Calendar>, apply: bool, exe: &Path, work: &Path) -> Result<String> {
@@ -468,7 +463,7 @@ fn native_for(job: Option<&Calendar>, apply: bool, exe: &Path, work: &Path) -> R
     }
 }
 #[cfg(not(any(windows, target_os = "macos")))]
-pub fn native(_: Option<&Calendar>, _: bool) -> Result<String> {
+pub fn native(_: Option<&Calendar>, _: bool, _: &Path) -> Result<String> {
     Err("unsupported platform".into())
 }
 

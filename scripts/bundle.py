@@ -75,6 +75,31 @@ def check_windows_scheduled(exe, work):
                               env={**os.environ, "LOCALAPPDATA": str(home), "HOME": str(home)},
                               capture_output=True, encoding="utf-8", timeout=90)
 
+    import xml.etree.ElementTree as ET
+    preview = subprocess.run([exe, "schedule", "preview", "09:00", "24", "--refresh"],
+                             cwd=work, env={**os.environ, "LOCALAPPDATA": str(home), "HOME": str(home)},
+                             stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8",
+                             timeout=30, check=True)
+    description, marker, xml = preview.stderr.partition("<Task ")
+    if not description.strip() or not marker:
+        raise RuntimeError("Missing Windows daily task preview")
+    task = ET.fromstring(marker + xml)
+    ns = {"": "http://schemas.microsoft.com/windows/2004/02/mit/task"}
+    def field(path):
+        return task.findtext(path, "", ns)
+    if (len(task.find("Actions", ns)) != 1 or len(task.find("Triggers", ns)) != 1
+            or field("Triggers/CalendarTrigger/StartBoundary") != "2020-01-01T09:00:00"
+            or field("Triggers/CalendarTrigger/ScheduleByDay/DaysInterval") != "1"
+            or field("Principals/Principal/RunLevel") != "LeastPrivilege"
+            or field("Principals/Principal/LogonType") != "InteractiveToken"
+            or field("Settings/WakeToRun") not in ("", "false")
+            or field("Settings/MultipleInstancesPolicy") != "IgnoreNew"
+            or field("Settings/StartWhenAvailable") != "true"
+            or field("Actions/Exec/Arguments") != "scheduled-check --refresh"
+            or Path(field("Actions/Exec/Command")) != exe
+            or Path(field("Actions/Exec/WorkingDirectory")) != exe.parent):
+        raise RuntimeError("Windows daily task preview differs from bundle settings")
+
     with (cache / "activity.lock").open("w+b") as lock:
         msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
         busy = run()
@@ -101,7 +126,7 @@ def check_windows_scheduled(exe, work):
                 or (cache / "last-alert.json").exists()):
             raise RuntimeError("Scheduled check left unexpected activation or alert state")
         previous = events
-    print("Verified Windows activity lock, offline check history and desktop signal cleanup")
+    print("Verified Windows daily preview, activity lock, offline check history and desktop signal cleanup")
 
 
 def check_macos_bundle(binaries, gui, cli, v, work, host):

@@ -321,7 +321,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         [op, rest @ ..] if op == "schedule" && !json => {
             use patchhandler::schedule::{Calendar, native};
             use std::io::IsTerminal;
+            let legacy = matches!(rest,[action,flag] if action=="remove" && flag=="--legacy-cwd");
             let (job, apply) = match rest {
+                _ if legacy => (None, true),
                 [action] if action == "remove" => (None, true),
                 [action, time, hours, flags @ ..]
                     if matches!(action.as_str(), "preview" | "enable")
@@ -346,14 +348,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 _ => {
                     return Err(
-                        "schedule preview|enable HH:MM HOURS [--login] [--refresh] or schedule remove".into(),
+                        "schedule preview|enable HH:MM HOURS [--login] [--refresh] or schedule remove [--legacy-cwd]".into(),
                     );
                 }
             };
             if job.is_some() && !folder.join("publication.json").is_file() {
                 return Err("run from a directory containing the signed catalog".into());
             }
-            let preview = native(job.as_ref(), false)?;
+            let work = if !legacy && folder == bundled {
+                executable
+                    .parent()
+                    .ok_or("missing executable directory")?
+                    .to_owned()
+            } else {
+                std::env::current_dir()?
+            };
+            if job.is_none() {
+                eprintln!("Expected working directory {}", work.display());
+            }
+            let preview = native(job.as_ref(), false, &work)?;
             eprintln!("{preview}");
             if apply {
                 if !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
@@ -366,7 +379,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if answer.trim() != verb {
                     return Err("cancelled".into());
                 }
-                println!("{}", native(job.as_ref(), true)?)
+                println!("{}", native(job.as_ref(), true, &work)?)
             }
         }
         [op, flags @ ..]
@@ -948,7 +961,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|install-history|manager-history|runtimes|test-notification",
-                " OR folders [add|remove PATH] OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-cask OR refresh-winget OR verify-cask OR cask-updates OR cask-versions TOKEN OR review-winget ID... [--json] OR install-winget ID... [--json] OR recheck-winget ID OR verify-winget OR winget-updates [--json] OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR review-release FOLDER [--json] OR stage-release FOLDER OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR rollback-plan ID VERSION OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR folders [add|remove PATH] OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-cask OR refresh-winget OR verify-cask OR cask-updates OR cask-versions TOKEN OR review-winget ID... [--json] OR install-winget ID... [--json] OR recheck-winget ID OR verify-winget OR winget-updates [--json] OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR review-release FOLDER [--json] OR stage-release FOLDER OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove [--legacy-cwd] OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR rollback-plan ID VERSION OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

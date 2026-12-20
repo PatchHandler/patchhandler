@@ -1,4 +1,6 @@
 # Unreleased
+Use the desktop bundle directory for CLI schedules on Windows and Mac, with explicit removal support for older working directories.
+
 Keep installation warnings after Discover file checks and expose local installation reviews to inventory-authorized MCP clients.
 
 Keep skipped apps and their reasons in mixed update verification results.
