@@ -989,6 +989,7 @@ impl Desktop {
             return;
         }
         self.pending = None;
+        self.retry.clear();
         let reviewed = ids.clone();
         self.preflight = true;
         self.details = Some("Checking updates for review...".into());
@@ -1015,6 +1016,11 @@ impl Desktop {
                     view.details = Some(match result {
                         Err(e) => format!("Update review unavailable. {e}"),
                         Ok(review) => {
+                            view.retry = review
+                                .open_apps()
+                                .into_iter()
+                                .map(model::Retry::Open)
+                                .collect();
                             let mut text = review.desktop_summary();
                             let pending =
                                 review
@@ -1641,6 +1647,11 @@ impl Desktop {
             return;
         };
         self.busy = true;
+        let open_apps = if pending.tab == 1 {
+            std::mem::take(&mut self.retry)
+        } else {
+            Vec::new()
+        };
         let progress = model::VerificationProgress::new(
             pending
                 .request
@@ -1691,8 +1702,9 @@ impl Desktop {
             let _ = this.update(cx, |view, cx| {
                 view.progress = None;
                 view.busy = false;
-                let (text, retry) = result
+                let (mut text, mut retry) = result
                     .unwrap_or_else(|e| (format!("Verification incomplete. {e}"), Vec::new()));
+                model::include_open_apps(&mut text, &mut retry, &open_apps);
                 if std::mem::take(&mut view.viewing_progress) {
                     view.retry = retry;
                     view.details = Some(text)
@@ -2352,7 +2364,15 @@ impl Render for Desktop {
                 content = content.child(
                     button(
                         "review-retry",
-                        format!("Review retry ({})", self.retry.len()),
+                        if self
+                            .retry
+                            .iter()
+                            .any(|r| matches!(r, model::Retry::Open(_)))
+                        {
+                            format!("Review skipped or failed ({})", self.retry.len())
+                        } else {
+                            format!("Review retry ({})", self.retry.len())
+                        },
                         c,
                     )
                     .on_click(cx.listener(|this, _, _, cx| {

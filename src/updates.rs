@@ -70,11 +70,24 @@ impl Review {
         )
         .map(Some)
     }
+    /// Exact products skipped because a process was open. A fresh review is
+    /// required even after the user closes the application.
+    pub fn open_apps(&self) -> Vec<&'static str> {
+        self.decisions
+            .iter()
+            .filter(|d| d.status == "running")
+            .filter_map(|d| crate::known_products().find(|p| p.0 == d.id).map(|p| p.0))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect()
+    }
+
     /// Shared CLI/MCP preview. The fingerprint identifies the reviewed data
     /// only, never permission to launch an installer.
     pub fn preview_json(&self) -> Result<serde_json::Value> {
         Ok(serde_json::json!({
             "preview_only":true,
+            "open_apps":self.open_apps(),
             "review":self,
             "fingerprint":self.fingerprint()?,
             "guidance":self.desktop_summary()
@@ -2109,6 +2122,16 @@ fn update_verification_keeps_only_reviewed_targets() {
     let open = review("running");
     let preview = open.preview_json().unwrap();
     assert_eq!(preview["fingerprint"], open.fingerprint().unwrap());
+    assert_eq!(preview["open_apps"], serde_json::json!(["mozilla.firefox"]));
+    for state in [
+        "running_state_unknown",
+        "update_excluded",
+        "current",
+        "multiple_installations",
+        "update_staged",
+    ] {
+        assert!(review(state).open_apps().is_empty());
+    }
     assert_eq!(preview["review"]["targets"]["expires"], issued + 600);
     assert!(
         preview["guidance"]

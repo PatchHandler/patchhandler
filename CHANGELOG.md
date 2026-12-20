@@ -1,4 +1,6 @@
 # Unreleased
+Keep apps skipped while open in update results and offer a fresh review after closing them.
+
 Keep distinct CVE, CISA KEV and advisory coverage counts in local check history.
 
 Surface CISA KEV counts in vulnerability reviews and detect new listings during the alert repeat window.

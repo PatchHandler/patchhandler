@@ -920,6 +920,7 @@ fn product_name(id: &str) -> &str {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Retry {
     Update(&'static str),
+    Open(&'static str),
     Download(&'static str),
 }
 impl Retry {
@@ -1019,14 +1020,28 @@ fn import_review_filters_by_identity_installation_and_artifact() {
             .is_empty()
     );
 }
+pub fn include_open_apps(text: &mut String, retry: &mut Vec<Retry>, skipped: &[Retry]) {
+    for &item in skipped {
+        if let Retry::Open(id) = item
+            && !retry.contains(&item)
+        {
+            text.push_str(&format!(
+                "\n\n{} was open and skipped. Save your work and close it before reviewing again.",
+                product_name(id)
+            ));
+            retry.push(item);
+        }
+    }
+}
+
 pub fn retry_selection(
     retry: &[Retry],
 ) -> Option<(usize, std::collections::BTreeSet<&'static str>)> {
-    let updates = matches!(retry.first()?, Retry::Update(_));
+    let updates = matches!(retry.first()?, Retry::Update(_) | Retry::Open(_));
     let mut ids = std::collections::BTreeSet::new();
     for item in retry {
         ids.insert(match *item {
-            Retry::Update(id) if updates => id,
+            Retry::Update(id) | Retry::Open(id) if updates => id,
             Retry::Download(id) if !updates => id,
             _ => return None,
         });
@@ -1038,6 +1053,15 @@ fn retries_preserve_review_context() {
     use patchhandler::download::audit::Source;
     let update = Retry::new("mozilla.firefox", Source::DesktopUpdates);
     let download = Retry::new("mozilla.firefox", Source::Desktop);
+    let open = Retry::Open("microsoft.visualstudiocode");
+    let mut rows = vec![update];
+    let mut text = String::new();
+    include_open_apps(&mut text, &mut rows, &[open, open, download]);
+    assert_eq!(rows, vec![update, open]);
+    assert!(text.contains("Visual Studio Code") && text.contains("skipped"));
+    assert_eq!(retry_selection(&rows).unwrap().1.len(), 2);
+    assert_eq!(retry_selection(&[open]).unwrap().0, 1);
+    assert!(retry_selection(&[open, download]).is_none());
     assert_eq!(
         retry_selection(&[update, update]),
         Some((1, std::collections::BTreeSet::from(["mozilla.firefox"])))
