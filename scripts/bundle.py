@@ -490,7 +490,70 @@ def check_interactive_guards(cli, work, env, mac, pilot):
         expected = "interactive terminal required" if pilot and command in enabled else "usage: patchhandler"
         if not result.returncode or result.stdout or expected not in result.stderr.lower():
             raise RuntimeError(f"Unexpected installer command gate for {command}")
-    print("Verified interactive installer command gates with closed input")
+    check_download_guards(cli, work, env, mac)
+    print("Verified interactive installer and download command gates with closed input")
+
+
+def check_download_guards(cli, work, env, mac, run=subprocess.run):
+    """A non-interactive caller must not even create a verification checkpoint."""
+    profile = work / "closed-input-profile"
+    profile.mkdir()
+    isolated = dict(env, HOME=str(profile), LOCALAPPDATA=str(profile))
+    platform = "macos" if mac else "windows"
+    for action in ("verify-download", "verify-publisher"):
+        for flags in ([], ["--json"]):
+            args = [cli, action, platform, "x64", "2", "8388608",
+                    "mozilla.firefox", "microsoft.visualstudiocode", *flags]
+            result = run(args, cwd=work, env=isolated, stdin=subprocess.DEVNULL,
+                         capture_output=True, timeout=15, encoding="utf-8")
+            if (result.returncode != 1 or result.stdout
+                    or result.stderr.strip() != 'Error: "interactive terminal required"'
+                    or (profile / ".patchhandler").exists()):
+                raise RuntimeError(f"Unexpected download command gate for {action} {flags}")
+
+
+def check_receipt_recovery(cli, work, env, mac):
+    """Simulate a transferred receipt and an interrupted handoff, without setup."""
+    home = work / "receipt-recovery"
+    cache = home / ".patchhandler" / "pilot-v1"
+    cache.mkdir(parents=True)
+    test_env = dict(env, HOME=str(home), LOCALAPPDATA=str(home))
+    other = "windows" if mac else "macos"
+    folder = cli.parent / "catalog" / "installers" / other / "x64"
+    artifact = json.loads((folder / "microsoft.visualstudiocode.json").read_bytes())
+    interrupted = json.loads((folder / "mozilla.firefox.json").read_bytes())
+    receipts = [
+        dict(artifact=artifact, finished=10, exit_code=0, checked=None, state="pending"),
+        dict(artifact=interrupted, finished=0, exit_code=None, checked=None,
+             started_ns=11000000000, state="unknown"),
+    ]
+    journal = cache / "install-results.json"
+    original = json.dumps(receipts).encode()
+    journal.write_bytes(original)
+
+    def query(*args):
+        result = subprocess.run([cli, *args, "--json"], cwd=work, env=test_env,
+                                stdin=subprocess.DEVNULL, capture_output=True, timeout=90)
+        if result.returncode:
+            raise RuntimeError(f"Packaged {args[0]} failed during receipt recovery")
+        return json.loads(result.stdout)
+
+    check = query("recheck-install", artifact["id"])
+    if (check["matches_receipt"] is not False or check["issue"] != "different_platform"
+            or check["original_state"] != "pending" or journal.read_bytes() != original):
+        raise RuntimeError("Recheck changed or promoted a foreign receipt")
+    incomplete = query("scan")["inventory"]["unreadable"] != 0
+    pending, unknown = query("install-history")
+    if unknown != receipts[1]:
+        raise RuntimeError("Interrupted handoff changed during scan")
+    if incomplete:
+        if pending != receipts[0]:
+            raise RuntimeError("Incomplete scan consumed a pending receipt")
+    elif (pending["state"] != "unknown" or pending["verification_issue"] != "different_platform"
+          or pending["checked"] <= pending["finished"]):
+        raise RuntimeError("Complete scan mishandled a foreign receipt")
+    print("Verified interrupted handoff and foreign receipt recovery",
+          "(incomplete scan)" if incomplete else "(complete scan)")
 
 
 def build(profile, pilot=False):
@@ -608,6 +671,7 @@ def build(profile, pilot=False):
         if result.returncode or hashlib.sha256(manifest).hexdigest() not in result.stdout:
             raise RuntimeError(result.stderr or "Unexpected catalog")
         print(result.stdout.strip())
+        check_receipt_recovery(extracted / cli, work, env, mac)
         def query(*args):
             probe = subprocess.run([extracted / cli, *args, "--json"], cwd=work,
                                    env=env, capture_output=True, encoding="utf-8", check=True)

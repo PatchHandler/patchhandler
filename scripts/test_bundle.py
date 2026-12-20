@@ -15,7 +15,7 @@ from check_native_target import check as check_native
 import tempfile
 import unittest
 
-from bundle import build_settings, check_archive_members, check_windows_bundle, verify_features
+from bundle import build_settings, check_archive_members, check_download_guards, check_windows_bundle, verify_features
 
 
 def fixture(cpu, subsystem):
@@ -268,6 +268,31 @@ class MacRelease(unittest.TestCase):
 
 
 class InstallerBuilds(unittest.TestCase):
+    def test_download_checks_require_interactive_approval(self):
+        refusal = 'Error: "interactive terminal required"'
+        for mac in (True, False):
+            with tempfile.TemporaryDirectory() as tmp:
+                run = Mock(return_value=subprocess.CompletedProcess([], 1, "", refusal))
+                check_download_guards("cli", Path(tmp), {}, mac, run)
+                self.assertEqual(run.call_count, 4)
+                pairs = set()
+                for call in run.call_args_list:
+                    args = call.args[0]
+                    self.assertEqual(args[2], "macos" if mac else "windows")
+                    self.assertEqual(call.kwargs["stdin"], subprocess.DEVNULL)
+                    pairs.add((args[1], "--json" in args))
+                self.assertEqual(pairs, {(action, flag) for action in ("verify-download", "verify-publisher")
+                                         for flag in (False, True)})
+        for code, out, err, wrote in [(0, "", refusal, False), (1, "result", refusal, False),
+                                      (1, "", "catalog missing", False), (1, "", refusal, True)]:
+            with tempfile.TemporaryDirectory() as tmp:
+                def probe(args, **kw):
+                    if wrote:
+                        (Path(kw["env"]["LOCALAPPDATA"]) / ".patchhandler").mkdir()
+                    return subprocess.CompletedProcess(args, code, out, err)
+                with self.assertRaises(RuntimeError):
+                    check_download_guards("cli", Path(tmp), {}, False, probe)
+
     def test_native_pilot_is_explicit_and_separate(self):
         for host in ("x86_64-pc-windows-msvc", "aarch64-apple-darwin", "x86_64-apple-darwin"):
             for profile in ("release", "debug"):

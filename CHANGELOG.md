@@ -1,5 +1,7 @@
 # Unreleased
 
+Check both extracted desktop packages for non-interactive download refusal and recovery of interrupted and cross-platform installer receipts.
+
 Bind the interactive Windows VS Code pilot to fixed setup options requesting no restart, app closure or PATH addition.
 
 Explain per-app unattended installation limits and hold redundant downloads while a previous install awaits verification.

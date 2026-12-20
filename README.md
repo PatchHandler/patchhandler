@@ -589,3 +589,5 @@ The client recognizes 13 additional reviewed Microsoft advisories with a Stable 
 ### Retry a scheduled check
 
 In Settings, choose **Run now** under an active Update schedule. This runs one check with the registered local or online options and keeps the next trigger unchanged. Online checks respect power and network preferences. The run uses the scheduled activity locks, writes scheduled history and honors existing notification and quiet-hour settings. It does not install software. A missing or changed registration stops the check. Run `cargo test --locked --manifest-path desktop/Cargo.toml run_now_requires` for the registration guard and `cargo test --locked scheduled_contention` for the overlap check. Live native registration and notification delivery need separate testing.
+
+See the [Windows installation validation plan](docs/WINDOWS_LIVE_TEST_PLAN.md) for local package checks, installer consent tests and the remaining live gates. Run `python scripts/bundle.py --debug` and repeat with `--installer-pilot` to check both extracted packages on a supported Windows or Mac host.
