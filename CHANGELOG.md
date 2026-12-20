@@ -1,4 +1,6 @@
 # Unreleased
+CLI and MCP update previews now report the next step for each product and explicitly identify that unattended installation is unavailable.
+
 Stop downloads now interrupts network retry waits during verification. Installer retries are unchanged.
 
 Check more apps now counts releases already offered in Updates separately on Windows and Mac. Windows also explains unconfirmed installations in Why skipped?

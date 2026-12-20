@@ -29,7 +29,22 @@ struct Decision {
     source: Option<&'static str>,
     status: &'static str,
 }
+const RETRYABLE: &[&str] = &["running", "running_state_unknown", "incomplete_scan"];
+
 impl Decision {
+    // A recommendation for the next human review, never an installer command.
+    fn next_step(&self) -> &'static str {
+        match self.status {
+            "current" | "ahead_of_catalog" | "not_installed" | "update_excluded" => "none",
+            "update_staged" => "relaunch_and_rescan",
+            "review_install_source" | "store_conflict" => "check_source",
+            "unsupported_installer" => "check_publisher",
+            status if RETRYABLE.contains(&status) => "retry_review",
+            _ if self.can_verify() => "review_download",
+            _ => "investigate",
+        }
+    }
+
     fn guidance(&self) -> &'static str {
         match self.status {
             "current" => "Already current.",
@@ -150,7 +165,7 @@ impl Review {
 
     /// Retry only transient checks. Never carry prior approval into another review.
     pub fn retryable_skips(&self) -> Vec<&'static str> {
-        self.products_with_status(&["running", "running_state_unknown", "incomplete_scan"])
+        self.products_with_status(RETRYABLE)
     }
 
     fn products_with_status(&self, statuses: &[&str]) -> Vec<&'static str> {
@@ -166,8 +181,31 @@ impl Review {
     /// Shared CLI/MCP preview. The fingerprint identifies the reviewed data
     /// only, never permission to launch an installer.
     pub fn preview_json(&self) -> Result<serde_json::Value> {
+        let mut steps = std::collections::BTreeMap::new();
+        for decision in &self.decisions {
+            let step = decision.next_step();
+            let guidance = match step {
+                "none" => None,
+                "review_download" => Some(
+                    "Review the download for verification only. Installation requires a separate decision.",
+                ),
+                _ => Some(decision.guidance()),
+            };
+            steps.insert(
+                &decision.id,
+                serde_json::json!({"action":step,"guidance":guidance}),
+            );
+        }
+        for id in &self.unavailable {
+            steps.insert(id, serde_json::json!({
+                "action":"refresh_catalog",
+                "guidance":"Refresh the catalog and check again. No verified record was available."
+            }));
+        }
         Ok(serde_json::json!({
             "preview_only":true,
+            "unattended_install_supported":false,
+            "next_steps":steps,
             "open_apps":self.open_apps(),
             "retryable_skips":self.retryable_skips(),
             "review":self,
@@ -214,7 +252,7 @@ impl Review {
     }
     pub fn summary(&self) -> String {
         let mut text = format!(
-            "Update preview only. No changes made.\n{} protected runtimes | {} unmapped | {} unreadable",
+            "Update preview only. No changes made. Unattended installation is unavailable.\n{} protected runtimes | {} unmapped | {} unreadable",
             self.protected, self.unmapped, self.unreadable
         );
         if let Some(plan) = &self.targets {
@@ -2376,6 +2414,37 @@ fn update_verification_keeps_only_reviewed_targets() {
     assert_eq!(preview["fingerprint"], open.fingerprint().unwrap());
     assert_eq!(preview["open_apps"], serde_json::json!(["mozilla.firefox"]));
     assert_eq!(preview["retryable_skips"], preview["open_apps"]);
+    assert_eq!(preview["unattended_install_supported"], false);
+    assert_eq!(
+        preview["next_steps"]["microsoft.visualstudiocode"]["action"],
+        "review_download"
+    );
+    for (state, expected) in [
+        ("running", "retry_review"),
+        ("running_state_unknown", "retry_review"),
+        ("incomplete_scan", "retry_review"),
+        ("preview_only", "review_download"),
+        ("update_staged", "relaunch_and_rescan"),
+        ("update_excluded", "none"),
+        ("current", "none"),
+        ("unsupported_installer", "check_publisher"),
+        ("review_install_source", "check_source"),
+        ("multiple_installations", "investigate"),
+        ("blocked_affected", "investigate"),
+        ("unknown_future_status", "investigate"),
+    ] {
+        let mut batch = review(state);
+        batch.unavailable.push("google.chrome".into());
+        let result = batch.preview_json().unwrap();
+        let steps = &result["next_steps"];
+        assert_eq!(steps["mozilla.firefox"]["action"], expected);
+        assert_eq!(steps["google.chrome"]["action"], "refresh_catalog");
+        assert_eq!(
+            steps["mozilla.firefox"]["guidance"].is_null(),
+            expected == "none"
+        );
+        assert_eq!(result["unattended_install_supported"], false);
+    }
     for state in ["running_state_unknown", "incomplete_scan"] {
         let skipped = review(state).preview_json().unwrap();
         assert_eq!(skipped["retryable_skips"], preview["open_apps"]);
