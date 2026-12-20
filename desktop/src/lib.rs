@@ -6,7 +6,7 @@ mod menu;
 mod model;
 mod ui;
 use gpui::{App, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size};
-pub use patchhandler::schedule::daily::Action as DailyAction;
+pub use patchhandler::schedule::daily::{Action as DailyAction, Time as DailyTime};
 
 fn bundled_control() -> Option<DailyControl> {
     let cli = std::env::current_exe()
@@ -24,7 +24,7 @@ fn bundled_control() -> Option<DailyControl> {
 #[derive(Clone, Copy)]
 pub struct DailyControl {
     pub title: &'static str,
-    pub apply: fn(DailyAction) -> Result<Option<u8>, String>,
+    pub apply: fn(DailyAction) -> Result<Option<DailyTime>, String>,
 }
 /// Optional read-only views supplied by the host at compile time.
 #[derive(Clone, Copy)]

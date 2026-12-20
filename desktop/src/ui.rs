@@ -270,8 +270,8 @@ pub struct Desktop {
     daily: Option<crate::DailyControl>,
     reports: &'static [crate::ReportView],
     action: Option<crate::ManualAction>,
-    daily_hour: u8,
-    daily_state: Option<Result<Option<u8>, String>>,
+    daily_time: crate::DailyTime,
+    daily_state: Option<Result<Option<crate::DailyTime>, String>>,
     daily_wait: bool,
 
     query: String,
@@ -557,7 +557,7 @@ impl Desktop {
             daily: if demo { None } else { daily },
             reports,
             action,
-            daily_hour: 9,
+            daily_time: crate::DailyTime { hour: 9, minute: 0 },
             daily_state: None,
             daily_wait: false,
 
@@ -690,7 +690,7 @@ impl Desktop {
             let _ = this.update(cx, |view, cx| {
                 view.daily_wait = false;
                 if let Ok(Some(hour)) = &result {
-                    view.daily_hour = *hour;
+                    view.daily_time = *hour;
                 }
                 view.daily_state = Some(result);
                 cx.notify();
@@ -2696,12 +2696,11 @@ impl Render for Desktop {
                     if self.daily_wait {
                         panel = panel.child("Checking schedule...");
                     } else {
-                        let mut controls = div().flex().items_center().gap_2();
+                        let mut controls = div().flex().flex_wrap().items_center().gap_2();
                         match &self.daily_state {
                             Some(Ok(Some(hour))) => {
-                                controls = controls
-                                    .child(format!("Daily at {hour:02}:00 local time"))
-                                    .child(
+                                controls =
+                                    controls.child(format!("Daily at {hour} local time")).child(
                                         self.settings_button("daily-off", "Turn off", c, cx)
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.daily_action(crate::DailyAction::Disable, cx)
@@ -2714,23 +2713,39 @@ impl Render for Desktop {
                                     .child(
                                         self.settings_button("earlier", "Earlier", c, cx).on_click(
                                             cx.listener(|this, _, _, cx| {
-                                                this.daily_hour = (this.daily_hour + 23) % 24;
+                                                this.daily_time.hour =
+                                                    (this.daily_time.hour + 23) % 24;
                                                 cx.notify()
                                             }),
                                         ),
                                     )
-                                    .child(format!("{:02}:00", self.daily_hour))
+                                    .child(self.daily_time.to_string())
                                     .child(self.settings_button("later", "Later", c, cx).on_click(
                                         cx.listener(|this, _, _, cx| {
-                                            this.daily_hour = (this.daily_hour + 1) % 24;
+                                            this.daily_time.hour = (this.daily_time.hour + 1) % 24;
                                             cx.notify()
                                         }),
                                     ))
                                     .child(
+                                        self.settings_button(
+                                            "daily-minute",
+                                            "Change minutes",
+                                            c,
+                                            cx,
+                                        )
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| {
+                                                this.daily_time.minute =
+                                                    ((this.daily_time.minute / 15 + 1) * 15) % 60;
+                                                cx.notify()
+                                            }),
+                                        ),
+                                    )
+                                    .child(
                                         self.settings_button("daily-on", "Enable daily", c, cx)
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.daily_action(
-                                                    crate::DailyAction::Enable(this.daily_hour),
+                                                    crate::DailyAction::Enable(this.daily_time),
                                                     cx,
                                                 )
                                             })),
@@ -2750,7 +2765,7 @@ impl Render for Desktop {
                             && !self.prefs_error
                             && let Some(Ok(active)) = &self.daily_state
                             && let Ok(calendar) = patchhandler::schedule::Calendar::parse(
-                                &format!("{:02}:00", active.unwrap_or(self.daily_hour)),
+                                &active.unwrap_or(self.daily_time).to_string(),
                                 "24",
                                 false,
                             )

@@ -4,16 +4,36 @@ use super::{Calendar, Result};
 #[cfg(any(windows, target_os = "macos", test))]
 use std::path::Path;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Time {
+    pub hour: u8,
+    pub minute: u8,
+}
+impl std::fmt::Display for Time {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:02}:{:02}", self.hour, self.minute)
+    }
+}
+impl std::str::FromStr for Time {
+    type Err = String;
+    fn from_str(value: &str) -> std::result::Result<Self, String> {
+        let cal = super::Calendar::parse(value, "24", false).map_err(|e| e.to_string())?;
+        Ok(Self {
+            hour: cal.hour,
+            minute: cal.minute,
+        })
+    }
+}
 #[derive(Clone, Copy)]
 pub enum Action {
     Status,
-    Enable(u8),
+    Enable(Time),
     Disable,
 }
 
 #[cfg(any(windows, target_os = "macos", test))]
-fn calendar(hour: u8) -> Result<Calendar> {
-    Ok(Calendar::parse(&format!("{hour:02}:00"), "24", false)?.with_refresh(true))
+fn calendar(time: Time) -> Result<Calendar> {
+    Ok(Calendar::parse(&time.to_string(), "24", false)?.with_refresh(true))
 }
 
 #[cfg(any(windows, target_os = "macos", test))]
@@ -30,14 +50,12 @@ fn paired(exe: &Path) -> Result<&Path> {
 }
 
 #[cfg(windows)]
-fn status(exe: &Path, root: &Path) -> Result<Option<u8>> {
+fn status(exe: &Path, root: &Path) -> Result<Option<Time>> {
     let text = task_command(exe, root, include_str!("status.ps1"))?;
     if text == "off" {
         return Ok(None);
     }
-    let hour = text.parse()?;
-    calendar(hour)?;
-    Ok(Some(hour))
+    Ok(Some(text.parse()?))
 }
 
 #[cfg(windows)]
@@ -78,21 +96,23 @@ fn task_command(exe: &Path, root: &Path, script: &str) -> Result<String> {
 }
 
 #[cfg(any(target_os = "macos", test))]
-fn match_agent(text: &str, exe: &Path, root: &Path) -> Result<u8> {
-    for hour in 0..24 {
-        if calendar(hour)?.mac(
-            exe.to_str().ok_or("invalid path")?,
-            root.to_str().ok_or("invalid path")?,
-        )? == text
-        {
-            return Ok(hour);
-        }
+fn match_agent(text: &str, exe: &Path, root: &Path) -> Result<Time> {
+    let cal = super::owned_mac_agent(
+        text,
+        exe.to_str().ok_or("invalid path")?,
+        root.to_str().ok_or("invalid path")?,
+    )?;
+    if cal.frequency != 24 || cal.login || !cal.refresh {
+        return Err("different LaunchAgent settings".into());
     }
-    Err("different LaunchAgent settings".into())
+    Ok(Time {
+        hour: cal.hour,
+        minute: cal.minute,
+    })
 }
 
 #[cfg(target_os = "macos")]
-fn status(exe: &Path, root: &Path) -> Result<Option<u8>> {
+fn status(exe: &Path, root: &Path) -> Result<Option<Time>> {
     use std::{fs, process::Command};
     let file = std::path::PathBuf::from(std::env::var_os("HOME").ok_or("missing home")?)
         .join("Library/LaunchAgents/com.patchhandler.check.plist");
@@ -119,7 +139,7 @@ fn status(exe: &Path, root: &Path) -> Result<Option<u8>> {
 }
 
 #[cfg(any(windows, target_os = "macos"))]
-fn run(action: Action) -> Result<Option<u8>> {
+fn run(action: Action) -> Result<Option<Time>> {
     let cli = std::env::current_exe()?.with_file_name(if cfg!(windows) {
         "patchhandler.exe"
     } else {
@@ -129,9 +149,9 @@ fn run(action: Action) -> Result<Option<u8>> {
     let prior = status(&cli, root)?;
     let expected = match action {
         Action::Status => return Ok(prior),
-        Action::Enable(hour) if prior.is_none() => {
-            super::native_for(Some(&calendar(hour)?), true, &cli, root)?;
-            Some(hour)
+        Action::Enable(time) if prior.is_none() => {
+            super::native_for(Some(&calendar(time)?), true, &cli, root)?;
+            Some(time)
         }
         Action::Disable if prior.is_some() => {
             super::native_for(None, true, &cli, root)?;
@@ -145,11 +165,11 @@ fn run(action: Action) -> Result<Option<u8>> {
     Ok(expected)
 }
 #[cfg(any(windows, target_os = "macos"))]
-pub fn apply(action: Action) -> std::result::Result<Option<u8>, String> {
+pub fn apply(action: Action) -> std::result::Result<Option<Time>, String> {
     run(action).map_err(|e| e.to_string())
 }
 #[cfg(not(any(windows, target_os = "macos")))]
-pub fn apply(_: Action) -> std::result::Result<Option<u8>, String> {
+pub fn apply(_: Action) -> std::result::Result<Option<Time>, String> {
     Err("unsupported platform".into())
 }
 
@@ -157,12 +177,22 @@ pub fn apply(_: Action) -> std::result::Result<Option<u8>, String> {
 mod tests {
     use super::*;
     #[test]
+    fn daily_time_preserves_exact_minutes() {
+        for input in ["00:00", "09:15", "11:37", "23:59"] {
+            assert_eq!(input.parse::<Time>().unwrap().to_string(), input);
+        }
+        for input in ["09", "9:30", "23:60", "24:00", "00:00:00"] {
+            assert!(input.parse::<Time>().is_err());
+        }
+    }
+    #[test]
     fn daily_template_binds_executable_and_refresh() -> Result<()> {
         let exe = Path::new("/Applications/PatchHandler.app/Contents/MacOS/patchhandler");
         let dir = exe.parent().unwrap();
-        for h in [0, 9, 23] {
+        for (hour, minute) in [(0, 0), (9, 30), (23, 59)] {
+            let h = Time { hour, minute };
             let job = calendar(h)?;
-            assert_eq!(job.times().collect::<Vec<_>>(), vec![(h, 0)]);
+            assert_eq!(job.times().collect::<Vec<_>>(), vec![(hour, minute)]);
             let xml = job.windows(
                 r"C:\Programs\PatchHandler\patchhandler.exe",
                 r"C:\Programs\PatchHandler",
@@ -180,7 +210,13 @@ mod tests {
                 assert!(match_agent(&altered, exe, dir).is_err());
             }
         }
-        assert!(calendar(24).is_err());
+        assert!(
+            calendar(Time {
+                hour: 24,
+                minute: 0
+            })
+            .is_err()
+        );
         Ok(())
     }
     #[test]
@@ -214,7 +250,7 @@ $def ={check}"#
         .join("System32/WindowsPowerShell/v1.0/powershell.exe");
     let root = r"C:\Patch Handler";
     let exe = r"C:\Patch Handler\patchhandler.exe";
-    let fixture = calendar(9)?.windows(exe, root, "S-1-5-21-123456")?;
+    let fixture = calendar("09:37".parse()?)?.windows(exe, root, "S-1-5-21-123456")?;
     let probe = |xml: &str, custom: bool| {
         Command::new(&shell)
             .args([
@@ -234,7 +270,7 @@ $def ={check}"#
         "{}",
         String::from_utf8_lossy(&ok.stderr)
     );
-    assert_eq!(std::str::from_utf8(&ok.stdout)?.trim(), "09");
+    assert_eq!(std::str::from_utf8(&ok.stdout)?.trim(), "09:37");
     for other in [
         fixture.replace("patchhandler.exe", "other.exe"),
         fixture.replace(" --refresh", ""),

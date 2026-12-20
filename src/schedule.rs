@@ -296,7 +296,7 @@ fn xml(value: &str) -> Result<String> {
 
 /// Accept only our exact generated XML for this executable and directory.
 #[cfg(any(target_os = "macos", test))]
-fn owned_mac_agent(text: &str, exe: &str, work: &str) -> Result<()> {
+fn owned_mac_agent(text: &str, exe: &str, work: &str) -> Result<Calendar> {
     if text.len() > 65536 {
         return Err("unexpected LaunchAgent size".into());
     }
@@ -327,7 +327,7 @@ fn owned_mac_agent(text: &str, exe: &str, work: &str) -> Result<()> {
     if calendar.mac(exe, work)? != text {
         return Err("LaunchAgent does not match this PatchHandler executable and settings".into());
     }
-    Ok(())
+    Ok(calendar)
 }
 
 pub mod alerts;
