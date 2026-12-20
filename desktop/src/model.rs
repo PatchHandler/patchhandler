@@ -1006,6 +1006,8 @@ fn installed_listing_retains_identity() {
 }
 
 pub struct AdditionalUpdates {
+    #[cfg(windows)]
+    pub skipped: Option<String>,
     pub rows: Vec<Row>,
     pub summary: String,
 }
@@ -1065,7 +1067,43 @@ fn additional_rows(
         rows.len(),
         total - rows.len()
     );
-    AdditionalUpdates { rows, summary }
+    let count = total - rows.len();
+    let skipped = (count > 0).then(|| {
+        let mut text = format!("Skipped apps ({count})");
+        for (n, reason) in [
+            (
+                report.reasons.missing_history,
+                "The signed directory lacks one or both versions.",
+            ),
+            (
+                report.reasons.unsupported_version,
+                "The versions could not be compared reliably.",
+            ),
+            (
+                report.reasons.ambiguous,
+                "The package or its version details could not be identified uniquely.",
+            ),
+            (
+                report.reasons.explicit_only,
+                "Windows requires an individual update request.",
+            ),
+            (
+                count - report.skipped,
+                "Hidden by your exclusions or a changed listing.",
+            ),
+        ] {
+            if n > 0 {
+                text.push_str(&format!("\n\n{n}   {reason}"));
+            }
+        }
+        text.push_str("\n\nCheck the app’s own updater for details. No software was changed.");
+        text
+    });
+    AdditionalUpdates {
+        rows,
+        summary,
+        skipped,
+    }
 }
 
 #[cfg(all(windows, test))]
@@ -1082,6 +1120,10 @@ fn additional_rows_never_enter_approval() {
     )
     .unwrap();
     let report = Report {
+        reasons: publication::winget::updates::Skipped {
+            missing_history: 1,
+            ..Default::default()
+        },
         skipped: 1,
         items: ["Git.Git", "Mozilla.Firefox", "Unknown.Fixture"]
             .into_iter()
@@ -1102,4 +1144,8 @@ fn additional_rows_never_enter_approval() {
     assert!(extra.rows[0].winget_index.is_none() && extra.rows[0].id.is_none());
     assert!(review_ids(&extra.rows, "", &Default::default()).is_empty());
     assert!(extra.summary.contains("3 skipped"));
+    let details = extra.skipped.unwrap();
+    assert!(details.contains("1   The signed directory"));
+    assert!(details.contains("2   Hidden by your exclusions"));
+    assert!(!details.contains("Windows requires"));
 }

@@ -1,4 +1,5 @@
 # Unreleased
+Explain skipped Windows update suggestions and compare padded Bambu Studio and LightBurn versions and Unity final builds.
 Add Check more apps in Windows Updates for searchable, read-only package suggestions with local icons and exclusion filtering.
 Add an on-demand Windows update report for WinGet candidates with signed version history.
 Check the installed Firefox version and Mozilla signature immediately after a zero exit from the Windows pilot. Preserve pending results when evidence is incomplete.

@@ -12,6 +12,58 @@ pub struct Candidate {
 pub struct Report {
     pub items: Vec<Candidate>,
     pub skipped: usize,
+    pub reasons: Skipped,
+}
+
+#[derive(Serialize, Debug, Default)]
+pub struct Skipped {
+    pub explicit_only: usize,
+    pub ambiguous: usize,
+    pub missing_history: usize,
+    pub unsupported_version: usize,
+}
+
+impl Skipped {
+    pub fn summary(&self) -> String {
+        format!(
+            "{} missing history, {} unsupported versions, {} ambiguous rows, {} explicit only",
+            self.missing_history, self.unsupported_version, self.ambiguous, self.explicit_only
+        )
+    }
+}
+
+// The directory still has to contain the original, unmodified strings.
+fn order_key(id: &str, version: &str) -> Option<[u32; 4]> {
+    if let Some(series) = id.strip_prefix("Unity.Unity.") {
+        let (core, build) = version.split_once('f')?;
+        if core.split('.').count() != 3
+            || core.split('.').next() != Some(series)
+            || build.is_empty()
+            || build.starts_with('0')
+            || !build.bytes().all(|b| b.is_ascii_digit())
+        {
+            return None;
+        }
+        let mut value = crate::numeric(core)?;
+        value[3] = build.parse().ok()?;
+        return Some(value);
+    }
+    let widths: &[usize] = match id {
+        "Bambulab.Bambustudio" => &[2, 2, 2, 2],
+        "LightBurnSoftware.LightBurn" => &[1, 1, 2],
+        _ => return crate::numeric(version),
+    };
+    if !version.split('.').map(str::len).eq(widths.iter().copied()) {
+        return crate::numeric(version);
+    }
+    let mut value = [0; 4];
+    for (slot, part) in value.iter_mut().zip(version.split('.')) {
+        if !part.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        *slot = part.parse().ok()?;
+    }
+    Some(value)
 }
 
 const EXPLICIT: &str =
@@ -35,6 +87,7 @@ pub(super) fn review(directory: &Directory, text: &str) -> Result<Report> {
     let avail = header.find("Available").unwrap();
     let mut rows = BTreeMap::new();
     let mut total = 0usize;
+    let mut reasons = Skipped::default();
     // Only the first table describes normal updates. Pinned or explicit-only
     // tables after the count are excluded even when the columns look identical.
     loop {
@@ -62,6 +115,7 @@ pub(super) fn review(directory: &Directory, text: &str) -> Result<Report> {
                 {
                     return Err("Incomplete WinGet update table.".into());
                 }
+                reasons.explicit_only = reported - total;
                 total = reported;
             }
             break;
@@ -88,11 +142,12 @@ pub(super) fn review(directory: &Directory, text: &str) -> Result<Report> {
     }
     let mut groups: BTreeMap<usize, Vec<_>> = BTreeMap::new();
     for p in &directory.packages {
-        if let Some(&Some((old, new))) = rows.get(p.id.as_str())
-            && let (Some(a), Some(b)) = (crate::numeric(old), crate::numeric(new))
-            && a < b
-        {
-            groups.entry(p.shard).or_default().push((&p.id, old, new));
+        if let Some(&Some((old, new))) = rows.get(p.id.as_str()) {
+            if matches!((order_key(&p.id,old),order_key(&p.id,new)),(Some(a),Some(b)) if a<b) {
+                groups.entry(p.shard).or_default().push((&p.id, old, new));
+            } else {
+                reasons.unsupported_version += 1;
+            }
         }
     }
     let mut items = Vec::new();
@@ -106,12 +161,18 @@ pub(super) fn review(directory: &Directory, text: &str) -> Result<Report> {
                     installed: old.into(),
                     available: new.into(),
                 });
+            } else {
+                reasons.missing_history += 1;
             }
         }
     }
     items.sort_by(|a, b| a.id.cmp(&b.id));
+    let skipped = total - items.len();
+    reasons.ambiguous =
+        skipped - reasons.explicit_only - reasons.unsupported_version - reasons.missing_history;
     Ok(Report {
-        skipped: total - items.len(),
+        skipped,
+        reasons,
         items,
     })
 }
@@ -135,12 +196,22 @@ fn exact_upgrade_evidence() -> Result<()> {
         ),
     )?;
     assert_eq!((explicit.items.len(), explicit.skipped), (1, 1));
+    assert_eq!(explicit.reasons.explicit_only, 1);
     assert!(review(&d, &format!("{table}{git}2 upgrades available.")).is_err());
     assert!(
         review(&d, &format!("{table}{git}{git}2 upgrades available."))?
             .items
             .is_empty()
     );
+    let mixed = review(
+        &d,
+        &format!(
+            "{table}Git  Git.Git 2.51.0  9.9.9.9\nBad  Bad.X   1.0     2.0\n2 upgrades available."
+        ),
+    )?;
+    assert_eq!(mixed.reasons.missing_history, 1);
+    assert_eq!(mixed.reasons.ambiguous, 1);
+    assert_eq!(mixed.skipped, 2);
     for bad in [
         "Git  Git.Git 2.51.0  9.9.9.9",
         "Git  Git.Git 2.51.0  2.51.0",
@@ -155,4 +226,33 @@ fn exact_upgrade_evidence() -> Result<()> {
         );
     }
     Ok(())
+}
+
+#[test]
+fn version_formats_are_product_specific() {
+    assert_eq!(
+        order_key("Bambulab.Bambustudio", "01.02.03.04"),
+        Some([1, 2, 3, 4])
+    );
+    assert_eq!(
+        order_key("LightBurnSoftware.LightBurn", "1.2.09"),
+        Some([1, 2, 9, 0])
+    );
+    assert_eq!(
+        order_key("Unity.Unity.6000", "6000.1.3f10"),
+        Some([6000, 1, 3, 10])
+    );
+    for version in [
+        "6000.1.3b1",
+        "6000.1.3f0",
+        "6000.1.3f01",
+        "6000.1.3f2a",
+        "6001.1.3f1",
+        "6000.1.3",
+    ] {
+        assert_eq!(order_key("Unity.Unity.6000", version), None);
+    }
+    for version in ["01.02.03.04", "1.2.09", "6000.1.3f10", "< 3.14.2"] {
+        assert_eq!(order_key("Other.App", version), None);
+    }
 }

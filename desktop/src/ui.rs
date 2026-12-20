@@ -2364,6 +2364,19 @@ impl Render for Desktop {
                     ))
                     .when(self.tab == 1 && !self.demo && !self.busy, |el| {
                         #[cfg(windows)]
+                        let el = el.when(
+                            self.extra.as_ref().is_some_and(|e| e.skipped.is_some()),
+                            |el| {
+                                el.child(button("skipped-updates", "Why skipped?", c).on_click(
+                                    cx.listener(|this, _, _, cx| {
+                                        this.details =
+                                            this.extra.as_ref().and_then(|e| e.skipped.clone());
+                                        cx.notify();
+                                    }),
+                                ))
+                            },
+                        );
+                        #[cfg(windows)]
                         return el.child(
                             button(
                                 "check-more",
