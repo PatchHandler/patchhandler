@@ -63,3 +63,7 @@ The existing windows crate uses its Win32_System_Power feature for [GetSystemPow
 ## Unattended network cost
 
 Use the existing windows crate with Networking_Connectivity to read the [connection cost](https://learn.microsoft.com/en-us/uwp/api/windows.networking.connectivity.connectioncost) including roaming and data limits. macOS uses Network.framework to check [expensive](https://developer.apple.com/documentation/network/nwpath/isexpensive) and [constrained](https://developer.apple.com/documentation/network/nwpath/isconstrained) paths. A small ARC bridge built with the macOS SDK handles the native callback and returns a single classification within a two-second wait. No network names or addresses are retained. Classification is a snapshot before refresh and cannot prevent a network change during transfer.
+
+## WinGet selection
+
+Windows review repeats the package lookup with the same exact ID, version, source and installer type arguments used for installation. The result must match the initial ID, version, displayed type, URL and SHA-256. Archive labels such as portable (zip) use the inner type as selector and must still return the identical archive label. Unknown types fail closed. WinGet still selects the architecture and locale, resolves dependencies and verifies its download. PatchHandler cannot enforce a hash against a source change after the last check. Test with `cargo test --locked --lib handoff` on Windows and read-only `patchhandler review-winget 7zip.7zip`.

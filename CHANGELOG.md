@@ -1,4 +1,5 @@
 # Unreleased
+Pin the reviewed WinGet installer type and reject changes in the selected installer metadata.
 Add optional unmetered-only background checks for the Windows and Mac clients.
 Add optional plugged-in-only background metadata refresh in Windows and macOS Settings.
 Treat macOS processes inside known app bundles as running even when only a helper is visible.

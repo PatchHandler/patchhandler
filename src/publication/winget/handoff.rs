@@ -105,12 +105,44 @@ fn field<'a>(text: &'a str, key: &str) -> Result<&'a str> {
     }
     Ok(v)
 }
+fn selector(kind: &str) -> Result<&'static str> {
+    Ok(match kind.strip_suffix(" (zip)").unwrap_or(kind) {
+        "msi" => "msi",
+        "wix" => "wix",
+        "inno" => "inno",
+        "nullsoft" => "nullsoft",
+        "burn" => "burn",
+        "exe" => "exe",
+        "msix" => "msix",
+        "appx" => "appx",
+        "portable" => "portable",
+        "zip" => "zip",
+        _ => return Err("Installer type unavailable for exact selection.".into()),
+    })
+}
+
+fn confirm_selection(text: &str, offer: &Offer) -> Result<()> {
+    let mut identities = text.lines().filter(|line| line.starts_with("Found "));
+    if !identities
+        .next()
+        .is_some_and(|line| line.ends_with(&format!(" [{}]", offer.id)))
+        || identities.next().is_some()
+        || field(text, "Version:")? != offer.version
+        || field(text, "Installer Url:")? != offer.url
+        || field(text, "Installer SHA256:")? != offer.sha
+        || field(text, "Installer Type:")? != offer.kind
+    {
+        return Err("Installer selection changed. Review the package again.".into());
+    }
+    Ok(())
+}
+
 fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
     let d = Directory::current(folder, cache)?;
     let p = d
         .packages
         .iter()
-        .find(|p| p.id == id)
+        .find(|p| p.id == id && !id.starts_with('-'))
         .ok_or("Unknown package.")?;
     let versions = d.versions(&p.id)?;
     let exe = manager()?;
@@ -139,7 +171,7 @@ fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
             "Installer identity, version or checksum unavailable. Refresh and try again.".into(),
         );
     }
-    Ok(Offer {
+    let offer = Offer {
         preserve: Preservation::capture(id, version)?,
         exe,
         id: id.into(),
@@ -147,12 +179,17 @@ fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
         url: url.into(),
         sha: sha.into(),
         kind: kind.into(),
-    })
+    };
+    let pinned = run(Command::new(&offer.exe)
+        .arg("show")
+        .args(offer.selection()?)
+        .arg("--disable-interactivity"))?;
+    confirm_selection(&pinned, &offer)?;
+    Ok(offer)
 }
 impl Offer {
-    fn args(&self) -> [&str; 11] {
-        [
-            "install",
+    fn selection(&self) -> Result<[&str; 9]> {
+        Ok([
             "--id",
             &self.id,
             "--exact",
@@ -160,10 +197,15 @@ impl Offer {
             &self.version,
             "--source",
             "winget",
-            "--interactive",
-            "--no-upgrade",
-            "--disable-interactivity",
-        ]
+            "--installer-type",
+            selector(&self.kind)?,
+        ])
+    }
+    fn args(&self) -> Result<Vec<&str>> {
+        let mut args = vec!["install"];
+        args.extend(self.selection()?);
+        args.extend(["--interactive", "--no-upgrade", "--disable-interactivity"]);
+        Ok(args)
     }
 }
 impl Review {
@@ -197,8 +239,9 @@ impl Review {
             |id| offer(folder, cache, id),
             |o| installed(&o.exe, &o.id),
             |o| {
+                let Ok(args) = o.args() else { return false };
                 Command::new(&o.exe)
-                    .args(o.args())
+                    .args(args)
                     .creation_flags(0x08000000)
                     .status()
                     .is_ok_and(|s| s.success())
@@ -285,10 +328,10 @@ fn exact_install_arguments() {
         version: "3.12.1".into(),
         url: String::new(),
         sha: String::new(),
-        kind: String::new(),
+        kind: "burn".into(),
     };
     assert_eq!(
-        o.args(),
+        o.args().unwrap(),
         [
             "install",
             "--id",
@@ -298,6 +341,8 @@ fn exact_install_arguments() {
             "3.12.1",
             "--source",
             "winget",
+            "--installer-type",
+            "burn",
             "--interactive",
             "--no-upgrade",
             "--disable-interactivity"
@@ -320,6 +365,29 @@ mod workflow {
             kind: "msi".into(),
         }
     }
+    #[test]
+    fn pinned_selection_requires_identical_metadata() {
+        let o = sample();
+        let text = format!(
+            "Found Demo [Demo.App]\nVersion: 1.2\nInstaller:\n  Installer Type: msi\n  Installer Url: {}\n  Installer SHA256: {}",
+            o.url, o.sha
+        );
+        confirm_selection(&text, &o).unwrap();
+        for (from, to) in [
+            ("Demo.App", "Demo.Other"),
+            ("1.2", "1.3"),
+            ("msi", "wix"),
+            ("https://", "http://"),
+            ("eeee", "aaaa"),
+        ] {
+            assert!(confirm_selection(&text.replace(from, to), &o).is_err());
+        }
+        assert!(confirm_selection(&format!("{text}\nFound Other [Other.App]"), &o).is_err());
+        assert_eq!(selector("portable (zip)").unwrap(), "portable");
+        assert!(selector("--override").is_err());
+        assert!(selector("exe (unknown)").is_err());
+    }
+
     fn review(seconds: u64) -> Review {
         Review {
             offer: sample(),
