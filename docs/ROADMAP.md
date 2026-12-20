@@ -13,6 +13,6 @@ This is a development preview. Milestone work overlaps. No production installer 
 | M6 Automation | Opt-in scheduling, CLI, MCP previews, installation results, macOS Firefox pilot recovery review and portable lists | Live registration tests, notifications, automatic policy and signed self-update |
 | M7 Website | Public pilot catalog and publisher links | Expand coverage, deploy refreshed pages after review and validate caching |
 | M8 Communications | Public support address and RSS | Review workflow and communications tooling |
-| M9 Release | Source preview with build and reporting instructions | Signing assessment, clean-machine testing, packaging, approved dual-platform release |
+| M9 Release | Source preview, locally validated unsigned arm64 release bundle and extracted-package CI checks | Signing assessment, clean-machine GUI/Gatekeeper testing, Intel execution and approved dual-platform release |
 
 Run the locked root tests and the separate desktop suite as documented in README.md. Keep enterprise and Linux implementation deferred.

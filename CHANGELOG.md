@@ -1,4 +1,5 @@
 # Unreleased
+Run extracted Mac package validation on every CI push and pull request, retaining manual package checks on Windows.
 Require an exact generated Mac LaunchAgent definition for the current executable and working directory before CLI schedule removal; bound the definition read.
 Explain checked inventory locations and bounded scan limits in Installed, and keep partial-scan warnings visible without exposing local paths.
 Validate extracted Mac application metadata, executable permissions and all ten decoded icon sizes during native packaging.
