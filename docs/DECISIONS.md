@@ -50,3 +50,7 @@ For recognized Windows package IDs, guard Java by major version (including legac
 ## Repeat desktop launches
 
 The public desktop uses a profile file lock and notify 8.2 for native directory events without polling. tempfile creates unique empty activation signals with automatic cleanup. No command payloads or network sockets are accepted. An unavailable profile or watcher falls back to normal startup. Demo and operator windows remain independent. Earlier builds do not hold the lock. Test with cargo test --locked repeated_launch_signals_owner_and_releases_lock in desktop.
+
+## Mac helper processes
+
+Treat an absolute process path with an exact known app bundle component followed by Contents as a running-app warning. This can conservatively skip another copy of the same app. It never proves installed identity or allows an update. Renamed bundles without a recognizable executable may remain undetected. Run `cargo test --locked mac_bundle_helpers_block_replacement` for helper, copy, edition and unrelated Electron fixtures.

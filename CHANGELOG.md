@@ -1,4 +1,5 @@
 # Unreleased
+Treat macOS processes inside known app bundles as running even when only a helper is visible.
 Refill download slots after ordered verification without waiting for the rest of a batch. Test with `cargo test --locked refill_before_slow_neighbor_completes`.
 Show historical Windows MSI restart reports separately from version verification in desktop History, CLI and inventory-enabled MCP.
 Exercise macOS side-by-side runtime discovery, Mac version listings and a daily LaunchAgent preview in native checks.

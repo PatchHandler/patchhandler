@@ -152,7 +152,40 @@ fn running(output: &str, windows: bool) -> Option<BTreeSet<&'static str>> {
             rest.split_once("\",\"")?.0.parse::<u32>().ok()?;
             name
         } else {
-            row.trim().rsplit('/').next()?
+            // A helper may outlive its main window. Bundle paths are vetoes
+            // only, never positive identity or permission to replace an app.
+            let path = row.trim();
+            if path.starts_with('/') {
+                let mut components = path.split('/').peekable();
+                while let Some(part) = components.next() {
+                    if !components
+                        .peek()
+                        .is_some_and(|next| next.eq_ignore_ascii_case("Contents"))
+                    {
+                        continue;
+                    }
+                    let owner = match part.to_ascii_lowercase().as_str() {
+                        "firefox.app" => "mozilla.firefox",
+                        "visual studio code.app" => "microsoft.visualstudiocode",
+                        "vlc.app" => "videolan.vlc",
+                        "google chrome.app" => "google.chrome",
+                        "microsoft edge.app" => "microsoft.edge",
+                        "brave browser.app" => "brave.brave",
+                        "slack.app" => "slacktechnologies.slack",
+                        "zoom.us.app" => "zoom.zoom",
+                        "handbrake.app" => "handbrake.handbrake",
+                        "discord.app" => "discord.discord",
+                        "obs.app" => "obsproject.obsstudio",
+                        "obsidian.app" => "obsidian.obsidian",
+                        "audacity.app" => "audacity.audacity",
+                        "bitwarden.app" => "bitwarden.bitwarden",
+                        "blender.app" => "blenderfoundation.blender",
+                        _ => continue,
+                    };
+                    found.insert(owner);
+                }
+            }
+            path.rsplit('/').next()?
         };
         count += 1;
         let id = match name.to_ascii_lowercase().as_str() {
@@ -935,6 +968,64 @@ pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Revi
         unmapped,
         protected,
     })
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn mac_live_helper_veto() -> std::io::Result<()> {
+    use std::{fs, process::Command, time::Duration};
+    // Run a harmless local system utility inside a disposable bundle layout.
+    let temp = tempfile::tempdir()?;
+    let helper = temp
+        .path()
+        .join("Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/worker");
+    fs::create_dir_all(helper.parent().unwrap())?;
+    fs::copy("/bin/sleep", &helper)?;
+    let mut child = Command::new(&helper).arg("10").spawn()?;
+    let mut seen = false;
+    for _ in 0..25 {
+        if processes().is_some_and(|set| set.contains("microsoft.visualstudiocode")) {
+            seen = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(80));
+    }
+    let _ = child.kill();
+    child.wait()?;
+    assert!(
+        seen,
+        "macOS process listing did not identify the nested helper"
+    );
+    Ok(())
+}
+
+#[test]
+fn mac_bundle_helpers_block_replacement() {
+    let output = [
+        "/Applications/Firefox.app/Contents/MacOS/plugin-container.app/Contents/MacOS/plugin-container",
+        "/Users/test/Applications/Visual Studio Code.app/Contents/MacOS/Electron",
+        "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper",
+        "/Applications/GOOGLE CHROME.APP/Contents/Frameworks/Chrome Helper",
+        "/Applications/VLC.app/Contents/Helpers/worker",
+    ].join("\n");
+    assert_eq!(
+        running(&output, false).unwrap(),
+        BTreeSet::from([
+            "mozilla.firefox",
+            "microsoft.visualstudiocode",
+            "google.chrome",
+            "videolan.vlc"
+        ])
+    );
+    for unrelated in [
+        "/Applications/Other.app/Contents/MacOS/Electron",
+        "/Applications/Not Firefox.app/Contents/MacOS/helper",
+        "/Applications/Firefox.app.old/Contents/MacOS/plugin-container",
+        "/Applications/Visual Studio Code.app/ContentsOther/MacOS/worker",
+        "/Applications/Visual Studio Code - Insiders.app/Contents/MacOS/Electron",
+    ] {
+        assert!(running(unrelated, false).unwrap().is_empty());
+    }
 }
 
 #[test]
