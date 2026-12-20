@@ -105,6 +105,7 @@ pub struct Desktop {
     update_target: Option<(&'static str, String)>,
     cursor: Option<usize>,
     details_scroll: gpui::ScrollHandle,
+    settings_scroll: gpui::ScrollHandle,
     scroll: gpui::ScrollHandle,
     offset: usize,
 }
@@ -236,6 +237,7 @@ impl Desktop {
             update_target: None,
             cursor: None,
             details_scroll: gpui::ScrollHandle::new(),
+            settings_scroll: gpui::ScrollHandle::new(),
             scroll: gpui::ScrollHandle::new(),
             offset: 0,
         };
@@ -316,6 +318,39 @@ impl Desktop {
                     self.prefs_error = false;
                 }
                 Err(_) => self.prefs_error = true,
+            }
+        }
+        cx.notify();
+    }
+    fn retry_preferences(&mut self, cx: &mut Context<Self>) {
+        if self.demo || self.busy {
+            return;
+        }
+        self.pending = None;
+        self.preflight = false;
+        self.retry.clear();
+        #[cfg(all(
+            feature = "firefox-pilot",
+            any(target_os = "macos", all(windows, target_arch = "x86_64"))
+        ))]
+        {
+            self.install = None;
+        }
+        #[cfg(windows)]
+        {
+            self.manager_review = None;
+        }
+        match model::cache().and_then(|dir| Preferences::load(&dir).map_err(|e| e.to_string())) {
+            Ok(prefs) => {
+                self.prefs = prefs;
+                self.prefs_error = false;
+                self.details = None;
+                self.data.summary =
+                    "Settings reloaded. Review downloads again before proceeding.".into();
+            }
+            Err(_) => {
+                self.prefs_error = true;
+                self.data.summary = "Settings still unavailable. Downloads remain paused.".into();
             }
         }
         cx.notify();
@@ -644,6 +679,9 @@ impl Desktop {
     }
 
     fn select(&mut self, tab: usize) {
+        if tab != self.tab {
+            self.settings_scroll.set_offset(Default::default());
+        }
         self.viewing_progress = false;
         self.packages = None;
         self.preflight = false;
@@ -1338,7 +1376,18 @@ impl Render for Desktop {
             );
         }
         if self.prefs_error {
-            content=content.child(div().text_sm().child("Could not read or save your settings. Downloads are paused. Check your local preferences file and reopen PatchHandler."));
+            content = content.child(
+                div()
+                    .id("settings-error")
+                    .role(gpui::Role::Alert)
+                    .aria_label("Could not read or save your settings. Downloads are paused. Repair your local preferences file, then choose Retry settings.")
+                    .text_sm()
+                    .child("Could not read or save your settings. Downloads are paused. Repair your local preferences file, then choose Retry settings.")
+                    .when(!self.busy, |panel| panel.child(
+                        button("retry-settings", "Retry settings", c)
+                            .on_click(cx.listener(|this, _, _, cx| this.retry_preferences(cx)))
+                    )),
+            );
         }
         if let Some(details) = &self.details {
             content = content
@@ -1525,7 +1574,7 @@ impl Render for Desktop {
         } else if self.tab == 5 {
             let mut settings = div().flex().flex_col().gap_3();
             settings=settings.child(button("theme",if self.prefs.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.preference(Change::Theme,cx)})))
- .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Use arrows to move, Enter for details and Space to select updates or apps. Escape goes back or clears the filter. F5 checks for updates. F6 opens downloads."));
+ .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab moves between controls. Control-Tab switches sections. Escape focuses the main view; type to filter, use arrows to move, Enter for details and Space to select updates or apps. Page Up/Down and Home/End scroll Settings. F5 checks for updates. F6 opens downloads."));
             if !self.demo {
                 if let Some(folders) = &self.data.folders {
                     let mut panel =
@@ -1850,6 +1899,9 @@ impl Render for Desktop {
             content = content.child(
                 div()
                     .id("settings-scroll")
+                    .role(gpui::Role::ScrollView)
+                    .aria_label("Settings. Use Page Up, Page Down, Home or End to scroll.")
+                    .track_scroll(&self.settings_scroll)
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
@@ -2264,6 +2316,19 @@ impl Render for Desktop {
                             3 => this.review(cx),
                             _ => {}
                         }
+                    }
+                    key @ ("home" | "end" | "pageup" | "pagedown")
+                        if this.tab == 5 && this.details.is_none() && !k.modifiers.modified() =>
+                    {
+                        let scroll = &this.settings_scroll;
+                        let mut offset = scroll.offset();
+                        offset.y = reading_offset(
+                            key,
+                            offset.y,
+                            scroll.bounds().size.height,
+                            scroll.max_offset().y,
+                        );
+                        scroll.set_offset(offset);
                     }
                     key @ ("down" | "up" | "home" | "end" | "pageup" | "pagedown")
                         if this.details.is_some() =>
