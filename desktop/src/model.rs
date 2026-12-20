@@ -360,6 +360,13 @@ fn runtime_row(item: &inventory::Instance) -> Option<Row> {
     if family == "rust" {
         row.meta = format!("{scope}    /    {}", item.identity);
     }
+    if item.source == "portable-python" {
+        row.meta = "Portable Python".into();
+        row.detail = format!(
+            "{label} {version}\n{}\n\nThis portable interpreter stays separate. Manage updates in its own folder.",
+            environment_display(location)
+        );
+    }
     if item.source == "pyenv-header" {
         row.meta = format!("pyenv · {scope}");
         row.detail = format!(

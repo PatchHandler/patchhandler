@@ -1,5 +1,7 @@
 # Unreleased
 
+Preserve unregistered Python interpreters in selected Windows portable folders and keep them out of patch replacement proposals.
+
 Detect parallel fnm Node installations on Windows and Mac. Flag conflicting folder and runtime versions without executing Node.
 
 Protect detected Node installations when reviewing six Windows version managers. Skip manager-based Node branch suggestions on Windows and Mac.

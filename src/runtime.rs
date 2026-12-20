@@ -8,6 +8,8 @@ mod node;
 pub(crate) mod parallel;
 #[cfg(any(windows, target_os = "macos", test))]
 mod php;
+#[cfg(windows)]
+mod portable_python;
 #[cfg(any(windows, target_os = "macos", test))]
 mod pyenv;
 mod rustup;
@@ -63,7 +65,10 @@ fn dotnet_version(version: &str) -> Option<[u32; 4]> {
 impl Runtime {
     /// A proposal never grants permission to replace an existing interpreter.
     pub fn proposal(&self, candidate: &str) -> Decision {
-        if matches!(self.source, "conda-meta" | "pyenv-header") {
+        if matches!(
+            self.source,
+            "conda-meta" | "pyenv-header" | "portable-python"
+        ) {
             return Decision::Keep;
         }
         let Some(current) = self.version.as_deref() else {
@@ -338,9 +343,8 @@ pub(crate) fn snapshot_version(source: &str, v: &str) -> bool {
 }
 pub(crate) fn family(source: &str) -> Option<&'static str> {
     match source {
-        "pep514-64" | "pep514-32" | "python-framework" | "conda-meta" | "pyenv-header" => {
-            Some("python")
-        }
+        "pep514-64" | "pep514-32" | "python-framework" | "portable-python" | "conda-meta"
+        | "pyenv-header" => Some("python"),
         "dotnet-core" => Some("dotnet-runtime"),
         "dotnet-aspnet" => Some("aspnet-runtime"),
         "dotnet-desktop" => Some("windowsdesktop-runtime"),
@@ -569,6 +573,15 @@ pub fn scan() -> Runtimes {
             &mut out,
         );
         dotnet(&home.join(".dotnet"), "user", &mut out);
+    }
+    #[cfg(windows)]
+    match crate::inventory::folders::configured() {
+        Ok(roots) => {
+            for root in roots {
+                portable_python::inspect(&root, &mut out);
+            }
+        }
+        Err(_) => out.unreadable += 1,
     }
     out.instances.sort_by(|a, b| {
         a.family

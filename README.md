@@ -453,6 +453,8 @@ These checks cover recognized IDs and detected installations only. An external i
 
 Open Settings > Portable apps > Add folder, or use `patchhandler folders add PATH` with an absolute path. List configured paths with `patchhandler folders --json`. Remove one with `patchhandler folders remove PATH`. Removing a folder only changes the local scan list.
 
+On Windows the runtime scan also checks the direct python.exe path in each selected folder. A regular executable with matching Python product and original filename metadata and a numeric three-part release is listed as protected. Metadata is inventory evidence only. Missing folders, unreadable interpreters and conflicting version evidence make the runtime scan incomplete. No nested folders or launchers are followed. Run `cargo test --locked portable_python`. For the optional two-copy test set PH_TEST_PYTHON to an existing CPython executable and run `cargo test --locked --lib portable_python_native_copies -- --ignored`.
+
 The scanner examines the first 256 direct entries per selected folder (up to 12 folders). It skips links, Windows reparse points and nested directories. Windows reads EXE version resources and macOS reads app bundle version metadata. Files are never launched. A name or version alone cannot establish identity, so portable entries receive no update permission. Unavailable folders and truncated scans count as incomplete. Test with `cargo test --locked explicit_roots_only`.
 
 ### Command-line tools

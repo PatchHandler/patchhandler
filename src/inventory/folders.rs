@@ -38,7 +38,7 @@ pub(crate) fn ordinary(m: &fs::Metadata) -> bool {
     }
     !m.is_symlink()
 }
-pub(super) fn accessible(path: &Path) -> bool {
+pub(crate) fn accessible(path: &Path) -> bool {
     valid(path)
         && path
             .ancestors()
