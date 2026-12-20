@@ -59,12 +59,53 @@ fn png(bytes: &[u8]) -> Option<Vec<u8>> {
     if decoded.width() != decoded.height() || decoded.width() < 32 {
         return None;
     }
+    // Windows tile assets include transparent margins. Preserve the aspect
+    // ratio of non-square artwork by centering it on a square canvas.
     let mut out = Cursor::new(Vec::new());
-    decoded
+    trim(decoded.to_rgba8())?
         .thumbnail(96, 96)
         .write_to(&mut out, image::ImageFormat::Png)
         .ok()?;
     Some(out.into_inner())
+}
+
+fn trim(source: image::RgbaImage) -> Option<image::DynamicImage> {
+    let (mut left, mut top) = source.dimensions();
+    let (mut right, mut bottom) = (0, 0);
+    for (x, y, pixel) in source.enumerate_pixels() {
+        if pixel[3] == 0 {
+            continue;
+        }
+        left = left.min(x);
+        top = top.min(y);
+        right = right.max(x + 1);
+        bottom = bottom.max(y + 1);
+    }
+    let width = right.checked_sub(left)?;
+    let height = bottom.checked_sub(top)?;
+    let side = width.max(height);
+    let mut square = image::RgbaImage::new(side, side);
+    let crop = image::imageops::crop_imm(&source, left, top, width, height);
+    image::imageops::replace(
+        &mut square,
+        &*crop,
+        ((side - width) / 2).into(),
+        ((side - height) / 2).into(),
+    );
+    Some(image::DynamicImage::ImageRgba8(square))
+}
+
+#[test]
+fn local_browser_padding() {
+    let mut tile = image::RgbaImage::new(64, 64);
+    assert!(trim(tile.clone()).is_none());
+    tile.put_pixel(12, 10, image::Rgba([10, 20, 30, 255]));
+    tile.put_pixel(51, 29, image::Rgba([30, 20, 10, 1]));
+    let result = trim(tile).unwrap().to_rgba8();
+    assert_eq!(result.dimensions(), (40, 40));
+    assert_eq!(result.get_pixel(0, 10)[3], 255);
+    assert_eq!(result.get_pixel(39, 29)[3], 1);
+    assert_eq!(result.get_pixel(0, 9)[3], 0);
 }
 
 #[cfg(any(windows, test))]
@@ -153,7 +194,9 @@ fn local_browser_artwork() {
     let dir = root.join("1.2.3.4/VisualElements");
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("SmallLogo.png");
-    image::RgbaImage::new(128, 128).save(&path).unwrap();
+    image::RgbaImage::from_pixel(128, 128, image::Rgba([1, 2, 3, 255]))
+        .save(&path)
+        .unwrap();
     let fixture = read(&path, 256 * 1024).unwrap();
     assert!(windows_logo(&root).is_some());
     assert!(read(&path, 1).is_none());

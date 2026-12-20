@@ -1,5 +1,7 @@
 # Unreleased
 
+Trim transparent borders from local browser icons so they align with other app artwork.
+
 Show local Chrome and Edge icons when available on Windows and Mac, plus Firefox on Mac.
 CLI and MCP update previews now report the next step for each product and explicitly identify that unattended installation is unavailable.
 
