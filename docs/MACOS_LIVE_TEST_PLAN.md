@@ -4,13 +4,13 @@ This plan is prepared for a clean or disposable Mac that has not yet been select
 
 ## Exact candidate
 
-The default unsigned Apple silicon candidate built from `0450dbb` is:
+The default unsigned Apple silicon candidate built from `50af647` is:
 
 | Field | Value |
 | --- | --- |
 | Archive | `PatchHandler-0.1.0-aarch64-apple-darwin-release-unsigned.tar.gz` |
-| Size | 8,943,093 bytes |
-| SHA-256 | `38d2278fdaffd647a287cc97f3422e84dcd4ca9657dafcaaf60826c1717987a2` |
+| Size | 8,944,513 bytes |
+| SHA-256 | `d22041a12b4f84685f57c87275a95939905df6469e23ec4e7fcf83702168352a` |
 | Features | Default Mac build; direct installation pilots disabled |
 | Distribution | Local candidate only; no new release or signing performed |
 
