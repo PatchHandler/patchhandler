@@ -6,7 +6,10 @@ import os
 from pathlib import Path
 import plistlib
 import shutil
+import stat
 import struct
+import tarfile
+import zipfile
 import subprocess
 import sys
 import tempfile
@@ -23,6 +26,46 @@ def version(folder):
 def digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def check_archive_members(archive, stage, mac):
+    """Compare the locally generated member table with staging before extraction."""
+    remaining = {}
+    for path in stage.rglob("*"):
+        info = path.lstat()
+        if stat.S_ISDIR(info.st_mode):
+            size = None
+        elif stat.S_ISREG(info.st_mode):
+            size = info.st_size
+        else:
+            raise ValueError("Unexpected staging member type")
+        remaining[path.relative_to(stage).as_posix()] = size
+
+    def accept(name, size):
+        if name not in remaining or remaining.pop(name) != size:
+            raise ValueError("Unexpected, duplicate or changed archive member")
+
+    if mac:
+        with tarfile.open(archive, "r:gz") as package:
+            for item in package:
+                if item.isdir() and item.size == 0:
+                    accept(item.name, None)
+                elif item.type in (tarfile.REGTYPE, tarfile.AREGTYPE) and item.sparse is None:
+                    accept(item.name, item.size)
+                else:
+                    raise ValueError("Unexpected tar member type")
+    else:
+        with zipfile.ZipFile(archive) as package:
+            for item in package.infolist():
+                kind = stat.S_IFMT(item.external_attr >> 16)
+                directory = item.is_dir()
+                expected = stat.S_IFDIR if directory else stat.S_IFREG
+                if (item.orig_filename != item.filename or item.flag_bits & 1
+                        or kind not in (0, expected) or (directory and item.file_size)):
+                    raise ValueError("Unexpected ZIP member type")
+                accept(item.filename.removesuffix("/"), None if directory else item.file_size)
+    if remaining:
+        raise ValueError("Archive missing staged members")
 
 
 def check_windows_bundle(binaries, gui, cli, host):
@@ -344,6 +387,7 @@ def build(profile):
         archive = Path(shutil.make_archive(str(work / label), "gztar" if mac else "zip",
                                            stage, name))
         unpack = work / "unpacked"
+        check_archive_members(archive, stage, mac)
         shutil.unpack_archive(archive, unpack)
         extracted = unpack / relative
         for item in stage.rglob("*"):

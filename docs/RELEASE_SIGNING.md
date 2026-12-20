@@ -8,6 +8,10 @@ PatchHandler has unsigned development packages. No production release identity o
 - Mac. [Apple Developer Program membership](https://developer.apple.com/help/account/membership/program-enrollment) lists USD 99 per year with local pricing where available. For distribution outside the store, use Developer ID signing and [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). Verify the actual team identity and test both architectures. See the [Mac test plan](MACOS_LIVE_TEST_PLAN.md).
 - Twelve months of Basic plus one annual Apple membership would total USD 218.88 before taxes, overages or regional adjustments. Check existing memberships first. Obtain operator approval before any purchase or identity enrollment.
 
+## Local archive checks
+
+Before extracting a locally generated ZIP or tar.gz, `scripts/bundle.py` compares every member name, type and file size against staging. Missing, extra, duplicate and linked entries fail the build. After extraction, the script compares file digests before launching a packaged CLI. Run `python -m unittest discover -s scripts -p test_bundle.py` for synthetic archives on either host. This check relies on a trusted staging tree and does not authenticate a downloaded release.
+
 ## Windows candidate inspection
 
 Run PowerShell 7 on Windows. Point the check at the extracted PatchHandler directory. It reads the two executables without launching them. Windows trust validation may consult certificate services.

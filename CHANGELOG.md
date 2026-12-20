@@ -1,4 +1,6 @@
 # Unreleased
+Check Windows ZIP and Mac tarball members against staging before extracting development packages.
+
 Embed publisher SVGs for the exact Windows Deno and Alacritty listings.
 
 Check a saved PatchHandler update from Settings in builds configured with an independent release key.

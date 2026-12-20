@@ -1,6 +1,10 @@
 """Synthetic header fixtures. No fixture is executed."""
 from pathlib import Path
 import struct
+import shutil
+import tarfile
+import zipfile
+import warnings
 import sys
 import plistlib
 import subprocess
@@ -9,7 +13,7 @@ from check_mac_release import verify
 import tempfile
 import unittest
 
-from bundle import check_windows_bundle
+from bundle import check_archive_members, check_windows_bundle
 
 
 def fixture(cpu, subsystem):
@@ -18,6 +22,69 @@ def fixture(cpu, subsystem):
     struct.pack_into("<I4sHH12xHHH", data, 60, 64, b"PE\0\0", cpu, 1, 240, 0x22, 0x20B)
     struct.pack_into("<H", data, 64 + 24 + 68, subsystem)
     return data
+
+
+class ArchiveMembers(unittest.TestCase):
+    def test_exact_members_before_extraction(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            stage = root / "stage"
+            app = stage / "App"
+            app.mkdir(parents=True)
+            (app / "cli").write_bytes(b"test")
+            for mac, fmt in [(False, "zip"), (True, "gztar")]:
+                archive = shutil.make_archive(str(root / "bundle"), fmt, stage, "App")
+                check_archive_members(archive, stage, mac)
+                for name in ["App/extra", "App/cli", "../cli", "App/link"]:
+                    with self.subTest(mac=mac, name=name), warnings.catch_warnings():
+                        warnings.filterwarnings("ignore", message="Duplicate name")
+                        if mac:
+                            with tarfile.open(archive, "w:gz") as out:
+                                out.add(app, "App")
+                                if name == "App/link":
+                                    item = tarfile.TarInfo(name)
+                                    item.type = tarfile.SYMTYPE
+                                    item.linkname = "cli"
+                                    out.addfile(item)
+                                else:
+                                    out.add(app / "cli", name)
+                        else:
+                            with zipfile.ZipFile(archive, "w") as out:
+                                out.write(app, "App")
+                                out.write(app / "cli", "App/cli")
+                                item = zipfile.ZipInfo(name)
+                                if name == "App/link":
+                                    item.external_attr = 0o120777 << 16
+                                out.writestr(item, b"test")
+                        with self.assertRaises(ValueError):
+                            check_archive_members(archive, stage, mac)
+                # A link with the expected filename must fail on type.
+                if mac:
+                    with tarfile.open(archive, "w:gz") as out:
+                        out.add(app, "App", recursive=False)
+                        item = tarfile.TarInfo("App/cli")
+                        item.type = tarfile.SYMTYPE
+                        item.linkname = "test"
+                        out.addfile(item)
+                else:
+                    with zipfile.ZipFile(archive, "w") as out:
+                        out.write(app, "App")
+                        item = zipfile.ZipInfo("App/cli")
+                        item.external_attr = 0o120777 << 16
+                        out.writestr(item, b"test")
+                with self.assertRaisesRegex(ValueError, "member type"):
+                    check_archive_members(archive, stage, mac)
+                archive = shutil.make_archive(str(root / "bundle"), fmt, stage, "App")
+                for change in ["size", "missing"]:
+                    with self.subTest(change=change):
+                        path = app / ("cli" if change == "size" else "new")
+                        path.write_bytes(b"changed")
+                        with self.assertRaises(ValueError):
+                            check_archive_members(archive, stage, mac)
+                        if change == "size":
+                            path.write_bytes(b"test")
+                        else:
+                            path.unlink()
 
 
 class WindowsBundle(unittest.TestCase):
