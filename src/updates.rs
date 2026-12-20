@@ -2367,15 +2367,22 @@ fn update_verification_keeps_only_reviewed_targets() {
     let mut mismatch = review("preview_only");
     mismatch.decisions.reverse();
     assert!(mismatch.verification(limits).is_err());
-    assert_eq!(
-        review("preview_only")
-            .verification(limits)
-            .unwrap()
-            .unwrap()
-            .items()
-            .len(),
-        2
-    );
+    let batch = review("preview_only")
+        .verification(limits)
+        .unwrap()
+        .unwrap();
+    if plan
+        .items()
+        .iter()
+        .any(|item| crate::download::desktop_skip_reason(item).is_some())
+    {
+        assert_eq!(batch.items().len(), 1);
+        assert_eq!(batch.items()[0].id, "microsoft.visualstudiocode");
+        assert_eq!(batch.skipped()[0].id, "mozilla.firefox");
+        assert!(batch.skipped()[0].reason.contains("outer signature"));
+    } else {
+        assert_eq!(batch.items().len(), 2);
+    }
 }
 
 #[test]

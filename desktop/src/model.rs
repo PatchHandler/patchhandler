@@ -1252,7 +1252,7 @@ impl ImportedList {
                 "Already installed"
             } else if !discover.iter().any(matches) {
                 "Unavailable for this computer"
-            } else if let Some(reason) = patchhandler::download::skip_reason(item, true) {
+            } else if let Some(reason) = patchhandler::download::desktop_skip_reason(item) {
                 reason
             } else {
                 ids.push(item.id.clone());

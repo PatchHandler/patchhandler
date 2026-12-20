@@ -499,6 +499,32 @@ pub struct Skipped {
     pub reason: &'static str,
 }
 
+// Reproduced on Apple silicon. See docs/MACOS_PUBLISHER_VALIDATION.md.
+// Match bytes, never a product or version alone. A new digest gets a fresh check.
+fn unsigned_image(a: &Artifact) -> Option<&'static str> {
+    if a.platform == "macos"
+        && a.format == "dmg"
+        && matches!(
+            a.sha256.as_str(),
+            "f992f44077efb801d011b7930d8767683281653d1b7ca8c17c0e8251c2b65835"
+                | "64a89d93cdd30b0e97131743e246373db82d6826ea882d265d46d74b136da2b7"
+        )
+    {
+        Some(
+            "This disk image lacks the required outer signature. Use the app’s built-in updater or check its publisher’s website.",
+        )
+    } else {
+        None
+    }
+}
+
+pub fn desktop_skip_reason(item: &crate::publication::plan::Selection) -> Option<&'static str> {
+    item.artifact
+        .as_ref()
+        .and_then(unsigned_image)
+        .or_else(|| skip_reason(item, true))
+}
+
 pub fn skip_reason(
     item: &crate::publication::plan::Selection,
     signatures: bool,
@@ -533,7 +559,11 @@ impl Review {
     ) -> io::Result<Self> {
         let mut skipped = vec![];
         plan.retain_for_verification(|item| {
-            if let Some(reason) = skip_reason(item, signatures) {
+            let reason = match source {
+                audit::Source::Cli => skip_reason(item, signatures),
+                _ => desktop_skip_reason(item),
+            };
+            if let Some(reason) = reason {
                 skipped.push(Skipped {
                     id: item.id.clone(),
                     name: item.name.clone(),
@@ -546,6 +576,11 @@ impl Review {
             }
         });
         if plan.items().is_empty() {
+            if let Some(first) = skipped.first()
+                && skipped.iter().all(|s| s.reason == first.reason)
+            {
+                return Err(io::Error::other(first.reason));
+            }
             return Err(io::Error::other("No selected downloads can be verified."));
         }
         let mut request = Self::new(plan, limits, signatures, source)?;
@@ -702,6 +737,85 @@ mod tests {
         a.sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".into();
         a
     }
+    #[test]
+    fn unsigned_images_only_match_observed_bytes() {
+        for (id, arch, digest) in [
+            (
+                "mozilla.firefox",
+                "arm64",
+                "f992f44077efb801d011b7930d8767683281653d1b7ca8c17c0e8251c2b65835",
+            ),
+            (
+                "mozilla.firefox",
+                "x64",
+                "f992f44077efb801d011b7930d8767683281653d1b7ca8c17c0e8251c2b65835",
+            ),
+            (
+                "videolan.vlc",
+                "arm64",
+                "64a89d93cdd30b0e97131743e246373db82d6826ea882d265d46d74b136da2b7",
+            ),
+        ] {
+            let mut a = Artifact::expected(
+                id,
+                if id == "mozilla.firefox" {
+                    "162.0.1"
+                } else {
+                    "3.0.24"
+                },
+                "macos",
+                arch,
+            )
+            .unwrap();
+            a.sha256 = digest.into();
+            assert!(unsigned_image(&a).unwrap().contains("outer signature"));
+            a.sha256 = "ab".repeat(32);
+            assert!(unsigned_image(&a).is_none());
+        }
+    }
+
+    #[test]
+    fn desktop_explains_unsigned_mac_image_before_transfer() {
+        let dir = tempfile::tempdir().unwrap();
+        let issued =
+            serde_json::from_str::<serde_json::Value>(include_str!("../catalog/publication.json"))
+                .unwrap()["issued"]
+                .as_u64()
+                .unwrap();
+        for arch in ["arm64", "x64"] {
+            let plan = crate::publication::plan::preview(
+                std::path::Path::new("catalog"),
+                dir.path(),
+                "macos",
+                arch,
+                &["mozilla.firefox".into()],
+                issued,
+            )
+            .unwrap();
+            let item = &plan.items()[0];
+            if item.version != "162.0.1" {
+                continue;
+            }
+            assert!(skip_reason(item, false).is_none());
+            assert!(
+                desktop_skip_reason(item)
+                    .unwrap()
+                    .contains("outer signature")
+            );
+            let limits = Limits {
+                workers: 1,
+                bytes_per_second: 0,
+            };
+            for source in [audit::Source::Desktop, audit::Source::DesktopUpdates] {
+                let err = Review::batch(plan.clone(), limits, true, source)
+                    .err()
+                    .unwrap();
+                assert!(err.to_string().contains("outer signature"));
+            }
+            assert!(Review::batch(plan, limits, false, audit::Source::Cli).is_ok());
+        }
+    }
+
     #[test]
     fn approval_scope() {
         use crate::publication::plan::preview;

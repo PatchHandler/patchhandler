@@ -2142,7 +2142,7 @@ impl Desktop {
                         text.push('\n');
                         text.push_str(state.message());
                     }
-                    if let Some(reason) = patchhandler::download::skip_reason(item, true) {
+                    if let Some(reason) = patchhandler::download::desktop_skip_reason(item) {
                         text.push_str(&format!("\nSkipped. {reason}"));
                         continue;
                     }

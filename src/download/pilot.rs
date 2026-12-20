@@ -183,6 +183,9 @@ impl InstallRequest {
             .as_ref()
             .ok_or("missing Firefox installer")?
             .clone();
+        if let Some(reason) = super::unsigned_image(&a) {
+            return Err(reason.into());
+        }
 
         let limits = Preferences::load(cache)?.limits();
         let (_, rate) = limits.slots(1)?;
