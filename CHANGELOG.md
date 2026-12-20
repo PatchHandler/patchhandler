@@ -1,5 +1,7 @@
 # Unreleased
 
+Expand Windows interactive update review to 21 packages and veto matching Chocolatey directories. Keep supported Check more apps results in Updates until the next scan, with separate approval for publisher downloads.
+
 Mac VS Code pilot updates now retain a local recovery record. History and inventory-authorized MCP can review the previous bundle. A one-use restore requires fresh terminal approval and preserves the newer copy.
 
 Fix the Mac build of local WinGet history by sharing runtime identification without Windows process or installer code.

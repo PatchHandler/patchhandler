@@ -109,6 +109,36 @@ impl Evidence {
     }
 }
 
+// Only these exact WinGet IDs may enter interactive update review.
+// Chocolatey directory aliases are veto evidence only, never identity proof.
+#[cfg(any(windows, test))]
+pub(crate) const WINDOWS_UPDATES: &[(&str, &[&str])] = &[
+    ("7zip.7zip", &["7zip"]),
+    ("Atlassian.Sourcetree", &["sourcetree"]),
+    ("DominikReichl.KeePass", &["keepass", "keepass-2"]),
+    ("Git.Git", &["git", "git.commandline"]),
+    ("GitHub.cli", &["gh", "github-cli"]),
+    ("Greenshot.Greenshot", &["greenshot"]),
+    ("Inkscape.Inkscape", &["inkscape"]),
+    ("JohnMacFarlane.Pandoc", &["pandoc"]),
+    ("KDE.Krita", &["krita"]),
+    ("KeePassXCTeam.KeePassXC", &["keepassxc"]),
+    ("Kitware.CMake", &["cmake"]),
+    ("Notepad++.Notepad++", &["notepadplusplus"]),
+    ("PuTTY.PuTTY", &["putty"]),
+    ("RARLab.WinRAR", &["winrar"]),
+    ("ShareX.ShareX", &["sharex"]),
+    ("SumatraPDF.SumatraPDF", &["sumatrapdf"]),
+    (
+        "TheDocumentFoundation.LibreOffice",
+        &["libreoffice", "libreoffice-fresh", "libreoffice-still"],
+    ),
+    ("WinDirStat.WinDirStat", &["windirstat"]),
+    ("WinMerge.WinMerge", &["winmerge"]),
+    ("WinSCP.WinSCP", &["winscp"]),
+    ("calibre.calibre", &["calibre"]),
+];
+
 impl Evidence {
     #[cfg(any(windows, test))]
     pub(crate) fn windows_conflict(&self, package: &str) -> Option<Manager> {
@@ -127,16 +157,15 @@ impl Evidence {
                             .is_some_and(|source| !source.is_empty())
                     }
                 }
-                Manager::Chocolatey => matches!(
-                    (key.as_str(), name.as_str()),
-                    ("7zip.7zip", "7zip" | "7zip.install" | "7zip.portable")
-                        | (
-                            "notepad++.notepad++",
-                            "notepadplusplus"
-                                | "notepadplusplus.install"
-                                | "notepadplusplus.portable"
-                        )
-                ),
+                Manager::Chocolatey => {
+                    let base = name
+                        .strip_suffix(".install")
+                        .or_else(|| name.strip_suffix(".portable"))
+                        .unwrap_or(name);
+                    WINDOWS_UPDATES.iter().any(|(id, aliases)| {
+                        id.eq_ignore_ascii_case(package) && aliases.contains(&base)
+                    })
+                }
                 Manager::Homebrew => false,
             };
             matches.then_some(*manager)
@@ -253,4 +282,27 @@ fn manager_directory_vetoes_are_local_and_package_specific() {
             && !json.contains("example.tools")
             && !json.contains("notepadplusplus")
     );
+}
+
+#[test]
+fn update_aliases_veto_only_exact_chocolatey_families() {
+    let mut ids = BTreeSet::new();
+    for &(id, aliases) in WINDOWS_UPDATES {
+        assert!(ids.insert(id) && !aliases.is_empty());
+        assert!(crate::runtime::winget::family(id).is_none());
+        assert!(!crate::known_products().any(|p| p.1 == id));
+        for alias in aliases {
+            for suffix in ["", ".install", ".portable", ".beta"] {
+                let mut e = Evidence::default();
+                e.windows_names
+                    .insert((Manager::Chocolatey, format!("{alias}{suffix}")));
+                assert_eq!(
+                    e.windows_conflict(id),
+                    (suffix != ".beta").then_some(Manager::Chocolatey),
+                    "{id}"
+                );
+                assert_eq!(e.windows_conflict(&format!("{id}.Beta")), None);
+            }
+        }
+    }
 }

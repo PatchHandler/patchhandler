@@ -1658,6 +1658,8 @@ impl Desktop {
         }
         self.busy = true;
         self.preflight = true;
+        #[cfg(windows)]
+        self.data.sections[1].retain(|row| row.update_package.is_none());
         self.details = Some("Checking more apps…".into());
         let job = cx
             .background_executor()
@@ -1670,6 +1672,8 @@ impl Desktop {
                     match result {
                         Ok(mut extra) => {
                             extra.remove_primary_updates(&view.data.sections[1]);
+                            #[cfg(windows)]
+                            extra.sync_review_rows(&mut view.data.sections[1]);
                             view.extra = Some(extra);
                             view.details = None;
                             view.query.clear();
@@ -1707,19 +1711,30 @@ impl Desktop {
         self.chosen_updates = selected;
         self.review_updates(cx);
     }
+    #[cfg(windows)]
+    fn update_packages(&self) -> Vec<String> {
+        let rows = self
+            .extra
+            .as_ref()
+            .map_or(self.data.sections[1].as_slice(), |e| e.rows.as_slice());
+        model::review_packages(rows, &self.query)
+    }
+    #[cfg(windows)]
+    fn review_packages(&mut self, cx: &mut Context<Self>) {
+        let mut ids = self.update_packages();
+        ids.truncate(patchhandler::publication::winget::handoff::Batch::LIMIT);
+        self.manager_action(WindowsAction::Updates(ids), cx);
+    }
     fn review_updates(&mut self, cx: &mut Context<Self>) {
         if self.busy || self.demo {
             return;
         }
+        let ids = model::review_ids(&self.data.sections[1], &self.query, &self.chosen_updates);
         #[cfg(windows)]
-        if let Some(extra) = &self.extra {
-            let mut ids = extra.review_packages(&self.query);
-            ids.truncate(patchhandler::publication::winget::handoff::Batch::LIMIT);
-            self.manager_action(WindowsAction::Updates(ids), cx);
+        if self.extra.is_some() || (ids.is_empty() && self.chosen_updates.is_empty()) {
+            self.review_packages(cx);
             return;
         }
-        let ids = model::review_ids(&self.data.sections[1], &self.query, &self.chosen_updates);
-        // The core interprets an empty request as all installed products.
         if ids.is_empty() || self.tab != 1 || self.extra.is_some() {
             return;
         }
@@ -1837,12 +1852,8 @@ impl Desktop {
         let origin = self.tab;
         let updating = match &action {
             WindowsAction::Updates(ids) => {
-                let Some(extra) = &self.extra else { return };
-                if !ids.iter().all(|id| {
-                    extra.rows.iter().any(|row| {
-                        row.matches(&self.query) && row.update_package.as_ref() == Some(id)
-                    })
-                }) {
+                let visible = self.update_packages();
+                if !ids.iter().all(|id| visible.contains(id)) {
                     return;
                 }
                 true
@@ -1969,6 +1980,7 @@ impl Desktop {
                     Ok(Outcome::Review(_)) => "Review cancelled".into(),
                     Ok(Outcome::Finished(report)) if updating => {
                         view.extra = None;
+                        view.data.sections[1].retain(|row| row.update_package.is_none());
                         if report.retry.is_empty() {
                             report.message
                         } else {
@@ -3038,9 +3050,15 @@ impl Render for Desktop {
             let active = self.tab == i;
             let count = match i {
                 0 | 3 => self.data.sections[i].len().to_string(),
-                1 => model::review_ids(&self.data.sections[i], "", &BTreeSet::new())
-                    .len()
-                    .to_string(),
+                1 => {
+                    let n = model::review_ids(&self.data.sections[i], "", &BTreeSet::new()).len();
+                    #[cfg(windows)]
+                    let n = n + self.data.sections[i]
+                        .iter()
+                        .filter(|r| r.update_package.is_some())
+                        .count();
+                    n.to_string()
+                }
                 2 => advisory_count(self.data.advisories),
                 _ => String::new(),
             };
@@ -4493,8 +4511,18 @@ impl Render for Desktop {
             );
             let count =
                 model::review_ids(&self.data.sections[1], &self.query, &self.chosen_updates).len();
+            #[cfg(windows)]
+            let package_count = if self.tab == 1 && !self.prefs_error {
+                self.update_packages().len()
+            } else {
+                0
+            };
+            #[cfg(not(windows))]
+            let package_count = 0usize;
             let review_label = if !self.chosen_updates.is_empty() {
                 format!("Review selected ({count})")
+            } else if package_count > 0 {
+                format!("Review downloads ({count})")
             } else if !self.query.is_empty() {
                 format!("Review matches ({count})")
             } else {
@@ -4504,6 +4532,8 @@ impl Render for Desktop {
             let hint = match self.tab {
                 1 if self.extra.is_some() => self.extra.as_ref().unwrap().summary.as_str(),
                 4 if self.packages.is_some() => "Installer receipts may include removed apps.",
+                1 if package_count > 0 && count > 0 => "Separate reviews required",
+                1 if package_count > 0 => "Ctrl+Enter to review",
                 1 if !self.demo && count > 0 => {
                     if cfg!(target_os = "macos") {
                         "Select apps or review all. Cmd+Enter to review."
@@ -4555,23 +4585,19 @@ impl Render for Desktop {
                             },
                         );
                         #[cfg(windows)]
-                        let el = if let Some(extra) =
-                            self.extra.as_ref().filter(|_| !self.prefs_error)
-                        {
-                            let count = extra.review_packages(&self.query).len();
+                        let el = if package_count > 0 {
+                            let count = package_count;
                             let limit = patchhandler::publication::winget::handoff::Batch::LIMIT;
-                            if count == 0 {
-                                el
+                            let label = if count > limit {
+                                format!("Review first {limit} of {count}")
                             } else {
-                                let label = if count > limit {
-                                    format!("Review first {limit} of {count}")
-                                } else {
-                                    format!("Review updates ({count})")
-                                };
-                                el.child(button("review-more", label, c).on_click(
-                                    cx.listener(|this, _, _, cx| this.review_updates(cx)),
-                                ))
-                            }
+                                format!("Review updates ({count})")
+                            };
+                            el.child(
+                                button("review-more", label, c).on_click(
+                                    cx.listener(|this, _, _, cx| this.review_packages(cx)),
+                                ),
+                            )
                         } else {
                             el
                         };
@@ -4849,7 +4875,6 @@ impl Render for Desktop {
                         .map(|row| {
                             #[cfg(windows)]
                             if self.tab == 1
-                                && self.extra.is_some()
                                 && !self.busy
                                 && !self.demo
                                 && !self.prefs_error

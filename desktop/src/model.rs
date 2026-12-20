@@ -2012,16 +2012,25 @@ pub struct AdditionalUpdates {
     pub summary: String,
 }
 
+#[cfg(windows)]
+pub fn review_packages(rows: &[Row], query: &str) -> Vec<String> {
+    rows.iter()
+        .filter(|row| row.matches(query))
+        .filter_map(|row| row.update_package.clone())
+        .collect()
+}
+
 impl AdditionalUpdates {
     #[cfg(windows)]
-    pub fn review_packages(&self, query: &str) -> Vec<String> {
-        self.rows
-            .iter()
-            .filter(|row| row.matches(query))
-            .filter_map(|row| row.update_package.clone())
-            .collect()
+    pub fn sync_review_rows(&self, primary: &mut Vec<Row>) {
+        primary.retain(|r| r.update_package.is_none());
+        primary.extend(
+            self.rows
+                .iter()
+                .filter(|r| r.update_package.is_some())
+                .cloned(),
+        );
     }
-
     #[cfg(any(windows, target_os = "macos", test))]
     pub fn remove_primary_updates(&mut self, primary: &[Row]) {
         let shown: std::collections::BTreeSet<_> = primary
@@ -2436,9 +2445,17 @@ fn additional_rows_separate_update_review_from_install_approval() {
         extra.rows[0].detail_target(),
         Some(("windows:Git.Git".into(), "2.0".into()))
     );
-    assert_eq!(extra.review_packages(""), ["Git.Git"]);
-    assert_eq!(extra.review_packages("git.git"), ["Git.Git"]);
-    assert!(extra.review_packages("sdk").is_empty());
+    let mut primary = vec![Row::new("Existing", String::new(), "", String::new())];
+    extra.sync_review_rows(&mut primary);
+    extra.sync_review_rows(&mut primary);
+    assert_eq!(primary.len(), 2);
+    assert_eq!(primary[0].name, "Existing");
+    assert_eq!(review_packages(&primary, "git"), ["Git.Git"]);
+    assert!(review_packages(&primary, "sdk").is_empty());
+    assert!(review_ids(&primary, "", &Default::default()).is_empty());
+    assert_eq!(review_packages(&extra.rows, ""), ["Git.Git"]);
+    assert_eq!(review_packages(&extra.rows, "git.git"), ["Git.Git"]);
+    assert!(review_packages(&extra.rows, "sdk").is_empty());
     assert!(extra.rows[0].matches("git.git"));
     assert!(extra.rows[0].matches("2.0"));
     assert!(extra.rows[0].winget_index.is_none() && extra.rows[0].id.is_none());
@@ -2452,7 +2469,9 @@ fn additional_rows_separate_update_review_from_install_approval() {
     assert!(query.is_empty());
     assert_eq!(extra.rows.len(), 1);
     assert_eq!(extra.rows[0].status, "Protected runtime");
-    assert!(extra.review_packages("").is_empty());
+    assert!(review_packages(&extra.rows, "").is_empty());
+    extra.sync_review_rows(&mut primary);
+    assert_eq!(primary.len(), 1);
     assert!(review_ids(&extra.rows, "", &Default::default()).is_empty());
     let details = extra.skipped.unwrap();
     assert!(details.contains("1   The signed directory"));

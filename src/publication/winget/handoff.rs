@@ -289,18 +289,11 @@ fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
 }
 // Explicit opt-in per package. Keep mapped products on their native update path.
 pub fn update_supported(id: &str) -> bool {
-    matches!(
-        id,
-        "Git.Git"
-            | "7zip.7zip"
-            | "Notepad++.Notepad++"
-            | "SumatraPDF.SumatraPDF"
-            | "PuTTY.PuTTY"
-            | "KeePassXCTeam.KeePassXC"
-            | "Inkscape.Inkscape"
-            | "ShareX.ShareX"
-            | "RARLab.WinRAR"
-    ) && crate::updates::has_process_check(id)
+    crate::managers::WINDOWS_UPDATES
+        .iter()
+        .any(|(key, _)| *key == id)
+        && !super::updates::protected_runtime(id)
+        && crate::updates::has_process_check(id)
         && !crate::known_products().any(|p| p.1 == id)
         && !results::needs_baseline(id)
 }

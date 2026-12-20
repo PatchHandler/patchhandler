@@ -375,6 +375,10 @@ const MANAGER_IMAGES: &[(&str, &[&str])] = &[
     ("AnyDesk.AnyDesk", &["anydesk.exe"]),
     ("Apple.iTunes", &["itunes.exe"]),
     (
+        "Atlassian.Sourcetree",
+        &["sourcetree.exe", "git.exe", "git-remote-https.exe"],
+    ),
+    (
         "Docker.DockerDesktop",
         &["docker desktop.exe", "com.docker.backend.exe"],
     ),
@@ -393,6 +397,7 @@ const MANAGER_IMAGES: &[(&str, &[&str])] = &[
     ("GIMP.GIMP.2", &["gimp-2.10.exe"]),
     ("GIMP.GIMP.3", &["gimp-3.0.exe", "gimp-3.exe"]),
     ("Git.Git", &["git.exe", "git-bash.exe", "git-cmd.exe"]),
+    ("GitHub.cli", &["gh.exe"]),
     ("GitHub.GitHubDesktop", &["githubdesktop.exe"]),
     ("Google.GoogleDrive", &["googledrivefs.exe"]),
     ("Greenshot.Greenshot", &["greenshot.exe"]),
@@ -402,12 +407,23 @@ const MANAGER_IMAGES: &[(&str, &[&str])] = &[
         "JAMSoftware.TreeSize.Free",
         &["treesizefree.exe", "treesize.exe"],
     ),
+    ("JohnMacFarlane.Pandoc", &["pandoc.exe"]),
     ("Joplin.Joplin", &["joplin.exe"]),
     ("KDE.Krita", &["krita.exe"]),
     ("KeePassXCTeam.KeePassXC", &["keepassxc.exe"]),
     (
         "Microsoft.PowerToys",
         &["powertoys.exe", "powertoys.settings.exe"],
+    ),
+    (
+        "Kitware.CMake",
+        &[
+            "cmake.exe",
+            "cmake-gui.exe",
+            "ctest.exe",
+            "cpack.exe",
+            "cmcldeps.exe",
+        ],
     ),
     ("Microsoft.Teams", &["ms-teams.exe", "teams.exe"]),
     (
@@ -2973,6 +2989,9 @@ fn manager_image_guards_match_catalog_and_exact_processes() -> Result<()> {
         }
     }
     assert!(manager_image_key("Spotify.Spotify.Beta").is_none());
+    for &(id, _) in crate::managers::WINDOWS_UPDATES {
+        assert_eq!(manager_image_key(id), Some(id));
+    }
     for package in [
         "ZedIndustries.Zed",
         "OpenAI.ChatGPT",
