@@ -26,7 +26,7 @@ On Windows or macOS with stable Rust and Python 3.11+, run `python scripts/bundl
 
 After extraction, run `PatchHandler/patchhandler.exe verify-catalog` on Windows or `PatchHandler.app/Contents/MacOS/patchhandler verify-catalog` on macOS. The CLI prefers the catalog beside the executable, checks the full snapshot offline and advances the local profile checkpoint on success. The build test uses an isolated profile and also checks rejection of an altered signature on a disposable copy.
 
-These unsigned builds are for local testing. Checksums detect corruption. Publisher signing, macOS notarization and desktop launch checks are separate release steps.
+The bundle check also creates temporary application metadata for the actual archive and tests it with an ephemeral key against a simulated older client. The packaged CLI must reject that metadata. The archive contains neither the test signature nor the test key. These unsigned builds are for local testing. Checksums detect corruption. Publisher signing, macOS notarization and desktop launch checks are separate release steps.
 
 ## Reading a finding
 Use `patchhandler advisory CVE-2026-155242` or add `--json` for a signed advisory and reviewed description. MCP `get_vulnerability_details` uses the same check. If a bundled catalog is behind the local checkpoint, only a matching, unexpired verified cached listing can supply the feed. A missing record does not establish safety. Run `cargo test --locked advisory_from_current_cache_only`.

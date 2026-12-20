@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,6 +22,33 @@ def version(folder):
 def digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def check_release_review(archive, checksum, work, host, version, mac, exe, env):
+    # The isolated Rust test owns its temporary signing key and never exports it.
+    fixture = work / "review-fixture"
+    fixture.mkdir()
+    target = fixture / ("PatchHandler.tar.gz" if mac else "PatchHandler.zip")
+    shutil.copyfile(archive, target)
+    issued = int(time.time())
+    manifest = dict(schema=1, product="PatchHandler", channel="stable", version=version,
+                    platform="macos" if mac else "windows", architecture=host.split("-")[0],
+                    issued=issued, expires=issued + 3600, update=1,
+                    size=archive.stat().st_size, sha256=checksum)
+    raw = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+    (fixture / "release.json").write_bytes(raw)
+    subprocess.run(["cargo", "test", "--locked", "--lib",
+                    "publication::release::tests::native_bundle_review", "--",
+                    "--exact", "--ignored"], cwd=ROOT, check=True,
+                   env={**os.environ, "PATCHHANDLER_TEST_RELEASE": str(fixture)})
+    if (fixture / "reviewed").read_text(encoding="ascii") != checksum:
+        raise RuntimeError("Archive did not pass release review")
+    rejected = subprocess.run([exe, "review-release", fixture, "--json"], cwd=work,
+                              env=env, capture_output=True, encoding="utf-8")
+    if rejected.returncode == 0 or rejected.stdout or not any(reason in rejected.stderr for reason in
+            ("Application release trust is not configured", "invalid application release signature")):
+        raise RuntimeError("Packaged CLI failed the untrusted release check")
+    print("Verified archive review and rejection of disposable test credentials")
 
 
 def build(profile):
@@ -144,6 +172,7 @@ def build(profile):
             raise RuntimeError("Expected verified cached advisory")
         print("Verified directory, tamper rejection and signed advisory fallback")
         checksum = digest(archive)
+        check_release_review(archive, checksum, work, host, v, mac, extracted / cli, env)
         receipt = work / (archive.name + ".sha256")
         receipt.write_text(f"{checksum}  {archive.name}\n", encoding="ascii")
         archive.replace(out / archive.name)

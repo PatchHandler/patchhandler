@@ -1,4 +1,5 @@
 # Unreleased
+Require native bundles to pass isolated application release review and reject test credentials in the shipped CLI.
 Reject replayed older or conflicting application offers using signed per-platform checkpoints.
 Add offline application release review with a separate trust boundary. Real releases remain disabled pending key provisioning.
 Ask the existing desktop to come forward on repeat launches in the same profile.

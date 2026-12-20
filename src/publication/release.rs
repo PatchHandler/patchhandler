@@ -185,6 +185,36 @@ mod tests {
     use serde_json::{Value, json};
 
     #[test]
+    #[ignore = "scripts/bundle.py provides a disposable native package"]
+    fn native_bundle_review() -> Result<()> {
+        let fixture = std::path::PathBuf::from(
+            std::env::var_os("PATCHHANDLER_TEST_RELEASE")
+                .ok_or("missing disposable release fixture")?,
+        );
+        let raw = read(&fixture.join("release.json"), 4096)?;
+        let ephemeral = Ed25519KeyPair::generate_pkcs8(&ring::rand::SystemRandom::new()).unwrap();
+        let pair = Ed25519KeyPair::from_pkcs8(ephemeral.as_ref()).unwrap();
+        let key = pair.public_key().as_ref().try_into().unwrap();
+        let sig = pair.sign(&[DOMAIN, &raw].concat());
+        use std::io::Write;
+        fs::File::create_new(fixture.join("release.sig"))?.write_all(sig.as_ref())?;
+        let cache = tempfile::tempdir()?;
+        let review = verify(
+            &fixture,
+            cache.path(),
+            &key,
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            "0.0.0",
+            SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+        )?;
+        assert_eq!(review.version, env!("CARGO_PKG_VERSION"));
+        assert_eq!(review.action, "review_only");
+        fs::File::create_new(fixture.join("reviewed"))?.write_all(review.sha256.as_bytes())?;
+        Ok(())
+    }
+
+    #[test]
     fn signed_archive_review() -> Result<()> {
         let tmp = tempfile::tempdir()?;
         let root = tmp.path();
