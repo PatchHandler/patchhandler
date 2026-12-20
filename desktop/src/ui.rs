@@ -3960,9 +3960,15 @@ impl Render for Desktop {
                         .aria_selected(chosen || picked)
                         .when(self.cursor == Some(ix), |row| row.aria_active_descendant())
                         .when(self.cursor == Some(ix), |row| {
-                            row.bg(rgb(c.chosen))
-                                .border_l_4()
-                                .border_color(rgb(c.accent))
+                            row.bg(rgb(c.chosen)).child(
+                                div()
+                                    .absolute()
+                                    .left_0()
+                                    .top_0()
+                                    .bottom_0()
+                                    .w(px(4.))
+                                    .bg(rgb(c.accent)),
+                            )
                         })
                         .cursor_pointer()
                         .flex()

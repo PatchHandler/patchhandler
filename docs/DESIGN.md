@@ -24,3 +24,5 @@ The primary window hides on close when the tray is available. Settings explains 
 ## Palette checks
 
 The desktop uses one dark palette. It is checked for at least 4.5:1 text contrast on page, panel, selected and hover surfaces, and at least 3:1 for the accent keyboard-focus border against those surfaces. The check uses linearized sRGB relative luminance without rounding ratios. See [W3C contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html). Run `cargo test --locked --manifest-path desktop/Cargo.toml theme_text_and_keyboard_focus`. This checks palette values, not every rendered pixel or accessibility conformance. OS high-contrast behavior and VoiceOver remain separate validation gates.
+
+The list focus marker overlays the row so keyboard focus does not move its contents. In Updates, select one of two available rows and move focus with the arrow keys. The name and icon columns should remain aligned. Escape dismisses a review without approving a download.
