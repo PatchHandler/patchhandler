@@ -112,6 +112,8 @@ fn run(local: bool) -> Vec<Value> {
  ("tools/call",json!({"name":"prepare_local_install","arguments":{"ids":[]}})),
  ("tools/call",json!({"name":"import_software_list","arguments":{"text":"# PatchHandler package list v1\npython.series.3.11","platform":"macos","architecture":"arm64"}})),
  ("tools/call",json!({"name":"export_installed_with_python","arguments":{"path":"other"}})),
+ ("tools/call",json!({"name":"export_software_list","arguments":{"ids":["windows:Git.Git","macos:godot@3"]}})),
+ ("tools/call",json!({"name":"export_software_list","arguments":{"ids":["windows:Git.Git","windows:Git.Git"]}})),
  ].into_iter().enumerate(){
  let mut request=json!({"jsonrpc":"2.0","method":method,"params":params});
  if i!=3{request["id"]=json!(i)}
@@ -135,7 +137,12 @@ fn run(local: bool) -> Vec<Value> {
 fn stdio_boundaries() {
     for local in [false, true] {
         let r = run(local);
-        assert_eq!(r.len(), 44);
+        assert_eq!(r.len(), 46);
+        assert_eq!(
+            r[44]["result"]["structuredContent"]["text"],
+            "# PatchHandler package list v1\nmacos:godot@3\nwindows:Git.Git\n"
+        );
+        assert_eq!(r[45]["error"]["code"], -32602);
         let manual = &r[42]["result"]["structuredContent"];
         assert_eq!(manual["manual_python_series"], json!(["3.11"]));
         assert!(manual["plan"].is_null());

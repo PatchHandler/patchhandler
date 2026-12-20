@@ -279,6 +279,7 @@ pub struct Desktop {
     archive: Option<patchhandler::publication::release::ArchiveRequest>,
     imported: Option<model::ImportedList>,
     queue: BTreeSet<&'static str>,
+    portable_listings: BTreeSet<String>,
     #[cfg(windows)]
     manager_results: Option<String>,
     #[cfg(windows)]
@@ -566,6 +567,7 @@ impl Desktop {
             archive: None,
             imported: None,
             queue: BTreeSet::new(),
+            portable_listings: BTreeSet::new(),
             #[cfg(windows)]
             manager_results: None,
             #[cfg(windows)]
@@ -1358,6 +1360,16 @@ impl Desktop {
         .detach();
         cx.notify();
     }
+    fn selected_list(&self) -> BTreeSet<String> {
+        let ids = self
+            .queue
+            .iter()
+            .map(|id| id.to_string())
+            .chain(self.portable_listings.iter().cloned());
+        #[cfg(windows)]
+        let ids = ids.chain(self.manager_ids.iter().map(|id| format!("windows:{id}")));
+        ids.collect()
+    }
     fn copy_list(&mut self, include_python: bool, cx: &mut Context<Self>) {
         let list = if self.tab == 0 {
             patchhandler::portable::export(self.data.sections[0].iter().filter_map(|row| {
@@ -1368,7 +1380,16 @@ impl Desktop {
                 }
             }))
         } else {
-            patchhandler::portable::export(self.queue.iter().copied())
+            let Ok(cache) = model::cache() else {
+                self.details = Some("Local profile unavailable.".into());
+                cx.notify();
+                return;
+            };
+            patchhandler::portable::export_selected(
+                &model::catalog(),
+                &cache,
+                self.selected_list().iter().map(String::as_str),
+            )
         };
         self.details = Some(match list {
             Ok(text) => {
@@ -1378,7 +1399,7 @@ impl Desktop {
                         "Copied apps and Python series. Python requires manual setup.\n\n{text}"
                     )
                 } else {
-                    format!("Copied mapped apps. Runtimes omitted.\n\n{text}")
+                    format!("Copied app list. Review entries before sharing.\n\n{text}")
                 }
             }
             Err(e) => e.to_string(),
@@ -2313,6 +2334,36 @@ impl Render for Desktop {
                             cx.listener(|this, _, _, cx| this.release_archive(None, cx)),
                         ));
             }
+            #[cfg(windows)]
+            if let Some(list) = &self.imported
+                && self.tab == 3
+                && !self.busy
+                && !self.demo
+                && !self.prefs_error
+                && list.text == *details
+                && !list.windows.is_empty()
+            {
+                content = content.child(
+                    button(
+                        "review-import-windows",
+                        format!("Review Windows installs ({})", list.windows.len()),
+                        c,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if !this.busy
+                            && this.tab == 3
+                            && !this.demo
+                            && !this.prefs_error
+                            && let Some(list) = this.imported.take()
+                            && this.details.as_ref() == Some(&list.text)
+                            && !list.windows.is_empty()
+                        {
+                            this.details = None;
+                            this.manager_action(Some(list.windows), cx);
+                        }
+                    })),
+                );
+            }
             if let Some(list) = &self.imported
                 && self.tab == 3
                 && !self.busy
@@ -3215,10 +3266,14 @@ impl Render for Desktop {
                                 .on_click(cx.listener(|this, _, _, cx| this.paste_list(cx))),
                         )
                     })
-                    .when(self.tab == 3 && !self.queue.is_empty(), |el| {
+                    .when(self.tab == 3 && !self.selected_list().is_empty(), |el| {
                         el.child(
-                            button("copy-list", "Copy list", c)
-                                .on_click(cx.listener(|this, _, _, cx| this.copy_list(false, cx))),
+                            button(
+                                "copy-list",
+                                format!("Copy list ({})", self.selected_list().len()),
+                                c,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| this.copy_list(false, cx))),
                         )
                     })
                     .when(self.tab == 3 && !self.queue.is_empty(), |el| {
@@ -3411,6 +3466,46 @@ impl Render for Desktop {
                                         let _ = (this, &id);
                                     }),
                                 ))
+                            },
+                        )
+                        .when_some(
+                            (self.tab == 3 && !self.busy && !self.demo)
+                                .then(|| {
+                                    r.cask_token
+                                        .as_ref()
+                                        .map(|token| format!("macos:{token}"))
+                                        .or_else(|| {
+                                            if cfg!(windows) || r.id.is_some() {
+                                                return None;
+                                            }
+                                            let entry = self
+                                                .data
+                                                .winget
+                                                .as_ref()?
+                                                .packages
+                                                .get(winget_index?)?;
+                                            Some(format!("windows:{}", entry.id))
+                                        })
+                                })
+                                .flatten(),
+                            |row, key| {
+                                let selected = self.portable_listings.contains(&key);
+                                row.child(
+                                    button(
+                                        ("list-entry", ix),
+                                        if selected { "Remove" } else { "Add to list" },
+                                        c,
+                                    )
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            cx.stop_propagation();
+                                            if !this.portable_listings.remove(&key) {
+                                                this.portable_listings.insert(key.clone());
+                                            }
+                                            cx.notify();
+                                        },
+                                    )),
+                                )
                             },
                         )
                         .when_some(update_choice, |row, key| {

@@ -937,6 +937,8 @@ impl Retry {
 /// Clipboard data is never an approval. Only exact IDs with a verified
 /// platform artifact and an available discovery row reach local preflight.
 pub(crate) struct ImportedList {
+    #[cfg(windows)]
+    pub windows: Vec<String>,
     pub text: String,
     pub ids: Vec<String>,
 }
@@ -948,6 +950,29 @@ impl ImportedList {
     ) -> Self {
         let items = review.plan.as_ref().map(|p| p.items()).unwrap_or_default();
         let mut result = Self::from_items(items, &review.unsupported, installed, discover);
+        for key in &review.other_platform {
+            result
+                .text
+                .push_str(&format!("\n{key}  |  Different platform"));
+        }
+        for key in &review.listings {
+            #[cfg(windows)]
+            if let Some(id) = key.strip_prefix("windows:") {
+                result.windows.push(id.to_owned());
+                result
+                    .text
+                    .push_str(&format!("\n{id}  |  Separate Windows review"));
+                continue;
+            }
+            result.text.push_str(&format!("\n{key}  |  Manual setup"));
+        }
+        #[cfg(windows)]
+        if result.windows.len() > publication::winget::handoff::Batch::LIMIT {
+            result
+                .text
+                .push_str("\nSplit Windows listings into groups of five or fewer for review.");
+            result.windows.clear();
+        }
         for branch in &review.manual_python_series {
             let key = format!("python.series.{branch}");
             let present = installed
@@ -996,7 +1021,12 @@ impl ImportedList {
         for id in unsupported {
             text.push_str(&format!("\n{id}  |  Unknown app"));
         }
-        Self { text, ids }
+        Self {
+            text,
+            ids,
+            #[cfg(windows)]
+            windows: vec![],
+        }
     }
 }
 #[cfg(any(windows, target_os = "macos"))]
@@ -1699,6 +1729,8 @@ fn parallel_python_rows_keep_identity_without_install_actions() {
         assert_eq!(row.name, "Python 3.11.9");
         let imported = ImportedList::preview(
             &patchhandler::portable::Review {
+                listings: vec![],
+                other_platform: vec![],
                 manual_python_series: vec!["3.11".into(), "3.14".into()],
                 unsupported: vec![],
                 plan: None,
@@ -1830,4 +1862,24 @@ fn advisory_summary_separates_fix_status_and_technical_evidence() {
             .text
             .contains("No affected range confirmed")
     );
+}
+
+#[cfg(windows)]
+#[test]
+fn imported_windows_reviews_are_separate_and_bounded() {
+    let mut review = patchhandler::portable::Review {
+        listings: (0..5).map(|i| format!("windows:App.{i}")).collect(),
+        other_platform: vec!["macos:inkscape".into()],
+        unsupported: vec!["windows:unknown".into()],
+        manual_python_series: vec!["3.11".into()],
+        plan: None,
+    };
+    let list = ImportedList::preview(&review, &[], &[]);
+    assert_eq!(list.windows.len(), 5);
+    assert_eq!(list.windows[0], "App.0");
+    assert!(list.ids.is_empty());
+    review.listings.push("windows:App.5".into());
+    let oversized = ImportedList::preview(&review, &[], &[]);
+    assert!(oversized.windows.is_empty() && oversized.ids.is_empty());
+    assert!(oversized.text.contains("Split Windows listings"));
 }

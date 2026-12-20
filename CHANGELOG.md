@@ -1,4 +1,6 @@
 # Unreleased
+Share exact signed Windows and Mac listings in portable app lists and review imported Windows packages separately.
+
 Optionally carry separate Python series in portable app lists as manual setup reminders.
 
 Choose quarter-hour start times in Settings and retain exact minutes when reading existing daily schedules.

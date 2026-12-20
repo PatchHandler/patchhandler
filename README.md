@@ -182,9 +182,11 @@ To include Python, use Installed > **Copy with Python**, `patchhandler export se
 
 Without IDs, export includes all confidently mapped installed products. Without a target, import uses the current OS and process architecture. In the desktop, use Installed > Copy app list for the entire mapped inventory, or select products under Discover and choose Copy list. Discover > Import app list reads clipboard text only on request. The preview separates installed, unavailable and unknown apps. Choose Review imported apps to recheck eligible IDs against this computer without changing your Discover selection. Downloads and installations require separate confirmation. Clipboard contents can be visible to other applications or synced by the OS.
 
+To share exact directory listings, use Discover > Add or Add to list, then Copy list. The CLI equivalent is `patchhandler export setup.txt windows:Git.Git macos:godot@3`. Keep the exact spelling from the signed directory. On import, a platform-specific entry stays on its own platform. Use a mapped product ID such as `mozilla.firefox` for cross-platform resolution. Older clients reject the extended syntax. A directory listing identifies a package only. It does not guarantee an installer for the target architecture. Mac listings require manual setup. On Windows, select **Review Windows installs** for up to five entries. A fresh installer review checks the selected IDs again and requires separate approval. Larger lists must be split. Mapped app review stays separate. Test with `cargo test --locked portable_` and `cargo test --locked --manifest-path desktop/Cargo.toml imported_windows`.
+
 MCP export_software_list takes selected IDs. import_software_list takes text, platform and architecture. Only mcp --inventory enables export_installed_list. No MCP file paths are accepted.
 
-The UTF-8 file starts with the exact header below, followed by one lowercase canonical ID per line. Blank lines are ignored and duplicates collapse.
+The UTF-8 file starts with the exact header below, followed by one lowercase canonical ID, Python series reminder or platform listing per line. Blank lines are ignored and duplicates collapse.
 
 ```text
 # PatchHandler package list v1
@@ -192,7 +194,7 @@ mozilla.firefox
 videolan.vlc
 ```
 
-V1 accepts up to 256 distinct IDs within 32 KiB. It omits paths, versions, unmapped software and protected runtimes. Review the product list before sharing. Imports resolve current stable listings for the target. Unknown IDs and missing installer support are shown separately. Preview never installs, removes or changes defaults. Version pins and alternate channels are unsupported.
+V1 accepts up to 256 distinct IDs within 32 KiB. Default installed export omits paths, versions, unmapped software and protected runtimes. Review the product list before sharing. Imports resolve current stable listings for the target. Unknown IDs and missing installer support are shown separately. Preview never installs, removes or changes defaults. Version pins and alternate channels are unsupported.
 
 Run `cargo test --locked --test portable --test mcp` to check signed cross-platform previews, overwrite protection and the stdio interface.
 

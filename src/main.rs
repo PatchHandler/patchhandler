@@ -490,7 +490,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let inv = inventory::scan()?;
                 patchhandler::portable::installed(&inv, !ids.is_empty())?
             } else {
-                patchhandler::portable::export(ids.iter().map(String::as_str))?
+                patchhandler::portable::export_selected(
+                    folder,
+                    &cache,
+                    ids.iter().map(String::as_str),
+                )?
             };
             let parent = Path::new(file)
                 .parent()

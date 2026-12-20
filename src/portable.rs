@@ -38,6 +38,84 @@ pub fn installed(inv: &crate::inventory::Inventory, include_python: bool) -> Res
     )
 }
 
+fn listing(key: &str) -> Option<(&str, &str)> {
+    let (os, id) = key.split_once(':')?;
+    let limit = match os {
+        "windows" => 160,
+        "macos" => 240,
+        _ => return None,
+    };
+    (id.len() <= limit
+        && id.starts_with(char::is_alphanumeric)
+        && !id.contains("..")
+        && id
+            .chars()
+            .all(|c| c.is_alphanumeric() || "._-+@&,!".contains(c)))
+    .then_some((os, id))
+}
+
+fn resolve<'a>(
+    ids: impl IntoIterator<Item = &'a str>,
+    folder: &Path,
+    cache: &Path,
+) -> Result<BTreeSet<String>> {
+    let mut found = BTreeSet::new();
+    let mut win = BTreeSet::new();
+    let mut mac = BTreeSet::new();
+    for key in ids {
+        match listing(key) {
+            Some(("windows", token)) => {
+                win.insert(token);
+            }
+            Some(("macos", token)) => {
+                mac.insert(token);
+            }
+            _ => {}
+        }
+    }
+    if !win.is_empty() {
+        let directory = crate::publication::winget::Directory::current(folder, cache)?;
+        for item in directory.packages {
+            if win.contains(item.id.as_str()) {
+                found.insert(format!("windows:{}", item.id));
+            }
+        }
+    }
+    if !mac.is_empty() {
+        let directory = crate::publication::cask::Directory::current(folder, cache)?;
+        for token in mac {
+            if directory.casks.contains_key(token) {
+                found.insert(format!("macos:{token}"));
+            }
+        }
+    }
+    Ok(found)
+}
+
+pub fn export_selected<'a>(
+    folder: &Path,
+    cache: &Path,
+    ids: impl IntoIterator<Item = &'a str>,
+) -> Result<String> {
+    let ids: BTreeSet<_> = ids.into_iter().collect();
+    if ids.is_empty() || ids.len() > 256 {
+        return Err("select 1 to 256 entries".into());
+    }
+    let found = resolve(ids.iter().copied(), folder, cache)?;
+    if ids
+        .iter()
+        .any(|id| !supported(id) && series(id).is_none() && !found.contains(*id))
+    {
+        return Err("unknown app or listing ID".into());
+    }
+    let text = format!(
+        "{HEADER}\n{}\n",
+        ids.into_iter().collect::<Vec<_>>().join("\n")
+    );
+    parse(&text)?;
+    Ok(text)
+}
+
 pub fn export<'a>(ids: impl IntoIterator<Item = &'a str>) -> Result<String> {
     let ids: BTreeSet<_> = ids.into_iter().collect();
     if ids.is_empty()
@@ -57,6 +135,8 @@ pub fn export<'a>(ids: impl IntoIterator<Item = &'a str>) -> Result<String> {
 #[derive(serde::Serialize)]
 pub struct Review {
     pub unsupported: Vec<String>,
+    pub listings: Vec<String>,
+    pub other_platform: Vec<String>,
     pub manual_python_series: Vec<String>,
     pub plan: Option<plan::Plan>,
 }
@@ -70,6 +150,14 @@ impl Review {
                     item.id, item.version, item.status, item.interaction
                 ));
             }
+        }
+        for key in &self.listings {
+            out.push_str(&format!(
+                "\n{key} | signed listing, separate review required"
+            ));
+        }
+        for key in &self.other_platform {
+            out.push_str(&format!("\n{key} | different platform"));
         }
         for branch in &self.manual_python_series {
             out.push_str(&format!(
@@ -96,16 +184,17 @@ fn parse(text: &str) -> Result<BTreeSet<&str>> {
         if id.is_empty() {
             continue;
         }
-        if id.len() > 128
-            || !id.contains('.')
-            || !id.split('.').all(|s| {
-                !s.is_empty()
-                    && s.bytes().all(|c| {
-                        c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'-' | b'_')
-                    })
-            })
+        if listing(id).is_none()
+            && (id.len() > 128
+                || !id.contains('.')
+                || !id.split('.').all(|s| {
+                    !s.is_empty()
+                        && s.bytes().all(|c| {
+                            c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'-' | b'_')
+                        })
+                }))
         {
-            return Err("expected one lowercase canonical ID per line".into());
+            return Err("expected one canonical ID or exact platform listing per line".into());
         }
         ids.insert(id);
         if ids.len() > 256 {
@@ -137,10 +226,20 @@ pub fn review(
     } else {
         Some(plan::preview(folder, cache, platform, arch, &mapped, now)?)
     };
+    let found = resolve(unsupported.iter().map(String::as_str), folder, cache)?;
+    let mut listings = vec![];
+    let mut other_platform = vec![];
     let mut manual_python_series = Vec::new();
     let mut unsupported = unsupported;
     unsupported.retain(|id| {
-        if let Some(branch) = series(id) {
+        if found.contains(id) {
+            if id.split_once(':').is_some_and(|(os, _)| os == platform) {
+                listings.push(id.clone())
+            } else {
+                other_platform.push(id.clone())
+            }
+            false
+        } else if let Some(branch) = series(id) {
             manual_python_series.push(branch.to_owned());
             false
         } else {
@@ -148,6 +247,8 @@ pub fn review(
         }
     });
     Ok(Review {
+        listings,
+        other_platform,
         unsupported,
         plan,
         manual_python_series,
@@ -215,5 +316,62 @@ fn portable_python_series_are_manual_and_private() {
         "python.series.1.0",
     ] {
         assert!(export([bad]).is_err());
+    }
+}
+
+#[test]
+fn portable_exact_listings() {
+    let tmp = tempfile::tempdir().unwrap();
+    let folder = Path::new("catalog");
+    let cache = tmp.path();
+    let ids = ["windows:Git.Git", "macos:godot@3", "python.series.3.11"];
+    let text = export_selected(folder, cache, ids).unwrap();
+    for (os, expected, other) in [("windows", ids[0], ids[1]), ("macos", ids[1], ids[0])] {
+        let result = review(
+            &format!("{text}windows:git.git\n"),
+            folder,
+            cache,
+            os,
+            "x64",
+            1,
+        )
+        .unwrap();
+        assert_eq!(result.listings, [expected]);
+        assert_eq!(result.other_platform, [other]);
+        assert_eq!(result.unsupported, ["windows:git.git"]);
+        assert!(result.plan.is_none());
+    }
+    assert!(export_selected(folder, cache, ["windows:git.git"]).is_err());
+    for bad in [
+        "windows:--help",
+        "windows:Git.Git /s",
+        "macos:../git",
+        "windows:git:foo",
+        "linux:Git.Git",
+        "macos:https://example.org",
+    ] {
+        assert!(parse(&format!("{HEADER}\n{bad}")).is_err());
+    }
+}
+
+#[test]
+fn portable_signed_directory_coverage() {
+    let folder = Path::new("catalog");
+    let win = crate::publication::winget::Directory::open(folder).unwrap();
+    let mac = crate::publication::cask::Directory::open(folder).unwrap();
+    for (os, ids) in [
+        (
+            "windows",
+            win.packages
+                .iter()
+                .map(|item| item.id.as_str())
+                .collect::<Vec<_>>(),
+        ),
+        ("macos", mac.casks.keys().map(String::as_str).collect()),
+    ] {
+        for id in ids {
+            let key = format!("{os}:{id}");
+            assert_eq!(listing(&key), Some((os, id)));
+        }
     }
 }

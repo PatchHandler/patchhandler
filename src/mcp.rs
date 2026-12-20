@@ -50,8 +50,8 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
     );
     add(
         "export_software_list",
-        "Return portable text for explicitly selected catalog IDs.",
-        json!({"ids":{"type":"array","items":id,"minItems":1,"maxItems":32,"uniqueItems":true}}),
+        "Export reviewed IDs or exact signed listings such as windows:Git.Git and macos:inkscape. No execution.",
+        json!({"ids":{"type":"array","items":{"type":"string","minLength":1,"maxLength":246},"minItems":1,"maxItems":32,"uniqueItems":true}}),
     );
     add(
         "import_software_list",
@@ -148,6 +148,16 @@ fn valid(schema: &Value, args: &Value) -> bool {
                         && a.iter()
                             .enumerate()
                             .all(|(i, x)| items.contains(x) && !a[..i].contains(x))
+                });
+            }
+            if s["type"] == "array" && s["items"]["type"] == "string" {
+                return v.as_array().is_some_and(|a| {
+                    (1..=32).contains(&a.len())
+                        && a.iter().enumerate().all(|(i, x)| {
+                            x.as_str()
+                                .is_some_and(|text| !text.is_empty() && text.len() <= 246)
+                                && !a[..i].contains(x)
+                        })
                 });
             }
             if s["type"] == "integer" {
@@ -290,7 +300,9 @@ fn call(
         }
         "export_software_list" => {
             let ids: Vec<String> = serde_json::from_value(a["ids"].clone())?;
-            Ok(json!({"text":patchhandler::portable::export(ids.iter().map(String::as_str))?}))
+            Ok(
+                json!({"text":patchhandler::portable::export_selected(folder,cache,ids.iter().map(String::as_str))?}),
+            )
         }
         "export_installed_list" | "export_installed_with_python" => {
             let _activity = patchhandler::schedule::guard(cache)?;
