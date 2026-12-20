@@ -158,3 +158,11 @@ Fetched and merged main through 580ac60, including shared update-review behavior
 A native development .app launched with a disposable valid profile containing `light: true`. Settings had no theme control in its accessibility tree, and its screenshot used the dark palette and dark sidebar mark. The profile file remained byte-identical. No user profile or system appearance setting was changed. The compact sidebar spacing fix is retained.
 
 The merge also exposed stale generated artwork aliases in an incremental test build. The build script now reads the current icon index at execution time and explicitly watches it. Both artwork tests and all 21 default desktop tests then passed; root default tests passed 130 cases. Formatting and Clippy passed for the changed projects. Combined-pilot Clippy and tests also passed: 140 root tests and 23 desktop tests. Final native packaging is recorded separately after completion. No live install, signing or publication was performed.
+
+## Synced Windows dark-only commit and final local bundle
+
+Main subsequently published the same dark-only direction in 9b6644d. Synced through 5536ab8, retaining the Mac sidebar wrapping and build-time icon-index fixes. The current profile field follows main’s private, defaulted legacy representation; there is no public theme action. New shared close-to-tray behavior is separate from the appearance check and still needs a native lifecycle smoke test.
+
+At merge revision 6cd7ead, formatting, Clippy and default tests passed in both projects: 130 root tests and 22 desktop tests. Combined firefox-pilot/code-pilot checks passed 140 root and 24 desktop tests. The two Python package fixtures passed. The optimized native bundle passed extraction, architecture/role, metadata, all ten icon sizes, native inventory/calendar fixtures, catalog/directory and release-review checks. Its size is 8,932,012 bytes and SHA-256 is `c5d9e9454f79ab0b3888868877207aeb9592025df27cc0e7cffe783e8fcee330`.
+
+Native codesign verification and Gatekeeper assessment of this exact archive’s extracted app both returned exit 1 with the same missing-resource-envelope message as the preceding unsigned candidate. No signing or publication occurred. The [live plan](MACOS_LIVE_TEST_PLAN.md) now identifies this dark-only candidate. Historical light-mode checks above do not describe the current UI.

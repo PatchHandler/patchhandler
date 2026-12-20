@@ -4,17 +4,17 @@ This plan is prepared for a clean or disposable Mac that has not yet been select
 
 ## Exact candidate
 
-The default unsigned Apple silicon candidate built from `b7b8022345b7033eb6ab5c8dec873ec2c15304c1` is:
+The default unsigned Apple silicon candidate built from `6cd7eadf0933d92ba86a0464a5e1f49d6fe42d5b` is:
 
 | Field | Value |
 | --- | --- |
 | Archive | `PatchHandler-0.1.0-aarch64-apple-darwin-release-unsigned.tar.gz` |
-| Size | 8,834,201 bytes |
-| SHA-256 | `1b25e835990f5325b310e8fa7c6074665d7f634edaf6ae2d9f5a0f7361c06341` |
+| Size | 8,932,012 bytes |
+| SHA-256 | `c5d9e9454f79ab0b3888868877207aeb9592025df27cc0e7cffe783e8fcee330` |
 | Features | Default Mac build; direct installation pilots disabled |
 | Distribution | Local candidate only; no new release or signing performed |
 
-Local codesign and Gatekeeper assessment of this exact candidate both reject the incomplete application resource seal. The executable has linker-generated ad-hoc metadata without a team identity. This is an observed unsigned-distribution limitation; a source launch is not evidence of clean-machine acceptance.
+Local codesign and Gatekeeper assessment of this exact candidate both reject the incomplete application resource seal. This is an observed unsigned-distribution limitation; a source launch is not evidence of clean-machine acceptance.
 
 This archive is for application/package checks. A Code installation test requires a separately built opt-in pilot from the same reviewed source. Do not describe the default candidate as an installation-enabled build. Rebuilt archives can have different hashes because timestamps are not normalized; identify the actual transferred file before testing.
 
