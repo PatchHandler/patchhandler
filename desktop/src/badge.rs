@@ -308,6 +308,51 @@ mod tests {
         }
     }
     #[test]
+    fn signed_badge_deadline_survives_cache_fallback() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../catalog");
+        let manifest: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(folder.join("publication.json")).unwrap())
+                .unwrap();
+        let end = manifest["expires"].as_u64().unwrap();
+        for platform in ["windows", "macos"] {
+            let cache = tempfile::tempdir().unwrap();
+            let missing = cache.path().join("missing");
+            let version = patchhandler::publication::lookup(
+                &folder,
+                cache.path(),
+                platform,
+                "mozilla.firefox",
+                end - 1,
+            )
+            .unwrap()
+            .0
+            .version;
+            for source in [&folder, &missing] {
+                let mut inventory = sample().inventory;
+                inventory.instances[0].version = Some(version.clone());
+                let (report, deadline) = patchhandler::report::check_with_expiry(
+                    inventory,
+                    source,
+                    cache.path(),
+                    platform,
+                    end - 1,
+                );
+                assert_eq!(deadline, Some(end));
+                assert_eq!(report.assessments[0].cached, source == &missing);
+                let mut data = crate::model::Data {
+                    badge: Badge::from_report(&report),
+                    badge_window: deadline.map(|d| (end - 1, d)),
+                    ..Default::default()
+                };
+                assert_eq!(data.badge, Badge::Current);
+                assert_eq!(data.check_badge_time(end - 1), Some(1));
+                assert_eq!(data.check_badge_time(end), None);
+                assert_eq!(data.badge, Badge::Unknown);
+            }
+        }
+    }
+
+    #[test]
     fn incomplete_refresh_only_withholds_the_check() {
         assert_eq!(Badge::Current.incomplete_refresh(), Badge::Unknown);
         assert_eq!(Badge::Unknown.incomplete_refresh(), Badge::Unknown);

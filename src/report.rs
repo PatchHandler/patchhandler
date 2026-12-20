@@ -217,7 +217,7 @@ pub fn assess(
     installed: &str,
     now: u64,
 ) -> Result<Assessment> {
-    assess_copy(folder, cache, platform, id, installed, None, now)
+    assess_copy(folder, cache, platform, id, installed, None, now).map(|(a, _)| a)
 }
 
 fn assess_copy(
@@ -228,9 +228,9 @@ fn assess_copy(
     installed: &str,
     staged: Option<&str>,
     now: u64,
-) -> Result<Assessment> {
+) -> Result<(Assessment, Option<u64>)> {
     let Some(v) = numeric(installed) else {
-        return Ok(Assessment::unknown("unsupported_version"));
+        return Ok((Assessment::unknown("unsupported_version"), None));
     };
     let staged = staged.filter(|s| {
         platform == "windows"
@@ -239,7 +239,7 @@ fn assess_copy(
             && s.split('.').count() == 4
             && numeric(s).is_some_and(|next| next > v)
     });
-    let (r, cached, feed) = publication::lookup(folder, cache, platform, id, now)?;
+    let (r, cached, feed, expires) = publication::lookup_timed(folder, cache, platform, id, now)?;
     let status = match v.cmp(&numeric(&r.version).ok_or("invalid record")?) {
         std::cmp::Ordering::Less => "newer_version_listed",
         std::cmp::Ordering::Greater => "ahead_of_catalog",
@@ -305,7 +305,7 @@ fn assess_copy(
         }
     }
     out.findings.sort_by(|a, b| a.priority().cmp(&b.priority()));
-    Ok(out)
+    Ok((out, Some(expires)))
 }
 #[derive(Serialize)]
 pub struct Report {
@@ -397,6 +397,17 @@ pub fn check(
     platform: &str,
     now: u64,
 ) -> Report {
+    check_with_expiry(inventory, folder, cache, platform, now).0
+}
+/// Earliest signed deadline among the records actually used, including cache fallback.
+pub fn check_with_expiry(
+    inventory: Inventory,
+    folder: &Path,
+    cache: &Path,
+    platform: &str,
+    now: u64,
+) -> (Report, Option<u64>) {
+    let mut earliest: Option<u64> = None;
     let assessments = inventory
         .instances
         .iter()
@@ -410,6 +421,12 @@ pub fn check(
                 item.staged_version.as_deref(),
                 now,
             )
+            .map(|(assessment, expires)| {
+                if let Some(end) = expires {
+                    earliest = Some(earliest.map_or(end, |old| old.min(end)));
+                }
+                assessment
+            })
             .unwrap_or_else(|_| Assessment::unknown("catalog_unavailable")),
             (None, _) if item.source == "msix-store" => Assessment::unknown("store_managed"),
             (None, _) if item.protected_runtime() => Assessment::unknown("preserve_side_by_side"),
@@ -417,10 +434,13 @@ pub fn check(
             _ => Assessment::unknown("version_missing"),
         })
         .collect();
-    Report {
-        inventory,
-        assessments,
-    }
+    (
+        Report {
+            inventory,
+            assessments,
+        },
+        earliest,
+    )
 }
 #[derive(Serialize, Deserialize, PartialEq, Eq)]
 pub struct Event {

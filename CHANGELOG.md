@@ -1,5 +1,7 @@
 # Unreleased
 
+Clear the desktop green check when the signed catalog expires, including when the window is hidden or the scan used a cached record. Preserve existing update and security alerts.
+
 Skip Windows Python package handoffs when a recognized versioned, debug or free-threaded interpreter is open. Check pyenv preservation in Windows and Mac package builds.
 
 Detect and preserve side-by-side pyenv Python installations on Windows and Mac without running interpreters or changing defaults.

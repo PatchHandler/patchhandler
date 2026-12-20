@@ -352,6 +352,7 @@ pub struct Desktop {
     prefs: Preferences,
     prefs_error: bool,
     tray: crate::badge::Tray,
+    badge_timer: Option<gpui::Task<()>>,
     resident: bool,
     focus: FocusHandle,
     data: Data,
@@ -723,6 +724,7 @@ impl Desktop {
             prefs_error: prefs.is_err(),
             prefs: prefs.unwrap_or_default(),
             tray,
+            badge_timer: None,
             resident,
             focus,
             data: Data::default(),
@@ -1041,6 +1043,7 @@ impl Desktop {
             }
             self.chosen_updates.clear();
         }
+        self.badge_timer = None;
         self.data.badge = crate::badge::Badge::Unknown;
         self.tray.show(self.data.badge);
         self.busy = true;
@@ -1084,6 +1087,28 @@ impl Desktop {
                         }
                     }
                 };
+                if let Some(mut delay) = view.data.check_badge_time(model::now()) {
+                    view.badge_timer = Some(cx.spawn(async move |this, cx| {
+                        loop {
+                            cx.background_executor()
+                                .timer(std::time::Duration::from_secs(delay))
+                                .await;
+                            let Ok(Some(next)) = this.update(cx, |view, cx| {
+                                let next = view.data.check_badge_time(model::now());
+                                if next.is_none() {
+                                    if !view.tray.show(view.data.badge) {
+                                        view.data.summary.push_str(" | Tray unavailable");
+                                    }
+                                    cx.notify();
+                                }
+                                next
+                            }) else {
+                                break;
+                            };
+                            delay = next;
+                        }
+                    }));
+                }
                 if !view.tray.show(view.data.badge) {
                     view.data.summary.push_str(" | Tray unavailable");
                 }

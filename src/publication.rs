@@ -160,6 +160,15 @@ impl Bundle {
         now: u64,
         prior: Option<&Checkpoint>,
     ) -> Result<(Record, Checkpoint, Option<Feed>)> {
+        self.verify_timed(name, now, prior)
+            .map(|(record, point, feed, _)| (record, point, feed))
+    }
+    fn verify_timed(
+        &self,
+        name: &str,
+        now: u64,
+        prior: Option<&Checkpoint>,
+    ) -> Result<(Record, Checkpoint, Option<Feed>, u64)> {
         let m = Self::authenticate(&self.manifest, &self.signature)?;
         m.revision()?;
         m.products()?;
@@ -202,7 +211,7 @@ impl Bundle {
         } else {
             None
         };
-        Ok((r, checkpoint, feed))
+        Ok((r, checkpoint, feed, m.expires))
     }
 }
 fn atomic(dir: &Path, name: &str, data: &[u8]) -> Result<()> {
@@ -223,6 +232,16 @@ pub fn lookup(
     id: &str,
     now: u64,
 ) -> Result<(Record, bool, Option<Feed>)> {
+    lookup_timed(folder, cache, platform, id, now)
+        .map(|(record, cached, feed, _)| (record, cached, feed))
+}
+pub(crate) fn lookup_timed(
+    folder: &Path,
+    cache: &Path,
+    platform: &str,
+    id: &str,
+    now: u64,
+) -> Result<(Record, bool, Option<Feed>, u64)> {
     let name = path(platform, id)?;
     fs::create_dir_all(cache)?;
     let lock = fs::File::options()
@@ -240,10 +259,10 @@ pub fn lookup(
     };
     let cached = format!("{platform}-{id}.json");
     let candidate = Bundle::local(folder, platform, id).and_then(|b| {
-        let (r, c, feed) = b.verify(&name, now, prior.as_ref())?;
+        let (r, c, feed, expires) = b.verify_timed(&name, now, prior.as_ref())?;
         atomic(cache, &c.member(&cached), &serde_json::to_vec(&b)?)?;
         atomic(cache, "checkpoint", &serde_json::to_vec(&c)?)?;
-        Ok((r, false, feed))
+        Ok((r, false, feed, expires))
     });
     match candidate {
         Ok(value) => Ok(value),
@@ -256,11 +275,11 @@ pub fn lookup(
                 return Err(e);
             }
             let backup: Bundle = serde_json::from_slice(&read(&cache.join(cached), 480000)?)?;
-            let (r, point, feed) = backup.verify(&name, now, prior.as_ref())?;
+            let (r, point, feed, expires) = backup.verify_timed(&name, now, prior.as_ref())?;
             if active.hash != point.hash || active.sequence != point.sequence {
                 return Err("incomplete cache publication".into());
             }
-            Ok((r, true, feed))
+            Ok((r, true, feed, expires))
         }
     }
 }
@@ -366,6 +385,12 @@ mod tests {
         assert!(!get(folder, m.issued)?.1);
         assert!(!get(folder, m.issued)?.1);
         assert!(get(&missing, m.issued)?.1);
+        for source in [folder, missing.as_path()] {
+            assert_eq!(
+                lookup_timed(source, &temp, "windows", "mozilla.firefox", m.expires - 1)?.3,
+                m.expires
+            );
+        }
         assert!(get(&missing, m.expires).is_err());
         fs::write(temp.join("windows-mozilla.firefox.json"), "{}")?;
         assert!(get(&missing, m.issued).is_err());

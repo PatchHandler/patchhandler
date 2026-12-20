@@ -93,6 +93,7 @@ pub struct Data {
     pub background: BackgroundCheck,
     pub folders: Option<Vec<PathBuf>>,
     pub badge: crate::badge::Badge,
+    pub badge_window: Option<(u64, u64)>,
     pub snapshots: Option<bool>,
     pub exclusions: Option<Vec<patchhandler::exclusions::Rule>>,
     pub sections: [Vec<Row>; 6],
@@ -150,6 +151,19 @@ fn scan_coverage_distinguishes_partial_results_without_exposing_paths() {
     assert!(inventory_coverage(&inventory, true).contains("Sample inventory only"));
 }
 impl Data {
+    pub fn check_badge_time(&mut self, now: u64) -> Option<u64> {
+        if self.badge != crate::badge::Badge::Current {
+            return None;
+        }
+        if let Some((start, end)) = self.badge_window
+            && (start..end).contains(&now)
+        {
+            return Some((end - now).min(60));
+        }
+        self.badge = crate::badge::Badge::Unknown;
+        self.summary = "Catalog time is no longer valid. Check for updates again.".into();
+        None
+    }
     pub fn listing_details(&self, detail: String, index: Option<usize>) -> String {
         let Some(d) = &self.winget else { return detail };
         let Some(p) = index.and_then(|i| d.packages.get(i)) else {
@@ -644,7 +658,7 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
         }
     };
     let time = now();
-    let report = report::check(inventory, &folder, &cache, os, time);
+    let (report, expires) = report::check_with_expiry(inventory, &folder, &cache, os, time);
     let directory = publication::winget::Directory::current(&folder, &cache).ok();
     let mac = publication::cask::Directory::current(&folder, &cache).ok();
     let mut data = Data {
@@ -667,6 +681,7 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
         )
         .ok(),
         badge: crate::badge::Badge::from_report(&report),
+        badge_window: expires.map(|end| (time, end)),
         ..Default::default()
     };
     let mut mapped = 0;
@@ -1452,6 +1467,33 @@ fn mark_open_updates(
             row.status = "Open at last check".into();
             row.detail.push_str("\n\nThis app or a helper was running at the last check. Save your work and quit the app before reviewing. PatchHandler checks again and skips apps that are still open.");
         }
+    }
+}
+
+#[test]
+fn badge_time_invalidates_only_green_at_signed_deadline() {
+    use crate::badge::Badge;
+    let mut data = Data {
+        badge: Badge::Current,
+        badge_window: Some((100, 200)),
+        ..Default::default()
+    };
+    assert_eq!(data.check_badge_time(100), Some(60));
+    assert_eq!(data.check_badge_time(199), Some(1));
+    assert_eq!(data.check_badge_time(200), None);
+    assert_eq!(data.badge, Badge::Unknown);
+    data.badge = Badge::Current;
+    assert_eq!(data.check_badge_time(99), None);
+    assert_eq!(data.badge, Badge::Unknown);
+    data.badge_window = None;
+    data.badge = Badge::Current;
+    assert_eq!(data.check_badge_time(101), None);
+    assert_eq!(data.badge, Badge::Unknown);
+    for security in [false, true] {
+        let alert = Badge::Attention { count: 1, security };
+        data.badge = alert;
+        assert_eq!(data.check_badge_time(201), None);
+        assert_eq!(data.badge, alert);
     }
 }
 
