@@ -11,6 +11,28 @@ fn run(local: bool) -> Vec<Value> {
         patchhandler::installer::Artifact::expected("mozilla.firefox", "162.0", "windows", "x64")
             .unwrap();
     a.sha256 = "ab".repeat(32);
+    use patchhandler::download::{Failure, audit::State};
+    let events = [
+        State::Passed { bytes: 100 },
+        State::Interrupted,
+        State::Failed(Failure::Stopped),
+        State::Failed(Failure::DigestMismatch),
+        State::Approved,
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, state)| {
+        json!({
+            "source":"Desktop","event":i+1,"timestamp":10+i,
+            "completed":matches!(state,State::Passed{..}|State::Failed(_)).then_some(20+i),
+            "plan":"cd".repeat(32),"publisher":false,"workers":1,"bytes_per_second":0,
+            "artifact":a,"state":state
+        })
+    })
+    .collect::<Vec<_>>();
+    let journal = cache.join("verification.json");
+    let data = json!({"schema":1,"events":events}).to_string();
+    std::fs::write(&journal, &data).unwrap();
     for (time, code) in [(5, 0), (10, 1), (20, 3010)] {
         patchhandler::updates::results::record_exit(&cache, &a, time, Some(code)).unwrap();
     }
@@ -78,6 +100,8 @@ fn run(local: bool) -> Vec<Value> {
  ("tools/call",json!({"name":"prepare_all_updates","arguments":{"approved":true}})),
  ("tools/call",json!({"name":"prepare_all_updates","arguments":{"ids":["mozilla.firefox"]}})),
  ("tools/call",json!({"name":"prepare_update","arguments":{"ids":[]}})),
+ ("tools/call",json!({"name":"get_download_results","arguments":{}})),
+ ("tools/call",json!({"name":"get_download_results","arguments":{"retry":true}})),
  ].into_iter().enumerate(){
  let mut request=json!({"jsonrpc":"2.0","method":method,"params":params});
  if i!=3{request["id"]=json!(i)}
@@ -86,6 +110,7 @@ fn run(local: bool) -> Vec<Value> {
     drop(input);
     let output = child.wait_with_output().unwrap();
     assert!(output.status.success());
+    assert_eq!(std::fs::read_to_string(journal).unwrap(), data);
     assert_eq!(
         original,
         std::fs::read(cache.join("exclusions.json")).unwrap()
@@ -100,7 +125,30 @@ fn run(local: bool) -> Vec<Value> {
 fn stdio_boundaries() {
     for local in [false, true] {
         let r = run(local);
-        assert_eq!(r.len(), 37);
+        assert_eq!(r.len(), 39);
+        assert_eq!(r[38]["error"]["code"], -32602);
+        if local {
+            let rows = &r[37]["result"]["structuredContent"]["results"];
+            assert_eq!(rows.as_array().unwrap().len(), 5);
+            for (i, state) in ["pending", "failed", "stopped", "interrupted", "passed"]
+                .iter()
+                .enumerate()
+            {
+                assert_eq!(rows[i]["outcome"], *state);
+                assert_eq!(rows[i].as_object().unwrap().len(), 8);
+            }
+            assert!(
+                rows[1]["summary"]
+                    .as_str()
+                    .unwrap()
+                    .contains(patchhandler::download::Failure::DigestMismatch.guidance())
+            );
+            for secret in ["https:", &"ab".repeat(32), &"cd".repeat(32)] {
+                assert!(!r[37].to_string().contains(secret));
+            }
+        } else {
+            assert_eq!(r[37]["error"]["code"], -32602);
+        }
         for i in [34, 35, 36] {
             assert_eq!(r[i]["error"]["code"], -32602);
         }
@@ -160,7 +208,7 @@ fn stdio_boundaries() {
         assert_eq!(
             r[4]["result"]["tools"].as_array().unwrap().len(),
             if local {
-                18 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
+                19 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
             } else {
                 8
             }

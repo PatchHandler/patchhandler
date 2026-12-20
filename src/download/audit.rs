@@ -219,6 +219,11 @@ fn acquire(dir: &Path) -> io::Result<Option<crate::ProfileLock>> {
         Err(std::fs::TryLockError::Error(e)) => Err(e),
     }
 }
+/// Observe persisted outcomes without locking or recovering unfinished work.
+pub fn snapshot(dir: &Path) -> io::Result<Vec<Receipt>> {
+    Ok(Journal::load(dir)?.events)
+}
+
 pub fn history(dir: &Path) -> io::Result<Vec<Receipt>> {
     let lock = acquire(dir)?;
     let mut journal = Journal::load(dir)?;

@@ -1,4 +1,6 @@
 # Unreleased
+Explain download verification outcomes in inventory-authorized MCP sessions without sharing URLs, hashes or plan identifiers.
+
 Review all mapped updates in inventory-authorized MCP sessions and share desktop guidance with CLI JSON.
 
 Open validated publisher advisories and CVE records from expanded vulnerability details.

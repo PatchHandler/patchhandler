@@ -100,6 +100,11 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
             json!({}),
         );
         add(
+            "get_download_results",
+            "Read up to 100 local download verification results, newest first. Pending means no recorded outcome. Results never authorize a retry or establish installation.",
+            json!({}),
+        );
+        add(
             "get_installation_results",
             "Read the last 100 local installer receipts, newest first. Historical results do not establish current installed state.",
             json!({}),
@@ -288,6 +293,30 @@ fn call(
             arg("architecture"),
             now,
         )?)?),
+        "get_download_results" => {
+            use patchhandler::download::{
+                Failure,
+                audit::{self, State},
+            };
+            let results = audit::snapshot(cache)?
+                .into_iter()
+                .rev()
+                .map(|r| {
+                    let outcome = match r.state {
+                        State::Approved => "pending",
+                        State::Interrupted => "interrupted",
+                        State::Passed { .. } => "passed",
+                        State::Failed(Failure::Stopped) => "stopped",
+                        State::Failed(_) => "failed",
+                    };
+                    json!({"id":r.artifact.id,"version":r.artifact.version,
+                    "platform":r.artifact.platform,"architecture":r.artifact.architecture,
+                    "started":r.timestamp,"completed":r.completed,
+                    "outcome":outcome,"summary":r.summary()})
+                })
+                .collect::<Vec<_>>();
+            Ok(json!({"results":results}))
+        }
         "get_installation_results" => {
             let rows = patchhandler::updates::results::history(cache)?;
             let results=rows.iter().rev().map(|r|json!({
