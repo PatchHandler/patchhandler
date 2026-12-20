@@ -34,6 +34,9 @@ impl Skipped {
 
 // The directory still has to contain the original, unmodified strings.
 fn order_key(id: &str, version: &str) -> Option<[u32; 4]> {
+    if id.starts_with("Python.Python.") && !crate::runtime::python_package_matches(id, version) {
+        return None;
+    }
     if let Some(series) = id.strip_prefix("Unity.Unity.") {
         let (core, build) = version.split_once('f')?;
         if core.split('.').count() != 3
@@ -143,7 +146,10 @@ pub(super) fn review(directory: &Directory, text: &str) -> Result<Report> {
     let mut groups: BTreeMap<usize, Vec<_>> = BTreeMap::new();
     for p in &directory.packages {
         if let Some(&Some((old, new))) = rows.get(p.id.as_str()) {
-            if matches!((order_key(&p.id,old),order_key(&p.id,new)),(Some(a),Some(b)) if a<b) {
+            if (!p.id.starts_with("Python.Python.")
+                || crate::runtime::python_series(old) == crate::runtime::python_series(new))
+                && matches!((order_key(&p.id,old),order_key(&p.id,new)),(Some(a),Some(b)) if a<b)
+            {
                 groups.entry(p.shard).or_default().push((&p.id, old, new));
             } else {
                 reasons.unsupported_version += 1;
@@ -255,4 +261,29 @@ fn version_formats_are_product_specific() {
     for version in ["01.02.03.04", "1.2.09", "6000.1.3f10", "< 3.14.2"] {
         assert_eq!(order_key("Other.App", version), None);
     }
+}
+
+#[test]
+fn python_update_evidence_stays_in_one_series() -> Result<()> {
+    let d = Directory::open(std::path::Path::new("catalog"))?;
+    let id = "Python.Python.3.11";
+    let table = |old: &str, new: &str| {
+        format!(
+            "Name   {0:<26}{1:<16}Available\n--------------------------------------------------------------\nPython {2:<26}{3:<16}{4}\n1 upgrade available.",
+            "Id", "Version", id, old, new
+        )
+    };
+    let ok = review(&d, &table("3.11.8", "3.11.9"))?;
+    assert_eq!(ok.items.len(), 1);
+    for (old, new) in [
+        ("3.11.8", "3.12.1"),
+        ("3.10.9", "3.11.9"),
+        ("3.11.8", "3.11.9rc1"),
+        ("3.11", "3.11.9"),
+    ] {
+        let result = review(&d, &table(old, new))?;
+        assert!(result.items.is_empty());
+        assert_eq!(result.reasons.unsupported_version, 1);
+    }
+    Ok(())
 }

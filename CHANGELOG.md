@@ -1,4 +1,5 @@
 # Unreleased
+Show protected runtime versions, scope and searchable locations in Installed. Restrict Python update suggestions to the installed series.
 Skip Windows runtime installs while shared tools are open. Extend Java series preservation to AdoptOpenJDK, IBM Semeru, OpenLogic, SAP SapMachine and ojdkbuild OpenJDK.
 Explain whether the listed release covers each fix and whether an exclusion applies in desktop, CLI and MCP findings.
 Read short Chrome titles and summaries from verified feeds while retaining built-in descriptions for legacy records.

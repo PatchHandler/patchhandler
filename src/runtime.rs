@@ -612,3 +612,17 @@ fn windows_java_roots_require_release_and_launcher() -> io::Result<()> {
     );
     Ok(())
 }
+
+/// Stable CPython patch releases only. A series is a display and comparison
+/// key, never an authorization to replace an interpreter.
+pub fn python_series(version: &str) -> Option<String> {
+    let [major, minor, _, _] = numeric(version)?;
+    (version.split('.').count() == 3 && major >= 2).then(|| format!("{major}.{minor}"))
+}
+
+pub(crate) fn python_package_matches(id: &str, version: &str) -> bool {
+    let Some(branch) = id.strip_prefix("Python.Python.") else {
+        return false;
+    };
+    python_series(version).is_some_and(|s| s == branch || (branch == "2" && s.starts_with("2.")))
+}

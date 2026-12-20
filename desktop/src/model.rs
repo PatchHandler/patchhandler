@@ -205,6 +205,51 @@ fn label(status: &str) -> &str {
         _ => "Unverified",
     }
 }
+fn runtime_row(item: &inventory::Instance) -> Option<Row> {
+    let family = item.runtime_family()?;
+    let version = item.version.as_deref().unwrap_or("Unknown version");
+    let scope = match item.scope {
+        "machine" => "All users",
+        "user" => "Current user",
+        _ => "Scope unknown",
+    };
+    let label = match family {
+        "python" => "Python",
+        "java" => "Java",
+        "nodejs" => "Node.js",
+        "php" => "PHP",
+        "rust" => "Rust",
+        "dotnet-sdk" => ".NET SDK",
+        _ => return None,
+    };
+    let location = item.location.as_deref().unwrap_or("Location unavailable");
+    let mut row = Row::new(
+        &format!("{label} {version}"),
+        scope.into(),
+        "Protected runtime",
+        format!(
+            "{label} {version}\n{scope}\n{location}\n\nInstallation tag    {}\nThis copy is kept separately. Installing another series does not select this copy for replacement.",
+            item.identity
+        ),
+    );
+    if family == "rust" {
+        row.meta = format!("{scope}    /    {}", item.identity);
+    }
+    if family == "python"
+        && let Some(branch) = patchhandler::runtime::python_series(version)
+    {
+        row.update_artwork = Some(format!("Python.Python.{branch}"));
+    }
+    row.keywords = Some(
+        format!(
+            "{} {scope} {} {} {location}",
+            row.name, row.status, item.identity
+        )
+        .to_lowercase(),
+    );
+    Some(row)
+}
+
 fn notice_row(f: &report::Notice, name: &str, version: &str, time: u64) -> Row {
     let affected = f.status == "affected";
     let d = &f.details;
@@ -370,6 +415,12 @@ pub fn scan(demo: bool, record: bool) -> Result<Data, String> {
             mapped += 1
         }
 
+        if a.status == "preserve_side_by_side"
+            && let Some(runtime) = runtime_row(item)
+        {
+            data.sections[0].push(runtime);
+            continue;
+        }
         let mut row = Row::new(
             &item.name,
             format!("Version {v}"),
@@ -1198,4 +1249,48 @@ fn exclusion_details_only_show_active_matches() {
     let policy = Policy::edit(dir.path(), rule, true).unwrap();
     explain_exclusion(&mut row, &policy);
     assert!(row.detail.contains("Exclusions changed"));
+}
+
+#[test]
+fn parallel_python_rows_keep_identity_without_install_actions() {
+    for (source, scope, location) in [
+        ("pep514-64", "machine", "C:/Python311/python.exe"),
+        ("pep514-64", "user", "C:/Users/Example/Python311/python.exe"),
+        (
+            "python-framework",
+            "machine",
+            "/Library/Frameworks/Python.framework/Versions/3.11",
+        ),
+    ] {
+        let item = inventory::Instance {
+            name: "python (3.11)".into(),
+            publisher: None,
+            version: Some("3.11.9".into()),
+            staged_version: None,
+            id: None,
+            scope,
+            source,
+            identity: "3.11".into(),
+            location: Some(location.into()),
+        };
+        let row = runtime_row(&item).unwrap();
+        assert_eq!(row.name, "Python 3.11.9");
+        assert!(row.detail.contains(location));
+        assert!(row.matches(&location.to_lowercase()));
+        assert_eq!(
+            row.meta,
+            if scope == "user" {
+                "Current user"
+            } else {
+                "All users"
+            }
+        );
+        assert_eq!(row.update_artwork.as_deref(), Some("Python.Python.3.11"));
+        assert!(
+            !row.available
+                && row.id.is_none()
+                && row.winget_index.is_none()
+                && row.target.is_none()
+        );
+    }
 }

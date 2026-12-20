@@ -44,8 +44,11 @@ impl Instance {
             _ => None,
         }
     }
+    pub fn runtime_family(&self) -> Option<&'static str> {
+        crate::runtime::family(self.source)
+    }
     pub fn protected_runtime(&self) -> bool {
-        crate::runtime::family(self.source).is_some()
+        self.runtime_family().is_some()
     }
 }
 #[derive(Default, Serialize)]

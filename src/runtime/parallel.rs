@@ -92,12 +92,12 @@ impl Preservation {
             .filter(|i| i.family == family)
             .collect::<Vec<_>>();
         instances.sort_by(|a, b| a.location.cmp(&b.location).then(a.tag.cmp(&b.tag)));
-        if let Some(branch) = id.strip_prefix("Python.Python.") {
+        if id.starts_with("Python.Python.") {
             let candidate = numeric(version)
                 .filter(|_| version.split('.').count() == 3)
                 .ok_or("Cannot establish Python series.")?;
-            let series = format!("{}.{}", candidate[0], candidate[1]);
-            if branch != series && !(branch == "2" && candidate[0] == 2) {
+            let series = super::python_series(version).ok_or("Cannot establish Python series.")?;
+            if !super::python_package_matches(id, version) {
                 return Err("Python series does not match the selected package.".into());
             }
             for item in &instances {
