@@ -282,7 +282,7 @@ pub fn history(dir: &Path) -> Result<Vec<Event>> {
     }
     Ok(events)
 }
-pub fn record(dir: &Path, operation: &str, now: u64, report: &Report) -> Result<()> {
+pub fn record(dir: &Path, operation: &str, now: u64, report: &Report) -> Result<Event> {
     fs::create_dir_all(dir)?;
     let lock = fs::File::options()
         .write(true)
@@ -307,7 +307,7 @@ pub fn record(dir: &Path, operation: &str, now: u64, report: &Report) -> Result<
         unavailable: report
             .assessments
             .iter()
-            .filter(|a| a.status == "catalog_unavailable")
+            .filter(|a| matches!(a.status, "catalog_unavailable" | "policy_unavailable"))
             .count(),
         updates: (operation != "scan").then(|| {
             report
@@ -332,7 +332,7 @@ pub fn record(dir: &Path, operation: &str, now: u64, report: &Report) -> Result<
     fs::rename(tmp, dir.join("history.json"))?;
     crate::updates::results::reconcile(dir, &report.inventory, now)?;
     crate::observations::observe(dir, &report.inventory, now)?;
-    Ok(())
+    events.pop().ok_or_else(|| "missing history entry".into())
 }
 
 #[test]

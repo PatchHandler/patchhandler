@@ -359,26 +359,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .duration_since(std::time::UNIX_EPOCH)?
                 .as_secs();
             let result = report::check(inventory, folder, &cache, platform, checked);
-            report::record(&cache, mode, checked, &result)?;
-            let updates = result
-                .assessments
-                .iter()
-                .filter(|a| a.status == "newer_version_listed")
-                .count();
-            let affected = result
-                .assessments
-                .iter()
-                .filter(|a| a.findings.iter().any(|f| f.status == "affected"))
-                .count();
-            let unavailable = result
-                .assessments
-                .iter()
-                .filter(|a| matches!(a.status, "catalog_unavailable" | "policy_unavailable"))
-                .count();
+            let event = report::record(&cache, mode, checked, &result)?;
             if json {
                 println!(
                     "{}",
-                    serde_json::json!({"operation":mode,"updates":updates,"affected":affected,"unavailable":unavailable,"unreadable":result.inventory.unreadable})
+                    serde_json::json!({"operation":event.operation,"updates":event.updates,"affected":event.affected,"unavailable":event.unavailable,"unreadable":event.unreadable})
                 )
             }
             if let Err(e) = patchhandler::schedule::alerts::notify(&cache, &result, checked) {
@@ -391,7 +376,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if mode == "scheduled-refresh-failed" {
                 return Err("refresh failed, checked available local metadata".into());
             }
-            if unavailable > 0 {
+            if event.unavailable > 0 {
                 return Err("scheduled check incomplete".into());
             }
         }

@@ -677,7 +677,7 @@ pub fn scan(demo: bool, record: bool) -> Result<Data, String> {
                 ),
                 &format!("{} min ago", time.saturating_sub(e.timestamp) / 60),
                 format!(
-                    "UTC epoch {}\n{} catalog lookups unavailable\n{} updates listed",
+                    "UTC epoch {}\n{} catalog or exclusion checks unavailable\n{} updates listed",
                     e.timestamp,
                     e.unavailable,
                     e.updates

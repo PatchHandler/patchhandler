@@ -60,6 +60,49 @@ def check_windows_bundle(binaries, gui, cli, host):
                 raise ValueError(f"Unexpected Windows subsystem: {name}")
 
 
+def check_windows_scheduled(exe, work):
+    """Exercise the shipped CLI in a disposable profile, without registering a task."""
+    import msvcrt
+
+    home = work / "offline-check"
+    cache = home / ".patchhandler" / "pilot-v1"
+    cache.mkdir(parents=True)
+    history = cache / "history.json"
+    activation = cache / "desktop-activation"
+
+    def run():
+        return subprocess.run([exe, "scheduled-check", "--json"], cwd=work,
+                              env={**os.environ, "LOCALAPPDATA": str(home), "HOME": str(home)},
+                              capture_output=True, encoding="utf-8", timeout=90)
+
+    with (cache / "activity.lock").open("w+b") as lock:
+        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        busy = run()
+        if (not busy.returncode or "profile busy" not in busy.stderr
+                or history.exists() or activation.exists()):
+            raise RuntimeError("Scheduled check failed to respect the desktop activity lock")
+
+    previous = []
+    for resident in (False, True):
+        if resident:
+            activation.mkdir()
+        probe = run()
+        if probe.returncode or probe.stderr:
+            raise RuntimeError("Offline scheduled check failed after activity lock release")
+        result = json.loads(probe.stdout)
+        events = json.loads(history.read_bytes())
+        if (result["operation"] != "scheduled-check" or result["unavailable"] != 0
+                or len(events) != len(previous) + 1 or events[:-1] != previous
+                or any(events[-1][key] != result[key] for key in
+                       ("operation", "updates", "affected", "unavailable", "unreadable"))):
+            raise RuntimeError("Scheduled check did not append exactly one matching event")
+        if (activation.exists() != resident or (resident and any(activation.iterdir()))
+                or (cache / "last-alert.json").exists()):
+            raise RuntimeError("Scheduled check left unexpected activation or alert state")
+        previous = events
+    print("Verified Windows activity lock, offline check history and desktop signal cleanup")
+
+
 def check_macos_bundle(binaries, gui, cli, v, work, host):
     contents = binaries.parent
     info = plistlib.loads((contents / "Info.plist").read_bytes())
@@ -216,6 +259,7 @@ def build(profile):
             check(extracted / cli)
         else:
             check_windows_bundle(extracted, gui, cli, host)
+            check_windows_scheduled(extracted / cli, work)
             print(f"Verified extracted Windows architecture and executable roles for {host}")
         env = {**os.environ, "LOCALAPPDATA": temp, "HOME": temp}
         def verify():

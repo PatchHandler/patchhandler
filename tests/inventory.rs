@@ -182,3 +182,37 @@ fn store_source_keeps_package_version_separate() {
             .is_err()
     );
 }
+
+#[test]
+fn scheduled_history_counts_unavailable_exclusion_policy() {
+    let now =
+        serde_json::from_str::<serde_json::Value>(include_str!("../catalog/publication.json"))
+            .unwrap()["issued"]
+            .as_u64()
+            .unwrap();
+    let profile = tempfile::tempdir().unwrap();
+    fs::write(profile.path().join("exclusions.json"), "{}").unwrap();
+    let inventory = Inventory {
+        instances: vec![instance("131.0.1", Some("mozilla.firefox"))],
+        unreadable: 0,
+    };
+    let result = report::check(
+        inventory,
+        Path::new("catalog"),
+        profile.path(),
+        "windows",
+        now,
+    );
+    assert_eq!(result.assessments[0].status, "policy_unavailable");
+    let saved = report::record(profile.path(), "scheduled-check", now, &result).unwrap();
+    assert_eq!(
+        (saved.unavailable, saved.updates, saved.affected),
+        (1, Some(0), 1)
+    );
+    let history = report::history(profile.path()).unwrap();
+    assert_eq!(history.len(), 1);
+    assert_eq!(
+        serde_json::to_value(saved).unwrap(),
+        serde_json::to_value(&history[0]).unwrap()
+    );
+}
