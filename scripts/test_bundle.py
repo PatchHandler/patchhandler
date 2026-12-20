@@ -1,6 +1,7 @@
 """Synthetic header fixtures. No fixture is executed."""
 from pathlib import Path
 import struct
+import sys
 import plistlib
 import subprocess
 from unittest.mock import Mock
@@ -56,6 +57,26 @@ class WindowsBundle(unittest.TestCase):
             with self.subTest(size=size), self.assertRaises(ValueError):
                 self.cli.write_bytes(data[:size])
                 self.check()
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows release check")
+    def test_release_rejects_wrong_executable_before_trust_check(self):
+        script = Path(__file__).with_name("check_windows.ps1").resolve()
+        cli = self.root / "patchhandler.exe"
+        for data, message in [
+            (fixture(0x8664, 2), "Wrong executable role"),
+            (fixture(0xAA64, 3), "Invalid PE signature or architecture"),
+            (fixture(0x8664, 3)[:-1], "Invalid PE32+ executable"),
+            (b"MZ", "Invalid DOS header"),
+        ]:
+            with self.subTest(message=message):
+                cli.write_bytes(data)
+                result = subprocess.run(
+                    ["pwsh", "-NoProfile", "-File", script, "-Folder", self.root,
+                     "-Architecture", "X64", "-ExpectUnsigned"],
+                    capture_output=True, text=True, encoding="utf-8", errors="replace")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+
 
 class MacRelease(unittest.TestCase):
     def setUp(self):

@@ -1,4 +1,6 @@
 # Unreleased
+Validate Windows executable roles and architecture again during release signature inspection.
+
 Show embedded Mac icons for exact Homebrew listings under Updates > Check more apps.
 
 Map the credited Rust logo to the three exact Windows Rust toolchains.

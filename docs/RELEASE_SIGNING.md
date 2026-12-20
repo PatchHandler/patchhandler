@@ -17,6 +17,8 @@ Run PowerShell 7 on Windows. Point the check at the extracted PatchHandler direc
 ./scripts/check_windows.ps1 -Folder ./PatchHandler -ExpectedCertificateSha256 $approvedCertificateDigest
 ```
 
+The check validates PE32+ headers, the target machine and the CLI console and desktop GUI roles before inspecting each signature. The default target is the Windows host architecture. Pass `-Architecture X64` or `-Architecture Arm64` to check a specific target. Run `python -m unittest discover -s scripts -p test_bundle.py` on Windows for damaged, swapped and wrong-architecture fixtures.
+
 Use the first command only for unsigned development builds. The release check requires a valid embedded Authenticode signature and a timestamp certificate on each executable. Supply the SHA-256 of the approved leaf certificate DER from an independently reviewed signing record. A missing or mismatched digest fails. This check assumes one certificate for both files. When signing certificates rotate, obtain the current approved signing record before validation. Never derive the expected digest from the package being checked.
 
 Titan's x64 candidate from d3b1fcd returned NotSigned on both files. The unsigned check succeeded and the release check rejected it. A positive test with a real approved identity remains outstanding. This script is a packaging diagnostic and grants no installation authority.
