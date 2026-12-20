@@ -361,6 +361,29 @@ fn quit_requires_a_deliberate_shortcut() {
     ));
     assert!(!quit_shortcut("w", ctrl, false));
 }
+fn take_list_result(active: &mut bool, tab: usize, details: Option<&str>, message: &str) -> bool {
+    std::mem::take(active) && tab == 3 && details == Some(message)
+}
+
+#[test]
+fn list_results_require_the_original_visible_review_once() {
+    let message = "Checking selected apps...";
+    for (mut active, tab, details, expected) in [
+        (false, 3, None, false),
+        (false, 3, Some(message), false),
+        (true, 3, None, false),
+        (true, 3, Some("Other review"), false),
+        (true, 0, Some(message), false),
+        (true, 3, Some(message), true),
+    ] {
+        assert_eq!(
+            take_list_result(&mut active, tab, details, message),
+            expected
+        );
+        assert!(!take_list_result(&mut active, 3, Some(message), message));
+    }
+}
+
 impl Desktop {
     pub(crate) fn can_quit(&self) -> bool {
         !self.busy && !self.daily_wait && !self.installing && self.progress.is_none()
@@ -1394,27 +1417,78 @@ impl Desktop {
         let ids = ids.chain(self.manager_ids.iter().map(|id| format!("windows:{id}")));
         ids.collect()
     }
-    fn copy_list(&mut self, include_python: bool, cx: &mut Context<Self>) {
-        let list = if self.tab == 0 {
-            patchhandler::portable::export(self.data.sections[0].iter().filter_map(|row| {
-                if include_python {
-                    row.id.or(row.python_id.as_deref())
-                } else {
-                    row.id
+    fn list_task<T: Send + 'static>(
+        &mut self,
+        message: &'static str,
+        work: impl FnOnce() -> Result<T, String> + Send + 'static,
+        finish: impl FnOnce(&mut Self, Result<T, String>, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.clear_install_reviews();
+        self.pending = None;
+        self.retry.clear();
+        self.details_scroll.set_offset(Default::default());
+        self.busy = true;
+        self.preflight = true;
+        self.details = Some(message.into());
+        let task = cx.background_executor().spawn(async move { work() });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                // Dismissed reviews must never reopen or write to the clipboard.
+                if take_list_result(
+                    &mut view.preflight,
+                    view.tab,
+                    view.details.as_deref(),
+                    message,
+                ) {
+                    finish(view, result, cx);
                 }
-            }))
-        } else {
-            let Ok(cache) = model::cache() else {
-                self.details = Some("Local profile unavailable.".into());
                 cx.notify();
-                return;
-            };
-            patchhandler::portable::export_selected(
-                &model::catalog(),
-                &cache,
-                self.selected_list().iter().map(String::as_str),
-            )
-        };
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+    fn copy_list(&mut self, include_python: bool, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
+        if self.tab == 0 {
+            let list =
+                patchhandler::portable::export(self.data.sections[0].iter().filter_map(|row| {
+                    if include_python {
+                        row.id.or(row.python_id.as_deref())
+                    } else {
+                        row.id
+                    }
+                }))
+                .map_err(|e| e.to_string());
+            self.finish_copy(list, include_python, cx);
+        } else if self.tab == 3 {
+            let selected = self.selected_list();
+            self.list_task(
+                "Checking selected apps...",
+                move || {
+                    patchhandler::portable::export_selected(
+                        &model::catalog(),
+                        &model::cache()?,
+                        selected.iter().map(String::as_str),
+                    )
+                    .map_err(|e| e.to_string())
+                },
+                |view, result, cx| view.finish_copy(result, false, cx),
+                cx,
+            );
+        }
+    }
+    fn finish_copy(
+        &mut self,
+        list: Result<String, String>,
+        include_python: bool,
+        cx: &mut Context<Self>,
+    ) {
         self.details = Some(match list {
             Ok(text) => {
                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
@@ -1426,7 +1500,7 @@ impl Desktop {
                     format!("Copied app list. Review entries before sharing.\n\n{text}")
                 }
             }
-            Err(e) => e.to_string(),
+            Err(e) => e,
         });
         cx.notify();
     }
@@ -1434,20 +1508,16 @@ impl Desktop {
         if self.busy || self.tab != 3 {
             return;
         }
-        self.clear_install_reviews();
-        self.pending = None;
-        self.retry.clear();
-        self.details_scroll.set_offset(Default::default());
-        let arch = match std::env::consts::ARCH {
-            "x86_64" => "x64",
-            "aarch64" => "arm64",
-            _ => "unsupported",
-        };
-        let result = cx
-            .read_from_clipboard()
-            .and_then(|item| item.text())
-            .ok_or_else(|| "Copy a package list first.".to_string())
-            .and_then(|text| {
+        let clipboard = cx.read_from_clipboard().and_then(|item| item.text());
+        self.list_task(
+            "Checking app list...",
+            move || {
+                let text = clipboard.ok_or_else(|| "Copy a package list first.".to_string())?;
+                let arch = match std::env::consts::ARCH {
+                    "x86_64" => "x64",
+                    "aarch64" => "arm64",
+                    _ => "unsupported",
+                };
                 patchhandler::portable::review(
                     &text,
                     &model::catalog(),
@@ -1457,7 +1527,16 @@ impl Desktop {
                     model::now(),
                 )
                 .map_err(|e| e.to_string())
-            });
+            },
+            Self::finish_import,
+            cx,
+        );
+    }
+    fn finish_import(
+        &mut self,
+        result: Result<patchhandler::portable::Review, String>,
+        cx: &mut Context<Self>,
+    ) {
         self.details = Some(match result {
             Ok(review) => {
                 let preview = model::ImportedList::preview(

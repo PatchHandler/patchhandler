@@ -1,4 +1,6 @@
 # Unreleased
+Check imported and selected app lists in the background. Hiding the window or dismissing the check discards its result.
+
 Exercise portable lists and damaged directory signatures in extracted packages. Check four Python series in the native Mac fixture.
 
 Resolve reviewed Windows and Mac aliases across portable lists and show each conversion before review.
