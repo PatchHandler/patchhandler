@@ -65,7 +65,7 @@ def check_portable(exe, work, env):
     path = work / "Portable & QA.txt"
     entries = ["windows:Mozilla.Firefox", "macos:visual-studio-code",
                "windows:Git.Git", "macos:godot@3", "python.series.3.11",
-               "python.series.3.14", "windows:Git.Git"]
+               "python.series.3.14", "dotnet.sdk.8.0.1xx", "dotnet.sdk.8.0.2xx", "windows:Git.Git"]
 
     def probe(*args, reject=False):
         result = subprocess.run([exe, *args, "--json"], cwd=work, env=env,
@@ -92,6 +92,7 @@ def check_portable(exe, work, env):
         plan = review["plan"]
         if (review["unsupported"] or review["other_platform"] != [other]
                 or review["listings"] != sorted(native)
+                or review["manual_sdk_bands"] != ["8.0.1xx", "8.0.2xx"]
                 or review["manual_python_series"] != ["3.11", "3.14"]
                 or review["mappings"] != [{"source": source, "target": mapped}]
                 or plan["platform"] != target or plan["architecture"] != arch

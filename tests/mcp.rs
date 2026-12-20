@@ -252,9 +252,17 @@ fn stdio_boundaries() {
         assert_eq!(r[2]["result"]["protocolVersion"], "2025-11-25");
         assert_eq!(r[3]["error"]["code"], -32002);
         assert_eq!(
+            r[4]["result"]["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|t| t["name"] == "export_installed_with_sdks"),
+            local
+        );
+        assert_eq!(
             r[4]["result"]["tools"].as_array().unwrap().len(),
             if local {
-                21 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
+                22 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
             } else {
                 8
             }

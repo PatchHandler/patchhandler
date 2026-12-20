@@ -85,6 +85,11 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
             json!({"ids":{"type":"array","items":id,"minItems":1,"maxItems":32,"uniqueItems":true}}),
         );
         add(
+            "export_installed_with_sdks",
+            "Export mapped apps and stable .NET SDK feature bands as manual reminders. No paths or patch versions.",
+            json!({}),
+        );
+        add(
             "export_installed_with_python",
             "Export mapped apps and distinct Python major.minor series as manual reminders. No paths or patch versions.",
             json!({}),
@@ -304,11 +309,11 @@ fn call(
                 json!({"text":patchhandler::portable::export_selected(folder,cache,ids.iter().map(String::as_str))?}),
             )
         }
-        "export_installed_list" | "export_installed_with_python" => {
+        "export_installed_list" | "export_installed_with_python" | "export_installed_with_sdks" => {
             let _activity = patchhandler::schedule::guard(cache)?;
             let inv = inventory::scan()?;
             Ok(
-                json!({"text":patchhandler::portable::installed(&inv,name=="export_installed_with_python")?}),
+                json!({"text":patchhandler::portable::installed_with(&inv,name=="export_installed_with_python",name=="export_installed_with_sdks")?}),
             )
         }
         "import_software_list" => Ok(serde_json::to_value(patchhandler::portable::review(

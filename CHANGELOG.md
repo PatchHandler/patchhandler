@@ -1,4 +1,6 @@
 # Unreleased
+Optionally preserve stable .NET SDK feature bands as separate manual reminders in portable lists.
+
 Check imported and selected app lists in the background. Hiding the window or dismissing the check discards its result.
 
 Exercise portable lists and damaged directory signatures in extracted packages. Check four Python series in the native Mac fixture.

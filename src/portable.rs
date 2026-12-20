@@ -23,12 +23,44 @@ pub fn python_id(item: &crate::inventory::Instance) -> Option<String> {
     Some(format!("{PYTHON}{branch}"))
 }
 
+const SDK: &str = "dotnet.sdk.";
+
+fn band(id: &str) -> Option<&str> {
+    let label = id.strip_prefix(SDK)?;
+    let (major, minor, feature) =
+        crate::runtime::sdk_band(&format!("{}00", label.strip_suffix("xx")?))?;
+    (major > 0 && format!("{major}.{minor}.{feature}xx") == label).then_some(label)
+}
+
+pub fn sdk_id(item: &crate::inventory::Instance) -> Option<String> {
+    let version = item.version.as_deref()?;
+    if item.runtime_family() != Some("dotnet-sdk") || version.contains('-') {
+        return None;
+    }
+    let (major, minor, feature) = crate::runtime::sdk_band(version)?;
+    (major > 0).then(|| format!("{SDK}{major}.{minor}.{feature}xx"))
+}
+
 pub fn installed(inv: &crate::inventory::Inventory, include_python: bool) -> Result<String> {
+    installed_with(inv, include_python, false)
+}
+
+pub fn installed_with(
+    inv: &crate::inventory::Inventory,
+    include_python: bool,
+    include_sdk: bool,
+) -> Result<String> {
     let runtime_ids: Vec<_> = inv
         .instances
         .iter()
         .filter(|_| include_python)
         .filter_map(python_id)
+        .chain(
+            inv.instances
+                .iter()
+                .filter(|_| include_sdk)
+                .filter_map(sdk_id),
+        )
         .collect();
     export(
         inv.instances
@@ -102,10 +134,9 @@ pub fn export_selected<'a>(
         return Err("select 1 to 256 entries".into());
     }
     let found = resolve(ids.iter().copied(), folder, cache)?;
-    if ids
-        .iter()
-        .any(|id| !supported(id) && series(id).is_none() && !found.contains(*id))
-    {
+    if ids.iter().any(|id| {
+        !supported(id) && series(id).is_none() && band(id).is_none() && !found.contains(*id)
+    }) {
         return Err("unknown app or listing ID".into());
     }
     let text = format!(
@@ -120,9 +151,11 @@ pub fn export<'a>(ids: impl IntoIterator<Item = &'a str>) -> Result<String> {
     let ids: BTreeSet<_> = ids.into_iter().collect();
     if ids.is_empty()
         || ids.len() > 256
-        || ids.iter().any(|id| !supported(id) && series(id).is_none())
+        || ids
+            .iter()
+            .any(|id| !supported(id) && series(id).is_none() && band(id).is_none())
     {
-        return Err("select up to 256 mapped applications or Python series".into());
+        return Err("select up to 256 mapped apps or runtime reminders".into());
     }
     let mut text = format!("{HEADER}\n");
     for id in ids {
@@ -149,6 +182,7 @@ pub struct Review {
     pub unsupported: Vec<String>,
     pub listings: Vec<String>,
     pub other_platform: Vec<String>,
+    pub manual_sdk_bands: Vec<String>,
     pub manual_python_series: Vec<String>,
     pub plan: Option<plan::Plan>,
 }
@@ -173,6 +207,11 @@ impl Review {
         }
         for key in &self.other_platform {
             out.push_str(&format!("\n{key} | different platform"));
+        }
+        for label in &self.manual_sdk_bands {
+            out.push_str(&format!(
+                "\n.NET SDK {label} | manual setup only. Keep other feature bands."
+            ));
         }
         for branch in &self.manual_python_series {
             out.push_str(&format!(
@@ -238,9 +277,14 @@ pub fn review(
     let mut unsupported = Vec::new();
     let mut other_platform = Vec::new();
     let mut listings = Vec::new();
+    let mut manual_sdk_bands = Vec::new();
     let mut manual_python_series = Vec::new();
     let mut mappings = Vec::new();
     for key in inputs {
+        if let Some(label) = band(key) {
+            manual_sdk_bands.push(label.to_owned());
+            continue;
+        }
         if let Some(branch) = series(key) {
             manual_python_series.push(branch.to_owned());
             continue;
@@ -311,6 +355,7 @@ pub fn review(
         other_platform,
         unsupported,
         plan,
+        manual_sdk_bands,
         manual_python_series,
     })
 }
@@ -345,6 +390,10 @@ fn portable_python_series_are_manual_and_private() {
         ("python-framework", "3.14.1"),
         ("pep514-64", "3.15.0rc1"),
         ("java-release", "3.12.4"),
+        ("sdk-directory", "8.0.100"),
+        ("sdk-directory", "8.0.112"),
+        ("sdk-directory", "8.0.200"),
+        ("sdk-directory", "11.0.100-preview.1"),
     ] {
         inv.instances.push(crate::inventory::Instance {
             name: "private".into(),
@@ -359,6 +408,34 @@ fn portable_python_series_are_manual_and_private() {
         });
     }
     assert!(installed(&inv, false).is_err());
+    let sdk = installed_with(&inv, false, true).unwrap();
+    assert_eq!(
+        sdk,
+        format!("{HEADER}\ndotnet.sdk.8.0.1xx\ndotnet.sdk.8.0.2xx\n")
+    );
+    for platform in ["windows", "macos"] {
+        let combined = installed_with(&inv, true, true).unwrap();
+        let result = review(
+            &combined,
+            Path::new("."),
+            Path::new("."),
+            platform,
+            "x64",
+            1,
+        )
+        .unwrap();
+        assert_eq!(result.manual_sdk_bands, ["8.0.1xx", "8.0.2xx"]);
+        assert_eq!(result.manual_python_series.len(), 2);
+        assert!(result.plan.is_none() && result.unsupported.is_empty());
+    }
+    for bad in [
+        "dotnet.sdk.8.0.100",
+        "dotnet.sdk.08.0.1xx",
+        "dotnet.sdk.8.0.0xx",
+        "dotnet.sdk.8.0.1xx-preview",
+    ] {
+        assert!(export([bad]).is_err());
+    }
     let text = installed(&inv, true).unwrap();
     assert_eq!(
         text,

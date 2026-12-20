@@ -34,6 +34,7 @@ pub struct Row {
     pub winget_index: Option<usize>,
     pub update_artwork: Option<Listing<String>>,
     pub cask_token: Option<String>,
+    pub sdk_id: Option<String>,
     pub python_id: Option<String>,
     keywords: Option<String>,
 }
@@ -55,6 +56,7 @@ impl Row {
             winget_index: None,
             update_artwork: None,
             cask_token: None,
+            sdk_id: None,
             python_id: None,
             keywords: None,
         }
@@ -292,6 +294,7 @@ fn runtime_row(item: &inventory::Instance) -> Option<Row> {
     if family == "rust" {
         row.meta = format!("{scope}    /    {}", item.identity);
     }
+    row.sdk_id = patchhandler::portable::sdk_id(item);
     if family == "python"
         && let Some(branch) = patchhandler::runtime::python_series(version)
     {
@@ -1024,6 +1027,17 @@ impl ImportedList {
                 .text
                 .push_str("\nChoose a Windows group to review up to five apps at a time.");
         }
+        for label in &review.manual_sdk_bands {
+            let key = format!("dotnet.sdk.{label}");
+            let status = if installed.iter().any(|r| r.sdk_id.as_deref() == Some(&key)) {
+                "Band detected. Keep existing copies."
+            } else {
+                "Not detected. Check manually before adding this band."
+            };
+            result
+                .text
+                .push_str(&format!("\n.NET SDK {label}  |  {status}"));
+        }
         for branch in &review.manual_python_series {
             let key = format!("python.series.{branch}");
             let present = installed
@@ -1755,6 +1769,36 @@ fn exclusion_details_only_show_active_matches() {
 }
 
 #[test]
+fn sdk_bands_are_compared_without_install_actions() {
+    let row = runtime_row(&inventory::Instance {
+        name: ".NET SDK".into(),
+        publisher: None,
+        version: Some("8.0.112".into()),
+        staged_version: None,
+        id: None,
+        scope: "user",
+        source: "sdk-directory",
+        identity: "private".into(),
+        location: None,
+    })
+    .unwrap();
+    let review = patchhandler::portable::Review {
+        mappings: vec![],
+        listings: vec![],
+        other_platform: vec![],
+        manual_python_series: vec![],
+        manual_sdk_bands: vec!["8.0.1xx".into(), "8.0.2xx".into()],
+        unsupported: vec![],
+        plan: None,
+    };
+    let preview = ImportedList::preview(&review, &[row], &[]);
+    assert!(preview.ids.is_empty());
+    assert!(preview.text.contains(".NET SDK 8.0.1xx  |  Band detected"));
+    assert!(preview.text.contains(".NET SDK 8.0.2xx  |  Not detected"));
+    assert!(!preview.text.contains("private"));
+}
+
+#[test]
 fn parallel_python_rows_keep_identity_without_install_actions() {
     for (source, scope, location) in [
         ("pep514-64", "machine", "C:/Python311/python.exe"),
@@ -1783,6 +1827,7 @@ fn parallel_python_rows_keep_identity_without_install_actions() {
                 mappings: vec![],
                 listings: vec![],
                 other_platform: vec![],
+                manual_sdk_bands: vec![],
                 manual_python_series: vec!["3.11".into(), "3.14".into()],
                 unsupported: vec![],
                 plan: None,
@@ -1924,6 +1969,7 @@ fn imported_windows_reviews_are_separate_and_bounded() {
         listings: (0..5).map(|i| format!("windows:App.{i}")).collect(),
         other_platform: vec!["macos:inkscape".into()],
         unsupported: vec!["windows:unknown".into()],
+        manual_sdk_bands: vec![],
         manual_python_series: vec!["3.11".into()],
         plan: None,
     };

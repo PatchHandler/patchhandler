@@ -73,13 +73,15 @@ def check(cli):
         if not expected.issubset(actual):
             raise RuntimeError(f'Missing fixture versions {expected - actual}')
         setup = home / 'Python series.txt'
-        query('export', setup, '--include-python')
+        query('export', setup, '--include-python', '--include-sdks')
         entries = setup.read_text(encoding='utf-8').splitlines()
         series = {v.rsplit('.', 1)[0] for family, v in expected if family == 'python'}
         if (not {'python.series.' + branch for branch in series}.issubset(entries)
                 or any('/' in line or str(home) in line for line in entries)):
             raise RuntimeError('Portable Python export omitted a fixture or included a path')
         review = query('import', setup, 'windows', 'x64')
+        if not {'8.0.1xx', '8.0.2xx'}.issubset(review['manual_sdk_bands']):
+            raise RuntimeError('Portable list dropped a stable SDK feature band')
         if (not series.issubset(review['manual_python_series'])
                 or any(row['id'].startswith('python.') for row in (review['plan'] or {}).get('items', []))):
             raise RuntimeError('Python reminders were dropped or entered an installation plan')
