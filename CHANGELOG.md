@@ -1,4 +1,5 @@
 # Unreleased
+Share reviewed artwork with 14 exact Mac cask tokens while keeping platform identities separate.
 Embed Inkscape, Pandoc, Luanti, Neovim and Zola artwork with dark mode backplates.
 Verify the installed executable publisher before confirming direct Windows installation receipts.
 Check for conflicting local package manager directories before reviewing and launching Windows installs.

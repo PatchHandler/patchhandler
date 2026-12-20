@@ -2360,9 +2360,11 @@ impl Render for Desktop {
                 let app_icon = matches!(self.tab, 0 | 1 | 3).then(|| {
                     let listing =
                         winget_index.and_then(|i| self.data.winget.as_ref()?.packages.get(i));
-                    let image = self
-                        .icons
-                        .for_row(self.tab, id, listing.map(|p| p.id.as_str()));
+                    let image = self.icons.for_row(
+                        self.tab,
+                        id,
+                        listing.map(|p| p.id.as_str()).or(r.cask_icon.as_deref()),
+                    );
                     let tile = div()
                         .flex()
                         .items_center()

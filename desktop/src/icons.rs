@@ -70,6 +70,13 @@ fn exact_icons_and_credits() {
         }
     }
     assert!(icons.get("microsoft.visualstudiocode").is_some());
+    assert!(Arc::ptr_eq(
+        &icons.for_row(3, None, Some("macos:inkscape")).unwrap(),
+        &icons.get("Inkscape.Inkscape").unwrap()
+    ));
+    for key in ["inkscape", "macos:gimp@dev", "macos:brave-browser@beta"] {
+        assert!(icons.for_row(3, None, Some(key)).is_none());
+    }
     assert!(icons.get("Microsoft.VisualStudioCode.Insiders").is_none());
     assert!(Arc::ptr_eq(
         &icons.get("Python.Python.3.11").unwrap(),
