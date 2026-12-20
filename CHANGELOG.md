@@ -1,4 +1,5 @@
 # Unreleased
+Keep verification receipts readable by earlier desktop and CLI builds while preserving update retries.
 Retry failed update checks through a fresh Updates review, including retries from saved verification history.
 Verify eligible downloads directly from Updates with a single review, progress, cancellation of queued checks and consolidated results.
 Keep Windows and Mac Discover lookups distinct while using one shared artwork index.
