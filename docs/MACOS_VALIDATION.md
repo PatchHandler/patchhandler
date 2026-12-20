@@ -66,3 +66,7 @@ A separate native app with a disposable LOCALAPPDATA profile and bundled catalog
 ## Packaged icon lookup
 
 The source Dock mark matches current main. A fresh iconset build generated all ten expected PNG dimensions from 16 through 1024 pixels; iconutil created and decoded the .icns successfully. A separate native development .app launched with that icon, and macOS NSWorkspace icon lookup rendered the PatchHandler mark rather than a placeholder. Direct live Dock UI inspection timed out and remains unconfirmed. No icon asset, Dock preference, signing or published release was changed by this check.
+
+## Native Settings entry point
+
+The macOS application menu includes Settings… with Command-comma. Its window action uses the same Settings selection path as section navigation, discards pending reviews, focuses the main view and refreshes read-only schedule status. It does not apply settings or register a schedule. In a separate demo .app with a disposable LOCALAPPDATA profile, Command-comma changed the selected section and heading to Settings. Control-Tab returned to Installed; choosing Settings… from the application menu returned to Settings. The test app was then quit. Desktop formatting, Clippy with warnings denied and all 17 default tests passed.

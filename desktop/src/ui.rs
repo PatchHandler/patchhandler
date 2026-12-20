@@ -2591,6 +2591,12 @@ impl Render for Desktop {
                 ".AppleSystemUIFont"
             })
             .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &crate::menu::OpenSettings, window, cx| {
+                this.select(5);
+                this.focus.focus(window, cx);
+                this.daily_action(crate::DailyAction::Status, cx);
+                cx.notify();
+            }))
             .on_action(|_: &crate::menu::CloseWindow, window, _| window.remove_window())
             .on_action(|_: &crate::menu::MinimizeWindow, window, _| window.minimize_window())
             .on_action(|_: &crate::menu::ZoomWindow, window, _| window.zoom_window())
