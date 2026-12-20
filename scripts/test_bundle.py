@@ -130,6 +130,8 @@ class WindowsBundle(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "win32", "Windows release check")
     def test_release_rejects_wrong_executable_before_trust_check(self):
         script = Path(__file__).with_name("check_windows.ps1").resolve()
+        self.root = self.root / "candidate"
+        self.root.mkdir()
         cli = self.root / "patchhandler.exe"
         for data, message in [
             (fixture(0x8664, 2), "Wrong executable role"),
@@ -145,6 +147,20 @@ class WindowsBundle(unittest.TestCase):
                     capture_output=True, text=True, encoding="utf-8", errors="replace")
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(message, result.stderr)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows release check")
+    def test_unexpected_windows_package_members(self):
+        script = Path(__file__).with_name("check_windows.ps1").resolve()
+        for bad in ("extra.dll", "catalog/indexes/extra.exe", "plugins/extra.json"):
+            with self.subTest(bad=bad), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / bad
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"inert")
+                result = subprocess.run(["pwsh", "-NoProfile", "-File", script,
+                                         "-Folder", tmp, "-ExpectUnsigned"],
+                                        capture_output=True, text=True, errors="replace")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Unexpected package", result.stderr)
 
 
 class MacRelease(unittest.TestCase):
@@ -204,6 +220,24 @@ class MacRelease(unittest.TestCase):
         self.cli.unlink()
         self.cli.hardlink_to(self.gui)
         with self.assertRaisesRegex(ValueError, "separate executables"):
+            self.check()
+        self.run_tool.assert_not_called()
+
+    def test_unexpected_mac_package_members(self):
+        for bad in ("extra.dylib", "catalog/extra.sh", "plugins/extra.json"):
+            with self.subTest(bad=bad):
+                path = self.cli.parent / bad
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"inert")
+                with self.assertRaisesRegex(ValueError, "Unexpected package"):
+                    self.check()
+                self.run_tool.assert_not_called()
+                path.unlink()
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX links")
+    def test_linked_catalog_never_reaches_tools(self):
+        (self.cli.parent / "catalog").symlink_to(self.app, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "Linked package"):
             self.check()
         self.run_tool.assert_not_called()
 

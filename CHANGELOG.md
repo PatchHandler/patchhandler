@@ -1,5 +1,7 @@
 # Unreleased
 
+Reject unexpected files beside packaged Windows and Mac executables, linked data directories and unsupported file types in packaged catalog trees before release signature checks.
+
 Check Mac app signatures and bundle identity when verifying direct installer results and rechecking existing receipts.
 
 Retain requested WinGet architecture and scope in local receipts. Require the selected scope for immediate and later version checks while checking both scopes for existing copies.

@@ -9,6 +9,29 @@ import subprocess
 import sys
 
 
+def check_layout(binaries):
+    """Constrain files beside the executables without following links."""
+    names = {"patchhandler", "patchhandler-desktop", "LICENSE", "ICON-CREDITS.md",
+             "Alacritty-LICENSE.txt"}
+    roots = {"catalog", "winget", "cask"}
+    pending = [binaries]
+    while pending:
+        folder = pending.pop()
+        for entry in folder.iterdir():
+            path = entry.relative_to(binaries)
+            if entry.is_symlink():
+                raise ValueError("Linked package member")
+            if entry.is_dir():
+                if (path.parts[0] not in roots or len(path.parts) > 4
+                        or not re.fullmatch(r"[a-z0-9-]+", entry.name)):
+                    raise ValueError("Unexpected package directory")
+                pending.append(entry)
+            elif (not entry.is_file() or
+                  (entry.name not in names if folder == binaries else
+                   not re.fullmatch(r"(?:[a-z0-9.-]+[.](?:json|sig)|LICENSE[.]txt)", entry.name))):
+                raise ValueError("Unexpected package file")
+
+
 def check_executables(gui, cli, architecture, run=subprocess.run):
     if architecture not in ("arm64", "x86_64"):
         raise ValueError("Expected an arm64 or x86_64 Mac target")
@@ -50,6 +73,7 @@ def verify(app, team, version, run=subprocess.run, *, architecture=None):
     if any(metadata.get(k) != v for k, v in expected.items()):
         raise ValueError("App identity or version mismatch")
 
+    check_layout(binaries)
     check_executables(gui, cli, platform.machine() if architecture is None else architecture, run)
     requirement = ("-R=anchor apple generic and "
                    "certificate 1[field.1.2.840.113635.100.6.2.6] exists and "

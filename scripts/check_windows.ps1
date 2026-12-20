@@ -54,6 +54,26 @@ if (!$root.PSIsContainer -or $root.PSProvider.Name -ne 'FileSystem' -or
     ($root.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
     throw 'Expected a regular extracted package directory.'
 }
+function Assert-PackageLayout {
+    param([IO.DirectoryInfo]$Directory, [int]$Depth)
+    $files = 'patchhandler.exe','patchhandler-desktop.exe','LICENSE','ICON-CREDITS.md','Alacritty-LICENSE.txt'
+    foreach ($entry in $Directory.EnumerateFileSystemInfos()) {
+        if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw 'Linked package member.'
+        }
+        if ($entry.Attributes -band [IO.FileAttributes]::Directory) {
+            if ($Depth -ge 4 -or $entry.Name -cnotmatch '\A[a-z0-9-]+\z' -or
+                ($Depth -eq 0 -and $entry.Name -cnotin 'catalog','winget','cask')) {
+                throw 'Unexpected package directory.'
+            }
+            Assert-PackageLayout -Directory $entry -Depth ($Depth + 1)
+        } elseif (($Depth -eq 0 -and $entry.Name -cnotin $files) -or
+            ($Depth -gt 0 -and $entry.Name -cnotmatch '\A(?:[a-z0-9.-]+[.](?:json|sig)|LICENSE[.]txt)\z')) {
+            throw 'Unexpected package file.'
+        }
+    }
+}
+Assert-PackageLayout -Directory $root -Depth 0
 $rows = foreach ($name in 'patchhandler.exe','patchhandler-desktop.exe') {
     $item = Get-Item -LiteralPath (Join-Path $root.FullName $name) -Force
     if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {

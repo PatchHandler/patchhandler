@@ -14,6 +14,8 @@ Review checks the time before reading the archive and again under the profile lo
 
 Before extracting a locally generated ZIP or tar.gz, `scripts/bundle.py` compares every member name, type and file size against staging. Missing, extra, duplicate and linked entries fail the build. After extraction, the script compares file digests before launching a packaged CLI. Run `python -m unittest discover -s scripts -p test_bundle.py` for synthetic archives on either host. This check relies on a trusted staging tree and does not authenticate a downloaded release.
 
+Both extracted-package checks inspect the executable directory before invoking signature tools. Only the two launchers, the three shipped license and credit files and catalog, winget and cask data directories are allowed beside the executables. Subdirectories are limited to four levels including the data root. Data files must have approved JSON, signature or license names. Links and Windows reparse points are rejected. This layout check does not verify metadata contents, detect all hard links or prove the complete archive is present. Verify the archive digest and signed catalogs independently. Run `python -m unittest discover -s scripts -p test_bundle.py` on Windows and Mac to exercise the platform-specific cases.
+
 ## Windows candidate inspection
 
 Run PowerShell 7 on Windows. Point the check at the extracted PatchHandler directory. It reads the two executables without launching them. Windows trust validation may consult certificate services.
