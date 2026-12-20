@@ -170,7 +170,7 @@ impl Event {
     fn valid_receipt(&self) -> bool {
         if let Some(old) = &self.previous
             && (!matches!((crate::numeric(old),crate::numeric(&self.version)),(Some(a),Some(b)) if a<b)
-                || super::updates::protected_runtime(&self.id)
+                || crate::runtime::winget::family(&self.id).is_some()
                 || matches!(self.state, State::ExistingCopy | State::CheckRuntimes)
                 || !self
                     .requested

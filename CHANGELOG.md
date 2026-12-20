@@ -1,5 +1,7 @@
 # Unreleased
 
+Fix the Mac build of local WinGet history by sharing runtime identification without Windows process or installer code.
+
 Add a separate opt-in VS Code update review for macOS CLI and desktop. Share Firefox’s atomic exchange helper and preserve the prior user bundle. Fresh installations still require an empty destination.
 
 Show the previous and requested versions on Windows update attempts in desktop History, CLI and authorized MCP results. Keep the original version on recheck. Older builds cannot read journals containing the new field.

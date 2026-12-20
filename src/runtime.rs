@@ -15,6 +15,7 @@ mod pyenv;
 mod rustup;
 #[cfg(windows)]
 pub(crate) mod windows_version;
+pub(crate) mod winget;
 use serde::Serialize;
 use std::{
     io,
