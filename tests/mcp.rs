@@ -39,7 +39,7 @@ fn run(local: bool) -> Vec<Value> {
     let manager=[
         json!({"id":"Example.App","version":"1.0","at":32,"state":"version_observed","sha256":"a".repeat(64)}),
         json!({"id":"Python.Python.3.12","version":"3.12.1","at":33,"state":"wait_failed","manager_code":6,"sha256":"b".repeat(64),"python_baseline":"c".repeat(64)}),
-        json!({"id":"Example.App","version":"2.0","at":34,"state":"failed","manager_code":0x8A150001u32,"sha256":"d".repeat(64)})
+        json!({"id":"Example.App","version":"2.0","at":34,"state":"failed","manager_code":0x8A150001u32,"sha256":"d".repeat(64),"requested":{"architecture":"x64","scope":"machine"}})
     ].map(|row|row.to_string()).join("\n");
     std::fs::write(cache.join("manager-actions.jsonl"), manager).unwrap();
     use patchhandler::exclusions::{Policy, Rule};
@@ -348,6 +348,11 @@ fn stdio_boundaries() {
         if local {
             let entries = &r[16]["result"]["structuredContent"]["manager_results"];
             assert_eq!(entries[0]["manager_code"], 0x8A150001u32);
+            assert_eq!(
+                entries[0]["requested"],
+                json!({"architecture":"x64","scope":"machine"})
+            );
+            assert!(entries[1]["requested"].is_null());
             assert_eq!(entries[0]["code_source"], "winget");
             assert!(
                 entries[0]["summary"]

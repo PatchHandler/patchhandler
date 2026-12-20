@@ -91,9 +91,26 @@ impl State {
         }
     }
 }
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Filters {
+    pub architecture: Option<String>,
+    pub scope: Option<String>,
+}
+impl Filters {
+    fn valid(&self) -> bool {
+        matches!(
+            self.architecture.as_deref(),
+            None | Some("x64" | "arm64" | "x86")
+        ) && matches!(self.scope.as_deref(), None | Some("machine" | "user"))
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Event {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requested: Option<Filters>,
     pub at: u64,
     pub id: String,
     pub version: String,
@@ -114,9 +131,23 @@ impl Event {
         })
     }
     pub fn description(&self) -> String {
-        let label = self.state.label();
+        let mut label = self.state.label().to_owned();
+        if let Some(filters) = &self.requested {
+            let scope = match filters.scope.as_deref() {
+                Some("user") => "Current user",
+                Some("machine") => "All users",
+                _ => "Automatic scope",
+            };
+            label.push_str(&format!(
+                " · Requested {} / {scope}",
+                filters
+                    .architecture
+                    .as_deref()
+                    .unwrap_or("automatic architecture")
+            ));
+        }
         let Some(code) = self.manager_code else {
-            return label.to_owned();
+            return label;
         };
         let kind = if self.code_source() == Some("windows") {
             "Windows error"
@@ -126,6 +157,9 @@ impl Event {
         format!("{label} · {kind} {code} (0x{code:08X})")
     }
     fn valid_code(&self) -> bool {
+        if self.requested.as_ref().is_some_and(|f| !f.valid()) {
+            return false;
+        }
         match self.state {
             State::Approved | State::ExistingCopy | State::ObservedLater => {
                 self.manager_code.is_none()
@@ -165,7 +199,7 @@ pub fn history(cache: &Path) -> Result<Vec<Event>> {
     }
     Ok(events)
 }
-#[cfg(any(windows, test))]
+#[cfg(test)]
 pub(super) fn record(
     cache: &Path,
     id: &str,
@@ -175,11 +209,30 @@ pub(super) fn record(
     baseline: Option<&str>,
     manager_code: Option<u32>,
 ) -> Result<()> {
+    record_selection(
+        cache,
+        (id, version, sha),
+        state,
+        baseline,
+        manager_code,
+        None,
+    )
+}
+#[cfg(any(windows, test))]
+pub(super) fn record_selection(
+    cache: &Path,
+    (id, version, sha): (&str, &str, &str),
+    state: State,
+    baseline: Option<&str>,
+    manager_code: Option<u32>,
+    requested: Option<Filters>,
+) -> Result<()> {
     let mut rows = history(cache)?;
     let at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_secs();
     let next = Event {
+        requested,
         at,
         id: id.into(),
         version: version.into(),
@@ -195,6 +248,8 @@ pub(super) fn record(
         e.id == id
             && e.version == version
             && e.sha256 == sha
+            && e.requested == next.requested
+            && e.runtime_baseline == next.runtime_baseline
             && matches!(
                 (e.state, state),
                 (
@@ -226,7 +281,7 @@ pub(super) fn recheck(
     cache: &Path,
     id: &str,
     versions: &[String],
-    list: impl FnOnce() -> Result<Option<Vec<u8>>>,
+    list: impl FnOnce(Option<&str>) -> Result<Option<Vec<u8>>>,
 ) -> Result<State> {
     recheck_with_scan(cache, id, versions, list, crate::runtime::scan)
 }
@@ -235,7 +290,7 @@ fn recheck_with_scan(
     cache: &Path,
     id: &str,
     versions: &[String],
-    list: impl FnOnce() -> Result<Option<Vec<u8>>>,
+    list: impl FnOnce(Option<&str>) -> Result<Option<Vec<u8>>>,
     scan: impl FnOnce() -> crate::runtime::Runtimes,
 ) -> Result<State> {
     let last = history(cache)?
@@ -247,10 +302,11 @@ fn recheck_with_scan(
     if !versions.contains(&last.version) {
         return Err("Recorded version absent from the signed directory.".into());
     }
-    let detected = list()?.is_some_and(|bytes| {
-        bytes.len() <= 1024 * 1024
-            && std::str::from_utf8(&bytes).is_ok_and(|s| observed(s, id, &last.version))
-    });
+    let detected =
+        list(last.requested.as_ref().and_then(|f| f.scope.as_deref()))?.is_some_and(|bytes| {
+            bytes.len() <= 1024 * 1024
+                && std::str::from_utf8(&bytes).is_ok_and(|s| observed(s, id, &last.version))
+        });
     if !detected {
         return Ok(State::Unconfirmed);
     }
@@ -266,14 +322,13 @@ fn recheck_with_scan(
     } else {
         State::ObservedLater
     };
-    record(
+    record_selection(
         cache,
-        id,
-        &last.version,
-        &last.sha256,
+        (id, &last.version, &last.sha256),
         state,
         baseline,
         None,
+        last.requested.clone(),
     )?;
     Ok(state)
 }
@@ -424,7 +479,7 @@ fn recheck_preserves_original_receipt() -> Result<()> {
     let dir = tmp.path();
     let sha = "a".repeat(64);
     let versions = ["2.0".to_owned()];
-    let exact = || {
+    let exact = |_: Option<&str>| {
         Ok(Some(b"Name   Id     Version Available\n-------------------------------\nApp    App.Id 2.0     3.0".to_vec()))
     };
     for state in [
@@ -436,10 +491,10 @@ fn recheck_preserves_original_receipt() -> Result<()> {
         let code = (state == State::WaitFailed).then_some(6);
         record(dir, "App.Id", "2.0", &sha, state, None, code)?;
         let count = history(dir)?.len();
-        assert!(recheck(dir, "App.Id", &[], || panic!()).is_err());
-        assert!(recheck(dir, "App.Id", &versions, || Err("offline".into())).is_err());
+        assert!(recheck(dir, "App.Id", &[], |_| panic!()).is_err());
+        assert!(recheck(dir, "App.Id", &versions, |_| Err("offline".into())).is_err());
         assert_eq!(
-            recheck(dir, "App.Id", &versions, || Ok(None))?,
+            recheck(dir, "App.Id", &versions, |_| Ok(None))?,
             State::Unconfirmed
         );
         assert_eq!(history(dir)?.len(), count);
@@ -452,11 +507,11 @@ fn recheck_preserves_original_receipt() -> Result<()> {
         assert_eq!(rows[count - 1].state, state);
         assert_eq!(rows[count - 1].manager_code, code);
         assert_eq!(rows[count].state, State::ObservedLater);
-        assert!(recheck(dir, "App.Id", &versions, || panic!()).is_err());
+        assert!(recheck(dir, "App.Id", &versions, |_| panic!()).is_err());
     }
     record(dir, "App.Id", "2.0", &sha, State::Approved, None, None)?;
     record(dir, "App.Id", "2.0", &sha, State::CheckRuntimes, None, None)?;
-    assert!(recheck(dir, "App.Id", &versions, || panic!()).is_err());
+    assert!(recheck(dir, "App.Id", &versions, |_| panic!()).is_err());
     Ok(())
 }
 
@@ -540,7 +595,7 @@ fn interrupted_dotnet_requires_previous_frameworks() -> Result<()> {
                 dir,
                 id,
                 &[version.into()],
-                || Ok(Some(table.into_bytes())),
+                |_| Ok(Some(table.into_bytes())),
                 || Runtimes {
                     instances,
                     unreadable
@@ -602,7 +657,7 @@ fn interrupted_python_receipt_retains_baseline() -> Result<()> {
                 dir,
                 id,
                 &[version.to_string()],
-                || Ok(Some(table.into_bytes())),
+                |_| Ok(Some(table.into_bytes())),
                 registration
             )?,
             expected

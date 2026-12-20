@@ -46,20 +46,28 @@ fn run(cmd: &mut Command) -> Result<String> {
     }
     Ok(String::from_utf8(bytes)?.trim().into())
 }
-fn installed(exe: &Path, id: &str) -> Result<Option<Vec<u8>>> {
-    let (status, bytes) = query(
-        Command::new(exe).args([
-            "list",
-            "--id",
-            id,
-            "--exact",
-            "--source",
-            "winget",
-            "--disable-interactivity",
-        ]),
-        QUERY_TIMEOUT,
-    )?;
-
+fn installed(exe: &Path, id: &str, scope: Option<&str>) -> Result<Option<Vec<u8>>> {
+    let mut cmd = Command::new(exe);
+    cmd.args([
+        "list",
+        "--id",
+        id,
+        "--exact",
+        "--source",
+        "winget",
+        "--disable-interactivity",
+    ]);
+    match scope {
+        Some("machine") => {
+            cmd.args(["--scope", "machine"]);
+        }
+        Some("user") => {
+            cmd.args(["--scope", "user"]);
+        }
+        None => {}
+        _ => return Err("Invalid installation scope".into()),
+    }
+    let (status, bytes) = query(&mut cmd, QUERY_TIMEOUT)?;
     if status.success() {
         return Ok(Some(bytes));
     }
@@ -79,8 +87,8 @@ pub fn recheck(folder: &Path, cache: &Path, id: &str) -> Result<State> {
         .find(|p| p.id == id && !id.starts_with('-'))
         .ok_or("Choose an exact signed package ID.")?;
     let versions = directory.versions(&package.id)?;
-    results::recheck(cache, &package.id, &versions, || {
-        installed(&manager()?, &package.id)
+    results::recheck(cache, &package.id, &versions, |scope| {
+        installed(&manager()?, &package.id, scope)
     })
 }
 
@@ -619,7 +627,7 @@ impl Review {
     }
     fn prepare_locked(folder: &Path, cache: &Path, id: &str) -> Result<Self> {
         let review = Self::from_offer(offer(folder, cache, id)?, |item| {
-            installed(&item.exe, &item.id)
+            installed(&item.exe, &item.id, None)
         })?;
         crate::updates::check_manager_install(cache, &review.offer.id, &review.offer.version)?;
         Ok(review)
@@ -683,7 +691,7 @@ impl Review {
             profile,
             displayed,
             |id| offer(folder, cache, id),
-            |o| installed(&o.exe, &o.id),
+            |(o, scope)| installed(&o.exe, &o.id, scope),
             |o| {
                 let Ok(args) = o.args() else {
                     return ProcessResult::LaunchFailed(None);
@@ -718,7 +726,7 @@ impl Review {
         cache: &Path,
         displayed: &str,
         recheck: impl FnOnce(&str) -> Result<Offer>,
-        list: impl FnMut(&Offer) -> Result<Option<Vec<u8>>>,
+        mut list: impl FnMut(&Offer) -> Result<Option<Vec<u8>>>,
         start: impl FnOnce(&Offer) -> ProcessResult,
     ) -> Result<State> {
         let shown = self.shown;
@@ -726,7 +734,7 @@ impl Review {
             (cache, &crate::schedule::guard(cache)?),
             displayed,
             recheck,
-            list,
+            |(offer, _)| list(offer),
             start,
             || shown.elapsed().as_secs(),
         )
@@ -736,7 +744,7 @@ impl Review {
         (cache, _lock): (&Path, &crate::ProfileLock),
         displayed: &str,
         recheck: impl FnOnce(&str) -> Result<Offer>,
-        mut list: impl FnMut(&Offer) -> Result<Option<Vec<u8>>>,
+        mut list: impl FnMut((&Offer, Option<&str>)) -> Result<Option<Vec<u8>>>,
         start: impl FnOnce(&Offer) -> ProcessResult,
         age: impl Fn() -> u64,
     ) -> Result<State> {
@@ -760,18 +768,20 @@ impl Review {
             None
         };
         let record = |state, code| {
-            results::record(
+            results::record_selection(
                 cache,
-                &o.id,
-                &o.version,
-                &o.sha,
+                (&o.id, &o.version, &o.sha),
                 state,
                 baseline.as_deref(),
                 code,
+                Some(results::Filters {
+                    architecture: o.architecture.map(str::to_owned),
+                    scope: o.scope.map(str::to_owned),
+                }),
             )
         };
 
-        if list(&o).map_err(LookupFailed)?.is_some() {
+        if list((&o, None)).map_err(LookupFailed)?.is_some() {
             record(State::ExistingCopy, None)?;
             return Ok(State::ExistingCopy);
         }
@@ -814,7 +824,7 @@ impl Review {
         }
         record(State::VerificationPending)?;
 
-        let detected = list(&o).is_ok_and(|output| {
+        let detected = list((&o, o.scope)).is_ok_and(|output| {
             output.is_some_and(|bytes| {
                 bytes.len() <= 1024 * 1024
                     && std::str::from_utf8(&bytes)
@@ -1008,6 +1018,57 @@ mod workflow {
         assert!(Review::from_offer(sample(), |_| Ok(Some(Vec::new()))).is_err());
         assert!(Review::from_offer(sample(), |_| Err("offline".into())).is_err());
         assert!(Review::from_offer(sample(), |_| Ok(None)).is_ok());
+    }
+
+    #[test]
+    fn scoped_verification_keeps_duplicate_guard_broad() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let cache = tmp.path();
+        let mut o = sample();
+        o.architecture = Some("x64");
+        o.scope = Some("user");
+        let review = Review::from_offer(o, |_| Ok(None))?;
+        let displayed = review.summary.clone();
+        let mut calls = Vec::new();
+        let state = review.execute_at(
+            (cache, &crate::schedule::guard(cache)?),
+            &displayed,
+            |_| {
+                let mut fresh = sample();
+                fresh.architecture = Some("x64");
+                fresh.scope = Some("user");
+                Ok(fresh)
+            },
+            |(_, scope)| {
+                calls.push(scope.map(str::to_owned));
+                Ok(None)
+            },
+            |_| ProcessResult::Exit(0),
+            || 2,
+        )?;
+        assert_eq!(calls, [None, Some("user".to_string())]);
+        assert_eq!(state, State::Unconfirmed);
+        let versions = ["1.2".to_string()];
+        let state = results::recheck(cache, "Demo.App", &versions, |scope| {
+            assert_eq!(scope, Some("user"));
+            Ok(Some(b"Name   Id        Version Available\n-----------------------------------\nDemo   Demo.App  1.2     1.3".to_vec()))
+        })?;
+        assert_eq!(state, State::ObservedLater);
+        let rows = results::history(cache)?;
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].state, State::Unconfirmed);
+        assert_eq!(rows[0].requested, rows[1].requested);
+        assert!(rows[1].description().contains("x64 / Current user"));
+        let path = cache.join("manager-actions.jsonl");
+        let data = std::fs::read_to_string(&path)?;
+        for bad in [
+            data.replace("user", "--force"),
+            data.replace("x64", "unrecognized"),
+        ] {
+            std::fs::write(&path, bad)?;
+            assert!(results::history(cache).is_err());
+        }
+        Ok(())
     }
 
     #[test]

@@ -372,7 +372,7 @@ fn call(
                 .take(100)
                 .map(|e| {
                     json!({"id":e.id,"version":e.version,"at":e.at,"state":e.state,
-                    "manager_code":e.manager_code,"code_source":e.code_source(),
+                    "manager_code":e.manager_code,"code_source":e.code_source(),"requested":e.requested,
                     "summary":e.description(),"guidance":e.state.guidance()})
                 })
                 .collect::<Vec<_>>();

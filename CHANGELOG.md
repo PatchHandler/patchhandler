@@ -1,5 +1,7 @@
 # Unreleased
 
+Retain requested WinGet architecture and scope in local receipts. Require the selected scope for immediate and later version checks while checking both scopes for existing copies.
+
 Show and recheck WinGet architecture and scope filters, interactive setup and potential elevation before a Windows package handoff.
 
 Clear the desktop green check when the signed catalog expires, including when the window is hidden or the scan used a cached record. Preserve existing update and security alerts.

@@ -32,4 +32,4 @@ Raw scan output can contain executable locations. The inventory-enabled MCP tool
 
 ## Windows package reviews
 
-Selecting Install in Discover requests package details from Windows Package Manager. That service may contact Microsoft for package and source information. Confirmation can also contact installer publishers and dependency sources. Local manager-actions.jsonl holds the last 100 actions, including package ID, requested version, reviewed checksum, time and outcome. Inventory-enabled MCP shares the ID, version, time and outcome without the checksum.
+Selecting Install in Discover requests package details from Windows Package Manager. That service may contact Microsoft for package and source information. Confirmation can also contact installer publishers and dependency sources. Local manager-actions.jsonl holds the last 100 actions, including package ID, requested version, requested architecture and scope filters, reviewed checksum, time and outcome. Inventory-enabled MCP shares the ID, version, requested filters, time and outcome without the checksum.
