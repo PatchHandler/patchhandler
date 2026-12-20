@@ -12,6 +12,75 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[cfg(any(
+    test,
+    all(
+        target_os = "macos",
+        any(feature = "firefox-pilot", feature = "code-pilot")
+    )
+))]
+fn system_requirement(info: &serde_json::Value, arch: &str, host: &str) -> Result<(), Failure> {
+    let error = Failure::MacSystemRequirement;
+    let parse = |s: &str| {
+        crate::numeric(s)
+            .filter(|v| v[0] > 0 && s.split('.').count() <= 3)
+            .ok_or(error)
+    };
+    let current = parse(host)?;
+    let info = info.as_object().ok_or(error)?;
+    let general = info.get("LSMinimumSystemVersion");
+    let specific = match info.get("LSMinimumSystemVersionByArchitecture") {
+        Some(map) => map.as_object().ok_or(error)?.get(arch),
+        None => None,
+    };
+    if !matches!(arch, "arm64" | "x86_64") || general.is_none() && specific.is_none() {
+        return Err(error);
+    }
+    for minimum in [general, specific].into_iter().flatten() {
+        if current < parse(minimum.as_str().ok_or(error)?)? {
+            return Err(error);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(all(
+    target_os = "macos",
+    any(test, feature = "firefox-pilot", feature = "code-pilot")
+))]
+fn check_staged_system(root: &Path, spec: &App<'_>) -> Result<(), Failure> {
+    let (_, plist, _) = spec.paths(root)?;
+    let query = |cmd: &mut Command, limit| {
+        let output = crate::query::run(cmd, std::time::Duration::from_secs(10), limit)
+            .map_err(|_| Failure::MacSystemRequirement)?;
+        output
+            .status
+            .success()
+            .then_some(output.stdout)
+            .ok_or(Failure::MacSystemRequirement)
+    };
+    let host = query(
+        Command::new("/usr/bin/sw_vers")
+            .env_remove("SYSTEM_VERSION_COMPAT")
+            .arg("-productVersion"),
+        128,
+    )?;
+    let raw = query(
+        Command::new("/usr/bin/plutil")
+            .args(["-convert", "json", "-o", "-", "--"])
+            .arg(plist),
+        1024 * 1024,
+    )?;
+    let info = serde_json::from_slice(&raw).map_err(|_| Failure::MacSystemRequirement)?;
+    system_requirement(
+        &info,
+        spec.arch,
+        std::str::from_utf8(&host)
+            .map_err(|_| Failure::MacSystemRequirement)?
+            .trim(),
+    )
+}
+
 struct App<'a> {
     folder: &'static str,
     id: &'static str,
@@ -284,6 +353,7 @@ pub(in crate::download) fn install_firefox(
     })?;
     progress(crate::download::pilot::InstallStage::VerifyingStagedBundle);
     inspect(dir.path(), &spec, team)?;
+    check_staged_system(dir.path(), &spec)?;
     if let Some(old) = previous {
         return update::replace(a, old, dir, recheck);
     }
@@ -312,7 +382,8 @@ pub(in crate::download) fn stage_code(
         .map_err(|_| Failure::DigestMismatch)?;
     zip.rewind().map_err(|_| Failure::Storage)?;
     archive::inspect_zip_inner(zip, dir.path())?;
-    inspect(dir.path(), &spec, super::expected(a)?)
+    inspect(dir.path(), &spec, super::expected(a)?)?;
+    check_staged_system(dir.path(), &spec)
 }
 
 #[cfg(all(target_os = "macos", feature = "code-pilot"))]
@@ -329,6 +400,31 @@ pub(in crate::download) fn place_code(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mac_system_requirements_check_both_floors() {
+        use serde_json::json;
+        let info = json!({"LSMinimumSystemVersion":"12.3","LSMinimumSystemVersionByArchitecture":{"x86_64":"11.0","arm64":"13.2.1"}});
+        assert!(system_requirement(&info, "x86_64", "12.3.0").is_ok());
+        assert!(system_requirement(&info, "x86_64", "12.2.9").is_err());
+        assert!(system_requirement(&info, "arm64", "13.2").is_err());
+        assert!(system_requirement(&info, "arm64", "13.2.1").is_ok());
+        assert!(system_requirement(&info, "arm64", "unknown").is_err());
+        let specific = json!({"LSMinimumSystemVersionByArchitecture":{"arm64":"14.1"}});
+        assert!(system_requirement(&specific, "arm64", "14.10").is_ok());
+        assert!(system_requirement(&specific, "x86_64", "14.10").is_err());
+        for bad in [
+            json!({}),
+            json!({"LSMinimumSystemVersion":12}),
+            json!({"LSMinimumSystemVersion":"10.0","LSMinimumSystemVersionByArchitecture":[]}),
+            json!({"LSMinimumSystemVersion":"12.0beta"}),
+            json!({"LSMinimumSystemVersion":"12.0.0.1"}),
+        ] {
+            assert_eq!(
+                system_requirement(&bad, "arm64", "26.0"),
+                Err(Failure::MacSystemRequirement)
+            );
+        }
+    }
     #[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
     #[test]
     fn guarded_handoff_preserves_competing_destination() {
@@ -355,6 +451,20 @@ mod tests {
         let mut a = Artifact::expected(id, "3.0.24", "macos", arch).unwrap();
         a.sha256 = "a".repeat(64);
         a
+    }
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn native_mac_system_requirement_reads_only_staged_metadata() {
+        let dir = tempfile::tempdir().unwrap();
+        let contents = dir.path().join("Firefox.app/Contents");
+        fs::create_dir_all(contents.join("MacOS")).unwrap();
+        fs::write(contents.join("MacOS/firefox"), b"inert").unwrap();
+        let a = sample("mozilla.firefox", "arm64");
+        let spec = App::expected(&a).unwrap();
+        for (minimum, passes) in [("10.0", true), ("999.0", false), ("malformed", false)] {
+            fs::write(contents.join("Info.plist"),format!(r#"<plist version="1.0"><dict><key>LSMinimumSystemVersion</key><string>{minimum}</string></dict></plist>"#)).unwrap();
+            assert_eq!(check_staged_system(dir.path(), &spec).is_ok(), passes);
+        }
     }
     #[cfg(target_os = "macos")]
     #[test]

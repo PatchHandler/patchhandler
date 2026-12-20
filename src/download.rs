@@ -60,6 +60,7 @@ pub enum Failure {
     VerifierUnavailable,
     PackageMismatch,
     PackageUnreadable,
+    MacSystemRequirement,
     AttachFailed,
     DetachFailed,
     Worker,
@@ -73,6 +74,9 @@ impl Failure {
     }
     pub fn guidance(self) -> &'static str {
         match self {
+            Self::MacSystemRequirement => {
+                "This Mac does not meet the app’s declared system requirements, or they could not be verified. Check the publisher’s compatibility information."
+            }
             Self::Stopped => "Download stopped.",
             Self::Transport => "Download interrupted. Check your connection and try again.",
             Self::Http => "The publisher's server did not provide the file. Try again later.",

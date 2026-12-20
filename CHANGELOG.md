@@ -1,5 +1,7 @@
 # Unreleased
 
+Check declared minimum macOS versions for the selected architecture before placing staged Firefox and VS Code pilot bundles.
+
 Skip exact installed aliases in desktop import groups and add local inventory comparison for CLI and inventory-authorized MCP imports.
 
 Reject unexpected files beside packaged Windows and Mac executables, linked data directories and unsupported file types in packaged catalog trees before release signature checks.
