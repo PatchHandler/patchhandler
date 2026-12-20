@@ -1,4 +1,5 @@
 # Unreleased
+Refill download slots after ordered verification without waiting for the rest of a batch. Test with `cargo test --locked refill_before_slow_neighbor_completes`.
 Show historical Windows MSI restart reports separately from version verification in desktop History, CLI and inventory-enabled MCP.
 Exercise macOS side-by-side runtime discovery, Mac version listings and a daily LaunchAgent preview in native checks.
 Recheck unresolved WinGet actions from Windows History or the CLI without repeating an installation.

@@ -337,57 +337,57 @@ fn queue<T: Send>(
     notify: impl Fn(usize, Progress) + Sync,
 ) -> io::Result<Vec<Outcome>> {
     let (slots, rate) = limits.slots(items.len())?;
-    let mut outcomes = Vec::new();
-    for batch in items.chunks(slots) {
-        let offset = outcomes.len();
-        let work = &work;
-        let notify = &notify;
-        thread::scope(|scope| {
-            let tasks: Vec<_> = batch
-                .iter()
-                .enumerate()
-                .map(|(index, &a)| {
-                    scope.spawn(move || {
-                        notify(offset + index, Progress::Downloading);
-                        let staged = work(a, rate)?;
-                        notify(offset + index, Progress::WaitingForCheck);
-                        Ok(staged)
-                    })
-                })
-                .collect();
-            // Only one native inspection may run at a time. Isolate a panicking
-            // inspector so later packages still receive a decision and cleanup.
-            let finish = &finish;
-            for (&a, task) in batch.iter().zip(tasks) {
-                let index = outcomes.len();
-                let result = task
-                    .join()
-                    .unwrap_or(Err(Failure::Worker))
-                    .and_then(|package| {
-                        scope
-                            .spawn(move || {
-                                notify(index, Progress::Checking);
-                                finish(a, package)
-                            })
-                            .join()
-                            .unwrap_or(Err(Failure::Worker))
-                    });
-                notify(
-                    index,
-                    if result.is_ok() {
-                        Progress::Verified
-                    } else {
-                        Progress::Failed
-                    },
-                );
-                outcomes.push(Outcome {
-                    id: a.id.clone(),
-                    version: a.version.clone(),
-                    result,
+    let mut outcomes = Vec::with_capacity(items.len());
+    let work = &work;
+    let notify = &notify;
+    let finish = &finish;
+    thread::scope(|scope| {
+        let spawn = |index: usize| {
+            let artifact = items[index];
+            scope.spawn(move || {
+                notify(index, Progress::Downloading);
+                let staged = work(artifact, rate)?;
+                notify(index, Progress::WaitingForCheck);
+                Ok(staged)
+            })
+        };
+        // A slot accounts for both transfer and staged file lifetime. Refill only
+        // after the ordered inspector has released that file, even on failure.
+        let mut tasks = (0..slots)
+            .map(spawn)
+            .collect::<std::collections::VecDeque<_>>();
+        for (index, &a) in items.iter().enumerate() {
+            let task = tasks.pop_front().expect("one queued task per active slot");
+            let result = task
+                .join()
+                .unwrap_or(Err(Failure::Worker))
+                .and_then(|package| {
+                    scope
+                        .spawn(move || {
+                            notify(index, Progress::Checking);
+                            finish(a, package)
+                        })
+                        .join()
+                        .unwrap_or(Err(Failure::Worker))
                 });
+            notify(
+                index,
+                if result.is_ok() {
+                    Progress::Verified
+                } else {
+                    Progress::Failed
+                },
+            );
+            outcomes.push(Outcome {
+                id: a.id.clone(),
+                version: a.version.clone(),
+                result,
+            });
+            if index + slots < items.len() {
+                tasks.push_back(spawn(index + slots));
             }
-        });
-    }
+        }
+    });
     Ok(outcomes)
 }
 #[derive(Serialize, Clone, Debug)]
@@ -804,6 +804,102 @@ mod tests {
             .slots(1)
             .is_err()
         );
+        Ok(())
+    }
+
+    #[test]
+    fn refill_before_slow_neighbor_completes() -> io::Result<()> {
+        use std::sync::{Mutex, mpsc};
+        let a = sample();
+        let mut b = a.clone();
+        b.id = "slow".into();
+        let mut c = a.clone();
+        c.id = "refill".into();
+        let (tx, rx) = mpsc::channel();
+        let rx = Mutex::new(rx);
+        let inspected = Mutex::new(Vec::new());
+        let outcomes = queue(
+            &[&a, &b, &c],
+            Limits {
+                workers: 2,
+                bytes_per_second: 8193,
+            },
+            |item, rate| {
+                assert_eq!(rate, 4096);
+                match item.id.as_str() {
+                    "slow" => rx
+                        .lock()
+                        .unwrap()
+                        .recv_timeout(Duration::from_secs(5))
+                        .map_err(|_| Failure::Worker)?,
+                    "refill" => tx.send(()).unwrap(),
+                    _ => (),
+                }
+                Ok(item.id.clone())
+            },
+            |_, name| {
+                inspected.lock().unwrap().push(name);
+                Ok(1)
+            },
+            |_, _| {},
+        )?;
+        assert!(outcomes.iter().all(|out| out.result == Ok(1)));
+        assert_eq!(inspected.into_inner().unwrap(), [a.id, b.id, c.id]);
+        Ok(())
+    }
+
+    #[test]
+    fn refill_releases_files_after_failures() -> io::Result<()> {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+        struct Held<'a>(&'a AtomicUsize);
+        impl Drop for Held<'_> {
+            fn drop(&mut self) {
+                self.0.fetch_sub(1, SeqCst);
+            }
+        }
+        let live = AtomicUsize::new(0);
+        let peak = AtomicUsize::new(0);
+        let items: Vec<_> = (0..12)
+            .map(|i| {
+                let mut a = sample();
+                a.id = i.to_string();
+                a
+            })
+            .collect();
+        for slots in [1, 2, 5, 8] {
+            peak.store(0, SeqCst);
+            let results = queue(
+                &items.iter().collect::<Vec<_>>(),
+                Limits {
+                    workers: slots,
+                    bytes_per_second: 0,
+                },
+                |item, rate| {
+                    assert_eq!(rate, 0);
+                    peak.fetch_max(live.fetch_add(1, SeqCst) + 1, SeqCst);
+                    let file = Held(&live);
+                    match item.id.as_str() {
+                        "0" => panic!("interrupted transfer"),
+                        "2" => Err(Failure::Transport),
+                        _ => Ok(file),
+                    }
+                },
+                |item, _file| match item.id.as_str() {
+                    "1" => panic!("interrupted inspection"),
+                    "3" => Err(Failure::Expired),
+                    _ => Ok(1),
+                },
+                |_, _| {},
+            )?;
+            assert_eq!(live.load(SeqCst), 0);
+            assert!(peak.load(SeqCst) <= slots);
+            assert_eq!(results.len(), items.len());
+            assert_eq!(results[0].result, Err(Failure::Worker));
+            assert_eq!(results[1].result, Err(Failure::Worker));
+            assert_eq!(results[2].result, Err(Failure::Transport));
+            assert_eq!(results[3].result, Err(Failure::Expired));
+            assert!(results[4..].iter().all(|item| item.result == Ok(1)));
+        }
         Ok(())
     }
 
