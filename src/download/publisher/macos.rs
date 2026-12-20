@@ -107,6 +107,25 @@ fn property(plist: &Path, key: &str) -> Result<String, Failure> {
 }
 #[cfg(target_os = "macos")]
 fn inspect(mount: &Path, spec: &App<'_>, team: &str) -> Result<(), Failure> {
+    inspect_bundle(mount, spec, team, true)
+}
+
+/// Recheck the installed bundle locally. Gatekeeper assessment remains part of installation.
+#[cfg(target_os = "macos")]
+pub(crate) fn installed(a: &Artifact, app: &Path) -> Result<(), Failure> {
+    let spec = App::expected(a)?;
+    let parent = app.parent().ok_or(Failure::PackageMismatch)?;
+    if !app.is_absolute()
+        || parent.join(spec.folder) != app
+        || app.canonicalize().map_err(|_| Failure::PackageUnreadable)? != app
+    {
+        return Err(Failure::PackageMismatch);
+    }
+    inspect_bundle(parent, &spec, super::expected(a)?, false)
+}
+
+#[cfg(target_os = "macos")]
+fn inspect_bundle(mount: &Path, spec: &App<'_>, team: &str, assess: bool) -> Result<(), Failure> {
     let (app, plist, binary) = spec.paths(mount)?;
     let requirement = format!(
         r#"{} and identifier "{}""#,
@@ -120,9 +139,11 @@ fn inspect(mount: &Path, spec: &App<'_>, team: &str) -> Result<(), Failure> {
     run(Command::new("/usr/bin/codesign")
         .args(["--verify", "--strict", "--all-architectures", &requirement])
         .arg(&app))?;
-    run(Command::new("/usr/sbin/spctl")
-        .args(["--assess", "--type", "execute"])
-        .arg(&app))?;
+    if assess {
+        run(Command::new("/usr/sbin/spctl")
+            .args(["--assess", "--type", "execute"])
+            .arg(&app))?;
+    }
     spec.properties(|key| property(&plist, key))?;
     run(Command::new("/usr/bin/lipo")
         .arg(binary)
@@ -335,6 +356,39 @@ mod tests {
         a.sha256 = "a".repeat(64);
         a
     }
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn installed_bundle_rejects_unsigned_copy_and_alias() {
+        use std::os::unix::fs::symlink;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let app = root.join("Firefox.app");
+        let contents = app.join("Contents");
+        fs::create_dir_all(contents.join("MacOS")).unwrap();
+        fs::write(contents.join("MacOS/firefox"), b"unsigned fixture").unwrap();
+        fs::write(
+            contents.join("Info.plist"),
+            br#"<plist version="1.0"><dict>
+        <key>CFBundleIdentifier</key><string>org.mozilla.firefox</string>
+        <key>CFBundlePackageType</key><string>APPL</string>
+        <key>CFBundleExecutable</key><string>firefox</string>
+        <key>CFBundleShortVersionString</key><string>3.0.24</string>
+        </dict></plist>"#,
+        )
+        .unwrap();
+        let a = sample("mozilla.firefox", "x64");
+        let spec = App::expected(&a).unwrap();
+        let (_, plist, _) = spec.paths(&root).unwrap();
+        spec.properties(|key| property(&plist, key)).unwrap();
+        assert_eq!(installed(&a, &app), Err(Failure::PublisherRejected));
+        let alias = root.join("alias");
+        symlink(&root, &alias).unwrap();
+        assert_eq!(
+            installed(&a, &alias.join("Firefox.app")),
+            Err(Failure::PackageMismatch)
+        );
+    }
+
     #[test]
     fn match_bundle_evidence() {
         for (product, arch, expected) in [

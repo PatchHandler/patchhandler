@@ -74,7 +74,7 @@ impl VerificationIssue {
                 "The installation source or edition differs from the expected one."
             }
             Self::BinaryUnverified => {
-                "The installed executable could not be verified. Check its location and architecture."
+                "The installed app could not be verified. Check its location, architecture and publisher signature."
             }
         }
     }
@@ -362,13 +362,28 @@ impl Observation {
     }
 }
 
+fn receipt_compatible(item: &Instance, artifact: &Artifact) -> Option<bool> {
+    #[cfg(windows)]
+    {
+        super::windows_compatible(item, artifact, true)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if super::compatible(item, artifact) != Some(true) {
+            return None;
+        }
+        let app = Path::new(item.location.as_deref()?);
+        Some(crate::download::publisher::installed_bundle(artifact, app).is_ok())
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        super::compatible(item, artifact)
+    }
+}
+
 impl Receipt {
     pub fn observe(&self, inv: &Inventory) -> Observation {
-        #[cfg(windows)]
-        let check = |i: &Instance, a: &Artifact| super::windows_compatible(i, a, true);
-        #[cfg(not(windows))]
-        let check = super::compatible;
-        self.observe_with(inv, std::env::consts::OS, check)
+        self.observe_with(inv, std::env::consts::OS, receipt_compatible)
     }
 
     fn observe_with(
@@ -523,11 +538,7 @@ pub(crate) fn confirm_windows(dir: &Path, artifact: &Artifact, finished: u64) ->
     )
 }
 pub(crate) fn reconcile(dir: &Path, inv: &Inventory, now: u64) -> io::Result<()> {
-    #[cfg(windows)]
-    let check = |i: &Instance, a: &Artifact| super::windows_compatible(i, a, true);
-    #[cfg(not(windows))]
-    let check = super::compatible;
-    reconcile_with(dir, inv, now, std::env::consts::OS, check)
+    reconcile_with(dir, inv, now, std::env::consts::OS, receipt_compatible)
 }
 fn reconcile_with(
     dir: &Path,

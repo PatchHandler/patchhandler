@@ -1,5 +1,7 @@
 # Unreleased
 
+Check Mac app signatures and bundle identity when verifying direct installer results and rechecking existing receipts.
+
 Retain requested WinGet architecture and scope in local receipts. Require the selected scope for immediate and later version checks while checking both scopes for existing copies.
 
 Show and recheck WinGet architecture and scope filters, interactive setup and potential elevation before a Windows package handoff.

@@ -1,6 +1,8 @@
 #[cfg(any(target_os = "macos", test))]
 pub(super) mod macos;
 use super::{Artifact, Failure};
+#[cfg(target_os = "macos")]
+pub(crate) use macos::installed as installed_bundle;
 use std::path::Path;
 #[cfg(any(windows, target_os = "macos"))]
 use std::process::{Command, Stdio};
