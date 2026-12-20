@@ -1,5 +1,7 @@
 # Live macOS publisher verification
 
+The website exporter can call `download::unsigned_image` on verified catalog artifacts without a native Mac. A match is grounds to withhold the direct link. No match makes no claim about signature validity. Test with `cargo test --locked --lib unsigned_images_only_match_observed_bytes`.
+
 Install and update plans report `unsigned_image` for known unsigned disk images. Closing an app cannot resolve a signature failure, so this state stays out of the retry queue. A current installed version stays current. Run `cargo test --locked --lib unsigned_image_blocks_fresh_and_existing_mac_reviews` to check both review paths without a download.
 
 Desktop batches skip the two unsigned disk image digests below before download. Firefox uses identical bytes on both architectures. The Intel VLC digest differs and has no matching finding. The Firefox installation pilot also stops before downloading those bytes. This does not classify the apps inside the images. A different digest still requires the full publisher checks. For an explicit diagnostic retest, the interactive CLI retains `verify-publisher` and `verify-download`. Run `cargo test --locked --lib unsigned_` for offline fixtures.

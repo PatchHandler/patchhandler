@@ -1,4 +1,6 @@
 # Unreleased
+Expose known disk image signature failures to the website exporter through the shared Rust core.
+
 Report known unsigned Mac images in CLI, MCP and desktop installation and update reviews before prompting users to close an app.
 
 Skip two previously verified unsigned Mac disk images before desktop download and explain the failed signature requirement. Keep manual CLI verification available.
