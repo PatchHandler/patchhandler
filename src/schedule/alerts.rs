@@ -2,7 +2,7 @@
 use crate::{preferences::Preferences, report::Report};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     io::{self, Write},
     path::Path,
 };
@@ -20,6 +20,10 @@ struct Findings {
     security: BTreeSet<(String, String)>,
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     kev: BTreeSet<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    installations: Option<usize>,
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    multiple: BTreeSet<(String, String, usize)>,
 }
 impl Findings {
     fn collect(report: &Report, prefs: Preferences) -> Self {
@@ -31,17 +35,40 @@ impl Findings {
                 .map(|(id, v)| (id.into(), v.into()))
                 .collect();
         }
+        // Count distinct local copies without adding locations or registration
+        // identifiers to the serialized findings used for repeat suppression.
+        let mut affected = BTreeSet::new();
+        let mut copies = BTreeMap::new();
         for (app, assessment) in report.inventory.instances.iter().zip(&report.assessments) {
             let Some(id) = app.id else { continue };
             if prefs.security_alerts {
+                let location = app.location.as_deref().filter(|s| !s.is_empty());
+                let registration =
+                    location
+                        .is_none()
+                        .then_some((app.scope, app.source, app.identity.as_str()));
+                let key = (id, location, registration);
                 for f in &assessment.findings {
                     if f.status == "affected" {
-                        output.security.insert((id.into(), f.cve.clone()));
+                        affected.insert(key);
+                        copies
+                            .entry((id, f.cve.as_str()))
+                            .or_insert_with(BTreeSet::new)
+                            .insert(key);
                         if f.kev_added.is_some() {
                             output.kev.insert(f.cve.clone());
                         }
                     }
                 }
+            }
+        }
+        output.installations = (affected.len() > 1).then_some(affected.len());
+        for ((id, cve), instances) in copies {
+            output.security.insert((id.into(), cve.into()));
+            if instances.len() > 1 {
+                output
+                    .multiple
+                    .insert((id.into(), cve.into(), instances.len()));
             }
         }
         output
@@ -55,7 +82,7 @@ impl Findings {
                 .map(|(_, c)| c)
                 .collect::<BTreeSet<_>>()
                 .len();
-            parts.push(format!(
+            let mut label = format!(
                 "{n} {}{}",
                 if n == 1 {
                     "vulnerability"
@@ -67,15 +94,24 @@ impl Findings {
                 } else {
                     format!(" ({} in CISA KEV)", self.kev.len())
                 }
-            ));
+            );
+            if let Some(count) = self.installations {
+                label.push_str(&format!(" across {count} installations"));
+            }
+            parts.push(label);
         }
         if !self.updates.is_empty() {
             let n = self.updates.len();
             parts.push(format!("{n} {}", if n == 1 { "update" } else { "updates" }));
         }
         (!parts.is_empty()).then(|| {
+            let suffix = if self.installations.is_some() {
+                ""
+            } else {
+                " found"
+            };
             format!(
-                "{} found. Open PatchHandler to review.",
+                "{}{suffix}. Open PatchHandler to review.",
                 parts.join(" and ")
             )
         })
@@ -373,6 +409,38 @@ mod tests {
         );
         assert_eq!(
             deliver(dir.path(), &elevated, 104, false, |_| panic!())?,
+            Outcome::Repeat
+        );
+        // Two registrations for one path count once. Moving one to a
+        // different path changes the exposure even with the same CVE.
+        for app in &mut report.inventory.instances {
+            app.location = Some("private-path-one".into());
+        }
+        report.inventory.instances[1].identity = "private-alias".into();
+        let duplicate = Findings::collect(&report, prefs);
+        assert_eq!(
+            deliver(dir.path(), &duplicate, 105, false, |_| panic!())?,
+            Outcome::Repeat
+        );
+        report.inventory.instances[1].location = Some("private-path-two".into());
+        let additional = Findings::collect(&report, prefs);
+        assert_eq!(additional.security.len(), 1);
+        assert!(!serde_json::to_string(&additional)?.contains("private"));
+        assert_eq!(
+            deliver(dir.path(), &additional, 106, false, |message| {
+                assert_eq!(
+                    message,
+                    "1 vulnerability (1 in CISA KEV) across 2 installations. Open PatchHandler to review."
+                );
+                Ok(())
+            })?,
+            Outcome::Requested
+        );
+        report.inventory.instances.reverse();
+        report.assessments.reverse();
+        let reordered = Findings::collect(&report, prefs);
+        assert_eq!(
+            deliver(dir.path(), &reordered, 107, false, |_| panic!())?,
             Outcome::Repeat
         );
         assert_eq!(
