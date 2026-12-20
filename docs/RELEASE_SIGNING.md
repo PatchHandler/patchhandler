@@ -2,6 +2,8 @@
 
 PatchHandler has unsigned development packages. No production release identity or application update key is configured. This assessment makes no purchase or enrollment.
 
+Release review and staging reject linked source folders, profile roots, application-releases folders and lock files. Windows also rejects reparse points on these entries and release files. Checks apply to the named entries only. They do not cover all ancestors, hard links or concurrent path replacement. Run `cargo test --locked release_guard` and `cargo test --locked signed_archive_review`.
+
 ## Cost and eligibility
 
 - Windows. [Microsoft Artifact Signing Basic](https://azure.microsoft.com/en-us/products/artifact-signing/) lists USD 9.99 per month for 5,000 signatures and USD 0.005 per additional signature. Start with Public Trust if eligible. [Microsoft setup and identity verification](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) requires an Azure subscription and limits individual developer eligibility to the United States and Canada. Confirm the intended publisher, account type, jurisdiction and verification requirements before enrollment.

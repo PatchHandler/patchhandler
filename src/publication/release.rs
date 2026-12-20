@@ -79,9 +79,37 @@ impl Slot {
     }
 }
 
+fn plain(meta: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if meta.file_attributes() & 0x400 != 0 {
+            return false;
+        }
+    }
+    !meta.file_type().is_symlink()
+}
+
+fn check_folder(path: &Path) -> Result<()> {
+    let meta = path.symlink_metadata()?;
+    if !meta.is_dir() || !plain(&meta) {
+        return Err("Expected an unlinked release folder".into());
+    }
+    Ok(())
+}
+
+fn release_guard(cache: &Path, dir: &Path) -> Result<crate::ProfileLock> {
+    fs::create_dir_all(cache)?;
+    check_folder(cache)?;
+    fs::create_dir_all(dir)?;
+    check_folder(dir)?;
+    regular_exists(&dir.join("activity.lock"))?;
+    Ok(crate::schedule::guard(dir)?)
+}
+
 fn regular_exists(path: &Path) -> Result<bool> {
     match path.symlink_metadata() {
-        Ok(meta) if meta.is_file() => Ok(true),
+        Ok(meta) if meta.is_file() && plain(&meta) => Ok(true),
         Ok(_) => Err("Expected a regular archive file".into()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
         Err(e) => Err(e.into()),
@@ -89,6 +117,7 @@ fn regular_exists(path: &Path) -> Result<bool> {
 }
 
 fn save_slot(dir: &Path, r: &Review) -> Result<Slot> {
+    check_folder(dir)?;
     let recovery = Slot::Recovery.path(dir, r);
     if regular_exists(&recovery)? {
         return Err(
@@ -214,13 +243,12 @@ fn remember(
     clock: impl Fn() -> Result<u64>,
 ) -> Result<()> {
     let dir = cache.join("application-releases");
-    fs::create_dir_all(&dir)?;
-    let _guard = crate::schedule::guard(&dir)?;
+    let _guard = release_guard(cache, &dir)?;
     let name = format!("stable-{}-{}", m.platform, m.architecture);
     let path = dir.join(&name);
     let candidate = [sig, raw].concat();
     match path.symlink_metadata() {
-        Ok(meta) if meta.is_file() => {
+        Ok(meta) if meta.is_file() && plain(&meta) => {
             let bytes = read(&path, 4160)?;
             let (signature, body) = bytes
                 .split_at_checked(64)
@@ -260,9 +288,10 @@ fn verify(
     current: &str,
     clock: impl Fn() -> Result<u64>,
 ) -> Result<Review> {
+    check_folder(folder)?;
     let file = |name: &str| -> Result<_> {
         let path = folder.join(name);
-        if !path.symlink_metadata()?.is_file() {
+        if !regular_exists(&path)? {
             return Err("expected regular release file".into());
         }
         Ok(path)
@@ -341,10 +370,10 @@ fn staged_review(
     }
     archive_name(os)?;
     let dir = cache.join("application-releases");
-    let _guard = crate::schedule::guard(&dir)?;
+    let _guard = release_guard(cache, &dir)?;
     let path = dir.join(format!("stable-{os}-{arch}"));
     let checkpoint = || -> Result<Vec<u8>> {
-        if !path.symlink_metadata()?.is_file() {
+        if !regular_exists(&path)? {
             return Err("Invalid release checkpoint".into());
         }
         read(&path, 4160)
@@ -361,7 +390,7 @@ fn staged_review(
     } else {
         Slot::Original.path(&dir, &review)
     };
-    if !archive.symlink_metadata()?.is_file() {
+    if !regular_exists(&archive)? {
         return Err("Expected regular staged archive".into());
     }
     stream(fs::File::open(archive)?, &m, std::io::sink())?;
@@ -473,9 +502,10 @@ fn stage_verified(
     clock: impl Fn() -> Result<u64>,
 ) -> Result<()> {
     let dir = cache.join("application-releases");
-    let _guard = crate::schedule::guard(&dir)?;
+    let _guard = release_guard(cache, &dir)?;
+    check_folder(folder)?;
     let regular = |path: &Path| -> Result<fs::File> {
-        if !path.symlink_metadata()?.is_file() {
+        if !regular_exists(path)? {
             return Err("Expected regular release file".into());
         }
         Ok(fs::File::open(path)?)
@@ -536,6 +566,61 @@ mod tests {
     use super::*;
     use ring::signature::{Ed25519KeyPair, KeyPair};
     use serde_json::{Value, json};
+
+    #[test]
+    fn release_guard_rejects_wrong_file_types() -> Result<()> {
+        let cache = tempfile::tempdir()?;
+        let dir = cache.path().join("application-releases");
+        fs::create_dir(&dir)?;
+        fs::create_dir(dir.join("activity.lock"))?;
+        assert!(release_guard(cache.path(), &dir).is_err());
+        let file = cache.path().join("archive");
+        fs::write(&file, b"data")?;
+        assert!(check_folder(&file).is_err());
+        assert!(regular_exists(&dir).is_err());
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn release_guard_rejects_windows_junction() -> Result<()> {
+        let cache = tempfile::tempdir()?;
+        let other = tempfile::tempdir()?;
+        let dir = cache.path().join("application-releases");
+        let shell = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap())
+            .join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+        let status = std::process::Command::new(shell)
+            .args(["-NoProfile", "-NonInteractive", "-Command",
+                "New-Item -ItemType Junction -Path $env:PH_LINK -Target $env:PH_TARGET -ErrorAction Stop | Out-Null"])
+            .env("PH_LINK",&dir)
+            .env("PH_TARGET",other.path())
+            .status()?;
+        assert!(status.success());
+        assert!(check_folder(&dir).is_err());
+        assert!(release_guard(cache.path(), &dir).is_err());
+        assert!(!other.path().join("activity.lock").exists());
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn release_guard_rejects_redirected_writes() -> Result<()> {
+        use std::os::unix::fs::symlink;
+        let cache = tempfile::tempdir()?;
+        let other = tempfile::tempdir()?;
+        let dir = cache.path().join("application-releases");
+        symlink(other.path(), &dir)?;
+        assert!(check_folder(&dir).is_err());
+        assert!(release_guard(cache.path(), &dir).is_err());
+        assert!(!other.path().join("activity.lock").exists());
+        let real = cache.path().join("real");
+        fs::create_dir(&real)?;
+        let target = other.path().join("target");
+        symlink(&target, real.join("activity.lock"))?;
+        assert!(release_guard(cache.path(), &real).is_err());
+        assert!(!target.exists());
+        Ok(())
+    }
 
     #[test]
     #[ignore = "scripts/bundle.py provides a disposable native package"]

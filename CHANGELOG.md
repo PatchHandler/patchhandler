@@ -1,5 +1,7 @@
 # Unreleased
 
+Reject redirected application release folders and lock files before staging, including Windows reparse points.
+
 Explain failed setup exits in History, CLI and MCP while keeping restart requests and unknown outcomes separate.
 
 Add publisher links for manual recovery in Updates, failed History entries and single-app retry results.
