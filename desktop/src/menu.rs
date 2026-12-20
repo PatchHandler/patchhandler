@@ -1,13 +1,13 @@
 //! Native macOS menus. Window actions follow the focused desktop's dispatch tree.
 gpui::actions!(
     patchhandler,
-    [CloseWindow, MinimizeWindow, ZoomWindow, OpenSettings]
+    [CloseWindow, MinimizeWindow, ZoomWindow, OpenSettings, Quit]
 );
 
 #[cfg(target_os = "macos")]
 pub(crate) fn install(cx: &mut gpui::App) {
     use gpui::{KeyBinding, Menu, MenuItem, actions};
-    actions!(patchhandler, [Quit, Hide, HideOthers, ShowAll]);
+    actions!(patchhandler, [Hide, HideOthers, ShowAll]);
 
     cx.on_action(|_: &Quit, cx| cx.quit());
     cx.on_action(|_: &Hide, cx| cx.hide());

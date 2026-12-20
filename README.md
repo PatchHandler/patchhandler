@@ -367,7 +367,7 @@ Windows Discover labels mapped installed apps and keeps them out of fresh instal
 
 When a scheduled check finishes, the paired desktop refreshes its local view and status icon once idle. The notification does not launch the app, repeat the online check or add a second history record. Both executables need this feature.
 
-Closing the main desktop window hides it while its status icon is available. Click the icon or launch PatchHandler again to reopen. Right-click the Windows notification icon or Mac menu-bar icon for Open and Exit or Quit. The menu disables quitting during active work. On Mac, Cmd+W hides the window and Cmd+Q quits. Closing a demo or companion window still exits that window.
+Closing the main desktop window hides it while its status icon is available. Click the icon or launch PatchHandler again to reopen. Right-click the Windows notification icon or Mac menu-bar icon for Open and Exit or Quit. Use the last button in Settings or Ctrl+Q on Windows to exit completely. The menu disables quitting during active work, including schedule changes. On Mac, Cmd+W hides the window and Cmd+Q quits. Closing a demo or companion window still exits that window.
 
 The tray icon uses the PatchHandler window frame with a green check for current mapped apps, a red count of distinct confirmed CVEs taking priority over a yellow count of apps with updates, and a gray question mark for incomplete checks. Run `cargo test --locked --manifest-path desktop/Cargo.toml badge` to check status selection and rendering.
 

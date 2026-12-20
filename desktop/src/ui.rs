@@ -313,7 +313,41 @@ fn restore(window: &Window) {
     }
     window.activate_window();
 }
+#[cfg(windows)]
+fn quit_shortcut(key: &str, modifiers: gpui::Modifiers, held: bool) -> bool {
+    key == "q" && modifiers == gpui::Modifiers::control() && !held
+}
+#[cfg(all(test, windows))]
+#[test]
+fn quit_requires_a_deliberate_shortcut() {
+    let ctrl = gpui::Modifiers::control();
+    assert!(quit_shortcut("q", ctrl, false));
+    assert!(!quit_shortcut("q", ctrl, true));
+    assert!(!quit_shortcut("q", Default::default(), false));
+    assert!(!quit_shortcut(
+        "q",
+        gpui::Modifiers {
+            shift: true,
+            ..ctrl
+        },
+        false
+    ));
+    assert!(!quit_shortcut(
+        "q",
+        gpui::Modifiers { alt: true, ..ctrl },
+        false
+    ));
+    assert!(!quit_shortcut("w", ctrl, false));
+}
 impl Desktop {
+    fn can_quit(&self) -> bool {
+        !self.busy && !self.daily_wait && !self.installing && self.progress.is_none()
+    }
+    fn quit_if_idle(&self, cx: &mut Context<Self>) {
+        if self.can_quit() {
+            cx.quit();
+        }
+    }
     fn hide_to_tray(&mut self, _window: &Window, _cx: &mut Context<Self>) -> bool {
         if !self.resident || !self.tray.ready() {
             return false;
@@ -449,8 +483,8 @@ impl Desktop {
             while let Ok(action) = rx.recv().await {
                 if this
                     .update_in(cx, |view, window, cx| {
-                        if action == crate::badge::Action::Quit && !view.busy {
-                            cx.quit();
+                        if action == crate::badge::Action::Quit {
+                            view.quit_if_idle(cx);
                             return;
                         }
                         if !view.busy && view.details.is_none() {
@@ -1802,7 +1836,7 @@ impl Render for Desktop {
         if self.details.is_none() {
             self.details_scroll.set_offset(Default::default());
         }
-        self.tray.set_busy(self.busy);
+        self.tray.set_busy(!self.can_quit());
         let c = colors();
         let compact = _window.viewport_size().height < px(580.);
         let mut nav = div()
@@ -2579,6 +2613,40 @@ impl Render for Desktop {
                 }
                 settings = settings.child(rules);
             }
+            if self.resident {
+                let label = if cfg!(windows) {
+                    "Exit PatchHandler   ·   Ctrl+Q"
+                } else {
+                    "Quit PatchHandler   ·   ⌘Q"
+                };
+                let hint = if cfg!(windows) {
+                    "Closing the window keeps PatchHandler in the notification area."
+                } else {
+                    "Closing the window keeps PatchHandler in the menu bar."
+                };
+                let mut panel = div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .p_4()
+                    .rounded_md()
+                    .bg(rgb(c.panel))
+                    .child(hint);
+                if self.can_quit() {
+                    panel = panel.child(
+                        self.settings_button("quit-desktop", label, c, cx)
+                            .on_click(cx.listener(|this, _, _, cx| this.quit_if_idle(cx))),
+                    );
+                } else {
+                    panel = panel.child(
+                        div()
+                            .text_sm()
+                            .text_color(rgb(c.muted))
+                            .child("Exit is available when the current task finishes."),
+                    );
+                }
+                settings = settings.child(panel);
+            }
             content = content.child(
                 div()
                     .id("settings-scroll")
@@ -3088,11 +3156,23 @@ impl Render for Desktop {
                 this.daily_action(crate::DailyAction::Status, cx);
                 cx.notify();
             }))
-            .on_action(cx.listener(|this,_:&crate::menu::CloseWindow,window,cx|{if !this.hide_to_tray(window,cx){window.remove_window()}}))
+            .on_action(cx.listener(|this, _: &crate::menu::CloseWindow, window, cx| {
+                if !this.hide_to_tray(window, cx) { window.remove_window() }
+            }))
+            .on_action(cx.listener(|this, _: &crate::menu::Quit, _, cx| {
+                cx.stop_propagation();
+                this.quit_if_idle(cx);
+            }))
             .on_action(|_: &crate::menu::MinimizeWindow, window, _| window.minimize_window())
             .on_action(|_: &crate::menu::ZoomWindow, window, _| window.zoom_window())
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let k = &event.keystroke;
+                #[cfg(windows)]
+                if this.resident && quit_shortcut(&k.key,k.modifiers,event.is_held){
+                    cx.stop_propagation();
+                    this.quit_if_idle(cx);
+                    return;
+                }
                 match k.key.as_str() {
                     "tab" if k.modifiers.control && !k.modifiers.platform && !k.modifiers.alt => {
                         this.select((this.tab + if k.modifiers.shift { 5 } else { 1 }) % 6);
