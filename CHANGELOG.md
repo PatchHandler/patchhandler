@@ -1,4 +1,6 @@
 # Unreleased
+Keep other Windows and Mac update suggestions visible when excluding one result.
+
 Bound Windows and Mac process queries and Mac metadata, architecture and receipt checks with a shared reader.
 
 Limit Windows package lookups to 45 seconds and 1 MiB each. Installer execution stays independent.

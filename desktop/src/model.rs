@@ -1568,10 +1568,81 @@ fn installed_listing_retains_identity() {
 }
 
 pub struct AdditionalUpdates {
+    hidden_since_check: usize,
     #[cfg(any(windows, target_os = "macos"))]
     pub skipped: Option<String>,
     pub rows: Vec<Row>,
     pub summary: String,
+}
+
+impl AdditionalUpdates {
+    pub fn apply_exclusions(
+        &mut self,
+        policy: &patchhandler::exclusions::Policy,
+        query: &mut String,
+    ) {
+        let before = self.rows.len();
+        self.rows.retain(|row| {
+            !row.detail_target()
+                .is_some_and(|(id, v)| policy.excluded(&id, &v))
+        });
+        if self.rows.len() == before {
+            return;
+        }
+        self.hidden_since_check += before - self.rows.len();
+        self.summary = format!(
+            "{} possible updates  |  {} hidden since check  |  Review only",
+            self.rows.len(),
+            self.hidden_since_check
+        );
+        let filter = query.to_lowercase();
+        if !self.rows.iter().any(|r| r.matches(&filter)) {
+            query.clear();
+        }
+    }
+}
+
+#[test]
+fn additional_exclusions_keep_other_suggestions() {
+    use patchhandler::exclusions::{Policy, Rule};
+    let dir = tempfile::tempdir().unwrap();
+    let mut extra = AdditionalUpdates {
+        hidden_since_check: 0,
+        #[cfg(any(windows, target_os = "macos"))]
+        skipped: Some("Original check".into()),
+        rows: vec![
+            cask_update_row("Inkscape", "inkscape".into(), "1.0", "1.1,42", false, false),
+            cask_update_row(
+                "Inkscape Beta",
+                "inkscape@beta".into(),
+                "1.0",
+                "1.1,42",
+                false,
+                false,
+            ),
+            cask_update_row("Other", "other".into(), "1.0", "1.1", false, false),
+        ],
+        summary: String::new(),
+    };
+    let mut query = "inkscape".to_owned();
+    for (id, count) in [("macos:inkscape", 2), ("macos:inkscape@beta", 1)] {
+        let policy = Policy::edit(
+            dir.path(),
+            Rule::new(id, "version", Some("1.1,42")).unwrap(),
+            false,
+        )
+        .unwrap();
+        extra.apply_exclusions(&policy, &mut query);
+        extra.apply_exclusions(&policy, &mut query);
+        assert_eq!(extra.rows.len(), count);
+        assert_eq!(extra.hidden_since_check, 3 - count);
+        assert_eq!(query, if count == 2 { "inkscape" } else { "" });
+        assert!(extra.rows.iter().all(|r| !r.available));
+    }
+    assert_eq!(extra.rows[0].name, "Other");
+    assert!(extra.summary.contains("2 hidden since check"));
+    #[cfg(any(windows, target_os = "macos"))]
+    assert_eq!(extra.skipped.as_deref(), Some("Original check"));
 }
 
 #[cfg(any(target_os = "macos", test))]
@@ -1661,6 +1732,7 @@ pub fn additional_updates() -> Result<AdditionalUpdates, String> {
     }
     rows.sort_by_cached_key(|r| r.name.to_lowercase());
     Ok(AdditionalUpdates {
+        hidden_since_check: 0,
         rows,
         summary,
         skipped,
@@ -1796,6 +1868,7 @@ fn additional_rows(
         text
     });
     AdditionalUpdates {
+        hidden_since_check: 0,
         rows,
         summary,
         skipped,
@@ -1837,7 +1910,7 @@ fn additional_rows_never_enter_approval() {
         })
         .collect(),
     };
-    let extra = additional_rows(report, &directory, |id, v| {
+    let mut extra = additional_rows(report, &directory, |id, v| {
         id == "mozilla.firefox" && v == "2.0"
     });
     assert_eq!(extra.rows.len(), 2);
@@ -1860,6 +1933,15 @@ fn additional_rows_never_enter_approval() {
     assert!(extra.rows[0].winget_index.is_none() && extra.rows[0].id.is_none());
     assert!(review_ids(&extra.rows, "", &Default::default()).is_empty());
     assert!(extra.summary.contains("4 skipped"));
+    let dir = tempfile::tempdir().unwrap();
+    let rule = patchhandler::exclusions::Rule::new("windows:Git.Git", "all", None).unwrap();
+    let policy = patchhandler::exclusions::Policy::edit(dir.path(), rule, false).unwrap();
+    let mut query = "Git".to_owned();
+    extra.apply_exclusions(&policy, &mut query);
+    assert!(query.is_empty());
+    assert_eq!(extra.rows.len(), 1);
+    assert_eq!(extra.rows[0].status, "Protected runtime");
+    assert!(review_ids(&extra.rows, "", &Default::default()).is_empty());
     let details = extra.skipped.unwrap();
     assert!(details.contains("1   The signed directory"));
     assert!(details.contains("1   The proposed version"));

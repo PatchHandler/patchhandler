@@ -207,6 +207,7 @@ struct Pending {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ScanMode {
     Local,
+    Exclusion,
     Online { manual: bool },
     ScheduledResult,
 }
@@ -226,6 +227,8 @@ fn scheduled_refresh_stays_offline_without_duplicate_history() {
     assert_eq!(ScanMode::ScheduledResult.sync(false), None);
     assert!(!ScanMode::ScheduledResult.record());
     assert!(ScanMode::Local.record());
+    assert!(ScanMode::Exclusion.record());
+    assert_eq!(ScanMode::Exclusion.sync(false), None);
     assert_eq!(ScanMode::Online { manual: true }.sync(false), Some(true));
     assert_eq!(ScanMode::Online { manual: false }.sync(true), None);
 }
@@ -1011,7 +1014,9 @@ impl Desktop {
         }
         if mode.record() {
             self.packages = None;
-            self.extra = None;
+            if mode != ScanMode::Exclusion {
+                self.extra = None;
+            }
             self.chosen_updates.clear();
         }
         self.data.badge = crate::badge::Badge::Unknown;
@@ -1073,7 +1078,12 @@ impl Desktop {
         match model::cache().and_then(|cache| {
             Policy::change(&cache, rule, remove, Source::Desktop).map_err(|e| e.to_string())
         }) {
-            Ok(_) => self.reload(cx),
+            Ok(policy) => {
+                if let Some(list) = &mut self.extra {
+                    list.apply_exclusions(&policy, &mut self.query);
+                }
+                self.scan_mode(ScanMode::Exclusion, cx);
+            }
             Err(e) => {
                 self.detail_target = None;
                 self.details = Some(format!("Cannot save exclusion. {e}"));
