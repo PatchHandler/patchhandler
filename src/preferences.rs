@@ -21,6 +21,8 @@ pub struct Preferences {
     pub quiet_nights: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub plugged_in_only: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unmetered_only: bool,
 }
 
 impl Default for Preferences {
@@ -34,6 +36,7 @@ impl Default for Preferences {
             security_alerts: false,
             quiet_nights: false,
             plugged_in_only: false,
+            unmetered_only: false,
         }
     }
 }
@@ -44,6 +47,7 @@ pub enum Change {
     SecurityAlerts,
     QuietNights,
     PluggedInOnly,
+    UnmeteredOnly,
     Theme,
     Workers,
     Speed,
@@ -84,6 +88,7 @@ impl Preferences {
         match change {
             Change::UpdateAlerts => self.update_alerts = !self.update_alerts,
             Change::SecurityAlerts => self.security_alerts = !self.security_alerts,
+            Change::UnmeteredOnly => self.unmetered_only = !self.unmetered_only,
             Change::PluggedInOnly => self.plugged_in_only = !self.plugged_in_only,
             Change::QuietNights => self.quiet_nights = !self.quiet_nights,
             Change::Theme => self.light = !self.light,

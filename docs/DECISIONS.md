@@ -58,3 +58,7 @@ Treat an absolute process path with an exact known app bundle component followed
 ## Unattended power checks
 
 The existing windows crate uses its Win32_System_Power feature for [GetSystemPowerStatus](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-system_power_status). macOS reads the first line of /usr/bin/pmset -g batt in the C locale. Only explicit AC permits an unattended refresh when opted in. Unknown values and UPS power defer it. No persistent watcher, extra scheduled jobs or new packages are needed. The power check runs before a refresh and does not interrupt active transfers.
+
+## Unattended network cost
+
+Use the existing windows crate with Networking_Connectivity to read the [connection cost](https://learn.microsoft.com/en-us/uwp/api/windows.networking.connectivity.connectioncost) including roaming and data limits. macOS uses Network.framework to check [expensive](https://developer.apple.com/documentation/network/nwpath/isexpensive) and [constrained](https://developer.apple.com/documentation/network/nwpath/isconstrained) paths. A small ARC bridge built with the macOS SDK handles the native callback and returns a single classification within a two-second wait. No network names or addresses are retained. Classification is a snapshot before refresh and cannot prevent a network change during transfer.

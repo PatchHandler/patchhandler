@@ -1,9 +1,69 @@
-//! Optional AC-only policy for unattended network refreshes.
+//! Optional power and network policies for unattended network refreshes.
 use crate::preferences::Preferences;
 use std::path::Path;
 
 pub fn deferred(cache: &Path) -> Option<&'static str> {
-    reason(Preferences::load(cache), external_power)
+    policy(Preferences::load(cache), external_power, unmetered)
+}
+
+fn policy(
+    prefs: std::io::Result<Preferences>,
+    power: impl FnOnce() -> Option<bool>,
+    network: impl FnOnce() -> Option<bool>,
+) -> Option<&'static str> {
+    let restricted = prefs.as_ref().is_ok_and(|p| p.unmetered_only);
+    reason(prefs, power).or_else(|| {
+        if restricted {
+            match network() {
+                Some(true) => None,
+                Some(false) => Some("Limited network. Using saved data."),
+                None => Some("Network cost unknown. Using saved data."),
+            }
+        } else {
+            None
+        }
+    })
+}
+
+#[cfg(windows)]
+fn unmetered() -> Option<bool> {
+    use windows::Networking::Connectivity::{
+        NetworkConnectivityLevel, NetworkCostType, NetworkInformation,
+    };
+    let profile = NetworkInformation::GetInternetConnectionProfile().ok()?;
+    if profile.GetNetworkConnectivityLevel().ok()? != NetworkConnectivityLevel::InternetAccess {
+        return None;
+    }
+    let cost = profile.GetConnectionCost().ok()?;
+    let kind = cost.NetworkCostType().ok()?;
+    if kind == NetworkCostType::Unknown {
+        return None;
+    }
+    Some(
+        kind == NetworkCostType::Unrestricted
+            && !cost.Roaming().ok()?
+            && !cost.OverDataLimit().ok()?
+            && !cost.ApproachingDataLimit().ok()?
+            && !cost.BackgroundDataUsageRestricted().ok()?,
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn unmetered() -> Option<bool> {
+    unsafe extern "C" {
+        fn ph_unmetered_path() -> std::ffi::c_int;
+    }
+    // SAFETY: no arguments or borrowed memory cross the boundary.
+    match unsafe { ph_unmetered_path() } {
+        1 => Some(true),
+        0 => Some(false),
+        _ => None,
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn unmetered() -> Option<bool> {
+    None
 }
 
 fn reason(
@@ -84,4 +144,36 @@ fn background_power_policy() -> std::io::Result<()> {
     std::fs::write(dir.path().join("preferences.json"), b"bad")?;
     assert!(reason(prefs(), || panic!()).is_some());
     Ok(())
+}
+
+#[test]
+fn network_limits_are_opt_in() -> std::io::Result<()> {
+    use crate::preferences::Change;
+    let dir = tempfile::tempdir()?;
+    let prefs = || Preferences::load(dir.path());
+    assert!(policy(prefs(), || panic!(), || panic!()).is_none());
+    Preferences::update(dir.path(), Change::UnmeteredOnly)?;
+    assert!(policy(prefs(), || panic!(), || Some(true)).is_none());
+    assert!(policy(prefs(), || panic!(), || Some(false)).is_some());
+    assert!(policy(prefs(), || panic!(), || None).is_some());
+    Preferences::update(dir.path(), Change::PluggedInOnly)?;
+    assert!(policy(prefs(), || Some(false), || panic!()).is_some());
+    assert!(policy(prefs(), || Some(true), || Some(false)).is_some());
+    assert!(policy(prefs(), || Some(true), || Some(true)).is_none());
+    Ok(())
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+#[test]
+fn native_cost_probe() {
+    let observed = unmetered();
+    eprintln!(
+        "Network cost classification available: {}",
+        observed.is_some()
+    );
+    let restricted = Preferences::default().changed(crate::preferences::Change::UnmeteredOnly);
+    assert_eq!(
+        policy(Ok(restricted), || panic!(), || observed).is_none(),
+        observed == Some(true)
+    );
 }

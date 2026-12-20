@@ -1654,6 +1654,12 @@ impl Render for Desktop {
                         Change::SecurityAlerts,
                     ),
                     (
+                        "network-policy",
+                        "Skip metered networks",
+                        self.prefs.unmetered_only,
+                        Change::UnmeteredOnly,
+                    ),
+                    (
                         "power-policy",
                         "Only refresh when plugged in",
                         self.prefs.plugged_in_only,
@@ -1675,7 +1681,7 @@ impl Render for Desktop {
                 settings=settings.child(div().flex_none().flex().flex_col().gap_2().p_3().rounded_md().bg(rgb(c.panel))
                     .child("Background checks and notifications")
                     .child(alerts)
-                    .child(div().text_sm().text_color(rgb(c.muted)).child("Alerts show counts only. Power limits apply to background refreshes. Manual checks still work on battery.")));
+                    .child(div().text_sm().text_color(rgb(c.muted)).child("Alerts show counts only. Power and network limits apply to background refreshes. Manual checks still work.")));
                 let rate = if self.prefs.limits().bytes_per_second == 0 {
                     "Unlimited".into()
                 } else {
