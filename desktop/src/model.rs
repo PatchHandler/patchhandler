@@ -758,6 +758,9 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
         }
         data.sections[0].push(row)
     }
+    if !demo {
+        mark_open_updates(&mut data.sections[1], patchhandler::updates::open_products);
+    }
     data.sections[0].sort_by_cached_key(|r| {
         (
             r.id.is_none(),
@@ -1410,6 +1413,50 @@ fn mixed_verification_results() {
     assert!(result.contains("Google Chrome 1.0") && result.contains("Skipped"));
     assert!(result.starts_with("1 of 2 verified. No apps installed."));
     assert!(result.contains("checksum") && result.contains("100 bytes"));
+}
+
+fn mark_open_updates(
+    rows: &mut [Row],
+    probe: impl FnOnce() -> Option<std::collections::BTreeSet<&'static str>>,
+) {
+    if !rows.iter().any(|r| r.available && r.id.is_some()) {
+        return;
+    }
+    let Some(open) = probe() else { return };
+    for row in rows {
+        if row.available && row.id.is_some_and(|id| open.contains(id)) {
+            row.status = "Open at last check".into();
+            row.detail.push_str("\n\nThis app or a helper was running at the last check. Save your work and quit the app before reviewing. PatchHandler checks again and skips apps that are still open.");
+        }
+    }
+}
+
+#[test]
+fn open_update_hints_keep_fresh_review_and_skip_blocked_rows() {
+    let mut row = Row::new(
+        "Browser",
+        "1.0 → 2.0".into(),
+        "Update available",
+        String::new(),
+    );
+    row.id = Some("google.chrome");
+    let mut rows = vec![row.clone()];
+    mark_open_updates(&mut rows, || panic!("no reviewable items"));
+    row.available = true;
+    rows.push(row.clone());
+    row.id = Some("mozilla.firefox");
+    rows.push(row);
+    mark_open_updates(&mut rows, || None);
+    assert!(rows.iter().all(|r| r.status == "Update available"));
+    mark_open_updates(&mut rows, || Some(["google.chrome"].into_iter().collect()));
+    assert!(rows[0].detail.is_empty());
+    assert_eq!(rows[1].status, "Open at last check");
+    assert!(rows[1].detail.contains("checks again"));
+    assert!(rows[2].detail.is_empty());
+    assert_eq!(
+        review_ids(&rows, "", &Default::default()),
+        ["google.chrome", "mozilla.firefox"]
+    );
 }
 
 fn update_row(

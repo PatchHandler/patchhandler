@@ -539,6 +539,17 @@ fn running(output: &str, windows: bool) -> Option<BTreeSet<&'static str>> {
     }
     (count > 0).then_some(found)
 }
+/// Local display hints for mapped apps only. Never reuse for approval.
+pub fn open_products() -> Option<BTreeSet<&'static str>> {
+    let active = processes()?;
+    Some(
+        crate::known_products()
+            .map(|p| p.0)
+            .filter(|id| active.contains(id))
+            .collect(),
+    )
+}
+
 #[cfg(any(windows, target_os = "macos"))]
 fn processes() -> Option<BTreeSet<&'static str>> {
     use std::process::Command;
