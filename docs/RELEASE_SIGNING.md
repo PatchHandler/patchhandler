@@ -1,0 +1,29 @@
+# Release signing and validation
+
+PatchHandler has unsigned development packages. No production release identity or application update key is configured. This assessment makes no purchase or enrollment.
+
+## Cost and eligibility
+
+- Windows. [Microsoft Artifact Signing Basic](https://azure.microsoft.com/en-us/products/artifact-signing/) lists USD 9.99 per month for 5,000 signatures and USD 0.005 per additional signature. Start with Public Trust if eligible. [Microsoft setup and identity verification](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) requires an Azure subscription and limits individual developer eligibility to the United States and Canada. Confirm the intended publisher, account type, jurisdiction and verification requirements before enrollment.
+- Mac. [Apple Developer Program membership](https://developer.apple.com/help/account/membership/program-enrollment) lists USD 99 per year with local pricing where available. For distribution outside the store, use Developer ID signing and [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). Verify the actual team identity and test both architectures. See the [Mac test plan](MACOS_LIVE_TEST_PLAN.md).
+- Twelve months of Basic plus one annual Apple membership would total USD 218.88 before taxes, overages or regional adjustments. Check existing memberships first. Obtain operator approval before any purchase or identity enrollment.
+
+## Windows candidate inspection
+
+Run PowerShell 7 on Windows. Point the check at the extracted PatchHandler directory. It reads the two executables without launching them. Windows trust validation may consult certificate services.
+
+```powershell
+./scripts/check_windows.ps1 -Folder ./PatchHandler -ExpectUnsigned
+./scripts/check_windows.ps1 -Folder ./PatchHandler -ExpectedCertificateSha256 $approvedCertificateDigest
+```
+
+Use the first command only for unsigned development builds. The release check requires a valid embedded Authenticode signature and a timestamp certificate on each executable. Supply the SHA-256 of the approved leaf certificate DER from an independently reviewed signing record. A missing or mismatched digest fails. This check assumes one certificate for both files. When signing certificates rotate, obtain the current approved signing record before validation. Never derive the expected digest from the package being checked.
+
+Titan's x64 candidate from d3b1fcd returned NotSigned on both files. The unsigned check succeeded and the release check rejected it. A positive test with a real approved identity remains outstanding. This script is a packaging diagnostic and grants no installation authority.
+
+## Before public distribution
+
+1. Sign both native executables before archiving. Keep signing credentials out of source, CI logs and untrusted builds. Check the extracted signatures, architecture and contents of the final archive.
+2. Validate first launch, normal close and full quit, update and recovery on clean machines without relaxing platform security. Exercise the Mac Gatekeeper checks and record Windows trust prompts.
+3. Bind the final archive digest to independent signed release metadata. The pilot catalog key cannot authorize application releases. Reverify staged content and platform identity before any future replacement step.
+4. Keep settings, history and optional schedules intact. Verify restoration from a failed update before enabling unattended replacement. Document unsupported paths and obtain explicit distribution approval.
