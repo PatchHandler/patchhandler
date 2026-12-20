@@ -327,12 +327,11 @@ fn compare(
 }
 
 #[cfg(target_os = "macos")]
-pub fn available_updates(folder: &Path, cache: &Path) -> Result<Report> {
-    let _guard = crate::schedule::guard(cache)?;
-    let directory = Directory::current(folder, cache)?;
-    let policy = crate::exclusions::Policy::load(cache)?;
+fn local_system() -> Result<&'static str> {
     let output = crate::query::run(
-        std::process::Command::new("/usr/bin/sw_vers").arg("-productVersion"),
+        std::process::Command::new("/usr/bin/sw_vers")
+            .env_remove("SYSTEM_VERSION_COMPAT")
+            .arg("-productVersion"),
         std::time::Duration::from_secs(10),
         4096,
     )?;
@@ -340,7 +339,28 @@ pub fn available_updates(folder: &Path, cache: &Path) -> Result<Report> {
         return Err("Cannot determine macOS version.".into());
     }
     let version = std::str::from_utf8(&output.stdout)?.trim();
-    let os = system(version.split('.').next().unwrap_or_default())?;
+    if crate::numeric(version).is_none() {
+        return Err("Invalid macOS release".into());
+    }
+    system(version.split('.').next().unwrap_or_default())
+}
+
+#[cfg(target_os = "macos")]
+pub fn local_tag() -> Result<String> {
+    let os = local_system()?;
+    match std::env::consts::ARCH {
+        "aarch64" => Ok(format!("arm64_{os}")),
+        "x86_64" => Ok(os.to_owned()),
+        _ => Err("Unsupported Mac architecture".into()),
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub fn available_updates(folder: &Path, cache: &Path) -> Result<Report> {
+    let _guard = crate::schedule::guard(cache)?;
+    let directory = Directory::current(folder, cache)?;
+    let policy = crate::exclusions::Policy::load(cache)?;
+    let os = local_system()?;
     let mut report = compare(
         &directory,
         &[

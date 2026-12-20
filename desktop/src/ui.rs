@@ -4095,6 +4095,20 @@ impl Render for Desktop {
                             },
                         )
                         .when_some(
+                            r.cask_token
+                                .as_deref()
+                                .filter(|_| self.tab == 3 && !self.busy && !self.demo)
+                                .and_then(patchhandler::publication::cask::listing_page),
+                            |row, url| {
+                                row.child(button(("mac-listing", ix), "Homebrew ↗", c).on_click(
+                                    cx.listener(move |_, _, _, cx| {
+                                        cx.stop_propagation();
+                                        cx.open_url(&url);
+                                    }),
+                                ))
+                            },
+                        )
+                        .when_some(
                             (self.tab == 3 && !self.busy && !self.demo)
                                 .then(|| {
                                     r.cask_token

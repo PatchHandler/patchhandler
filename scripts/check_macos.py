@@ -1,6 +1,7 @@
 """Exercise a local macOS CLI without installing software or registering a job."""
 import json
 import os
+import platform
 from pathlib import Path
 import plistlib
 import subprocess
@@ -104,6 +105,16 @@ def check(cli):
         if actual != wanted:
             raise RuntimeError('Nested app copies, bundle boundaries or link exclusion failed')
         tags = query('cask-versions', 'firefox')
+        major = platform.mac_ver()[0].split('.')[0]
+        system = {'11':'big_sur', '12':'monterey', '13':'ventura', '14':'sonoma',
+                  '15':'sequoia', '26':'tahoe', '27':'golden_gate'}[major]
+        tag = {'arm64':'arm64_', 'x86_64':''}[platform.machine()] + system
+        for token in ('firefox', 'visual-studio-code', 'godot@3'):
+            versions = tags if token == 'firefox' else query('cask-versions', token)
+            local = query('cask-local', token)
+            if local != dict(token=token, platform_tag=tag, version=versions.get(tag),
+                             listing_only=True, page='https://formulae.brew.sh/cask/' + token):
+                raise RuntimeError('Unexpected local Mac directory selection')
         for arm in (True, False):
             if not any(v and k.startswith('arm64_') == arm for k, v in tags.items()):
                 raise RuntimeError('Missing Firefox architecture coverage')

@@ -24,6 +24,40 @@ fn safe(s: &str) -> bool {
             .chars()
             .any(|c| c.is_control() || matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
 }
+/// Construct a browsing destination from an exact signed token, never a feed URL.
+pub fn listing_page(token: &str) -> Option<String> {
+    (safe(token)
+        && token.as_bytes()[0].is_ascii_alphanumeric()
+        && token
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"+-._@".contains(&b)))
+    .then(|| format!("https://formulae.brew.sh/cask/{token}"))
+}
+
+#[test]
+fn cask_page_has_fixed_origin_and_one_segment() {
+    for token in ["godot@3", "inkscape", "notepad++"] {
+        assert_eq!(
+            listing_page(token).unwrap(),
+            format!("https://formulae.brew.sh/cask/{token}")
+        );
+    }
+    for token in [
+        "",
+        "..",
+        "/other",
+        "a/b",
+        "a%2fb",
+        "a?query",
+        "a#fragment",
+        "a:443",
+        "-option",
+        "Bad",
+    ] {
+        assert!(listing_page(token).is_none());
+    }
+}
+
 impl Directory {
     pub fn open(folder: &Path) -> Result<Self> {
         let root = folder.with_file_name("cask");

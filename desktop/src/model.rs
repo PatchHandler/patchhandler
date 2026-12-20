@@ -859,7 +859,15 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
         }
     }
     if let Some(mac) = mac {
+        #[cfg(target_os = "macos")]
+        let local_tag = publication::cask::updates::local_tag().ok();
+        #[cfg(not(target_os = "macos"))]
+        let local_tag: Option<String> = None;
         for (token, (name, tags)) in mac.casks {
+            let local_version = local_tag
+                .as_ref()
+                .and_then(|tag| tags.get(tag))
+                .and_then(Clone::clone);
             let mut groups = std::collections::BTreeMap::<String, Vec<String>>::new();
             for (tag, v) in tags {
                 let label = if let Some(os) = tag.strip_prefix("arm64_") {
@@ -873,6 +881,14 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
                     .push(label);
             }
             let mut detail = format!("Homebrew · {token}");
+            if cfg!(target_os = "macos") {
+                detail.push_str(&format!(
+                    "\nThis Mac · {}\n",
+                    local_version
+                        .as_deref()
+                        .unwrap_or("No matching version listed")
+                ));
+            }
             for (version, systems) in groups {
                 detail.push_str(&format!("\n{version} · {}", systems.join(", ")));
             }
@@ -888,7 +904,9 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
                 keys.push_str(&format!(" {token} {}", name.to_lowercase()));
                 row.keywords = Some(keys);
             } else {
-                let mut row = Row::new(&name, token.clone(), "macOS", detail);
+                let meta =
+                    local_version.map_or_else(|| token.clone(), |v| format!("{token} · {v}"));
+                let mut row = Row::new(&name, meta, "macOS", detail);
                 row.cask_token = Some(token);
                 data.sections[3].push(row);
             }

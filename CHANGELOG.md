@@ -1,5 +1,7 @@
 # Unreleased
 
+Highlight matching Mac directory versions in Discover, add a local Mac CLI lookup and open Homebrew listing pages for manual setup.
+
 Check declared minimum macOS versions for the selected architecture before placing staged Firefox and VS Code pilot bundles.
 
 Skip exact installed aliases in desktop import groups and add local inventory comparison for CLI and inventory-authorized MCP imports.
