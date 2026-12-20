@@ -52,6 +52,8 @@ In Windows Discover, **Confirm installation** becomes available one second after
 
 Discover and CLI search rank exact names and IDs ahead of partial matches across platforms. Python queries list recognized series in descending numeric order after exact matches. Whole final words such as Chrome precede prefixes and substrings. MCP search applies the same ranking inside each group before directory limits. Ranking grants no installation permission. Run `cargo test --locked --test catalog search_preserves` and `cargo test --locked --manifest-path desktop/Cargo.toml discover_ranking`.
 
+Compiled-in companion hosts can prepare a review asynchronously. A single-use callback binds the exact displayed text and review instance, even if another review has identical text. The confirmation appears after one second. Feed strings cannot provide callbacks. Run `cargo test --locked --manifest-path desktop/Cargo.toml host_confirmation`.
+
 Companion hosts can provide separate fixed Settings actions. A confirmation requires the selected action and its displayed prompt. Back, closing and changing tabs clear the selection. The standard client registers no host actions. Test with `cargo test --locked --manifest-path desktop/Cargo.toml host_confirmation`.
 
 The extracted CLI and its default MCP server must agree on selected exports and portable plans for Windows and macOS on x64 and arm64. The comparison checks all plan fields except independently generated creation and expiration times, which must be ordered. The server must deny installed runtime exports without inventory access and reject selected exports and imports after either directory signature is damaged in the disposable copy. Run `python scripts/bundle.py --debug` and repeat with `--installer-pilot`.

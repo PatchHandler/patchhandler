@@ -60,6 +60,39 @@ pub struct ManualAction {
     pub confirm: &'static str,
     pub execute: fn() -> Result<String, String>,
 }
+/// Returned only by a compiled-in host. The callback owns the reviewed inputs.
+pub struct PreparedAction {
+    pub prompt: String,
+    pub execute: Box<dyn FnOnce() -> Result<String, String> + Send>,
+}
+#[derive(Clone, Copy)]
+pub struct ReviewAction {
+    pub title: &'static str,
+    pub confirm: &'static str,
+    pub prepare: fn() -> Result<PreparedAction, String>,
+}
+#[derive(Clone, Copy)]
+pub enum HostAction {
+    Fixed(ManualAction),
+    Review(ReviewAction),
+}
+impl HostAction {
+    fn labels(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Fixed(a) => (a.title, a.confirm),
+            Self::Review(a) => (a.title, a.confirm),
+        }
+    }
+    fn prepare(self) -> Result<PreparedAction, String> {
+        match self {
+            Self::Fixed(a) => Ok(PreparedAction {
+                prompt: a.prompt.into(),
+                execute: Box::new(a.execute),
+            }),
+            Self::Review(a) => (a.prepare)(),
+        }
+    }
+}
 pub fn run(daily: Option<DailyControl>) {
     run_with_reports(daily, &[])
 }
@@ -77,6 +110,17 @@ pub fn run_with_actions(
     daily: Option<DailyControl>,
     reports: &'static [ReportView],
     actions: Vec<ManualAction>,
+) {
+    run_with_host_actions(
+        daily,
+        reports,
+        actions.into_iter().map(HostAction::Fixed).collect(),
+    )
+}
+pub fn run_with_host_actions(
+    daily: Option<DailyControl>,
+    reports: &'static [ReportView],
+    actions: Vec<HostAction>,
 ) {
     let primary = if daily.is_none()
         && reports.is_empty()

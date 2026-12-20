@@ -402,8 +402,8 @@ pub struct Desktop {
     refresh: bool,
     daily: Option<crate::DailyControl>,
     reports: &'static [crate::ReportView],
-    actions: Vec<crate::ManualAction>,
-    pending_action: Option<usize>,
+    actions: Vec<crate::HostAction>,
+    pending_action: Option<PendingAction>,
     schedule_options: patchhandler::schedule::daily::Options,
     daily_time: crate::DailyTime,
     daily_state: Option<Result<Option<crate::DailyTime>, String>>,
@@ -599,28 +599,44 @@ fn schedule_summary_distinguishes_preview_from_active_checks() {
     );
 }
 
-fn confirm_action(
-    pending: &mut Option<usize>,
+struct PendingAction {
+    shown: std::time::Instant,
     index: usize,
+    identity: std::sync::Arc<()>,
+    review: crate::PreparedAction,
+}
+fn confirm_action(
+    pending: &mut Option<PendingAction>,
+    token: &std::sync::Arc<()>,
     displayed: Option<&str>,
-    prompt: &str,
-) -> bool {
-    if *pending != Some(index) || displayed != Some(prompt) {
-        return false;
+) -> Option<crate::PreparedAction> {
+    let current = pending.as_ref()?;
+    if current.shown.elapsed().as_secs() == 0
+        || !std::sync::Arc::ptr_eq(&current.identity, token)
+        || displayed != Some(current.review.prompt.as_str())
+    {
+        return None;
     }
-    *pending = None;
-    true
+    pending.take().map(|p| p.review)
 }
 
 #[test]
 fn host_confirmation_requires_matching_action_and_visible_prompt_once() {
-    let mut pending = None;
-    assert!(!confirm_action(&mut pending, 0, Some("check"), "check"));
-    pending = Some(1);
-    assert!(!confirm_action(&mut pending, 0, Some("check"), "check"));
-    assert!(!confirm_action(&mut pending, 1, Some("changed"), "check"));
-    assert!(confirm_action(&mut pending, 1, Some("check"), "check"));
-    assert!(!confirm_action(&mut pending, 1, Some("check"), "check"));
+    let token = std::sync::Arc::new(());
+    let mut pending = Some(PendingAction {
+        shown: std::time::Instant::now() - std::time::Duration::from_secs(2),
+        index: 1,
+        identity: token.clone(),
+        review: crate::PreparedAction {
+            prompt: "check".into(),
+            execute: Box::new(|| Ok("confirmed".into())),
+        },
+    });
+    assert!(confirm_action(&mut pending, &std::sync::Arc::new(()), Some("check")).is_none());
+    assert!(confirm_action(&mut pending, &token, Some("other")).is_none());
+    let action = confirm_action(&mut pending, &token, Some("check")).unwrap();
+    assert_eq!((action.execute)().unwrap(), "confirmed");
+    assert!(confirm_action(&mut pending, &token, Some("check")).is_none());
 }
 
 fn take_visible_result(
@@ -733,7 +749,7 @@ impl Desktop {
         cx: &mut Context<Self>,
         daily: Option<crate::DailyControl>,
         reports: &'static [crate::ReportView],
-        actions: Vec<crate::ManualAction>,
+        actions: Vec<crate::HostAction>,
         primary: Option<crate::instance::Primary>,
     ) -> Self {
         let resident = primary.is_some();
@@ -1052,11 +1068,62 @@ impl Desktop {
     fn open_report(&mut self, report: crate::ReportView, cx: &mut Context<Self>) {
         self.host_task(report.title, "Reading report...", report.read, cx)
     }
+    fn prepare_host_action(&mut self, index: usize, cx: &mut Context<Self>) {
+        if self.tab != 5 || self.busy || self.demo || self.daily_wait || self.details.is_some() {
+            return;
+        }
+        let Some(action) = self.actions.get(index).copied() else {
+            return;
+        };
+        self.clear_install_reviews();
+        self.details_scroll.set_offset(Default::default());
+        self.busy = true;
+        self.preflight = true;
+        let message = "Preparing review...";
+        self.details = Some(message.into());
+        let job = cx
+            .background_executor()
+            .spawn(async move { action.prepare() });
+        cx.spawn(async move |this, cx| {
+            let result = job.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                if take_visible_result(
+                    &mut view.preflight,
+                    5,
+                    view.tab,
+                    view.details.as_deref(),
+                    message,
+                ) {
+                    match result {
+                        Ok(review) if !review.prompt.trim().is_empty() => {
+                            view.details = Some(review.prompt.clone());
+                            view.pending_action = Some(PendingAction {
+                                shown: std::time::Instant::now(),
+                                index,
+                                identity: std::sync::Arc::new(()),
+                                review,
+                            });
+                        }
+                        Ok(_) => view.details = Some("Empty review. No action taken.".into()),
+                        Err(e) => view.details = Some(e),
+                    }
+                }
+                cx.notify();
+            });
+            cx.background_executor()
+                .timer(std::time::Duration::from_secs(1))
+                .await;
+            let _ = this.update(cx, |_, cx| cx.notify());
+        })
+        .detach();
+        cx.notify();
+    }
     fn host_task(
         &mut self,
         title: &'static str,
         progress: &'static str,
-        task: fn() -> Result<String, String>,
+        task: impl FnOnce() -> Result<String, String> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
         if self.busy || self.demo || self.tab != 5 || self.daily_wait {
@@ -3237,27 +3304,29 @@ impl Render for Desktop {
                     ),
                 });
             }
-            if let Some(index) = self.pending_action
-                && let Some(action) = self.actions.get(index).copied()
+            if let Some(pending) = self.pending_action.as_ref()
+                && pending.shown.elapsed().as_secs() > 0
+                && let Some(action) = self.actions.get(pending.index)
                 && self.tab == 5
                 && !self.busy
                 && !self.daily_wait
                 && !self.demo
-                && details == action.prompt
+                && details == &pending.review.prompt
             {
+                let (title, confirm) = action.labels();
+                let token = pending.identity.clone();
                 content = content.child(div().flex().justify_end().child(
-                    button(("host-confirm", index), action.confirm, c).on_click(cx.listener(
+                    button(("host-confirm", pending.index), confirm, c).on_click(cx.listener(
                         move |this, _, _, cx| {
-                            if confirm_action(
+                            if let Some(review) = confirm_action(
                                 &mut this.pending_action,
-                                index,
+                                &token,
                                 this.details.as_deref(),
-                                action.prompt,
                             ) {
                                 this.host_task(
-                                    action.title,
+                                    title,
                                     "Working... Closing this view does not cancel the operation.",
-                                    action.execute,
+                                    review.execute,
                                     cx,
                                 );
                             }
@@ -3565,18 +3634,11 @@ impl Render for Desktop {
                                 ),
                         );
                     }
-                    for (index, action) in self.actions.iter().copied().enumerate() {
+                    for (index, action) in self.actions.iter().enumerate() {
                         actions = actions.child(
-                            self.settings_button(("host-action", index), action.title, c, cx)
+                            self.settings_button(("host-action", index), action.labels().0, c, cx)
                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                    if !this.busy && !this.demo && !this.daily_wait && this.tab == 5
-                                    {
-                                        this.clear_install_reviews();
-                                        this.pending_action = Some(index);
-                                        this.details_scroll.set_offset(Default::default());
-                                        this.details = Some(action.prompt.to_owned());
-                                        cx.notify();
-                                    }
+                                    this.prepare_host_action(index, cx)
                                 })),
                         );
                     }

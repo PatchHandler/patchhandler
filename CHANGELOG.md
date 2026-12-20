@@ -1,5 +1,7 @@
 # Unreleased
 
+Bind asynchronous companion reviews to a single confirmation and discard dismissed results.
+
 Bind each optional companion action to its own single-use confirmation.
 
 Prioritize exact catalog matches and numeric Python branches in Discover, CLI and MCP. Use the same result order for keyboard and pointer selection.
