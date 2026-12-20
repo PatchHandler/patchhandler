@@ -230,6 +230,57 @@ fn scheduled_refresh_stays_offline_without_duplicate_history() {
     assert_eq!(ScanMode::Online { manual: false }.sync(true), None);
 }
 #[cfg(windows)]
+#[derive(Default)]
+struct WindowsResults {
+    latest: Option<String>,
+    unread: bool,
+    working: bool,
+}
+#[cfg(windows)]
+impl WindowsResults {
+    fn end_work(&mut self, tab: usize, details: Option<&str>, current: &str) -> bool {
+        std::mem::take(&mut self.working) && tab == 3 && details == Some(current)
+    }
+    fn finish(&mut self, message: &str, visible: bool) {
+        self.latest = Some(message.to_owned());
+        self.unread = !visible;
+    }
+    fn available(&self, tab: usize) -> bool {
+        self.latest.is_some() && (self.unread || tab == 4)
+    }
+    fn open(&mut self) -> Option<String> {
+        self.unread = false;
+        self.latest.clone()
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_reports_survive_dismissal_and_stay_in_history() {
+    let mut reports = WindowsResults::default();
+    assert!(!reports.available(4));
+    for (tab, details, visible) in [
+        (3, None, false),
+        (3, Some("other"), false),
+        (4, Some("checking"), false),
+        (3, Some("checking"), true),
+    ] {
+        reports.working = true;
+        assert_eq!(reports.end_work(tab, details, "checking"), visible);
+        assert!(!reports.end_work(3, Some("checking"), "checking"));
+    }
+    reports.finish("background batch", false);
+    assert!(reports.available(3));
+    assert_eq!(reports.open().as_deref(), Some("background batch"));
+    assert!(!reports.available(3));
+    assert!(reports.available(4));
+    assert_eq!(reports.open().as_deref(), Some("background batch"));
+    reports.finish("visible batch", true);
+    assert!(!reports.available(3));
+    assert_eq!(reports.open().as_deref(), Some("visible batch"));
+}
+
+#[cfg(windows)]
 enum WindowsAction {
     Selection,
     Imported(Vec<String>),
@@ -290,7 +341,7 @@ pub struct Desktop {
     queue: BTreeSet<&'static str>,
     portable_listings: BTreeSet<String>,
     #[cfg(windows)]
-    manager_results: Option<String>,
+    manager_results: WindowsResults,
     #[cfg(windows)]
     manager_retry: Vec<String>,
     #[cfg(windows)]
@@ -445,6 +496,8 @@ impl Desktop {
         {
             self.manager_review = None;
         }
+        #[cfg(windows)]
+        let checking = checking || self.manager_results.working;
         if checking || !self.busy {
             self.details = None;
         }
@@ -643,7 +696,7 @@ impl Desktop {
             queue: BTreeSet::new(),
             portable_listings: BTreeSet::new(),
             #[cfg(windows)]
-            manager_results: None,
+            manager_results: WindowsResults::default(),
             #[cfg(windows)]
             manager_retry: Vec::new(),
             #[cfg(windows)]
@@ -1209,6 +1262,8 @@ impl Desktop {
             Finished(patchhandler::publication::winget::handoff::BatchReport),
         }
         let approval_was_given = approval.is_some();
+        self.manager_results.working = true;
+        self.details_scroll.set_offset(Default::default());
         let (tx, rx) =
             async_channel::bounded(patchhandler::publication::winget::handoff::Batch::LIMIT);
         let job = cx.background_executor().spawn(async move {
@@ -1241,8 +1296,10 @@ impl Desktop {
             let result = job.await;
             let _ = this.update(cx, |view, cx| {
                 view.busy = false;
-                let active = view.tab == 3 && view.details.as_deref() == Some(current.as_str());
-                if active && approval_was_given {
+                let active =
+                    view.manager_results
+                        .end_work(view.tab, view.details.as_deref(), &current);
+                if approval_was_given && (active || view.details.is_none()) {
                     view.scan_mode(ScanMode::Local, cx);
                 }
                 let message = match result {
@@ -1257,7 +1314,6 @@ impl Desktop {
                             view.manager_ids.clear();
                         }
                         view.manager_retry = report.retry;
-                        view.manager_results = None;
                         if view.manager_retry.is_empty() {
                             report.message
                         } else {
@@ -1270,12 +1326,12 @@ impl Desktop {
                     }
                     Err(e) => e,
                 };
+                if approval_was_given {
+                    view.manager_results.finish(&message, active);
+                }
                 if active {
-                    view.details = Some(message)
-                } else if approval_was_given {
-                    view.manager_results = Some(message);
-                } else {
-                    view.data.summary = message
+                    view.details_scroll.set_offset(Default::default());
+                    view.details = Some(message);
                 }
                 cx.notify()
             });
@@ -2377,12 +2433,19 @@ impl Render for Desktop {
             );
         }
         #[cfg(windows)]
-        if !self.busy && self.manager_results.is_some() && self.details.is_none() {
+        if !self.busy && self.manager_results.available(self.tab) && self.details.is_none() {
             content = content.child(
                 button("install-results", "View installation results", c).on_click(cx.listener(
                     |this, _, _, cx| {
-                        this.select(3);
-                        this.details = this.manager_results.take();
+                        if this.busy
+                            || this.details.is_some()
+                            || !this.manager_results.available(this.tab)
+                        {
+                            return;
+                        }
+                        this.select(4);
+                        this.details_scroll.set_offset(Default::default());
+                        this.details = this.manager_results.open();
                         cx.notify();
                     },
                 )),
