@@ -621,9 +621,7 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
         .then(|| Background::refresh(&folder, &cache, &inventory));
     let status = if !demo && sync == Some(true) {
         let ids: Vec<_> = patchhandler::known_products().map(|p| p.0).collect();
-        publication::catalog::refresh(&folder, &cache, os, &ids)
-            .err()
-            .map(|_| "Some listings could not refresh. Using saved data.")
+        publication::catalog::refresh_status(&folder, &cache, os, &ids).err()
     } else {
         match background {
             Some(Background::Deferred(reason)) => Some(reason.label()),

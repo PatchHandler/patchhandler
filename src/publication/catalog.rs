@@ -138,24 +138,112 @@ pub fn refresh(
     platform: &str,
     ids: &[&str],
 ) -> Result<()> {
+    refresh_status(folder, cache, platform, ids).map_err(Into::into)
+}
+
+/// Report only fixed messages. Transport errors may contain private paths.
+pub fn refresh_status(
+    folder: &std::path::Path,
+    cache: &std::path::Path,
+    platform: &str,
+    ids: &[&str],
+) -> std::result::Result<(), &'static str> {
+    refresh_with(folder, cache, platform, ids, super::remote::get, || {
+        Ok(std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_secs())
+    })
+}
+
+fn refresh_with(
+    folder: &std::path::Path,
+    cache: &std::path::Path,
+    platform: &str,
+    ids: &[&str],
+    fetch: impl Fn(&str, usize) -> Result<Vec<u8>>,
+    clock: impl Fn() -> Result<u64>,
+) -> std::result::Result<(), &'static str> {
     use super::remote;
-    let head = remote::get(remote::HEAD, 64)?;
+    const OFFLINE: &str = "Could not refresh. Using saved data.";
+    let head = fetch(remote::HEAD, 64).map_err(|_| OFFLINE)?;
     let get = |url: &str, n: usize| {
         if url == remote::HEAD {
             Ok(head.clone())
         } else {
-            remote::get(url, n)
+            fetch(url, n)
         }
     };
-    let records = remote::selected(folder, cache, platform, ids, get, || {
-        Ok(std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)?
-            .as_secs())
-    });
+    let records = remote::selected(folder, cache, platform, ids, get, clock);
     let windows = winget::refresh::sync(folder, cache, &super::PILOT, get);
     let mac = super::cask::refresh::sync(folder, cache, get);
-    records?;
-    windows?;
-    mac?;
+    match (records.is_ok(), windows.is_ok(), mac.is_ok()) {
+        (true, true, true) => Ok(()),
+        (true, false, true) => Err("Windows listings could not refresh."),
+        (true, true, false) => Err("Mac listings could not refresh."),
+        (true, false, false) => Err("Windows and Mac listings could not refresh."),
+        (false, true, true) => Err("App versions and advisories could not refresh."),
+        (false, true, false) => Err("App versions, advisories and Mac listings could not refresh."),
+        (false, false, true) => {
+            Err("App versions, advisories and Windows listings could not refresh.")
+        }
+        (false, false, false) => Err(OFFLINE),
+    }
+}
+
+#[test]
+fn manual_refresh_isolates_directory_failures() -> Result<()> {
+    use super::remote;
+    use std::{cell::Cell, fs, path::Path};
+    let folder = Path::new("catalog");
+    let manifest: super::Manifest =
+        serde_json::from_slice(&fs::read(folder.join("publication.json"))?)?;
+    for (os, failed, expected) in [
+        ("windows", "cask/", "Mac listings"),
+        ("macos", "winget/", "Windows listings"),
+    ] {
+        let tmp = tempfile::tempdir()?;
+        let head = Cell::new(0);
+        let sha = "b".repeat(40);
+        let prefix = format!("https://raw.githubusercontent.com/PatchHandler/patchhandler/{sha}/");
+        let result = refresh_with(
+            folder,
+            tmp.path(),
+            os,
+            &["mozilla.firefox"],
+            |url, _| {
+                if url == remote::HEAD {
+                    head.set(head.get() + 1);
+                    return Ok(sha.as_bytes().to_vec());
+                }
+                let path = url.strip_prefix(&prefix).unwrap();
+                if path.starts_with(failed) {
+                    return Err("private error".into());
+                }
+                assert!(
+                    matches!(
+                        path,
+                        "catalog/publication.json"
+                            | "catalog/publication.sig"
+                            | "winget/index.sig"
+                            | "cask/directory.sig"
+                    ),
+                    "{path}"
+                );
+                Ok(fs::read(path)?)
+            },
+            || Ok(manifest.issued),
+        );
+        assert_eq!(
+            result.unwrap_err(),
+            format!("{expected} could not refresh.")
+        );
+        assert_eq!(head.get(), 1);
+        // Remove the bundled fallback from the lookup to prove the refreshed
+        // product and its advisory feed survived the separate directory error.
+        let missing = tmp.path().join("no-bundle");
+        let (_, cached, feed) =
+            super::lookup(&missing, tmp.path(), os, "mozilla.firefox", manifest.issued)?;
+        assert!(cached && feed.is_some());
+    }
     Ok(())
 }

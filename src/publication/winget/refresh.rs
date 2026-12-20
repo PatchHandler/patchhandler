@@ -54,18 +54,21 @@ pub(in crate::publication) fn sync(
         return Err("invalid commit reference".into());
     }
     let base = format!("https://raw.githubusercontent.com/PatchHandler/patchhandler/{sha}/winget/");
-    let bytes = get(&format!("{base}index.json"), 16384)?;
     let sig = get(&format!("{base}index.sig"), 64)?;
-    UnparsedPublicKey::new(&ED25519, key)
-        .verify(&[DOMAIN, &bytes].concat(), &sig)
-        .map_err(|_| "untrusted WinGet refresh")?;
-    if read(&source.join("index.json"), 16384).ok().as_ref() == Some(&bytes)
-        && let Ok(local) = read(&source.join("index.sig"), 64)
-        && let Ok(d) = Directory::verified(source.clone(), &local, key)
+    if sig.len() != 64 {
+        return Err("invalid WinGet signature length".into());
+    }
+    // The slot must also remain usable by offline readers after this check.
+    if read(&source.join("index.sig"), 64).ok().as_ref() == Some(&sig)
+        && let Ok(d) = Directory::verified(source.clone(), &sig, key)
         && d.verify_all().is_ok()
     {
         return Ok(d);
     }
+    let bytes = get(&format!("{base}index.json"), 16384)?;
+    UnparsedPublicKey::new(&ED25519, key)
+        .verify(&[DOMAIN, &bytes].concat(), &sig)
+        .map_err(|_| "untrusted WinGet refresh")?;
     let index: Index = serde_json::from_slice(&bytes)?;
     let next = !old.unwrap_or(true);
     let path = slot_dir(&root, next);
@@ -127,12 +130,12 @@ fn refresh_keeps_verified_slot_and_uses_pinned_urls() -> Result<()> {
         assert!(Directory::current(&folder, &cache).is_err());
     }
     let d = sync(&folder, &cache, &PILOT, fetch)?;
-    let mut calls = 0;
+    let mut calls = vec![];
     sync(&folder, &cache, &PILOT, |url, n| {
-        calls += 1;
+        calls.push(url.to_owned());
         fetch(url, n)
     })?;
-    assert_eq!(calls, 3);
+    assert_eq!(calls, [remote::HEAD.to_owned(), format!("{base}index.sig")]);
     assert!(
         sync(&folder, &cache, &PILOT, |url, n| {
             if url.ends_with("index.sig") {
@@ -144,7 +147,20 @@ fn refresh_keeps_verified_slot_and_uses_pinned_urls() -> Result<()> {
     );
     Directory::current(&folder, &cache)?.verify_all()?;
     fs::write(d.root.join("versions-12.json"), b"bad")?;
-    let repaired = sync(&folder, &cache, &PILOT, fetch)?;
+    calls.clear();
+    let repaired = sync(&folder, &cache, &PILOT, |url, n| {
+        calls.push(url.to_owned());
+        fetch(url, n)
+    })?;
+    assert_eq!(
+        calls,
+        [
+            remote::HEAD.to_owned(),
+            format!("{base}index.sig"),
+            format!("{base}index.json"),
+            format!("{base}versions-12.json")
+        ]
+    );
     assert_ne!(repaired.root, d.root);
     assert_eq!(active(&root, &folder), Some(true));
     Directory::current(&folder, &cache)?.verify_all()?;

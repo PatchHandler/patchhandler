@@ -1,4 +1,6 @@
 # Unreleased
+Identify failed manual refreshes by catalog component and skip downloading unchanged Windows directory indexes after signature and local file checks.
+
 Reuse verified bundled product metadata during manual desktop and CLI refreshes, including the first check on a new profile.
 
 Embed Apache NetBeans artwork on Windows and Mac and Apache CouchDB artwork on Mac.
