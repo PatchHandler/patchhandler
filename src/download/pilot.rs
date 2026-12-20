@@ -158,7 +158,17 @@ impl InstallRequest {
     pub fn prepare(folder: &Path, cache: &Path) -> Result<Self, Box<dyn std::error::Error>> {
         Self::prepare_action(folder, cache, false)
     }
-    fn prepare_action(
+    pub fn is_update(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            self.previous.is_some()
+        }
+        #[cfg(windows)]
+        {
+            false
+        }
+    }
+    pub fn prepare_action(
         folder: &Path,
         cache: &Path,
         update: bool,

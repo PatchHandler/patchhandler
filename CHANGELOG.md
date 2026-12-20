@@ -1,5 +1,7 @@
 # Unreleased
 
+Add separate Firefox update confirmation to the optional Mac desktop pilot. Block update actions for skipped or mixed selections and keep unsigned disk images blocked.
+
 Explain skipped Mac update suggestions by signed listing, including conflicting receipts, protected branches, affected releases and incomplete installed app evidence.
 
 Highlight matching Mac directory versions in Discover, add a local Mac CLI lookup and open Homebrew listing pages for manual setup.

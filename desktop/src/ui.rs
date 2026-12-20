@@ -73,7 +73,12 @@ fn code_install_requires_current_visible_confirmation() {
     feature = "firefox-pilot",
     any(target_os = "macos", all(windows, target_arch = "x86_64"))
 ))]
-fn review_text(summary: &str) -> String {
+fn review_text(summary: &str, update: bool) -> String {
+    if update {
+        return format!(
+            "Review Firefox update\n\n{summary}\n\nChoose Update Firefox to download, verify and replace the existing copy. Escape cancels this review."
+        );
+    }
     format!(
         "Review installation\n\n{summary}\n\nChoose Install Firefox to download, verify and install. Escape cancels this review."
     )
@@ -86,9 +91,12 @@ fn confirmation_ready(
     displayed: Option<&str>,
     summary: &str,
     elapsed: std::time::Duration,
+    update: bool,
+    tab: usize,
 ) -> bool {
-    elapsed >= std::time::Duration::from_millis(800)
-        && displayed == Some(review_text(summary).as_str())
+    tab == if update { 1 } else { 3 }
+        && elapsed >= std::time::Duration::from_millis(800)
+        && displayed == Some(review_text(summary, update).as_str())
 }
 #[cfg(all(
     feature = "firefox-pilot",
@@ -97,24 +105,45 @@ fn confirmation_ready(
 #[test]
 fn install_requires_current_visible_confirmation() {
     use std::time::Duration;
-    let text = review_text("Firefox 1");
+    let text = review_text("Firefox 1", false);
     let ready = Duration::from_secs(1);
-    assert!(confirmation_ready(Some(&text), "Firefox 1", ready));
-    assert!(!confirmation_ready(None, "Firefox 1", ready));
-    assert!(!confirmation_ready(Some(&text), "Firefox 2", ready));
+    let update = review_text("Firefox 1", true);
+    let valid = |shown: &str, updating, tab| {
+        confirmation_ready(Some(shown), "Firefox 1", ready, updating, tab)
+    };
+    assert!(valid(&update, true, 1));
+    assert!(!valid(&update, true, 3));
+    assert!(!valid(&text, true, 1));
+    assert!(!valid(&update, false, 3));
+    assert!(valid(&text, false, 3));
+    assert!(!valid(&text, false, 1));
+    assert!(!valid("Review downloads", false, 3));
+    assert!(!confirmation_ready(None, "Firefox 1", ready, false, 3));
+    assert!(!confirmation_ready(
+        Some(&text),
+        "Firefox 2",
+        ready,
+        false,
+        3
+    ));
     assert!(!confirmation_ready(
         Some(&text),
         "Firefox 1",
-        Duration::ZERO
-    ));
-    assert!(!confirmation_ready(
-        Some("Review downloads"),
-        "Firefox 1",
-        ready
+        Duration::ZERO,
+        false,
+        3
     ));
 }
-#[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
-fn single_code_update(
+
+#[cfg(any(
+    all(windows, target_arch = "x86_64", feature = "code-pilot"),
+    all(
+        feature = "firefox-pilot",
+        any(target_os = "macos", all(windows, target_arch = "x86_64"))
+    )
+))]
+fn single_update(
+    expected: &str,
     selected: usize,
     source: audit::Source,
     skipped: usize,
@@ -123,33 +152,27 @@ fn single_code_update(
     selected == 1
         && source == audit::Source::DesktopUpdates
         && skipped == 0
-        && ids
-            .into_iter()
-            .map(|id| id.as_ref() == "microsoft.visualstudiocode")
-            .eq([true])
+        && ids.into_iter().map(|id| id.as_ref() == expected).eq([true])
 }
 
-#[cfg(all(test, windows, target_arch = "x86_64", feature = "code-pilot"))]
+#[cfg(any(
+    all(windows, target_arch = "x86_64", feature = "code-pilot"),
+    all(
+        feature = "firefox-pilot",
+        any(target_os = "macos", all(windows, target_arch = "x86_64"))
+    )
+))]
 #[test]
-fn code_update_requires_exact_selection() {
+fn update_requires_exact_selection() {
     use audit::Source::{Desktop, DesktopUpdates};
-    let id = "microsoft.visualstudiocode";
-    assert!(single_code_update(1, DesktopUpdates, 0, [id]));
-    assert!(!single_code_update(2, DesktopUpdates, 0, [id]));
-    assert!(!single_code_update(1, Desktop, 0, [id]));
-    assert!(!single_code_update(1, DesktopUpdates, 1, [id]));
-    assert!(!single_code_update(
-        1,
-        DesktopUpdates,
-        0,
-        [id, "mozilla.firefox"]
-    ));
-    assert!(!single_code_update(
-        1,
-        DesktopUpdates,
-        0,
-        ["mozilla.firefox"]
-    ));
+    for id in ["microsoft.visualstudiocode", "mozilla.firefox"] {
+        assert!(single_update(id, 1, DesktopUpdates, 0, [id]));
+        assert!(!single_update(id, 2, DesktopUpdates, 0, [id]));
+        assert!(!single_update(id, 1, Desktop, 0, [id]));
+        assert!(!single_update(id, 1, DesktopUpdates, 1, [id]));
+        assert!(!single_update(id, 1, DesktopUpdates, 0, [id, id]));
+        assert!(!single_update(id, 1, DesktopUpdates, 0, ["other"]));
+    }
 }
 
 impl Pending {
@@ -157,6 +180,10 @@ impl Pending {
         #[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
         if self.code_eligible {
             return "\n\nReview VS Code update shows the setup details. You must confirm separately before setup starts.\nDownload and verify only checks a temporary file and never opens setup.";
+        }
+        #[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
+        if self.firefox_eligible {
+            return "\n\nReview Firefox update checks the current copy and backup location. You must confirm separately before the update starts.";
         }
         "\n\nDownload and verify only checks temporary files. Nothing will be installed."
     }
@@ -168,21 +195,29 @@ impl Pending {
     ) -> std::io::Result<Self> {
         Ok(Self {
             tab: 1,
-            preflight_skips,
             installation_warnings: String::new(),
             summary: String::new(),
             #[cfg(all(
                 feature = "firefox-pilot",
                 any(target_os = "macos", all(windows, target_arch = "x86_64"))
             ))]
-            fresh_firefox: false,
+            firefox_eligible: cfg!(target_os = "macos")
+                && single_update(
+                    "mozilla.firefox",
+                    _selected,
+                    request.source(),
+                    request.skipped().len() + preflight_skips.len(),
+                    request.items().iter().map(|i| i.id.as_str()),
+                ),
             #[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
-            code_eligible: single_code_update(
+            code_eligible: single_update(
+                "microsoft.visualstudiocode",
                 _selected,
                 request.source(),
-                request.skipped().len(),
+                request.skipped().len() + preflight_skips.len(),
                 request.items().iter().map(|i| i.id.as_str()),
             ),
+            preflight_skips,
             #[cfg(all(target_os = "macos", feature = "code-pilot"))]
             code_eligible: false,
             fingerprint: request.fingerprint()?,
@@ -202,7 +237,7 @@ struct Pending {
         feature = "firefox-pilot",
         any(target_os = "macos", all(windows, target_arch = "x86_64"))
     ))]
-    fresh_firefox: bool,
+    firefox_eligible: bool,
     #[cfg(all(
         any(target_os = "macos", all(windows, target_arch = "x86_64")),
         feature = "code-pilot"
@@ -1811,29 +1846,38 @@ impl Desktop {
         if self.busy
             || self.prefs_error
             || self.demo
-            || self.tab != 3
-            || !self.pending.as_ref().is_some_and(|p| p.fresh_firefox)
+            || !(self.tab == 3 || cfg!(target_os = "macos") && self.tab == 1)
+            || !self
+                .pending
+                .as_ref()
+                .is_some_and(|p| p.firefox_eligible && p.visible(self.tab, self.details.as_deref()))
         {
             return;
         }
+        let tab = self.tab;
+        self.clear_install_reviews();
         self.pending = None;
         self.busy = true;
         self.preflight = true;
-        self.details = Some("Checking whether Firefox can be installed...".into());
+        self.details = Some("Checking Firefox and its installation location...".into());
         let work = cx.background_executor().spawn(async move {
             let cache = model::cache()?;
-            patchhandler::download::pilot::InstallRequest::prepare(&model::catalog(), &cache)
-                .map_err(|e| e.to_string())
+            patchhandler::download::pilot::InstallRequest::prepare_action(
+                &model::catalog(),
+                &cache,
+                tab == 1,
+            )
+            .map_err(|e| e.to_string())
         });
         cx.spawn(async move |this, cx| {
             let result = work.await;
             let _ = this.update(cx, |view, cx| {
                 view.busy = false;
-                if view.preflight && view.tab == 3 {
+                if view.preflight && view.tab == tab {
                     view.preflight = false;
                     view.details = Some(match result {
                         Ok(request) => {
-                            let text = review_text(request.summary());
+                            let text = review_text(request.summary(), request.is_update());
                             let token = request.token().to_owned();
                             view.install = Some((request, token, std::time::Instant::now()));
                             text
@@ -1856,14 +1900,19 @@ impl Desktop {
         any(target_os = "macos", all(windows, target_arch = "x86_64"))
     ))]
     fn install_firefox(&mut self, cx: &mut Context<Self>) {
-        if self.busy || self.prefs_error || self.demo || self.tab != 3 || self.pending.is_some() {
+        if self.busy || self.prefs_error || self.demo || self.pending.is_some() {
             return;
         }
         let Some((request, token, shown)) = self.install.as_ref() else {
             return;
         };
-        if !confirmation_ready(self.details.as_deref(), request.summary(), shown.elapsed())
-            || token != request.token()
+        if !confirmation_ready(
+            self.details.as_deref(),
+            request.summary(),
+            shown.elapsed(),
+            request.is_update(),
+            self.tab,
+        ) || token != request.token()
         {
             return;
         }
@@ -2215,7 +2264,7 @@ impl Desktop {
                         feature = "firefox-pilot",
                         any(target_os = "macos", all(windows, target_arch = "x86_64"))
                     ))]
-                    let fresh_firefox = states
+                    let firefox_eligible = states
                         == [patchhandler::updates::InstallState::NoCopyDetected]
                         && plan.items().len() == 1
                         && plan.items()[0].id == "mozilla.firefox";
@@ -2240,7 +2289,7 @@ impl Desktop {
                                 feature = "firefox-pilot",
                                 any(target_os = "macos", all(windows, target_arch = "x86_64"))
                             ))]
-                            fresh_firefox,
+                            firefox_eligible,
                             #[cfg(all(
                                 any(target_os = "macos", all(windows, target_arch = "x86_64")),
                                 feature = "code-pilot"
@@ -2957,10 +3006,18 @@ impl Render for Desktop {
                     feature = "firefox-pilot",
                     any(target_os = "macos", all(windows, target_arch = "x86_64"))
                 ))]
-                let actions = if self.pending.as_ref().is_some_and(|p| p.fresh_firefox) {
+                let actions = if self.pending.as_ref().is_some_and(|p| p.firefox_eligible) {
                     actions.child(
-                        button("review-firefox", "Review Firefox installation", c)
-                            .on_click(cx.listener(|this, _, _, cx| this.review_firefox(cx))),
+                        button(
+                            "review-firefox",
+                            if self.tab == 1 {
+                                "Review Firefox update"
+                            } else {
+                                "Review Firefox installation"
+                            },
+                            c,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.review_firefox(cx))),
                     )
                 } else {
                     actions
@@ -2996,18 +3053,30 @@ impl Render for Desktop {
                 feature = "firefox-pilot",
                 any(target_os = "macos", all(windows, target_arch = "x86_64"))
             ))]
-            if self.tab == 3
-                && self.install.as_ref().is_some_and(|(request, _, shown)| {
-                    confirmation_ready(Some(details), request.summary(), shown.elapsed())
-                })
+            if let Some((request, _, shown)) = self.install.as_ref()
+                && confirmation_ready(
+                    Some(details),
+                    request.summary(),
+                    shown.elapsed(),
+                    request.is_update(),
+                    self.tab,
+                )
                 && !self.prefs_error
                 && !self.busy
                 && !self.demo
             {
                 content = content.child(
                     div().flex().justify_end().child(
-                        button("install-firefox", "Install Firefox", c)
-                            .on_click(cx.listener(|this, _, _, cx| this.install_firefox(cx))),
+                        button(
+                            "install-firefox",
+                            if request.is_update() {
+                                "Update Firefox"
+                            } else {
+                                "Install Firefox"
+                            },
+                            c,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.install_firefox(cx))),
                     ),
                 );
             }
