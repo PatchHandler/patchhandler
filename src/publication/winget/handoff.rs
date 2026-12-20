@@ -249,15 +249,17 @@ impl std::fmt::Display for ReviewExpired {
 impl std::error::Error for ReviewExpired {}
 
 #[derive(Debug)]
-struct UnrecordedWait;
-impl std::fmt::Display for UnrecordedWait {
+struct UnrecordedResult(State);
+impl std::fmt::Display for UnrecordedResult {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(
-            "WinGet status unknown and History could not be saved. Check for a running installer.",
+        write!(
+            f,
+            "{} History could not be saved. Check installed apps before retrying.",
+            self.0.label()
         )
     }
 }
-impl std::error::Error for UnrecordedWait {}
+impl std::error::Error for UnrecordedResult {}
 
 #[derive(serde::Serialize)]
 pub struct BatchItem {
@@ -417,13 +419,18 @@ impl Batch {
             .collect::<Vec<_>>();
         let mut retry = Vec::new();
         let mut needs_check = false;
-        let mut stopped = false;
+        let mut stopped: Option<&str> = None;
+        const CHECK_RUNTIME: &str = "Skipped. Check installed runtimes before reviewing again.";
+        const CHECK_WAIT: &str =
+            "Skipped. Confirm the previous installer finished before reviewing again.";
+        const CHECK_RESULT: &str =
+            "Skipped. Check installed apps and History storage before reviewing again.";
         for (index, review) in self.reviews.into_iter().enumerate() {
             let id = review.offer.id.clone();
             let version = review.offer.version.clone();
             let mut observed = None;
-            let outcome = if stopped {
-                "Skipped. Confirm the previous installer finished before reviewing again.".into()
+            let outcome = if let Some(reason) = stopped {
+                reason.to_owned()
             } else if review.shown.elapsed().as_secs() >= 300 {
                 retry.push(id.clone());
                 "Skipped. Review expired.".to_string()
@@ -432,8 +439,13 @@ impl Batch {
                 observed = result.as_ref().ok().copied();
                 match result {
                     Ok(State::WaitFailed) => {
-                        stopped = true;
+                        stopped = Some(CHECK_WAIT);
                         State::WaitFailed.label().into()
+                    }
+                    Ok(State::CheckRuntimes) => {
+                        stopped = Some(CHECK_RUNTIME);
+                        needs_check = true;
+                        State::CheckRuntimes.label().into()
                     }
                     Ok(State::LaunchFailed) => {
                         retry.push(id.clone());
@@ -447,15 +459,16 @@ impl Batch {
                     Ok(state) => {
                         needs_check |= matches!(
                             state,
-                            State::Unconfirmed
-                                | State::VerificationPending
-                                | State::Approved
-                                | State::CheckRuntimes
+                            State::Unconfirmed | State::VerificationPending | State::Approved
                         );
                         state.label().to_owned()
                     }
                     Err(e) => {
-                        stopped = e.is::<UnrecordedWait>();
+                        stopped = e.downcast_ref::<UnrecordedResult>().map(|err| match err.0 {
+                            State::CheckRuntimes => CHECK_RUNTIME,
+                            State::WaitFailed => CHECK_WAIT,
+                            _ => CHECK_RESULT,
+                        });
                         if e.is::<ReviewExpired>() {
                             retry.push(id.clone());
                         }
@@ -651,18 +664,19 @@ impl Review {
         record(State::Approved, None)?;
         let exit = match start(&o) {
             ProcessResult::LaunchFailed(code) => {
-                record(State::LaunchFailed, code)?;
+                record(State::LaunchFailed, code)
+                    .map_err(|_| UnrecordedResult(State::LaunchFailed))?;
                 return Ok(State::LaunchFailed);
             }
             ProcessResult::WaitFailed(code) => {
                 // Never advance to another installer, even if the local receipt cannot be updated.
-                record(State::WaitFailed, code).map_err(|_| UnrecordedWait)?;
+                record(State::WaitFailed, code).map_err(|_| UnrecordedResult(State::WaitFailed))?;
                 return Ok(State::WaitFailed);
             }
             ProcessResult::Exit(n) => n,
         };
         let success = exit == 0;
-        let record = |state| record(state, Some(exit));
+        let record = |state| record(state, Some(exit)).map_err(|_| UnrecordedResult(state));
         if o.preserve
             .as_ref()
             .is_some_and(|p| !p.verified_after(&crate::runtime::scan(), &o.id, &o.version, success))
@@ -1046,9 +1060,53 @@ mod workflow {
     }
 
     #[test]
-    fn lost_manager_wait_stops_remaining_installers() -> Result<()> {
+    fn journal_failure_after_handoff_reaches_batch_controller() -> Result<()> {
         let tmp = tempfile::tempdir()?;
-        for recorded in [true, false] {
+        let cache = tmp.path();
+        let mut batch = Batch::collect(&["Demo.App".into(), "Demo.Next".into()], |id| {
+            let mut r = review(2);
+            r.offer.id = id.into();
+            Ok(r)
+        })?;
+        batch.ready -= std::time::Duration::from_secs(2);
+        let summary = batch.summary.clone();
+        let report = batch.run(cache, &summary, |r, lock, index, _| {
+            assert_eq!(index, 1);
+            r.execute_at(
+                (cache, lock),
+                "review",
+                |_| Ok(sample()),
+                |_| Ok(None),
+                |_| {
+                    assert_eq!(results::history(cache).unwrap()[0].state, State::Approved);
+                    std::fs::write(cache.join("manager-actions.jsonl"), b"truncated").unwrap();
+                    ProcessResult::Exit(0)
+                },
+                || 2,
+            )
+        })?;
+        assert!(!report.complete());
+        assert!(report.retry.is_empty());
+        assert!(
+            report.items[0]
+                .detail
+                .contains("History could not be saved")
+        );
+        assert!(report.items[1].detail.contains("Skipped"));
+        Ok(())
+    }
+    #[test]
+    fn uncertain_runtime_wait_or_lost_receipt_stops_remaining_installers() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        for (state, recorded, reason) in [
+            (State::WaitFailed, true, "previous installer"),
+            (State::WaitFailed, false, "previous installer"),
+            (State::CheckRuntimes, true, "installed runtimes"),
+            (State::CheckRuntimes, false, "installed runtimes"),
+            (State::VerificationPending, false, "History storage"),
+            (State::Failed, false, "History storage"),
+            (State::VersionObserved, false, "History storage"),
+        ] {
             let ids = ["Demo.One", "Demo.Two", "Demo.Three"].map(str::to_owned);
             let mut batch = Batch::collect(&ids, |id| {
                 let mut r = review(2);
@@ -1062,14 +1120,16 @@ mod workflow {
                 calls += 1;
                 match i {
                     1 => Ok(State::LaunchFailed),
-                    2 if recorded => Ok(State::WaitFailed),
-                    2 => Err(UnrecordedWait.into()),
+                    2 if recorded => Ok(state),
+                    2 => Err(UnrecordedResult(state).into()),
                     _ => panic!("installer may still be running"),
                 }
             })?;
             assert_eq!(calls, 2);
             assert_eq!(report.retry, ["Demo.One"]);
             assert!(report.message.contains("Demo.Three — Skipped"));
+            assert!(report.items[2].detail.contains(reason));
+            assert!(!report.complete());
         }
         Ok(())
     }

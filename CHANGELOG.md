@@ -1,4 +1,6 @@
 # Unreleased
+Stop Windows installation batches when runtime preservation is uncertain or saving an installer result fails.
+
 Record Firefox and VS Code installation attempts before handoff so interrupted runs remain visible in History.
 
 Explain unconfirmed native installation results in History, the CLI and inventory-authorized MCP sessions.
