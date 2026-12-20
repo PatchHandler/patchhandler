@@ -65,6 +65,32 @@ impl Calendar {
     fn times(&self) -> impl Iterator<Item = (u8, u8)> + '_ {
         (0..(24 / self.frequency)).map(|n| ((self.hour + n * self.frequency) % 24, self.minute))
     }
+    /// Only fixed local times can be predicted. Login and delayed runs
+    /// use the actual local hour when requesting a notification.
+    pub fn quiet_warning(&self, prefs: crate::preferences::Preferences) -> Option<String> {
+        if !(prefs.update_alerts || prefs.security_alerts) {
+            return None;
+        }
+        let muted = self
+            .times()
+            .filter(|(hour, _)| prefs.quiet_at(*hour))
+            .count();
+        if muted == 0 {
+            return None;
+        }
+        let [start, end] = prefs.quiet_hours();
+        let count = self.times().count();
+        let which = if count == 1 {
+            "This check falls".to_owned()
+        } else if count == muted {
+            "All scheduled times fall".to_owned()
+        } else {
+            format!("{muted} of {count} scheduled times fall")
+        };
+        Some(format!(
+            "{which} in quiet hours ({start:02}:00 to {end:02}:00). Checks run, but alerts are silenced during that time."
+        ))
+    }
     pub fn description(&self) -> String {
         let times = self
             .times()
@@ -435,6 +461,39 @@ fn validate_launchagent_with_plutil() -> Result<()> {
             .arg(file.path())
             .status()?
             .success()
+    );
+    Ok(())
+}
+
+#[test]
+fn quiet_hours_calendar_preview() -> Result<()> {
+    use crate::preferences::{Change, Preferences};
+    let muted = Preferences::default().changed(Change::QuietNights);
+    let on = muted.changed(Change::SecurityAlerts);
+    let daily = Calendar::parse("22:00", "24", false)?;
+    assert!(daily.quiet_warning(muted).is_none());
+    assert!(daily.quiet_warning(on).unwrap().contains("22:00 to 08:00"));
+    assert!(
+        Calendar::parse("07:59", "24", false)?
+            .quiet_warning(on)
+            .is_some()
+    );
+    assert!(
+        Calendar::parse("08:00", "24", false)?
+            .quiet_warning(on)
+            .is_none()
+    );
+    let repeat = Calendar::parse("23:45", "6", true)?;
+    assert!(
+        repeat
+            .quiet_warning(muted.changed(Change::UpdateAlerts))
+            .unwrap()
+            .starts_with("2 of 4")
+    );
+    assert!(
+        repeat
+            .quiet_warning(on.changed(Change::QuietNights))
+            .is_none()
     );
     Ok(())
 }

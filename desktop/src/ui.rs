@@ -2444,6 +2444,25 @@ impl Render for Desktop {
                             }
                         }
                         panel = panel.child(controls);
+                        if self.resident
+                            && !self.prefs_error
+                            && let Some(Ok(active)) = &self.daily_state
+                            && let Ok(calendar) = patchhandler::schedule::Calendar::parse(
+                                &format!("{:02}:00", active.unwrap_or(self.daily_hour)),
+                                "24",
+                                false,
+                            )
+                            && let Some(warning) = calendar.quiet_warning(self.prefs)
+                        {
+                            panel = panel.child(
+                                div()
+                                    .id("quiet-warning")
+                                    .role(gpui::Role::Status)
+                                    .aria_label(warning.clone())
+                                    .text_sm()
+                                    .child(warning),
+                            );
+                        }
                     }
                     settings = settings.child(panel);
                 } else {

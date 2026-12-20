@@ -314,6 +314,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let cal = Calendar::parse(time, hours, flags.iter().any(|v| v == "--login"))?
                         .with_refresh(flags.iter().any(|v| v == "--refresh"));
                     eprintln!("{}", cal.description());
+                    match patchhandler::preferences::Preferences::load(&cache) {
+                        Ok(prefs) => {
+                            if let Some(warning) = cal.quiet_warning(prefs) {
+                                eprintln!("{warning}")
+                            }
+                        }
+                        Err(_) => eprintln!("Cannot determine notification settings."),
+                    }
                     (Some(cal), action == "enable")
                 }
                 _ => {
