@@ -1,4 +1,5 @@
 # Unreleased
+Require matching Windows Firefox registry and executable metadata for update compatibility and receipt checks.
 Check previous Python registrations during recovery of interrupted Windows installs.
 Recheck runtime inventory before Windows handoff and require separate registration of a new Python series.
 Check the WinGet source column when present and reject incomplete version fields after installation.

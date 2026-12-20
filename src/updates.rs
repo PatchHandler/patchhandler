@@ -336,6 +336,21 @@ fn installed_code(item: &Instance) -> Option<(String, &'static str)> {
     Some((version, arch))
 }
 
+#[cfg(any(windows, test))]
+fn firefox_registration_matches(item: &Instance, binary_version: &str) -> bool {
+    let Some(version) = item.version.as_deref() else {
+        return false;
+    };
+    item.id == Some("mozilla.firefox")
+        && item.source == "registry64"
+        && item.scope == "machine"
+        && item.publisher.as_deref() == Some("Mozilla")
+        && item.name == "Mozilla Firefox (x64 en-US)"
+        && numeric(version).is_some()
+        && item.identity == format!("Mozilla Firefox {version} (x64 en-US)")
+        && version == binary_version
+}
+
 #[cfg(windows)]
 fn compatible(item: &Instance, a: &crate::installer::Artifact) -> Option<bool> {
     if a.platform != "windows" || a.architecture != "x64" {
@@ -372,6 +387,12 @@ fn compatible(item: &Instance, a: &crate::installer::Artifact) -> Option<bool> {
             .starts_with(root.canonicalize().ok()?)
     {
         return None;
+    }
+    if a.id == "mozilla.firefox" {
+        let version = crate::runtime::windows_version::resource(&binary, "Firefox", "firefox.exe")?;
+        if !firefox_registration_matches(item, &version) {
+            return None;
+        }
     }
     x64_executable(std::fs::File::open(binary).ok()?)
 }
@@ -1576,4 +1597,38 @@ fn local_binding_rejects_changed_target() -> Result<()> {
     std::fs::write(dir.join("checkpoint"), b"{}")?;
     assert!(existing.validate(dir, &prior, now).is_err());
     Ok(())
+}
+
+#[test]
+fn firefox_registration_requires_matching_binary_version() {
+    let mut item = Instance {
+        id: Some("mozilla.firefox"),
+        scope: "machine",
+        source: "registry64",
+        name: "Mozilla Firefox (x64 en-US)".into(),
+        publisher: Some("Mozilla".into()),
+        identity: "Mozilla Firefox 131.0 (x64 en-US)".into(),
+        version: Some("131.0".into()),
+        staged_version: None,
+        location: None,
+    };
+    assert!(firefox_registration_matches(&item, "131.0"));
+    for other in ["131.0esr", "131.0.1", "130.0", ""] {
+        assert!(!firefox_registration_matches(&item, other));
+    }
+    for key in [
+        "Mozilla Firefox 130.0 (x64 en-US)",
+        "Mozilla Firefox 131.0 (x64 fr)",
+        "Mozilla Firefox 131.0 (x86 en-US)",
+        "Mozilla Firefox 131.0 ESR (x64 en-US)",
+    ] {
+        item.identity = key.into();
+        assert!(!firefox_registration_matches(&item, "131.0"));
+    }
+    item.identity = "Mozilla Firefox 131.0 (x64 en-US)".into();
+    item.publisher = None;
+    assert!(!firefox_registration_matches(&item, "131.0"));
+    item.publisher = Some("Mozilla".into());
+    item.scope = "user";
+    assert!(!firefox_registration_matches(&item, "131.0"));
 }
