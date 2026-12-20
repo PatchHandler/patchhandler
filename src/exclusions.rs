@@ -101,6 +101,14 @@ pub struct Policy {
     #[serde(default)]
     pub changes: Vec<Change>,
 }
+#[derive(Serialize)]
+pub struct Explanation<'a> {
+    pub id: &'a str,
+    pub candidate: &'a str,
+    pub excluded: bool,
+    pub matching_rules: Vec<&'a Rule>,
+    pub recent_matching_changes: Vec<&'a Change>,
+}
 impl Policy {
     pub fn load(dir: &Path) -> Result<Self> {
         let p = dir.join("exclusions.json");
@@ -146,6 +154,29 @@ impl Policy {
             return Err("invalid exclusions".into());
         }
         Ok(policy)
+    }
+    /// Only active rules decide the outcome. Historical changes may be truncated.
+    pub fn explain<'a>(&'a self, id: &'a str, candidate: &'a str) -> Result<Explanation<'a>> {
+        if !known_products().any(|p| p.0 == id) || numeric(candidate).is_none() {
+            return Err("Invalid app or candidate version".into());
+        }
+        let matching_rules: Vec<_> = self
+            .rules
+            .iter()
+            .filter(|r| r.matches(id, candidate))
+            .collect();
+        Ok(Explanation {
+            id,
+            candidate,
+            excluded: !matching_rules.is_empty(),
+            matching_rules,
+            recent_matching_changes: self
+                .changes
+                .iter()
+                .rev()
+                .filter(|c| c.rule.matches(id, candidate))
+                .collect(),
+        })
     }
     pub fn excluded(&self, id: &str, candidate: &str) -> bool {
         self.rules.iter().any(|r| r.matches(id, candidate))

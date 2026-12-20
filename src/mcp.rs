@@ -60,6 +60,11 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
     );
     if local {
         add(
+            "explain_update_exclusion",
+            "Check active local exclusions for one product and numeric candidate version. Matching recent rule changes are newest first and may be incomplete. This does not determine installation eligibility.",
+            json!({"id":id,"version":{"type":"string","maxLength":43}}),
+        );
+        add(
             "prepare_update",
             "Review selected installed products, exclusions and running state. No execution.",
             json!({"ids":{"type":"array","items":id,"minItems":1,"maxItems":32,"uniqueItems":true}}),
@@ -226,6 +231,12 @@ fn call(
             arg("cve"),
             now,
         )?)?),
+        "explain_update_exclusion" => {
+            let policy = patchhandler::exclusions::Policy::load(cache)?;
+            Ok(serde_json::to_value(
+                policy.explain(arg("id"), arg("version"))?,
+            )?)
+        }
         "prepare_update" => {
             let ids: Vec<String> = serde_json::from_value(a["ids"].clone())?;
             let review = patchhandler::updates::prepare(folder, cache, &ids)?;

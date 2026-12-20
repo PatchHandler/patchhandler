@@ -1,4 +1,5 @@
 # Unreleased
+Explain active exclusion rules in desktop update details and provide a scoped read-only MCP lookup with recent matching changes.
 Check Windows archive signatures in CI and document release signing costs and remaining validation.
 Add explicit local staging of independently signed application archives, with a second integrity, expiration and rollback check. The pilot has no release trust key.
 Check both extracted Windows executable architectures and roles before running package smoke tests on every desktop CI build.

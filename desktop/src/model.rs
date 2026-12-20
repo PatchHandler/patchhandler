@@ -606,6 +606,9 @@ pub fn scan(demo: bool) -> Result<Data, String> {
             }
         }
         if let Ok(policy) = patchhandler::exclusions::Policy::load(&cache) {
+            for row in &mut data.sections[1] {
+                explain_exclusion(row, &policy);
+            }
             for change in policy.changes.iter().rev() {
                 let action = if change.removed {
                     "Removed exclusion"
@@ -1148,4 +1151,54 @@ fn additional_rows_never_enter_approval() {
     assert!(details.contains("1   The signed directory"));
     assert!(details.contains("2   Hidden by your exclusions"));
     assert!(!details.contains("Windows requires"));
+}
+
+fn explain_exclusion(row: &mut Row, policy: &patchhandler::exclusions::Policy) {
+    if row.available {
+        return;
+    }
+    let (Some(id), Some(version)) = (row.id, row.target.as_deref()) else {
+        return;
+    };
+    let Ok(reason) = policy.explain(id, version) else {
+        return;
+    };
+    if !reason.excluded {
+        row.detail
+            .push_str("\n\nExclusions changed. Check for updates again.");
+        return;
+    }
+    let labels = reason
+        .matching_rules
+        .iter()
+        .map(|r| r.description())
+        .collect::<Vec<_>>()
+        .join(", ");
+    row.detail.push_str(&format!(
+        "\n\nExcluded by {labels}. Manage exclusions in Settings. Security alerts stay on."
+    ));
+}
+
+#[test]
+fn exclusion_details_only_show_active_matches() {
+    use patchhandler::exclusions::{Policy, Rule};
+    let dir = tempfile::tempdir().unwrap();
+    let id = "mozilla.firefox";
+    let mut row = Row::new("Firefox", String::new(), "Excluded", String::new());
+    row.id = Some(id);
+    row.target = Some("162.1".into());
+    let rule = Rule::new(id, "major", Some("162.0")).unwrap();
+    Policy::edit(
+        dir.path(),
+        Rule::new(id, "version", Some("161.0")).unwrap(),
+        false,
+    )
+    .unwrap();
+    let policy = Policy::edit(dir.path(), rule.clone(), false).unwrap();
+    explain_exclusion(&mut row, &policy);
+    assert!(row.detail.contains("162.*") && !row.detail.contains("161.0"));
+    row.detail.clear();
+    let policy = Policy::edit(dir.path(), rule, true).unwrap();
+    explain_exclusion(&mut row, &policy);
+    assert!(row.detail.contains("Exclusions changed"));
 }

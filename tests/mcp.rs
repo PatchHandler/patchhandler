@@ -15,6 +15,19 @@ fn run(local: bool) -> Vec<Value> {
         patchhandler::updates::results::record_exit(&cache, &a, time, Some(code)).unwrap();
     }
     std::fs::write(cache.join("manager-actions.jsonl"),json!({"id":"Example.App","version":"1.0","at":32,"state":"version_observed","sha256":"a".repeat(64)}).to_string()).unwrap();
+    use patchhandler::exclusions::{Policy, Rule};
+    let major = Rule::new("mozilla.firefox", "major", Some("162.0")).unwrap();
+    let exact = Rule::new("mozilla.firefox", "version", Some("162.1")).unwrap();
+    let unrelated = Rule::new("google.chrome", "all", None).unwrap();
+    for (rule, remove) in [
+        (major, false),
+        (exact.clone(), false),
+        (unrelated, false),
+        (exact, true),
+    ] {
+        Policy::edit(&cache, rule, remove).unwrap();
+    }
+    let original = std::fs::read(cache.join("exclusions.json")).unwrap();
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_patchhandler"));
     cmd.env("LOCALAPPDATA", dir.path()).arg("mcp");
     if local {
@@ -54,6 +67,11 @@ fn run(local: bool) -> Vec<Value> {
  ("tools/call",json!({"name":"get_package_versions","arguments":{"platform":"windows","id":"Microsoft.VisualStudioCode","offset":"0"}})),
  ("tools/call",json!({"name":"get_package_versions","arguments":{"platform":"windows","id":"microsoft.visualstudiocode","offset":0}})),
  ("tools/call",json!({"name":"search_catalog","arguments":{"query":" Microsoft Corporation "}})),
+ ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"mozilla.firefox","version":"162.1"}})),
+ ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"mozilla.firefox","version":"163.0"}})),
+ ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"mozilla.firefox","version":"162.1","remove":true}})),
+ ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"unknown.app","version":"162.1"}})),
+ ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"mozilla.firefox","version":"162.*"}})),
  ].into_iter().enumerate(){
  let mut request=json!({"jsonrpc":"2.0","method":method,"params":params});
  if i!=3{request["id"]=json!(i)}
@@ -62,6 +80,10 @@ fn run(local: bool) -> Vec<Value> {
     drop(input);
     let output = child.wait_with_output().unwrap();
     assert!(output.status.success());
+    assert_eq!(
+        original,
+        std::fs::read(cache.join("exclusions.json")).unwrap()
+    );
     String::from_utf8(output.stdout)
         .unwrap()
         .lines()
@@ -72,7 +94,27 @@ fn run(local: bool) -> Vec<Value> {
 fn stdio_boundaries() {
     for local in [false, true] {
         let r = run(local);
-        assert_eq!(r.len(), 26);
+        assert_eq!(r.len(), 31);
+        for i in [28, 29] {
+            assert_eq!(r[i]["error"]["code"], -32602);
+        }
+        if local {
+            let data = &r[26]["result"]["structuredContent"];
+            assert_eq!(data["excluded"], true);
+            assert_eq!(data["matching_rules"].as_array().unwrap().len(), 1);
+            assert_eq!(data["matching_rules"][0]["kind"], "major");
+            assert_eq!(data["recent_matching_changes"][0]["removed"], true);
+            assert_eq!(data["recent_matching_changes"].as_array().unwrap().len(), 3);
+            assert!(!data.to_string().contains("google.chrome"));
+            let other = &r[27]["result"]["structuredContent"];
+            assert_eq!(other["excluded"], false);
+            assert_eq!(other["recent_matching_changes"], json!([]));
+            assert_eq!(r[30]["result"]["isError"], true);
+        } else {
+            for i in [26, 27, 30] {
+                assert_eq!(r[i]["error"]["code"], -32602);
+            }
+        }
         assert_eq!(r[0]["error"]["code"], -32700);
         assert_eq!(r[1]["error"]["code"], -32002);
         assert_eq!(r[2]["result"]["protocolVersion"], "2025-11-25");
@@ -80,7 +122,7 @@ fn stdio_boundaries() {
         assert_eq!(
             r[4]["result"]["tools"].as_array().unwrap().len(),
             if local {
-                15 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
+                16 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
             } else {
                 8
             }
