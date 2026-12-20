@@ -11,8 +11,44 @@ pub struct Candidate {
     pub recorded: String,
     pub available: String,
 }
+#[derive(Serialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SkipReason {
+    DuplicateToken,
+    MissingTarget,
+    UnreadableReceipt,
+    UnsupportedVersion,
+    ProtectedBranch,
+    IncompleteInventory,
+    MissingBundle,
+    MultipleCopies,
+    UnverifiedBundle,
+    VersionMismatch,
+    AffectedRelease,
+    SecurityUnavailable,
+}
+impl SkipReason {
+    fn label(&self) -> &'static str {
+        match self {
+            Self::DuplicateToken => "Multiple receipts for the same listing.",
+            Self::MissingTarget => "No version listed for this Mac.",
+            Self::UnreadableReceipt => "Receipt unavailable or from a different source.",
+            Self::UnsupportedVersion => "Version labels cannot be compared safely.",
+            Self::ProtectedBranch => "Keep the existing runtime series.",
+            Self::IncompleteInventory => "The installed app scan was incomplete.",
+            Self::MissingBundle => "No matching installed app was found.",
+            Self::MultipleCopies => "Several installed copies matched.",
+            Self::UnverifiedBundle => "The installed app version could not be verified.",
+            Self::VersionMismatch => "The installed version differs from the receipt.",
+            Self::AffectedRelease => "The listed release has a known vulnerability.",
+            Self::SecurityUnavailable => "Security information could not be verified.",
+        }
+    }
+}
+
 #[derive(Default, Serialize)]
 pub struct Report {
+    pub skipped_items: BTreeMap<String, SkipReason>,
     pub items: Vec<Candidate>,
     pub checked: usize,
     pub unreadable: usize,
@@ -37,22 +73,12 @@ impl Report {
             let Some(id) = item.app_id() else {
                 return true;
             };
-            let Some(inv) = &inventory else {
-                return false;
+            let Err(reason) = item.confirm_bundle(id, inventory.as_ref()) else {
+                item.bundle_matched = true;
+                return true;
             };
-            let mut copies = inv.instances.iter().filter(|app| app.id == Some(id));
-            let Some(copy) = copies.next() else {
-                return false;
-            };
-            if copies.next().is_some() || copy.source != "Info.plist" {
-                return false;
-            }
-            let Some(installed) = copy.version.as_deref().and_then(crate::numeric) else {
-                return false;
-            };
-            let core = item.recorded.split(',').next().unwrap_or_default();
-            item.bundle_matched = crate::numeric(core) == Some(installed);
-            item.bundle_matched
+            self.skipped_items.insert(item.token.clone(), reason);
+            false
         });
         let removed = before - self.items.len();
         self.unconfirmed_receipts += removed;
@@ -67,15 +93,24 @@ impl Report {
                 return true;
             };
             let Some((_, version)) = release_pair(&item.recorded, &item.available) else {
+                self.skipped_items
+                    .insert(item.token.clone(), SkipReason::UnsupportedVersion);
                 self.unsupported += 1;
                 self.checked -= 1;
                 return false;
             };
-            match security(id, version) {
-                Ok(Some(check)) if !check.affected.is_empty() => self.affected += 1,
-                Err(_) => self.security_unavailable += 1,
+            let reason = match security(id, version) {
+                Ok(Some(check)) if !check.affected.is_empty() => {
+                    self.affected += 1;
+                    SkipReason::AffectedRelease
+                }
+                Err(_) => {
+                    self.security_unavailable += 1;
+                    SkipReason::SecurityUnavailable
+                }
                 _ => return true,
-            }
+            };
+            self.skipped_items.insert(item.token.clone(), reason);
             self.checked -= 1;
             false
         });
@@ -99,7 +134,7 @@ impl Report {
         )
     }
     pub fn reasons(&self) -> String {
-        format!(
+        let mut text = format!(
             "{} unavailable entries, {} duplicate tokens, {} unsupported listings or versions, {} excluded, {} affected releases, {} security checks unavailable, {} protected runtime branches, {} receipts without a single matching installed version. Check Installed for apps that updated themselves.",
             self.unreadable,
             self.ambiguous,
@@ -109,7 +144,14 @@ impl Report {
             self.security_unavailable,
             self.protected_branch,
             self.unconfirmed_receipts
-        )
+        );
+        for (token, reason) in self.skipped_items.iter().take(50) {
+            text.push_str(&format!("\n{token} · {}", reason.label()));
+        }
+        if self.skipped_items.len() > 50 {
+            text.push_str("\nShowing the first 50 identified listings. Use cask-updates --json for all entries.");
+        }
+        text
     }
 }
 
@@ -181,6 +223,30 @@ fn runtime_family(token: &str) -> Option<&str> {
     .then_some(base)
 }
 impl Candidate {
+    fn confirm_bundle(
+        &self,
+        id: &str,
+        inventory: Option<&crate::inventory::Inventory>,
+    ) -> std::result::Result<(), SkipReason> {
+        let inventory = inventory.ok_or(SkipReason::IncompleteInventory)?;
+        let mut copies = inventory.instances.iter().filter(|app| app.id == Some(id));
+        let copy = copies.next().ok_or(SkipReason::MissingBundle)?;
+        if copies.next().is_some() {
+            return Err(SkipReason::MultipleCopies);
+        }
+        let installed = copy
+            .version
+            .as_deref()
+            .filter(|_| copy.source == "Info.plist")
+            .and_then(crate::numeric)
+            .ok_or(SkipReason::UnverifiedBundle)?;
+        let recorded = self.recorded.split(',').next().and_then(crate::numeric);
+        if recorded != Some(installed) {
+            return Err(SkipReason::VersionMismatch);
+        }
+        Ok(())
+    }
+
     fn app_id(&self) -> Option<&'static str> {
         crate::known_products()
             .find(|p| p.2 == self.token)
@@ -276,40 +342,59 @@ fn compare(
         }
     }
     for (token, entry) in found {
+        let key = crate::exclusions::listing_id("macos", &token);
+        let available = entry.as_ref().and_then(|(_, _, v)| *v);
+        let label = available.map_or("", |v| {
+            if key.starts_with("macos:") {
+                v.as_str()
+            } else {
+                crate::exclusions::mac_release(v).map_or("", |(release, _)| release)
+            }
+        });
+        if excluded(&key, label) {
+            report.excluded += 1;
+            continue;
+        }
         let Some((path, name, target)) = entry else {
             report.ambiguous += 1;
+            report
+                .skipped_items
+                .insert(token, SkipReason::DuplicateToken);
             continue;
         };
         let Some(available) = target else {
             report.unsupported += 1;
+            report
+                .skipped_items
+                .insert(token, SkipReason::MissingTarget);
             continue;
         };
         let Ok(recorded) = receipt(&path) else {
             report.unreadable += 1;
+            report
+                .skipped_items
+                .insert(token, SkipReason::UnreadableReceipt);
             continue;
         };
         let Some((prior, target)) = release_pair(&recorded, available) else {
             report.unsupported += 1;
+            report
+                .skipped_items
+                .insert(token, SkipReason::UnsupportedVersion);
             continue;
         };
         let (Some(old), Some(new)) = (crate::numeric(prior), crate::numeric(target)) else {
             report.unsupported += 1;
+            report
+                .skipped_items
+                .insert(token, SkipReason::UnsupportedVersion);
             continue;
         };
         if !compatible(&token, prior, target) {
             report.protected_branch += 1;
-            continue;
-        }
-        let key = crate::exclusions::listing_id("macos", &token);
-        if excluded(
-            &key,
-            if key.starts_with("macos:") {
-                available
-            } else {
-                target
-            },
-        ) {
-            report.excluded += 1;
+            report
+                .skipped_items
+                .insert(token, SkipReason::ProtectedBranch);
             continue;
         }
         report.checked += 1;
@@ -416,6 +501,16 @@ fn mapped_mac_hints_compare_release_without_build_suffix() -> Result<()> {
         ),
         (1, 1, 1, 2)
     );
+    assert_eq!(report.skipped_items["firefox"], SkipReason::AffectedRelease);
+    assert_eq!(
+        report.skipped_items["google-chrome"],
+        SkipReason::SecurityUnavailable
+    );
+    assert!(
+        report
+            .reasons()
+            .contains("firefox · The listed release has a known vulnerability.")
+    );
     assert_eq!(report.items[0].token, "unrelated");
     Ok(())
 }
@@ -458,7 +553,23 @@ fn local_cask_receipts_are_read_only_hints() -> Result<()> {
         .excluded,
         1
     );
+    let excluded = compare(&d, &[(root, true)], os, |_, _| true)?;
+    assert!(excluded.skipped_items.is_empty() && !excluded.reasons().contains("firefox"));
+    let duplicate = compare(&d, &[(root, true), (root, false)], os, |_, _| false)?;
+    assert_eq!(
+        duplicate.skipped_items["firefox"],
+        SkipReason::DuplicateToken
+    );
+    fs::create_dir(root.join("private-fixture"))?;
     write("other/cask", "1.0")?;
+    let hidden = check(true)?;
+    assert_eq!(
+        hidden.skipped_items["firefox"],
+        SkipReason::UnreadableReceipt
+    );
+    assert!(!serde_json::to_string(&hidden)?.contains("private-fixture"));
+    assert!(!hidden.reasons().contains("private-fixture"));
+    fs::remove_dir(root.join("private-fixture"))?;
     assert_eq!(check(true)?.unreadable, 1);
     write("homebrew/cask", "1.0,123")?;
     assert_eq!(check(true)?.unsupported, 1);
@@ -596,15 +707,24 @@ fn stale_cask_receipts_never_override_installed_bundles() {
         publisher: None,
         location: Some("private-path".into()),
     };
-    for (instances, unreadable, keep) in [
-        (vec![app(Some("2.0"))], 0, true),
-        (vec![app(Some("3.0"))], 0, false),
-        (vec![app(Some("1.0"))], 0, false),
-        (vec![app(None)], 0, false),
-        (vec![], 0, false),
-        (vec![app(Some("2.0")), app(Some("2.0"))], 0, false),
-        (vec![app(Some("2.0"))], 1, false),
+    for (instances, unreadable, reason) in [
+        (vec![app(Some("2.0"))], 0, None),
+        (vec![app(Some("3.0"))], 0, Some(SkipReason::VersionMismatch)),
+        (vec![app(Some("1.0"))], 0, Some(SkipReason::VersionMismatch)),
+        (vec![app(None)], 0, Some(SkipReason::UnverifiedBundle)),
+        (vec![], 0, Some(SkipReason::MissingBundle)),
+        (
+            vec![app(Some("2.0")), app(Some("2.0"))],
+            0,
+            Some(SkipReason::MultipleCopies),
+        ),
+        (
+            vec![app(Some("2.0"))],
+            1,
+            Some(SkipReason::IncompleteInventory),
+        ),
     ] {
+        let keep = reason.is_none();
         let mut report = Report {
             items: vec![candidate("firefox"), candidate("firefox@beta")],
             checked: 2,
@@ -616,6 +736,7 @@ fn stale_cask_receipts_never_override_installed_bundles() {
                 unreadable,
             })
         });
+        assert_eq!(report.skipped_items.get("firefox"), reason.as_ref());
         assert_eq!(report.checked, 1 + usize::from(keep));
         assert_eq!(report.items.len(), report.checked);
         assert_eq!(report.skipped(), usize::from(!keep));

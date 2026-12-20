@@ -1,5 +1,7 @@
 # Unreleased
 
+Explain skipped Mac update suggestions by signed listing, including conflicting receipts, protected branches, affected releases and incomplete installed app evidence.
+
 Highlight matching Mac directory versions in Discover, add a local Mac CLI lookup and open Homebrew listing pages for manual setup.
 
 Check declared minimum macOS versions for the selected architecture before placing staged Firefox and VS Code pilot bundles.

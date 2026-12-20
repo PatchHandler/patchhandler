@@ -37,3 +37,5 @@ Selecting Install in Discover requests package details from Windows Package Mana
 Inventory-authorized MCP local list comparison reports matched requested IDs, detected requested Python series and SDK bands, and an aggregate unreadable count. The result includes local listing exclusions for submitted entries. It omits inventory paths, device IDs and unrelated installed software. The general list import tool does not scan the device.
 
 Discover selects Mac directory versions locally. Opening a Homebrew listing sends its package token to formulae.brew.sh through your browser. PatchHandler adds no inventory or device identifiers to that URL.
+
+Mac update diagnostics show signed directory tokens and fixed skip reasons locally. Unknown directory names, raw receipt errors and local paths are omitted. The token list can reveal software history. Review it before sharing.
