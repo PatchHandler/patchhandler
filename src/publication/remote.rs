@@ -143,6 +143,29 @@ pub fn refresh_many(cache: &Path, platform: &str, ids: &[&str]) -> Result<Vec<Re
         Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs())
     })
 }
+/// Explicit selection keeps strict ID checks and can reuse bundled bytes
+/// authenticated by the newly fetched publication.
+pub fn refresh_selected(
+    folder: &Path,
+    cache: &Path,
+    platform: &str,
+    ids: &[&str],
+) -> Result<Vec<Record>> {
+    selected(folder, cache, platform, ids, get, || {
+        Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs())
+    })
+}
+
+pub(super) fn selected(
+    folder: &Path,
+    cache: &Path,
+    platform: &str,
+    ids: &[&str],
+    fetch: impl FnMut(&str, usize) -> Result<Vec<u8>>,
+    clock: impl Fn() -> Result<u64>,
+) -> Result<Vec<Record>> {
+    batch_inner(cache, platform, ids, false, Some(folder), fetch, clock)
+}
 pub fn refresh_inventory(cache: &Path, platform: &str, ids: &[&str]) -> Result<Vec<Record>> {
     batch_inner(cache, platform, ids, true, None, get, || {
         Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs())
@@ -613,6 +636,64 @@ fn inventory_refresh_reuses_only_current_signed_local_bytes() -> Result<()> {
         assert!(super::lookup(&missing, cache, platform, "mozilla.firefox", meta.issued).is_err());
         assert!(super::snapshot::catalog_counts(&missing, cache, platform, meta.issued).is_err());
         assert!(super::lookup(&missing, cache, platform, "google.chrome", meta.issued)?.1);
+    }
+    Ok(())
+}
+
+#[test]
+fn manual_refresh_fetches_only_changed_signed_parts() -> Result<()> {
+    let folder = Path::new("catalog");
+    let meta: super::Manifest =
+        serde_json::from_slice(&fs::read(folder.join("publication.json"))?)?;
+    let ids: Vec<_> = crate::known_products().map(|p| p.0).collect();
+    for platform in ["windows", "macos"] {
+        let tmp = tempfile::tempdir()?;
+        let local = tmp.path().join("local");
+        let bad = path(platform, "mozilla.firefox")?;
+        for key in meta.files.keys() {
+            let dest = local.join(key);
+            fs::create_dir_all(dest.parent().unwrap())?;
+            fs::copy(folder.join(key), dest)?;
+        }
+        fs::write(local.join(&bad), b"invalid")?;
+        let mut requests = Vec::new();
+        let cache = tmp.path().join("cache");
+        for repeat in [false, true] {
+            requests.clear();
+            let rows = selected(
+                &local,
+                &cache,
+                platform,
+                &ids,
+                |url, _| {
+                    if url == HEAD {
+                        return Ok("a".repeat(40).into_bytes());
+                    }
+                    let key = url.split_once("/catalog/").unwrap().1;
+                    requests.push(key.to_owned());
+                    Ok(fs::read(folder.join(key))?)
+                },
+                || Ok(meta.issued),
+            )?;
+            assert_eq!(rows.len(), meta.products()?.len());
+            let mut expected = vec!["publication.json", "publication.sig"];
+            if !repeat {
+                expected.push(&bad);
+            }
+            assert_eq!(requests, expected);
+            assert!(super::lookup(&local, &cache, platform, "mozilla.firefox", meta.issued)?.1);
+        }
+        assert!(
+            selected(
+                &local,
+                &cache,
+                platform,
+                &["../escape"],
+                |_, _| panic!("invalid ID requested"),
+                || Ok(meta.issued)
+            )
+            .is_err()
+        );
     }
     Ok(())
 }

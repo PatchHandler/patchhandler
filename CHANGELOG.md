@@ -1,4 +1,6 @@
 # Unreleased
+Reuse verified bundled product metadata during manual desktop and CLI refreshes, including the first check on a new profile.
+
 Embed Apache NetBeans artwork on Windows and Mac and Apache CouchDB artwork on Mac.
 
 Expose known disk image signature failures to the website exporter through the shared Rust core.

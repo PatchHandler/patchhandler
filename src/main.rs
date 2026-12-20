@@ -799,7 +799,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         [op, platform, ids @ ..] if op == "refresh-many" && !ids.is_empty() => {
             let ids = ids.iter().map(String::as_str).collect::<Vec<_>>();
-            let records = patchhandler::publication::refresh_many(&cache, platform, &ids)?;
+            let records =
+                patchhandler::publication::refresh_selected(folder, &cache, platform, &ids)?;
             if json {
                 println!("{}", serde_json::to_string(&records)?)
             } else {
@@ -809,7 +810,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         [op, platform, id] if op == "refresh" => {
-            let r = patchhandler::publication::refresh(&cache, platform, id)?;
+            let r = patchhandler::publication::refresh_selected(folder, &cache, platform, &[id])?
+                .pop()
+                .ok_or("missing catalog result")?;
             if json {
                 println!("{}", serde_json::to_string(&r)?);
             } else {

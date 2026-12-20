@@ -132,7 +132,7 @@ pub mod plan;
 mod remote;
 pub mod snapshot;
 pub mod winget;
-pub use remote::{refresh, refresh_installed, refresh_inventory, refresh_many};
+pub use remote::{refresh, refresh_installed, refresh_inventory, refresh_many, refresh_selected};
 impl Bundle {
     fn authenticate(bytes: &[u8], sig: &[u8]) -> Result<Manifest> {
         UnparsedPublicKey::new(&ED25519, PILOT)

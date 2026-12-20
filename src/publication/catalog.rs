@@ -147,7 +147,7 @@ pub fn refresh(
             remote::get(url, n)
         }
     };
-    let records = remote::batch(cache, platform, ids, get, || {
+    let records = remote::selected(folder, cache, platform, ids, get, || {
         Ok(std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)?
             .as_secs())
