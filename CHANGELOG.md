@@ -1,5 +1,7 @@
 # Unreleased
 
+Clarify how Command-W works in the Mac desktop and demo.
+
 Bind asynchronous companion reviews to a single confirmation and discard dismissed results.
 
 Bind each optional companion action to its own single-use confirmation.
