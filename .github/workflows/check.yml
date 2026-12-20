@@ -26,6 +26,9 @@ jobs:
         run: |
           cargo clippy --locked --all-targets --features code-pilot -- -D warnings
           cargo test --locked --features code-pilot code_
+      - name: Check macOS runtime inventory and daily preview
+        if: runner.os == 'macOS'
+        run: python3 scripts/check_macos.py
       - name: Repeat lock recovery with concurrent fixtures
         if: runner.os == 'macOS'
         run: |

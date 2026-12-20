@@ -4,3 +4,4 @@
 *.key
 *.db*
 *.pem
+/scripts/__pycache__/

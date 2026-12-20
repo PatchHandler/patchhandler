@@ -320,3 +320,7 @@ The Installed view and `patchhandler scan --json` include path-command entries f
 ### Recheck a Windows installation
 
 Use History, Recheck or `patchhandler recheck-winget Git.Git --json` with the exact package ID from `manager-history`. Only the latest unresolved entry for that package is eligible. PatchHandler checks the signed directory and asks WinGet to list that ID. WinGet may contact its source. No installer runs. One exact version match adds a separate observation and keeps the earlier outcome. This cannot establish which installer placed the files or verify other runtimes. A runtime preservation warning still requires manual review. Test with `cargo test --locked recheck_preserves_original_receipt`.
+
+### Local Mac check
+
+From the public repository on a Mac with Rust stable and Python 3.11+, run `python3 scripts/check_macos.py`. This builds the native CLI, uses a disposable home for four Python versions, three SDKs and two JDKs, checks both Mac listing architectures and previews a daily schedule without registering it. The scanner can read system installation folders. No inventory is printed or sent. The first build may fetch dependencies. Run `python3 scripts/bundle.py --debug` to repeat the checks on the packaged CLI. Interactive desktop and platform signing checks remain separate.

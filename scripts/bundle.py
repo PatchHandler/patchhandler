@@ -136,6 +136,8 @@ def build(profile):
                 raise ValueError("Archive content mismatch")
         if mac:
             subprocess.run(["plutil", "-lint", extracted.parent / "Info.plist"], check=True)
+            from check_macos import check
+            check(extracted / cli)
         env = {**os.environ, "LOCALAPPDATA": temp, "HOME": temp}
         def verify():
             return subprocess.run([extracted / cli, "verify-catalog"], cwd=work,

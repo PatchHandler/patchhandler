@@ -1,0 +1,78 @@
+"""Exercise a local macOS CLI without installing software or registering a job."""
+import json
+import os
+from pathlib import Path
+import plistlib
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def fixtures(home):
+    expected = set()
+    for series in ('3.10', '3.11', '3.12', '3.14'):
+        path = home / 'Library/Frameworks/Python.framework/Versions' / series
+        (path / 'Headers').mkdir(parents=True)
+        (path / 'Python').touch()
+        (path / 'Headers/patchlevel.h').write_text(f'#define PY_VERSION "{series}.1"\n')
+        expected.add(('python', series + '.1'))
+    for version in ('8.0.100', '8.0.200', '11.0.100-preview.1'):
+        path = home / '.dotnet/sdk' / version
+        path.mkdir(parents=True)
+        (path / 'dotnet.dll').touch()
+        expected.add(('dotnet-sdk', version))
+    for version in ('17.0.11', '21.0.2'):
+        path = home / 'Library/Java/JavaVirtualMachines' / version / 'Contents/Home'
+        (path / 'bin').mkdir(parents=True)
+        (path / 'bin/java').touch()
+        (path / 'release').write_text(f'JAVA_VERSION="{version}"\nOS_ARCH="aarch64"\n')
+        expected.add(('java', version))
+    return expected
+
+
+def check(cli):
+    if sys.platform != 'darwin' or os.geteuid() == 0:
+        raise SystemExit('Use a normal macOS account.')
+    cli = cli.resolve(strict=True)
+    with tempfile.TemporaryDirectory(prefix='PatchHandler & QA ') as temp:
+        home = Path(temp).resolve()
+        expected = fixtures(home)
+        env = dict(os.environ, HOME=str(home), RUSTUP_HOME=str(home / '.rustup'))
+        env.pop('LOCALAPPDATA', None)
+
+        def run(*args):
+            result = subprocess.run([cli, *args], cwd=ROOT, env=env, capture_output=True,
+                                    timeout=90, stdin=subprocess.DEVNULL)
+            if result.returncode:
+                raise RuntimeError(f'{args[0]} failed with exit {result.returncode}')
+            return result
+
+        def query(*args):
+            return json.loads(run(*args, '--json').stdout)
+
+        inventory = query('runtimes')
+        actual = {(r['family'], r['version']) for r in inventory['instances']
+                  if r['scope'] == 'user' and Path(r['location']).is_relative_to(home)}
+        if not expected.issubset(actual):
+            raise RuntimeError(f'Missing fixture versions {expected - actual}')
+        tags = query('cask-versions', 'firefox')
+        for arm in (True, False):
+            if not any(v and k.startswith('arm64_') == arm for k, v in tags.items()):
+                raise RuntimeError('Missing Firefox architecture coverage')
+        preview = run('schedule', 'preview', '09:00', '24', '--refresh')
+        job = plistlib.loads(preview.stderr)
+        if (job.get('Label') != 'com.patchhandler.check'
+                or job.get('ProgramArguments') != [str(cli), 'scheduled-check', '--refresh']
+                or job.get('StartCalendarInterval') != [{'Hour': 9, 'Minute': 0}]
+                or job.get('RunAtLoad') is not False
+                or (home / 'Library/LaunchAgents').exists()):
+            raise RuntimeError('Unexpected daily schedule preview')
+        print('Passed nine runtime fixtures, Intel and Apple silicon listings, daily preview')
+
+
+if __name__ == '__main__':
+    subprocess.run(['cargo', 'build', '--locked', '--bin', 'patchhandler'], cwd=ROOT,
+                   env=dict(os.environ, CARGO_TARGET_DIR=str(ROOT / 'target')), check=True)
+    check(ROOT / 'target/debug/patchhandler')
