@@ -198,6 +198,10 @@ Process checks for Firefox and VLC use local tasklist or ps names. Missing proce
 
 Run `cargo test --locked updates::` for offline decision and process parsing fixtures.
 
+## Review a rollback target
+
+Use `patchhandler rollback-plan mozilla.firefox 131.0.1 --json` or the inventory-only MCP tool `check_rollback` with id and version. The review covers one numeric target for a mapped app on this machine. It compares the target with the installed copy, checks exclusions, looks for exact versions in local signed metadata and flags confirmed and uncertain risks. The directory can omit historical versions. Coverage is partial. Multiple copies are never selected automatically. Only the Mac Firefox pilot can verify a matching local recovery bundle. This check never installs, uninstalls or restores. Test with `cargo test --locked rollback_never` and `cargo test --locked --test mcp`.
+
 ## Publisher verification preview
 
 During approved desktop verification, Downloads shows the number of completed checks, including failures. Each row shows its current stage. Skipped selections stay outside the progress total. Switch tabs without stopping the batch. Choose Downloads or press F6 to reopen progress. If a check finishes in the background, return to a list and choose View download results or press F6. The latest unread summary remains in memory until opened or replaced by a new batch. Check History for transfer receipts. Run `cargo test --locked bounded_queue`, `cargo test --locked ordered_stages` and `cargo test --locked --manifest-path desktop/Cargo.toml progress_preserves`.

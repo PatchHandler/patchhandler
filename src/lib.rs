@@ -180,6 +180,7 @@ pub mod portable;
 pub mod preferences;
 pub mod publication;
 pub mod report;
+pub mod rollback;
 pub mod runtime;
 pub mod schedule;
 pub mod updates;

@@ -72,6 +72,8 @@ fn run(local: bool) -> Vec<Value> {
  ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"mozilla.firefox","version":"162.1","remove":true}})),
  ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"unknown.app","version":"162.1"}})),
  ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"mozilla.firefox","version":"162.*"}})),
+ ("tools/call",json!({"name":"check_rollback","arguments":{"id":"mozilla.firefox","version":"131.0.1"}})),
+ ("tools/call",json!({"name":"check_rollback","arguments":{"id":"mozilla.firefox","version":"131.0.1","apply":true}})),
  ].into_iter().enumerate(){
  let mut request=json!({"jsonrpc":"2.0","method":method,"params":params});
  if i!=3{request["id"]=json!(i)}
@@ -94,7 +96,18 @@ fn run(local: bool) -> Vec<Value> {
 fn stdio_boundaries() {
     for local in [false, true] {
         let r = run(local);
-        assert_eq!(r.len(), 31);
+        assert_eq!(r.len(), 33);
+        assert_eq!(r[32]["error"]["code"], -32602);
+        if !local {
+            assert_eq!(r[31]["error"]["code"], -32602);
+        } else if cfg!(any(windows, target_os = "macos")) {
+            let plan = &r[31]["result"]["structuredContent"];
+            assert_eq!(plan["execution_available"], false);
+            assert_eq!(plan["target"], "131.0.1");
+            assert_eq!(plan["known_exploited"], json!(["CVE-2024-9680"]));
+            assert_eq!(plan["coverage"], "partial");
+            assert!(plan.get("location").is_none());
+        }
         for i in [28, 29] {
             assert_eq!(r[i]["error"]["code"], -32602);
         }
@@ -122,7 +135,7 @@ fn stdio_boundaries() {
         assert_eq!(
             r[4]["result"]["tools"].as_array().unwrap().len(),
             if local {
-                16 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
+                17 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
             } else {
                 8
             }

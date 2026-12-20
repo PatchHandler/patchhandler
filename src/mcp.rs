@@ -65,6 +65,11 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
             json!({"id":id,"version":{"type":"string","maxLength":43}}),
         );
         add(
+            "check_rollback",
+            "Check one older numeric target against local inventory, exclusions and signed advisories. No approval or execution.",
+            json!({"id":id,"version":{"type":"string","maxLength":43}}),
+        );
+        add(
             "prepare_update",
             "Review selected installed products, exclusions and running state. No execution.",
             json!({"ids":{"type":"array","items":id,"minItems":1,"maxItems":32,"uniqueItems":true}}),
@@ -294,6 +299,12 @@ fn call(
         "prepare_rollback" if arg("id") == "mozilla.firefox" => {
             patchhandler::download::pilot::rollback_preview(folder, cache)
         }
+        "check_rollback" => Ok(serde_json::to_value(patchhandler::rollback::check(
+            folder,
+            cache,
+            arg("id"),
+            arg("version"),
+        )?)?),
         "get_audit_history" => Ok(json!({"events":report::history(cache)?})),
         "list_installed_software" | "check_updates" | "check_vulnerabilities" => {
             let _activity = patchhandler::schedule::guard(cache)?;
