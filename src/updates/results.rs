@@ -208,6 +208,66 @@ fn observed(
         }
         && compatible(i, a) == Some(true)
 }
+/// Confirm only this attempt. A slow registry refresh must not consume the
+/// next normal scan or change pending receipts for unrelated applications.
+#[cfg(any(test, all(windows, target_arch = "x86_64", feature = "firefox-pilot")))]
+fn confirm_attempt(
+    dir: &Path,
+    artifact: &Artifact,
+    finished: u64,
+    now: u64,
+    inv: &Inventory,
+    compatible: impl FnOnce(&Instance, &Artifact) -> Option<bool>,
+) -> io::Result<bool> {
+    if now <= finished || artifact.platform != "windows" || !observed(artifact, inv, compatible) {
+        return Ok(false);
+    }
+    let mut verified = false;
+    change(dir, |rows| {
+        let Some(row) = rows.iter_mut().rev().find(|r| r.artifact.id == artifact.id) else {
+            return Ok(false);
+        };
+        if row.finished != finished
+            || row.artifact != *artifact
+            || row.exit_code != Some(0)
+            || row.state != State::Pending
+        {
+            return Ok(false);
+        }
+        row.checked = Some(now);
+        row.state = State::Verified;
+        verified = true;
+        Ok(true)
+    })?;
+    Ok(verified)
+}
+
+#[cfg(all(windows, target_arch = "x86_64", feature = "firefox-pilot"))]
+pub(crate) fn confirm_windows(dir: &Path, artifact: &Artifact, finished: u64) -> io::Result<bool> {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let inv = crate::inventory::scan()?;
+    // Receipt timestamps use whole seconds and a check must follow the exit.
+    let clock = || {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(io::Error::other)
+    };
+    let time = clock()?;
+    if time.as_secs() == finished {
+        std::thread::sleep(
+            std::time::Duration::from_secs(1)
+                - std::time::Duration::from_nanos(time.subsec_nanos().into()),
+        );
+    }
+    confirm_attempt(
+        dir,
+        artifact,
+        finished,
+        clock()?.as_secs(),
+        &inv,
+        |item, a| super::windows_compatible(item, a, true),
+    )
+}
 pub(crate) fn reconcile(dir: &Path, inv: &Inventory, now: u64) -> io::Result<()> {
     #[cfg(windows)]
     let check = |i: &Instance, a: &Artifact| super::windows_compatible(i, a, true);
@@ -273,6 +333,43 @@ mod tests {
                 unreadable: 0,
             },
         )
+    }
+    #[test]
+    fn immediate_check_only_confirms_exact_success() -> io::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let dir = tmp.path();
+        let (a, mut inv) = fixture("windows");
+        let other: Artifact = serde_json::from_str(include_str!(
+            "../../catalog/installers/windows/x64/microsoft.visualstudiocode.json"
+        ))?;
+        record_exit(dir, &other, 8, Some(0))?;
+        record_exit(dir, &a, 10, Some(0))?;
+        let check = |inv: &Inventory, finished, now| {
+            confirm_attempt(dir, &a, finished, now, inv, |_, _| Some(true))
+        };
+        assert!(!check(&inv, 10, 10)?);
+        assert!(!check(&inv, 9, 11)?);
+        inv.unreadable = 1;
+        assert!(!check(&inv, 10, 11)?);
+        inv.unreadable = 0;
+        assert!(!confirm_attempt(dir, &a, 10, 11, &inv, |_, _| None)?);
+        let mut changed = a.clone();
+        changed.sha256 = "1".repeat(64);
+        assert!(!confirm_attempt(dir, &changed, 10, 11, &inv, |_, _| Some(
+            true
+        ))?);
+        assert!(history(dir)?.iter().all(|r| r.state == State::Pending));
+        assert!(check(&inv, 10, 12)?);
+        assert!(!check(&inv, 10, 13)?);
+        let rows = history(dir)?;
+        assert_eq!(rows[0].state, State::Pending);
+        assert_eq!(rows[1].state, State::Verified);
+        assert_eq!(rows[1].checked, Some(12));
+        for code in [3010, 1641, 1603] {
+            record_exit(dir, &a, 14, Some(code))?;
+            assert!(!check(&inv, 14, 15)?);
+        }
+        Ok(())
     }
     #[test]
     fn windows_code_receipt_requires_matching_user_setup() {

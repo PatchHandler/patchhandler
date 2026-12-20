@@ -1,4 +1,5 @@
 # Unreleased
+Check the installed Firefox version and Mozilla signature immediately after a zero exit from the Windows pilot. Preserve pending results when evidence is incomplete.
 Keep verification receipts readable by earlier desktop and CLI builds while preserving update retries.
 Retry failed update checks through a fresh Updates review, including retries from saved verification history.
 Verify eligible downloads directly from Updates with a single review, progress, cancellation of queued checks and consolidated results.
