@@ -45,6 +45,7 @@ impl Icons {
     }
     pub fn needs_backplate(&self, icon: &Arc<Image>) -> bool {
         [
+            "macos:kiwix",
             "Vivaldi.Vivaldi",
             "KandoMenu.Kando",
             "Debian.Debian",
@@ -148,8 +149,8 @@ fn cask_artwork_requires_an_exact_discover_listing() {
     assert_eq!(directory.casks["luanti"].0, "Luanti");
     let mut count = 0;
     for line in include_str!("../../icons/index.tsv").lines() {
-        let mut aliases = line.split('\t').nth(2).unwrap().split(',');
-        let package = aliases.next().unwrap();
+        let aliases = line.split('\t').nth(2).unwrap().split(',');
+        let package = aliases.clone().next().unwrap();
         for token in aliases.filter_map(|id| id.strip_prefix("macos:")) {
             count += 1;
             assert!(
@@ -183,7 +184,13 @@ fn cask_artwork_requires_an_exact_discover_listing() {
             }
         }
     }
-    assert!(count >= 14);
+    assert!(count >= 16);
+    assert_eq!(directory.casks["kiwix"].0, "Kiwix");
+    assert_eq!(directory.casks["r-app"].0, "R");
+    assert!(icons.needs_backplate(&icons.get("macos:kiwix").unwrap()));
+    for id in ["Kiwix.KiwixJS", "Kiwix.WikiMed", "RProject.Rtools"] {
+        assert!(icons.get(id).is_none());
+    }
     for token in [
         "gimp@dev",
         "brave-browser@beta",

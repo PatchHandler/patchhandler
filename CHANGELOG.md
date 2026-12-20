@@ -1,4 +1,6 @@
 # Unreleased
+Add R artwork for Windows and Mac and Kiwix artwork for the Mac cask.
+
 Check Mac release signatures, developer team and notarization before distribution.
 
 Add local signed release review and archive staging to Settings for clients with independent release trust configured.
