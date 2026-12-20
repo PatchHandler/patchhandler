@@ -90,7 +90,26 @@ def check(cli):
                 or job.get('RunAtLoad') is not False
                 or (home / 'Library/LaunchAgents').exists()):
             raise RuntimeError('Unexpected daily schedule preview')
-        print('Passed nine runtime fixtures, nested app copies, bundle/link boundaries, Intel and Apple silicon listings, daily preview')
+        cache = home / '.patchhandler/pilot-v1'
+        history = cache / 'history.json'
+        activation = cache / 'desktop-activation'
+        for resident in (False, True):
+            if resident:
+                activation.mkdir()
+            previous = json.loads(history.read_text()) if history.exists() else []
+            result = query('scheduled-check')
+            events = json.loads(history.read_text())
+            if (result['operation'] != 'scheduled-check' or result['unavailable'] != 0
+                    or len(events) != len(previous) + 1
+                    or events[:-1] != previous
+                    or events[-1]['operation'] != 'scheduled-check'):
+                raise RuntimeError('Offline scheduled check did not preserve and append history')
+            if (activation.exists() != resident
+                    or (resident and any(activation.iterdir()))
+                    or (home / 'Library/LaunchAgents').exists()
+                    or (cache / 'last-alert.json').exists()):
+                raise RuntimeError('Offline scheduled check left unexpected activation or automation state')
+        print('Passed nine runtime fixtures, nested app copies, bundle/link boundaries, Intel and Apple silicon listings, daily preview and offline scheduled checks')
 
 
 if __name__ == '__main__':

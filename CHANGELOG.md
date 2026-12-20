@@ -1,4 +1,5 @@
 # Unreleased
+Exercise offline scheduled CLI checks, local history preservation and desktop activation cleanup in native Mac package fixtures.
 Apply the Mac active-work quit guard even when no window is focused, including hidden resident windows.
 Recognize 12 additional Chrome desktop advisory IDs from December 17. Exclude Android-only CVE-2026-155255.
 Add a full exit control in Settings and Ctrl+Q on Windows. Disable tray exit during scheduled task changes as well as active checks and installations.
