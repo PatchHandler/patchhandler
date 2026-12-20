@@ -17,9 +17,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Verify Intel runner architecture
-        if: matrix.os == 'macos-15-intel'
-        run: python3 -c "import platform; assert platform.machine() == 'x86_64', platform.machine()"
+      - name: Verify native runner and Rust architecture
+        if: runner.os != 'Linux'
+        run: python scripts/check_native_target.py "${{ matrix.os }}" "${{ runner.arch }}"
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
@@ -59,9 +59,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Verify Intel runner architecture
-        if: matrix.os == 'macos-15-intel'
-        run: python3 -c "import platform; assert platform.machine() == 'x86_64', platform.machine()"
+      - name: Verify native runner and Rust architecture
+        if: runner.os != 'Linux'
+        run: python ../scripts/check_native_target.py "${{ matrix.os }}" "${{ runner.arch }}"
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
@@ -77,6 +77,9 @@ jobs:
         run: python -m unittest discover -s ../scripts -p test_bundle.py
       - name: Check extracted native package with current signed catalog
         run: python ../scripts/bundle.py --debug
+      - name: Check separate interactive pilot archive without installing
+        if: github.event_name == 'workflow_dispatch'
+        run: python ../scripts/bundle.py --debug --installer-pilot
       - name: Verify unsigned Windows preview cannot pass release signature checks
         if: runner.os == 'Windows'
         shell: pwsh
@@ -84,13 +87,20 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $archives = @(Get-ChildItem ../target/bundles/*-debug-unsigned.zip)
           if ($archives.Count -ne 1) { throw 'Expected one native debug archive' }
-          $stage = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
-          Expand-Archive -LiteralPath $archives[0].FullName -DestinationPath $stage
-          $package = Join-Path $stage PatchHandler
-          ../scripts/check_windows.ps1 -Folder $package -ExpectUnsigned
-          try {
-            ../scripts/check_windows.ps1 -Folder $package | Out-Null
-            throw 'Unsigned release accepted'
-          } catch {
-            if ($_.Exception.Message -notlike 'Release signature check failed.*') { throw }
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $pilots = @(Get-ChildItem ../target/bundles/*-debug-installer-pilot-unsigned.zip)
+            if ($pilots.Count -ne 1) { throw 'Expected one pilot archive' }
+            $archives += $pilots
+          }
+          foreach ($archive in $archives) {
+            $stage = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
+            Expand-Archive -LiteralPath $archive.FullName -DestinationPath $stage
+            $package = Join-Path $stage PatchHandler
+            ../scripts/check_windows.ps1 -Folder $package -ExpectUnsigned
+            try {
+              ../scripts/check_windows.ps1 -Folder $package | Out-Null
+              throw 'Unsigned release accepted'
+            } catch {
+              if ($_.Exception.Message -notlike 'Release signature check failed.*') { throw }
+            }
           }

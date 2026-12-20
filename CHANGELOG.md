@@ -1,5 +1,7 @@
 # Unreleased
 
+Verify native Windows and Mac runner targets in CI. Manual checks also validate separate installer-pilot packages.
+
 Allow a desktop host to specify an absolute signed catalog directory at startup. Standard package discovery is unchanged.
 
 

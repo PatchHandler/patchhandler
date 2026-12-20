@@ -11,6 +11,7 @@ import plistlib
 import subprocess
 from unittest.mock import Mock
 from check_mac_release import verify
+from check_native_target import check as check_native
 import tempfile
 import unittest
 
@@ -266,3 +267,20 @@ class InstallerBuilds(unittest.TestCase):
                 verify_features(pilot, name, False, path)
             with self.assertRaises(ValueError):
                 verify_features(pilot, name, True, Path("other") / name)
+
+
+class NativeRunner(unittest.TestCase):
+    def test_distinct_runners_and_toolchains(self):
+        for lane, system, machine, runner, host in [
+            ("windows-latest", "Windows", "AMD64", "X64", "x86_64-pc-windows-msvc"),
+            ("macos-latest", "Darwin", "arm64", "ARM64", "aarch64-apple-darwin"),
+            ("macos-15-intel", "Darwin", "x86_64", "X64", "x86_64-apple-darwin"),
+        ]:
+            check_native(lane, system, machine, runner, host, None)
+            for index, value in enumerate(("unknown", "Linux", "other", "other", "wrong", host)):
+                args = [lane, system, machine, runner, host, None]
+                args[index] = value
+                with self.assertRaises(ValueError):
+                    check_native(*args)
+        with self.assertRaises(ValueError):
+            check_native("macos-latest", "Darwin", "x86_64", "X64", "x86_64-apple-darwin", None)

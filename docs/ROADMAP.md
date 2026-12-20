@@ -18,3 +18,7 @@ This is a development preview. Milestone work overlaps. No production installer 
 Run the locked root tests and the separate desktop suite as documented in README.md. Keep enterprise and Linux implementation deferred.
 
 For repeated pushes to main, GitHub Actions finishes the active check and keeps only the latest pending push. Pull requests, tags and manual runs have separate groups. Check the tested commit with `gh run list --workflow check.yml --json headSha,status,conclusion`. A superseded run provides no passing evidence. For a release, verify all seven jobs on the exact candidate commit.
+
+The Windows x64, Apple silicon and Intel Mac jobs check that the runner label, runner architecture, Python process architecture and Rust host agree. A mismatched or overridden target fails before tests. Run `python scripts/check_native_target.py windows-latest X64`, `python3 scripts/check_native_target.py macos-latest ARM64` or `python3 scripts/check_native_target.py macos-15-intel X64` on the corresponding host. Run `python -m unittest discover -s scripts -p test_bundle.py` for mismatch fixtures.
+
+A manual run of check.yml also builds the separate unsigned installer-pilot archive on each desktop host. Check the extracted package step, pilot archive step and platform signature rejection for the same commit. Ordinary push runs exercise both pilot features but package only the standard app. No workflow uploads the archives or authorizes installation. Neither workflow demonstrates live installation, GUI behavior or release trust.
