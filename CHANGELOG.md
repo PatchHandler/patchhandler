@@ -1,4 +1,5 @@
 # Unreleased
+Keep long sidebar finding counts separate from section names by allowing a spaced second line.
 Guard normal light/dark palette text and keyboard-focus contrast with regression checks.
 Render the credited Inkscape and Luanti artwork for exact Mac Discover listings, preserving source-specific listing identities and dark-theme backplates.
 Check actual CLI and desktop Mach-O architectures against native archive labels, and document the remaining Mac Phase 1 release gates.

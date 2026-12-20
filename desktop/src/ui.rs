@@ -1498,6 +1498,8 @@ impl Render for Desktop {
                     .tab_index(0)
                     .focus_visible(move |s| s.border_color(rgb(c.accent)))
                     .flex()
+                    .flex_wrap()
+                    .gap_x_2()
                     .justify_between()
                     .items_center()
                     .py(if compact { px(2.) } else { px(8.) })
@@ -1507,17 +1509,25 @@ impl Render for Desktop {
                     .bg(rgb(if active { c.chosen } else { c.panel }))
                     .text_color(rgb(if active { c.accent } else { c.text }))
                     .hover(move |s| s.bg(rgb(c.line)))
-                    .child(name)
-                    .child(div().text_xs().text_color(rgb(c.muted)).child(if i < 4 {
-                        if i == 2 && count > 0 && !self.data.sections[i].iter().any(|row| row.alert)
-                        {
-                            format!("{count} possible")
-                        } else {
-                            count.to_string()
-                        }
-                    } else {
-                        String::new()
-                    }))
+                    .child(div().flex_shrink_0().child(name))
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .text_xs()
+                            .text_color(rgb(c.muted))
+                            .child(if i < 4 {
+                                if i == 2
+                                    && count > 0
+                                    && !self.data.sections[i].iter().any(|row| row.alert)
+                                {
+                                    format!("{count} possible")
+                                } else {
+                                    count.to_string()
+                                }
+                            } else {
+                                String::new()
+                            }),
+                    )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.select(i);
                         this.focus.focus(window, cx);
