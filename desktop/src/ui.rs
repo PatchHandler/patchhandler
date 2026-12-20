@@ -1572,6 +1572,16 @@ impl Render for Desktop {
                     .text_color(rgb(c.muted))
                     .child(self.data.summary.clone()),
             );
+        if self.data.scan_problems > 0 {
+            content = content.child(
+                div()
+                    .id("partial-scan")
+                    .role(gpui::Role::Status)
+                    .aria_label("Partial scan. Some locations could not be checked. Results may omit apps. See Scan coverage in Installed.")
+                    .text_sm()
+                    .child("Partial scan · Some locations could not be checked. Results may omit apps. See Scan coverage in Installed."),
+            );
+        }
         #[cfg(windows)]
         if !self.busy && self.manager_results.is_some() && self.details.is_none() {
             content = content.child(
@@ -2242,6 +2252,19 @@ impl Render for Desktop {
                                     cx.listener(|this, _, _, cx| this.package_history(None, cx)),
                                 ),
                             )
+                        },
+                    )
+                    .when(
+                        self.tab == 0 && self.data.scan_details.is_some() && !self.busy,
+                        |el| {
+                            el.child(button("scan-coverage", "Scan coverage", c).on_click(
+                                cx.listener(|this, _, _, cx| {
+                                    let details = this.data.scan_details.clone();
+                                    this.select(0);
+                                    this.details = details;
+                                    cx.notify();
+                                }),
+                            ))
                         },
                     )
                     .when(self.tab == 0, |el| {
