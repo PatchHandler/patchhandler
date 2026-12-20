@@ -1,4 +1,6 @@
 # Unreleased
+Skip Windows package handoffs for 26 more apps when their processes are running, including Signal, KeePass and Wireshark.
+
 Keep other Windows and Mac update suggestions visible when excluding one result.
 
 Bound Windows and Mac process queries and Mac metadata, architecture and receipt checks with a shared reader.

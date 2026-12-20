@@ -243,7 +243,7 @@ impl Review {
 #[cfg(any(windows, target_os = "macos", test))]
 const MANAGER_IMAGES: &[(&str, &[&str])] = &[
     ("7zip.7zip", &["7zfm.exe", "7zg.exe", "7z.exe"]),
-    ("Notepad++.Notepad++", &["notepad++.exe"]),
+    ("Adobe.Acrobat.Pro", &["acrobat.exe", "acrord32.exe"]),
     (
         "Adobe.Acrobat.Reader.32-bit",
         &["acrord32.exe", "acrobat.exe"],
@@ -252,13 +252,21 @@ const MANAGER_IMAGES: &[(&str, &[&str])] = &[
         "Adobe.Acrobat.Reader.64-bit",
         &["acrord32.exe", "acrobat.exe"],
     ),
-    ("Adobe.Acrobat.Pro", &["acrobat.exe", "acrord32.exe"]),
+    ("AgileBits.1Password", &["1password.exe"]),
+    ("Alacritty.Alacritty", &["alacritty.exe"]),
+    ("AnyDesk.AnyDesk", &["anydesk.exe"]),
     ("Apple.iTunes", &["itunes.exe"]),
     (
         "Docker.DockerDesktop",
         &["docker desktop.exe", "com.docker.backend.exe"],
     ),
+    ("DominikReichl.KeePass", &["keepass.exe"]),
     ("Dropbox.Dropbox", &["dropbox.exe"]),
+    ("Element.Element", &["element.exe"]),
+    (
+        "EpicGames.EpicGamesLauncher",
+        &["epicgameslauncher.exe", "epicwebhelper.exe"],
+    ),
     ("Flameshot.Flameshot", &["flameshot.exe"]),
     (
         "GIMP.GIMP",
@@ -269,16 +277,32 @@ const MANAGER_IMAGES: &[(&str, &[&str])] = &[
     ("Git.Git", &["git.exe", "git-bash.exe", "git-cmd.exe"]),
     ("GitHub.GitHubDesktop", &["githubdesktop.exe"]),
     ("Google.GoogleDrive", &["googledrivefs.exe"]),
+    ("Greenshot.Greenshot", &["greenshot.exe"]),
+    ("HeidiSQL.HeidiSQL", &["heidisql.exe"]),
     ("Inkscape.Inkscape", &["inkscape.exe"]),
+    (
+        "JAMSoftware.TreeSize.Free",
+        &["treesizefree.exe", "treesize.exe"],
+    ),
+    ("Joplin.Joplin", &["joplin.exe"]),
+    ("KDE.Krita", &["krita.exe"]),
     ("KeePassXCTeam.KeePassXC", &["keepassxc.exe"]),
     (
         "Microsoft.PowerToys",
         &["powertoys.exe", "powertoys.settings.exe"],
     ),
     ("Microsoft.Teams", &["ms-teams.exe", "teams.exe"]),
+    (
+        "Microsoft.VisualStudioCode.Insiders",
+        &["code - insiders.exe"],
+    ),
     ("Microsoft.WindowsTerminal", &["windowsterminal.exe"]),
     ("Mozilla.Thunderbird", &["thunderbird.exe"]),
+    ("Notepad++.Notepad++", &["notepad++.exe"]),
     ("Notion.Notion", &["notion.exe"]),
+    ("OpenWhisperSystems.Signal", &["signal.exe"]),
+    ("PeterPawlowski.foobar2000", &["foobar2000.exe"]),
+    ("Postman.Postman", &["postman.exe"]),
     (
         "PuTTY.PuTTY",
         &[
@@ -297,14 +321,44 @@ const MANAGER_IMAGES: &[(&str, &[&str])] = &[
     ),
     ("ShareX.ShareX", &["sharex.exe"]),
     ("Spotify.Spotify", &["spotify.exe"]),
+    ("SublimeHQ.SublimeText.4", &["sublime_text.exe"]),
     ("SumatraPDF.SumatraPDF", &["sumatrapdf.exe"]),
     ("TeamViewer.TeamViewer", &["teamviewer.exe"]),
     ("Telegram.TelegramDesktop", &["telegram.exe"]),
+    (
+        "TortoiseGit.TortoiseGit",
+        &[
+            "tortoisegitproc.exe",
+            "tgitcache.exe",
+            "tortoisegitmerge.exe",
+        ],
+    ),
+    (
+        "TortoiseSVN.TortoiseSVN",
+        &["tortoiseproc.exe", "tsvncache.exe", "tortoisemerge.exe"],
+    ),
     ("Valve.Steam", &["steam.exe", "steamwebhelper.exe"]),
     ("Vivaldi.Vivaldi", &["vivaldi.exe"]),
+    (
+        "WinDirStat.WinDirStat",
+        &["windirstat.exe", "windirstat64.exe"],
+    ),
+    ("WinMerge.WinMerge", &["winmergeu.exe"]),
     ("WinSCP.WinSCP", &["winscp.exe"]),
+    ("WireGuard.WireGuard", &["wireguard.exe"]),
+    (
+        "WiresharkFoundation.Wireshark",
+        &["wireshark.exe", "tshark.exe", "dumpcap.exe"],
+    ),
+    (
+        "calibre.calibre",
+        &["calibre.exe", "ebook-viewer.exe", "ebook-edit.exe"],
+    ),
+    ("dotPDN.PaintDotNet", &["paintdotnet.exe"]),
     ("qBittorrent.qBittorrent", &["qbittorrent.exe"]),
+    ("shinchiro.mpv", &["mpv.exe"]),
     ("voidtools.Everything", &["everything.exe"]),
+    ("wez.wezterm", &["wezterm.exe", "wezterm-gui.exe"]),
 ];
 
 #[cfg(any(windows, test))]
