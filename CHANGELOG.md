@@ -1,4 +1,5 @@
 # Unreleased
+Add native macOS application and Window menus with Command-Q, Command-H, Option-Command-H, Command-M and Command-W shortcuts.
 Show historical Windows MSI restart reports separately from version verification in desktop History, CLI and inventory-enabled MCP.
 Exercise macOS side-by-side runtime discovery, Mac version listings and a daily LaunchAgent preview in native checks.
 Recheck unresolved WinGet actions from Windows History or the CLI without repeating an installation.
