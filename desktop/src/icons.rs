@@ -13,7 +13,22 @@ impl Icons {
         }
         Self(images)
     }
-    pub fn get(&self, id: &str) -> Option<Arc<Image>> {
+    // Inventory package hints can be ambiguous. Only Discover owns a listing ID.
+    pub fn for_row(
+        &self,
+        tab: usize,
+        app: Option<&str>,
+        listing: Option<&str>,
+    ) -> Option<Arc<Image>> {
+        if let Some(id) = app {
+            return self.get(id);
+        }
+        if tab == 3 {
+            return self.get(listing?);
+        }
+        None
+    }
+    fn get(&self, id: &str) -> Option<Arc<Image>> {
         self.0.get(id).cloned().or_else(|| {
             patchhandler::known_products()
                 .find(|p| p.0 == id)
@@ -47,6 +62,26 @@ fn exact_icons_and_credits() {
         &icons.get("Python.Python.3.14").unwrap()
     ));
     assert!(icons.get("Git.Git.Beta").is_none());
+    for tab in [0, 1] {
+        assert!(icons.for_row(tab, None, Some("Brave.Brave")).is_none());
+        assert!(
+            icons
+                .for_row(tab, Some("bitwarden.bitwarden"), None)
+                .is_some()
+        );
+        assert!(
+            icons
+                .for_row(tab, Some("unknown"), Some("Brave.Brave"))
+                .is_none()
+        );
+    }
+    assert!(
+        icons
+            .for_row(3, None, Some("Microsoft.DotNet.SDK.8"))
+            .is_some()
+    );
+    assert!(icons.for_row(3, None, Some("Brave.Brave.Beta")).is_none());
+    assert!(icons.for_row(3, Some("brave.brave"), None).is_some());
     assert_eq!(initial("  7-Zip"), "7");
     assert_eq!(initial(".demo"), "D");
     assert_eq!(initial(""), "?");
