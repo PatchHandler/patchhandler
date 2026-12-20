@@ -346,3 +346,15 @@ In Downloads, choose **Stop queued downloads** to prevent waiting transfers from
 The desktop embeds [reviewed application artwork](icons/) locally. Run `cargo test --locked icon_index_matches_packages` to check package IDs and digests and `cargo test --locked --manifest-path desktop/Cargo.toml exact_icons` for desktop mappings.
 
 Windows repeats the runtime scan after checking for existing packages. Following a successful Python series install it requires every prior interpreter record plus one new PEP 514 registration matching the requested version at a distinct recorded path. Registration checks do not establish binary identity or PATH order. Missing or conflicting evidence requires manual review. Run `cargo test --locked side_by_side_requires_new_registered_target` for offline checks.
+
+History rechecks for Python series installs require the exact WinGet version, a separate target registration and a match against the reviewed interpreter set. The local manager receipt stores a SHA-256 fingerprint of that set without individual interpreter paths. Older receipts without a fingerprint and changes to the interpreter set require manual review. This verifies registrations only. Run `cargo test --locked interrupted_python` for recovery fixtures.
+
+### Install several Windows apps
+
+In Discover, use Add on up to five packages, then Review installs. Remove edits the selection. Clear discards it. Install continues to offer a single app when the selection is empty. Unavailable offers appear under Excluded from approval. Only the ready apps can be confirmed. If none are ready, no confirmation is offered. No installation begins during review.
+
+Confirm the displayed set once. Each package is rechecked in selection order under the same activity lock and its own five-minute review deadline. Windows may still prompt for each installer. Failures and expired offers appear in the combined results. The next eligible item can continue. Leaving the view does not cancel installation. Use View installation results afterward. Discover keeps installer failures and expired offers selected for a new review. Return to the list and choose Review installs to retry. Check unconfirmed versions in History first. Runtime warnings require manual review. WinGet manages its own transfers. This workflow is for fresh installations only.
+
+Run `cargo test --locked publication::winget::handoff` on Windows for simulated batches, mixed eligibility and retry selection. No installer is launched by this test.
+
+History and `patchhandler manager-history` show WinGet exit codes or Windows launch and wait errors in decimal and hexadecimal. JSON includes the optional unsigned `manager_code`. The code belongs to WinGet or Windows and may differ from a nested installer result. Older entries have no code. If Windows cannot confirm process completion, PatchHandler skips the remaining apps in that batch. Check for an active installer before starting another review. Run `cargo test --locked publication::winget` for offline diagnostics and interrupted batch fixtures.

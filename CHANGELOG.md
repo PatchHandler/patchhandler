@@ -4,6 +4,11 @@ Validate the live Mac arm64 VS Code ZIP with negative digest/version cases; reco
 Report named Firefox pilot installation stages in the desktop and CLI; retain results when navigating away without repeating an installation.
 Reread repaired preferences without restarting or resuming approvals; add keyboard scrolling for long Settings pages.
 Expose desktop section tabs, buttons, results and details to accessibility clients; support keyboard button activation and restore focus after controls disappear.
+Record WinGet exit codes and Windows launch or wait errors. Skip remaining batch installs when process completion is unknown.
+Skip unavailable Windows offers before approval and retain failed or expired batch items for fresh review.
+Review up to five Windows package installs in Discover, track sequential progress and see combined outcomes.
+Require matching Windows Firefox registry and executable metadata for update compatibility and receipt checks.
+Check previous Python registrations during recovery of interrupted Windows installs.
 Recheck runtime inventory before Windows handoff and require separate registration of a new Python series.
 Check the WinGet source column when present and reject incomplete version fields after installation.
 Include GIMP, Debian, OpenBao and Zig artwork and verify visible pixels at desktop icon sizes.

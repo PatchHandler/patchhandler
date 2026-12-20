@@ -208,6 +208,200 @@ impl Offer {
         Ok(args)
     }
 }
+/// A single desktop confirmation freezes the order and exact text of every offer.
+pub struct Batch {
+    reviews: Vec<Review>,
+    skipped: Vec<String>,
+    summary: String,
+    ready: Instant,
+}
+
+#[derive(Debug)]
+struct ReviewExpired;
+impl std::fmt::Display for ReviewExpired {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Skipped. Review expired.")
+    }
+}
+impl std::error::Error for ReviewExpired {}
+
+#[derive(Debug)]
+struct UnrecordedWait;
+impl std::fmt::Display for UnrecordedWait {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(
+            "WinGet status unknown and History could not be saved. Check for a running installer.",
+        )
+    }
+}
+impl std::error::Error for UnrecordedWait {}
+
+pub struct BatchReport {
+    pub message: String,
+    /// IDs only. A retry must build new offers and obtain fresh approval.
+    pub retry: Vec<String>,
+}
+
+impl Batch {
+    pub const LIMIT: usize = 5;
+    pub fn prepare(folder: &Path, cache: &Path, ids: &[String]) -> Result<Self> {
+        let _guard = crate::schedule::guard(cache)?;
+        Self::collect(ids, |id| {
+            Review::from_offer(offer(folder, cache, id)?, |o| installed(&o.exe, &o.id))
+        })
+    }
+
+    fn collect(ids: &[String], mut prepare: impl FnMut(&str) -> Result<Review>) -> Result<Self> {
+        let mut seen = std::collections::BTreeSet::new();
+        if ids.is_empty()
+            || ids.len() > Self::LIMIT
+            || ids.iter().any(|id| {
+                !super::safe(id, 160)
+                    || id.starts_with('-')
+                    || !seen.insert(id.to_ascii_lowercase())
+            })
+        {
+            return Err("Choose one to five distinct apps.".into());
+        }
+        let mut reviews = Vec::new();
+        let mut summaries = Vec::new();
+        let mut skipped = Vec::new();
+        for id in ids {
+            let review = match prepare(id) {
+                Ok(item) => item,
+                Err(error) => {
+                    skipped.push(format!("{id} — Skipped. {error}"));
+                    continue;
+                }
+            };
+            if review.offer.id != *id {
+                return Err("Package selection changed.".into());
+            }
+            summaries.push(review.summary.clone());
+            reviews.push(review);
+        }
+        let skipped_text = skipped.join("\n\n");
+        if reviews.is_empty() {
+            return Err(skipped_text.into());
+        }
+        let mut summary = summaries.join("\n\n");
+        if ids.len() > 1 {
+            summary = format!(
+                "Ready to install {} of {} selected apps. Windows may prompt for each app. Unstarted offers expire after five minutes.\n\n{summary}",
+                reviews.len(),
+                ids.len()
+            );
+        }
+        if !skipped.is_empty() {
+            summary = format!("Excluded from approval\n{skipped_text}\n\n{summary}");
+        }
+        Ok(Self {
+            skipped,
+            reviews,
+            summary,
+            ready: Instant::now(),
+        })
+    }
+
+    pub fn summary(&self) -> &str {
+        &self.summary
+    }
+
+    pub fn install(
+        self,
+        folder: &Path,
+        cache: &Path,
+        displayed: &str,
+        mut progress: impl FnMut(usize, usize, &str),
+    ) -> Result<BatchReport> {
+        self.run(cache, displayed, |review, lock, index, count| {
+            progress(index, count, &review.offer.id);
+            let text = review.summary.clone();
+            review.install_locked(folder, (cache, lock), &text)
+        })
+    }
+
+    fn run(
+        self,
+        cache: &Path,
+        displayed: &str,
+        mut install: impl FnMut(Review, &crate::ProfileLock, usize, usize) -> Result<State>,
+    ) -> Result<BatchReport> {
+        if displayed != self.summary || !(1..300).contains(&self.ready.elapsed().as_secs()) {
+            return Err("Review the selected apps again before installing.".into());
+        }
+        let lock = crate::schedule::guard(cache)?;
+        let count = self.reviews.len();
+        let mut results = self.skipped;
+        let mut retry = Vec::new();
+        let mut needs_check = false;
+        let mut stopped = false;
+        for (index, review) in self.reviews.into_iter().enumerate() {
+            let id = review.offer.id.clone();
+            let outcome = if stopped {
+                "Skipped. Confirm the previous installer finished before reviewing again.".into()
+            } else if review.shown.elapsed().as_secs() >= 300 {
+                retry.push(id.clone());
+                "Skipped. Review expired.".to_string()
+            } else {
+                match install(review, &lock, index + 1, count) {
+                    Ok(State::WaitFailed) => {
+                        stopped = true;
+                        State::WaitFailed.label().into()
+                    }
+                    Ok(State::LaunchFailed) => {
+                        retry.push(id.clone());
+                        State::LaunchFailed.label().into()
+                    }
+                    Ok(State::Failed) => {
+                        retry.push(id.clone());
+                        "Installer failed. Check for an existing copy or required agreements."
+                            .into()
+                    }
+                    Ok(state) => {
+                        needs_check |= matches!(
+                            state,
+                            State::Unconfirmed
+                                | State::VerificationPending
+                                | State::Approved
+                                | State::CheckRuntimes
+                        );
+                        state.label().to_owned()
+                    }
+                    Err(e) => {
+                        stopped = e.is::<UnrecordedWait>();
+                        if e.is::<ReviewExpired>() {
+                            retry.push(id.clone());
+                        }
+                        e.to_string()
+                    }
+                }
+            };
+            results.push(format!("{id} — {outcome}"));
+        }
+        if needs_check {
+            results.push("Check unresolved installations in History before trying again.".into());
+        }
+        if !retry.is_empty() {
+            results.push(
+                "Failed or expired apps remain selected in Discover. Review them again to retry."
+                    .into(),
+            );
+        }
+        Ok(BatchReport {
+            message: results.join("\n\n"),
+            retry,
+        })
+    }
+}
+
+#[derive(Clone, Copy)]
+enum ProcessResult {
+    Exit(u32),
+    LaunchFailed(Option<u32>),
+    WaitFailed(Option<u32>),
+}
+
 impl Review {
     pub fn prepare(folder: &Path, cache: &Path, id: &str) -> Result<Self> {
         let _review = crate::schedule::guard(cache)
@@ -238,57 +432,111 @@ impl Review {
         &self.summary
     }
     pub fn install(self, folder: &Path, cache: &Path, displayed: &str) -> Result<State> {
+        let lock = crate::schedule::guard(cache)?;
+        match self.install_locked(folder,(cache,&lock),displayed)? {
+            State::LaunchFailed|State::WaitFailed=>Err("Check WinGet status in History.".into()),
+            State::Failed=>Err("Windows could not complete the installation. Check for an existing copy or required agreements.".into()),
+            state=>Ok(state),
+        }
+    }
+    fn install_locked(
+        self,
+        folder: &Path,
+        profile: (&Path, &crate::ProfileLock),
+        displayed: &str,
+    ) -> Result<State> {
         use std::os::windows::process::CommandExt;
-        self.execute(
-            cache,
+        let cache = profile.0;
+        let shown = self.shown;
+        self.execute_at(
+            profile,
             displayed,
             |id| offer(folder, cache, id),
             |o| installed(&o.exe, &o.id),
             |o| {
-                let Ok(args) = o.args() else { return false };
-                Command::new(&o.exe)
+                let Ok(args) = o.args() else {
+                    return ProcessResult::LaunchFailed(None);
+                };
+                let mut child = match Command::new(&o.exe)
                     .args(args)
                     .creation_flags(0x08000000)
-                    .status()
-                    .is_ok_and(|s| s.success())
+                    .spawn()
+                {
+                    Ok(child) => child,
+                    Err(e) => {
+                        return ProcessResult::LaunchFailed(e.raw_os_error().map(|n| n as u32));
+                    }
+                };
+                match child.wait() {
+                    Ok(status) => status.code().map_or(ProcessResult::WaitFailed(None), |n| {
+                        ProcessResult::Exit(n as u32)
+                    }),
+                    Err(e) => ProcessResult::WaitFailed(e.raw_os_error().map(|n| n as u32)),
+                }
             },
+            || shown.elapsed().as_secs(),
         )
     }
 
+    #[cfg(test)]
     fn execute(
         self,
         cache: &Path,
         displayed: &str,
         recheck: impl FnOnce(&str) -> Result<Offer>,
         list: impl FnMut(&Offer) -> Result<Option<Vec<u8>>>,
-        start: impl FnOnce(&Offer) -> bool,
+        start: impl FnOnce(&Offer) -> ProcessResult,
     ) -> Result<State> {
         let shown = self.shown;
-        self.execute_at(cache, displayed, recheck, list, start, || {
-            shown.elapsed().as_secs()
-        })
+        self.execute_at(
+            (cache, &crate::schedule::guard(cache)?),
+            displayed,
+            recheck,
+            list,
+            start,
+            || shown.elapsed().as_secs(),
+        )
     }
     fn execute_at(
         self,
-        cache: &Path,
+        (cache, _lock): (&Path, &crate::ProfileLock),
         displayed: &str,
         recheck: impl FnOnce(&str) -> Result<Offer>,
         mut list: impl FnMut(&Offer) -> Result<Option<Vec<u8>>>,
-        start: impl FnOnce(&Offer) -> bool,
+        start: impl FnOnce(&Offer) -> ProcessResult,
         age: impl Fn() -> u64,
     ) -> Result<State> {
         if displayed != self.summary || !(1..300).contains(&age()) {
             return Err("Review the package again before installing.".into());
         }
-        let _guard = crate::schedule::guard(cache)?;
         let o = self.offer;
         if recheck(&o.id)? != o {
             return Err("Package or installed runtimes changed. Review again.".into());
         }
-        let record = |state| results::record(cache, &o.id, &o.version, &o.sha, state);
+        let baseline = if o.id.starts_with("Python.Python.") {
+            Some(
+                o.preserve
+                    .as_ref()
+                    .ok_or("Missing Python review.")?
+                    .fingerprint()?,
+            )
+        } else {
+            None
+        };
+        let record = |state, code| {
+            results::record(
+                cache,
+                &o.id,
+                &o.version,
+                &o.sha,
+                state,
+                baseline.as_deref(),
+                code,
+            )
+        };
 
         if list(&o)?.is_some() {
-            record(State::ExistingCopy)?;
+            record(State::ExistingCopy, None)?;
             return Ok(State::ExistingCopy);
         }
         if o.preserve
@@ -298,10 +546,23 @@ impl Review {
             return Err("Installed runtimes changed during package checks. Review again.".into());
         }
         if age() >= 300 {
-            return Err("Review expired during package checks.".into());
+            return Err(ReviewExpired.into());
         }
-        record(State::Approved)?;
-        let success = start(&o);
+        record(State::Approved, None)?;
+        let exit = match start(&o) {
+            ProcessResult::LaunchFailed(code) => {
+                record(State::LaunchFailed, code)?;
+                return Ok(State::LaunchFailed);
+            }
+            ProcessResult::WaitFailed(code) => {
+                // Never advance to another installer, even if the local receipt cannot be updated.
+                record(State::WaitFailed, code).map_err(|_| UnrecordedWait)?;
+                return Ok(State::WaitFailed);
+            }
+            ProcessResult::Exit(n) => n,
+        };
+        let success = exit == 0;
+        let record = |state| record(state, Some(exit));
         if o.preserve
             .as_ref()
             .is_some_and(|p| !p.verified_after(&crate::runtime::scan(), &o.id, &o.version, success))
@@ -311,7 +572,7 @@ impl Review {
         }
         if !success {
             record(State::Failed)?;
-            return Err("Windows could not complete the installation. Check for an existing copy or required agreements.".into());
+            return Ok(State::Failed);
         }
         record(State::VerificationPending)?;
 
@@ -415,6 +676,125 @@ mod workflow {
         }
     }
     #[test]
+    fn batch_approval_order_and_failure_isolation() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let cache = temp.path();
+        let ids = ["Demo.App".into(), "Demo.Other".into(), "Demo.Last".into()];
+        let prepare = |id: &str| {
+            let mut r = review(2);
+            r.offer.id = id.into();
+            r.summary = format!("Review {id}");
+            Ok(r)
+        };
+        for bad in [
+            vec![],
+            vec!["Demo.App".into(), "demo.app".into()],
+            (0..6).map(|i| i.to_string()).collect(),
+        ] {
+            assert!(Batch::collect(&bad, |_| panic!()).is_err());
+        }
+        let batch = || {
+            let mut b = Batch::collect(&ids, prepare).unwrap();
+            b.ready -= std::time::Duration::from_secs(2);
+            b
+        };
+        assert!(
+            batch()
+                .run(cache, "changed", |_, _, _, _| panic!())
+                .is_err()
+        );
+        let mut b = batch();
+        let text = b.summary.clone();
+        assert!(text.contains("Review Demo.Last"));
+        b.reviews[1].shown -= std::time::Duration::from_secs(301);
+        let mut calls = Vec::new();
+        let result = b.run(cache, &text, |r, _, i, n| {
+            assert!(crate::schedule::guard(cache).is_err());
+            assert_eq!(n, 3);
+            calls.push(r.offer.id);
+            if i == 1 {
+                Err("offline".into())
+            } else {
+                Ok(State::VersionObserved)
+            }
+        })?;
+        assert_eq!(calls, ["Demo.App", "Demo.Last"]);
+        assert_eq!(result.retry, ["Demo.Other"]);
+        let result = result.message;
+        assert!(
+            result.contains("offline")
+                && result.contains("Review expired")
+                && result.contains("Version detected")
+        );
+        Ok(())
+    }
+    #[test]
+    fn batch_excludes_unavailable_and_retries_only_known_failures() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let ids = [
+            "Demo.Missing",
+            "Demo.Failed",
+            "Demo.Unknown",
+            "Demo.Installed",
+            "Demo.Runtime",
+        ]
+        .map(str::to_owned);
+        assert!(Batch::collect(&ids, |_| Err("offline".into())).is_err());
+        assert!(Batch::collect(&["bad\nname".into()], |_| panic!()).is_err());
+        let mut batch = Batch::collect(&ids, |id| {
+            if id == "Demo.Missing" {
+                return Err("unsupported".into());
+            }
+            let mut r = review(2);
+            r.offer.id = id.to_string();
+            r.summary = format!("Install {id}");
+            Ok(r)
+        })?;
+        let summary = batch.summary().to_string();
+        assert!(summary.contains("Demo.Missing — Skipped") && summary.contains("4 of 5"));
+        batch.ready -= std::time::Duration::from_secs(2);
+        let report = batch.run(temp.path(), &summary, |r, _, _, n| {
+            assert_eq!(n, 4);
+            Ok(match r.offer.id.as_str() {
+                "Demo.Failed" => State::Failed,
+                "Demo.Unknown" => State::Unconfirmed,
+                "Demo.Installed" => State::ExistingCopy,
+                "Demo.Runtime" => State::CheckRuntimes,
+                _ => panic!("unreviewed app"),
+            })
+        })?;
+        assert_eq!(report.retry, ["Demo.Failed"]);
+        for id in ids {
+            assert!(report.message.contains(&id));
+        }
+        assert!(report.message.contains("History"));
+        Ok(())
+    }
+    #[test]
+    fn expired_during_preflight_requires_fresh_review() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let mut batch = Batch::collect(&["Demo.App".to_string()], |_| Ok(review(2)))?;
+        batch.ready -= std::time::Duration::from_secs(2);
+        let summary = batch.summary().to_string();
+        let result = batch.run(tmp.path(), &summary, |r, lock, _, _| {
+            let age = std::cell::Cell::new(299);
+            r.execute_at(
+                (tmp.path(), lock),
+                "review",
+                |_| Ok(sample()),
+                |_| {
+                    age.set(300);
+                    Ok(None)
+                },
+                |_| panic!("expired"),
+                || age.get(),
+            )
+        })?;
+        assert_eq!(result.retry, ["Demo.App"]);
+        assert!(results::history(tmp.path())?.is_empty());
+        Ok(())
+    }
+    #[test]
     fn no_handoff_without_current_approval() -> Result<()> {
         let tmp = tempfile::tempdir()?;
         let cache = tmp.path();
@@ -435,7 +815,7 @@ mod workflow {
         assert!(
             review(2)
                 .execute_at(
-                    cache,
+                    (cache, &crate::schedule::guard(cache)?),
                     "review",
                     |_| Ok(sample()),
                     |_| {
@@ -485,6 +865,57 @@ mod workflow {
         Ok(())
     }
     #[test]
+    fn launch_and_wait_failures_have_distinct_diagnostics() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let cache = tmp.path();
+        for (process, state, code) in [
+            (ProcessResult::LaunchFailed(Some(5)), State::LaunchFailed, 5),
+            (ProcessResult::WaitFailed(Some(6)), State::WaitFailed, 6),
+        ] {
+            let result =
+                review(2).execute(cache, "review", |_| Ok(sample()), |_| Ok(None), |_| process)?;
+            assert_eq!(result, state);
+            let rows = results::history(cache)?;
+            let row = rows.last().unwrap();
+            assert_eq!(row.state, state);
+            assert_eq!(row.manager_code, Some(code));
+            assert!(
+                row.description()
+                    .contains(&format!("Windows error {code} (0x{code:08X})"))
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn lost_manager_wait_stops_remaining_installers() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        for recorded in [true, false] {
+            let ids = ["Demo.One", "Demo.Two", "Demo.Three"].map(str::to_owned);
+            let mut batch = Batch::collect(&ids, |id| {
+                let mut r = review(2);
+                r.offer.id = id.to_string();
+                Ok(r)
+            })?;
+            batch.ready -= std::time::Duration::from_secs(2);
+            let summary = batch.summary.clone();
+            let mut calls = 0;
+            let report = batch.run(tmp.path(), &summary, |_, _, i, _| {
+                calls += 1;
+                match i {
+                    1 => Ok(State::LaunchFailed),
+                    2 if recorded => Ok(State::WaitFailed),
+                    2 => Err(UnrecordedWait.into()),
+                    _ => panic!("installer may still be running"),
+                }
+            })?;
+            assert_eq!(calls, 2);
+            assert_eq!(report.retry, ["Demo.One"]);
+            assert!(report.message.contains("Demo.Three — Skipped"));
+        }
+        Ok(())
+    }
+    #[test]
     fn manager_exit_requires_exact_version_evidence() -> Result<()> {
         let tmp = tempfile::tempdir()?;
         let cache = tmp.path();
@@ -504,10 +935,14 @@ mod workflow {
         },|offer|{
             assert_eq!(offer,&sample());
             assert_eq!(results::history(cache).unwrap().last().unwrap().state,State::Approved);
-            success
+            ProcessResult::Exit(if success {0} else {0x8A150001})
         });
             assert_eq!(calls, if success { 2 } else { 1 });
-            assert_eq!(result.is_ok(), success);
+            assert_eq!(result?, expected);
+            assert_eq!(
+                results::history(cache)?.last().unwrap().manager_code,
+                Some(if success { 0 } else { 0x8A150001 })
+            );
             assert_eq!(results::history(cache)?.last().unwrap().state, expected);
         }
         assert_eq!(results::history(cache)?.len(), 4);

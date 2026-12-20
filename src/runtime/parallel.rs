@@ -154,6 +154,49 @@ impl Preservation {
         }
         Ok(Self { family, instances })
     }
+    pub(crate) fn fingerprint(&self) -> Result<String> {
+        let mut records = self
+            .instances
+            .iter()
+            .map(serde_json::to_vec)
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        records.sort();
+        Ok(crate::publication::hash(&serde_json::to_vec(&records)?))
+    }
+
+    pub(crate) fn recover_python(
+        id: &str,
+        version: &str,
+        expected: Option<&str>,
+        scan: Runtimes,
+    ) -> bool {
+        let Some(expected) = expected else {
+            return false;
+        };
+        // Reconstruct the reviewed set by removing exactly one requested registration.
+        let mut previous = scan.instances.clone();
+        let Some(i) = previous
+            .iter()
+            .position(|item| item.family == "python" && item.version.as_deref() == Some(version))
+        else {
+            return false;
+        };
+        previous.remove(i);
+        let Ok(plan) = Self::check(
+            "python",
+            id,
+            version,
+            Runtimes {
+                instances: previous,
+                unreadable: scan.unreadable,
+            },
+        ) else {
+            return false;
+        };
+        plan.fingerprint().is_ok_and(|value| value == expected)
+            && plan.verified_after(&scan, id, version, true)
+    }
+
     pub(crate) fn unchanged(&self, scan: &Runtimes) -> bool {
         self.retained(scan)
             && scan
@@ -324,6 +367,32 @@ mod tests {
         after.instances.pop();
         after.instances.remove(0);
         assert!(!verified(&after));
+    }
+    #[test]
+    fn interrupted_python_requires_reviewed_baseline() {
+        let id = "Python.Python.3.13";
+        let version = "3.13.2";
+        let p =
+            Preservation::check("python", id, version, inventory(&["3.10.1", "3.11.2"])).unwrap();
+        let hash = p.fingerprint().unwrap();
+        let check = |scan| Preservation::recover_python(id, version, Some(&hash), scan);
+        let versions = ["3.10.1", "3.11.2", version];
+        assert!(check(inventory(&versions)));
+        let mut reversed = inventory(&versions);
+        reversed.instances.reverse();
+        assert!(check(reversed));
+        assert!(!check(inventory(&["3.10.1", version])));
+        assert!(!check(inventory(&["3.10.1", "3.11.2"])));
+        assert!(!check(inventory(&["3.10.1", "3.11.2", version, version])));
+        assert!(!Preservation::recover_python(
+            id,
+            version,
+            None,
+            inventory(&versions)
+        ));
+        let mut moved = inventory(&versions);
+        moved.instances[0].location = "moved".into();
+        assert!(!check(moved));
     }
     #[test]
     fn preserve_sdk_feature_bands() {
