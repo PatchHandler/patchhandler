@@ -2129,6 +2129,9 @@ impl Render for Desktop {
                 ".AppleSystemUIFont"
             })
             .track_focus(&self.focus)
+            .on_action(|_: &crate::menu::CloseWindow, window, _| window.remove_window())
+            .on_action(|_: &crate::menu::MinimizeWindow, window, _| window.minimize_window())
+            .on_action(|_: &crate::menu::ZoomWindow, window, _| window.zoom_window())
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
                 let k = &event.keystroke;
                 match k.key.as_str() {

@@ -3,6 +3,7 @@ Add optional unmetered-only background checks for the Windows and Mac clients.
 Add optional plugged-in-only background metadata refresh in Windows and macOS Settings.
 Treat macOS processes inside known app bundles as running even when only a helper is visible.
 Refill download slots after ordered verification without waiting for the rest of a batch. Test with `cargo test --locked refill_before_slow_neighbor_completes`.
+Add native macOS application and Window menus with Command-Q, Command-H, Option-Command-H, Command-M and Command-W shortcuts.
 Show historical Windows MSI restart reports separately from version verification in desktop History, CLI and inventory-enabled MCP.
 Exercise macOS side-by-side runtime discovery, Mac version listings and a daily LaunchAgent preview in native checks.
 Recheck unresolved WinGet actions from Windows History or the CLI without repeating an installation.

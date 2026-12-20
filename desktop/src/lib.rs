@@ -1,6 +1,7 @@
 mod badge;
 mod icons;
 mod instance;
+mod menu;
 mod model;
 mod ui;
 use gpui::{App, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size};
@@ -67,6 +68,8 @@ pub fn run_with_action(
     };
     let daily = daily.or_else(bundled_control);
     gpui_platform::application().run(move |cx: &mut App| {
+        #[cfg(target_os = "macos")]
+        menu::install(cx);
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
                 cx.quit()
