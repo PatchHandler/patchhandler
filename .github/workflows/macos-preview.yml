@@ -1,0 +1,74 @@
+name: macOS unsigned preview
+on:
+  push:
+    tags: ['macos-preview-v*']
+permissions:
+  contents: read
+concurrency:
+  group: macos-preview-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check native architecture
+        run: test "$(uname -m)" = arm64
+      - name: Check shared client
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - name: Check native desktop
+        working-directory: desktop
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - name: Build and verify unsigned native archive
+        run: python3 scripts/bundle.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-unsigned-preview
+          path: |
+            target/bundles/*-aarch64-apple-darwin-release-unsigned.tar.gz
+            target/bundles/*-aarch64-apple-darwin-release-unsigned.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-unsigned-preview
+          path: preview
+      - name: Verify and publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd preview
+          archives=(*-aarch64-apple-darwin-release-unsigned.tar.gz)
+          receipts=(*-aarch64-apple-darwin-release-unsigned.tar.gz.sha256)
+          test "${#archives[@]}" = 1
+          test "${#receipts[@]}" = 1
+          sha256sum --check "${receipts[0]}"
+          gh release create "$RELEASE_TAG" "${archives[0]}" "${receipts[0]}" \
+            --verify-tag --draft --prerelease --latest=false \
+            --title 'PatchHandler 0.1.0 — unsigned macOS preview' \
+            --notes-file ../docs/releases/MACOS_PREVIEW.md
+          test "$(gh release view "$RELEASE_TAG" --json assets --jq '.assets | length')" = 2
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false

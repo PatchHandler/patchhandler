@@ -1,5 +1,7 @@
 # Unreleased
 
+Merge the explicit-tag unsigned Mac preview workflow without creating a tag or publishing a release.
+
 Validate optional signed version boundaries for two desktop browser CVEs while preserving fix-only results in catalog 9.
 
 Catalog 2026.12.20.1 adds 13 Chrome and three VS Code advisories. Check a sample with `patchhandler windows microsoft.visualstudiocode 1.134.0 --json`. Older Chrome versions with only a known fix remain unverified.
