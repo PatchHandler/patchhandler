@@ -124,3 +124,23 @@ After the fix, desktop formatting, Clippy and all 19 tests passed. The new test 
 ## First completed native Intel CI
 
 [Run 50570679288](https://github.com/PatchHandler/patchhandler/actions/runs/50570679288) at 104a365 completed both Intel jobs successfully. The core and desktop jobs passed their x86_64 runner assertions, locked formatting/Clippy/tests and applicable Mac pilot checks. The core job also passed native runtime/nested-inventory/schedule fixtures; the desktop job passed both-pilot checks and extracted native packaging. This establishes automated execution on the Intel runner for that revision. It does not establish interactive GUI, Gatekeeper, real publisher downloads, installation or rollback on Intel. Subsequent architecture-label and artwork changes still require their own current-branch CI results.
+
+## Normal-theme contrast and light Settings review
+
+The regression test `theme_text_and_keyboard_focus_have_sufficient_contrast` calculates linearized sRGB luminance for both palettes. Text, muted text, accent and warning colors pass 4.5:1 on all four page/panel/selected/hover surfaces; the accent focus border passes 3:1 against each. Black/white and identical-color reference ratios also pass. The existing colors were unchanged. Desktop formatting, Clippy with warnings denied and all 20 default tests passed.
+
+A separate native demo app with a disposable profile switched its own ephemeral theme to light. The normal-size Settings screenshot showed legible labels, keyboard instructions, sidebar counts and branding. No system appearance setting was changed. Attempts to resize through UI automation did not change the window geometry, so minimum-window-size validation remains unverified. The test app was closed. These checks do not establish OS high-contrast support, full visual coverage or VoiceOver usability.
+
+[CI run 50570942126](https://github.com/PatchHandler/patchhandler/actions/runs/50570942126) at 345a71f passed all configured jobs, including both Mac CPU matrices and native extracted-package checks with actual executable architecture validation. Later artwork and test additions still need their own CI results. The live-install/Gatekeeper test-machine selection remains open; the existing development-machine Code copy is not an eligible fresh-install target.
+
+## Refreshed current release candidate and combined pilots
+
+The default release candidate was rebuilt at b7b8022345b7033eb6ab5c8dec873ec2c15304c1, including shared artwork integration and contrast regression checks. The complete native packaging script passed. The archive is 8,834,201 bytes with SHA-256 `1b25e835990f5325b310e8fa7c6074665d7f634edaf6ae2d9f5a0f7361c06341`. It remains a local unsigned arm64 build with direct install pilots disabled. No new publication occurred.
+
+Both projects also passed Clippy with warnings denied and full tests using `--features firefox-pilot,code-pilot`: 135 root tests (125 library plus ten integration, four ignored native/operator fixtures) and 22 desktop tests. These are combined compilation and fixture checks, not live installation evidence. The [staged live plan](MACOS_LIVE_TEST_PLAN.md) records the remaining procedure, prerequisites and approval boundary. No clean/disposable test Mac has been selected.
+
+## Local signing and Gatekeeper assessment of current candidate
+
+The b7b8022 default release archive (SHA-256 `1b25e835990f5325b310e8fa7c6074665d7f634edaf6ae2d9f5a0f7361c06341`) was extracted into a temporary directory without launching it. On the development Mac, `/usr/bin/codesign --verify --deep --strict PatchHandler.app` and `/usr/sbin/spctl --assess --type execute --verbose=4 PatchHandler.app` both exited 1 with `code has no resources but signature indicates they must be present`. Signature display exited 0 and reported identifier `patchhandler_desktop`, arm64 app-bundle format, `flags=0x20002(adhoc,linker-signed)`, `Signature=adhoc` and `TeamIdentifier=not set`.
+
+The unsigned label therefore means no valid Developer ID-signed application bundle or notarized distribution, rather than absence of compiler-generated Mach-O signing metadata. Native trust assessment rejects this candidate. Packaging, checksums and local source launches do not establish Gatekeeper acceptance. No signing command, quarantine modification, security-setting change or app launch was performed by this assessment. Clean-machine distribution checks and an approved signing/notarization process remain separate open gates.

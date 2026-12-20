@@ -303,7 +303,7 @@ A successful exit, including an MSI success requesting restart, stays pending un
 
 Run `cargo test --locked updates::results` for offline Windows and macOS fixtures with simulated native checks.
 
-The sidebar uses the official mark in light mode and a high-contrast version in dark mode. Switch themes in Settings to check both without restarting. Run `cargo test --locked --manifest-path desktop/Cargo.toml dark_sidebar`.
+The desktop uses a dark theme with the high-contrast sidebar mark. Existing preferences remain readable. Run `cargo test --locked --manifest-path desktop/Cargo.toml dark_sidebar`.
 
 Use Control-Tab or Control-Shift-Tab to change sections. Tab and Shift+Tab move between section tabs and buttons; Enter or Space activates the focused control. With the main view focused, type to filter, then use Up and Down, Page Up and Page Down, Home or End to move through the results. Enter opens details. Space on a focused row toggles selection in Updates or Discover. Escape returns from details or clears the filter and update selection. Use Ctrl+Enter on Windows or Cmd+Enter on macOS to open an update or Discover review. Scroll details with arrows, Page Up, Page Down, Home and End. In Settings, newly focused controls scroll into view. Page Up, Page Down, Home and End scroll the page independently until focus moves to another control. Buttons expose accessible names and a visible keyboard focus border. The main view regains focus when a focused control disappears. Installation confirmation still requires the current reviewed plan and its existing consent delay. Test with `cargo test --locked --manifest-path desktop/Cargo.toml keyboard_traverses`.
 
