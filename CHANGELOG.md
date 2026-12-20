@@ -1,5 +1,7 @@
 # Unreleased
 
+Detect parallel fnm Node installations on Windows and Mac. Flag conflicting folder and runtime versions without executing Node.
+
 Protect detected Node installations when reviewing six Windows version managers. Skip manager-based Node branch suggestions on Windows and Mac.
 
 Test packaged CLI and MCP portable plans across four targets, including denied inventory access and tampered directory signatures.

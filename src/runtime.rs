@@ -526,6 +526,10 @@ pub fn scan() -> Runtimes {
             }
         }
         #[cfg(windows)]
+        node::fnm(&home, true, node::windows, &mut out);
+        #[cfg(target_os = "macos")]
+        node::fnm(&home, false, node::unix, &mut out);
+        #[cfg(windows)]
         for root in [
             home.join("AppData/Roaming/nvm"),
             home.join("AppData/Local/nvm"),
