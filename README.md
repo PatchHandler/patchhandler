@@ -347,8 +347,8 @@ History rechecks for Python series installs require the exact WinGet version, a 
 
 ### Install several Windows apps
 
-In Discover, use Add on up to five packages, then Review installs. Remove edits the selection. Clear discards it. Install continues to offer a single app when the selection is empty. If an offer cannot be prepared, remove that item and review again. No installation begins during review.
+In Discover, use Add on up to five packages, then Review installs. Remove edits the selection. Clear discards it. Install continues to offer a single app when the selection is empty. Unavailable offers appear under Excluded from approval. Only the ready apps can be confirmed. If none are ready, no confirmation is offered. No installation begins during review.
 
-Confirm the displayed set once. Each package is rechecked in selection order under the same activity lock and its own five-minute review deadline. Windows may still prompt for each installer. Failures and expired offers appear in the combined results. The next eligible item can continue. Leaving the view does not cancel installation. Use View installation results afterward. Review failed items again before retrying. WinGet manages its own transfers. This workflow is for fresh installations only.
+Confirm the displayed set once. Each package is rechecked in selection order under the same activity lock and its own five-minute review deadline. Windows may still prompt for each installer. Failures and expired offers appear in the combined results. The next eligible item can continue. Leaving the view does not cancel installation. Use View installation results afterward. Discover keeps installer failures and expired offers selected for a new review. Return to the list and choose Review installs to retry. Check unconfirmed versions in History first. Runtime warnings require manual review. WinGet manages its own transfers. This workflow is for fresh installations only.
 
-Run `cargo test --locked batch_approval_order_and_failure_isolation` on Windows for the simulated handoff. No installer is launched by this test.
+Run `cargo test --locked publication::winget::handoff` on Windows for simulated batches, mixed eligibility and retry selection. No installer is launched by this test.

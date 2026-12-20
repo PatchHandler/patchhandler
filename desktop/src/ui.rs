@@ -512,7 +512,7 @@ impl Desktop {
         self.details = Some(title.into());
         enum Outcome {
             Review(Box<patchhandler::publication::winget::handoff::Batch>),
-            Finished(String),
+            Finished(patchhandler::publication::winget::handoff::BatchReport),
         }
         let approval_was_given = approval.is_some();
         let (tx, rx) =
@@ -558,9 +558,9 @@ impl Desktop {
                         summary
                     }
                     Ok(Outcome::Review(_)) => "Review cancelled".into(),
-                    Ok(Outcome::Finished(message)) => {
-                        view.manager_ids.clear();
-                        message
+                    Ok(Outcome::Finished(report)) => {
+                        view.manager_ids = report.retry;
+                        report.message
                     }
                     Err(e) => e,
                 };
