@@ -1,5 +1,7 @@
 # Unreleased
 
+Mac VS Code pilot updates now retain a local recovery record. History and inventory-authorized MCP can review the previous bundle. A one-use restore requires fresh terminal approval and preserves the newer copy.
+
 Fix the Mac build of local WinGet history by sharing runtime identification without Windows process or installer code.
 
 Add a separate opt-in VS Code update review for macOS CLI and desktop. Share Firefox’s atomic exchange helper and preserve the prior user bundle. Fresh installations still require an empty destination.

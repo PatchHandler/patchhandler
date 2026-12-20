@@ -1567,28 +1567,42 @@ fn classify_install(
         Ok(()) => NoCopyDetected,
     }
 }
-#[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
-pub(crate) fn restore_checks(cache: &Path, installed: &str, target: &str) -> Result<()> {
-    let id = "mozilla.firefox";
+#[cfg(all(
+    target_os = "macos",
+    any(feature = "firefox-pilot", feature = "code-pilot")
+))]
+pub(crate) fn restore_checks(
+    cache: &Path,
+    id: &str,
+    scope: &str,
+    location: &Path,
+    installed: &str,
+    target: &str,
+) -> Result<()> {
+    let title = crate::known_products()
+        .find(|p| p.0 == id)
+        .ok_or("Unknown recovery product")?
+        .3;
     let inv = inventory::scan()?;
     let mut exact = inv.instances.iter().filter(|i| i.id == Some(id));
-    let app = exact.next().ok_or("no Firefox installation")?;
+    let app = exact.next().ok_or("no matching installation")?;
     if inv.unreadable != 0
         || exact.next().is_some()
-        || app.scope != "machine"
+        || app.scope != scope
+        || app.staged_version.is_some()
         || app.source != "Info.plist"
-        || app.location.as_deref() != Some("/Applications/Firefox.app")
+        || app.location.as_deref().map(Path::new) != Some(location)
         || app.version.as_deref() != Some(installed)
-        || conflicting_copy(id, "Firefox", &inv).is_some()
+        || conflicting_copy(id, title, &inv).is_some()
         || manager_warning(&crate::managers::scan(), id).is_some()
     {
-        return Err("cannot confirm a single unmanaged Firefox installation".into());
+        return Err("cannot confirm a single unmanaged installation".into());
     }
     if Policy::load(cache)?.excluded(id, target) {
         return Err("recovery version is excluded".into());
     }
     if processes().is_none_or(|active| active.contains(id)) {
-        return Err("cannot confirm Firefox is closed".into());
+        return Err("cannot confirm the app is closed".into());
     }
     Ok(())
 }

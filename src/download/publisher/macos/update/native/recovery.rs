@@ -1,8 +1,6 @@
 use super::*;
-use crate::{
-    advisory::{Feed, Finding},
-    publication, updates,
-};
+use crate::download::publisher::macos::recovery_risks as risks;
+use crate::{publication, updates};
 use std::os::unix::fs::MetadataExt;
 use std::{
     io::{IsTerminal, Write},
@@ -83,23 +81,6 @@ impl Pair {
     }
 }
 
-fn risks(feed: &Feed, version: &str) -> String {
-    let mut lines = Vec::new();
-    let mut unknown = 0;
-    for entry in &feed.entries {
-        match entry.assess("macos", "stable", version) {
-            Finding::Affected => lines.push(format!("{} ({})", entry.cve, entry.severity)),
-            Finding::Unknown => unknown += 1,
-            _ => {}
-        }
-    }
-    format!(
-        "Known affected vulnerabilities: {}. Unknown ranges: {unknown}. Advisory coverage is partial.\n{}",
-        lines.len(),
-        lines.join("\n")
-    )
-}
-
 fn review(folder: &Path, cache: &Path, root: &Path) -> Checked<(Pair, String, String, String)> {
     let backup = root.join(RECOVERY);
     let meta = backup.symlink_metadata()?;
@@ -131,7 +112,14 @@ fn review(folder: &Path, cache: &Path, root: &Path) -> Checked<(Pair, String, St
     let (record, _, feed) = publication::lookup(folder, cache, "macos", "mozilla.firefox", now()?)?;
     let feed = feed.ok_or("Firefox advisory feed unavailable")?;
     let target = &pair.previous.version;
-    updates::restore_checks(cache, &pair.current.version, target)?;
+    updates::restore_checks(
+        cache,
+        "mozilla.firefox",
+        "machine",
+        &root.join("Firefox.app"),
+        &pair.current.version,
+        target,
+    )?;
     let advisory = risks(&feed, target);
     let text = format!(
         "Restore Firefox {} to {} for all users at /Applications/Firefox.app.\nThe current bundle will be retained in /Applications/{RECOVERY}. No uninstall or profile restore. Older software may be vulnerable, fail to open a newer profile or change settings. Back up your profile before continuing.\n{}",
@@ -264,7 +252,7 @@ fn guarded_handoff_restore_requires_fresh_pair() -> Checked<()> {
 
 #[test]
 fn guarded_handoff_rollback_lists_affected_cves() -> Checked<()> {
-    let feed: Feed =
+    let feed: crate::advisory::Feed =
         serde_json::from_slice(&fs::read("catalog/vulnerabilities/mozilla.firefox.json")?)?;
     assert!(risks(&feed, "131.0.1").contains("CVE-2024-9680 (critical)"));
     assert!(!risks(&feed, "131.0.2").contains("CVE-2024-9680"));

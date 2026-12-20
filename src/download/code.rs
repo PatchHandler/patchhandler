@@ -97,10 +97,13 @@ impl InstallStage {
     }
 }
 
+mod recovery;
+pub use recovery::{rollback, rollback_preview};
 const APP: &str = "Visual Studio Code.app";
 const BACKUP: &str = ".patchhandler-vscode-previous";
 
-#[derive(serde::Serialize, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Eq, Clone)]
+#[serde(deny_unknown_fields)]
 struct Prior {
     version: String,
     identity: (u64, u64),
@@ -312,6 +315,7 @@ impl InstallRequest {
         if let Some(old) = &self.prior {
             let new = macos::identity(&dir.path().join(APP)).map_err(Failure::guidance)?;
             verify_old()?;
+            recovery::save(dir.path(), old, a, new)?;
             before_commit().map_err(Failure::guidance)?;
             macos::swap_bundle(APP, BACKUP, &self.location.apps, dir, old.identity, new)
                 .map_err(|_| {

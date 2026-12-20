@@ -482,7 +482,7 @@ def verify_features(output, binary, pilot, expected):
 
 def check_interactive_guards(cli, work, env, mac, pilot):
     # Both the input and error streams must be non-terminal. Never supply confirmation.
-    commands = ["install-firefox", "update-firefox", "install-vscode", "update-vscode"]
+    commands = ["install-firefox", "update-firefox", "install-vscode", "update-vscode", "rollback-vscode"]
     enabled = set(commands) if mac else {"install-firefox", "update-vscode"}
     for command in commands:
         result = subprocess.run([cli, command], cwd=work, env=env, stdin=subprocess.DEVNULL,

@@ -496,6 +496,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         [op] if matches!(op.as_str(), "rollback-plan" | "rollback-firefox") && !json => {
             patchhandler::download::pilot::rollback(folder, &cache, op == "rollback-firefox")?;
         }
+        #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+        [op] if op == "rollback-vscode" && !json => {
+            patchhandler::download::code::rollback(folder, &cache)?;
+        }
         [op, id, version] if op == "rollback-plan" => {
             let review = patchhandler::rollback::check(folder, &cache, id, version)?;
             if json {

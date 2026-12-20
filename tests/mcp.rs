@@ -325,7 +325,10 @@ fn stdio_boundaries() {
         assert_eq!(
             r[4]["result"]["tools"].as_array().unwrap().len(),
             if local {
-                25 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
+                25 + usize::from(cfg!(all(
+                    target_os = "macos",
+                    any(feature = "firefox-pilot", feature = "code-pilot")
+                )))
             } else {
                 8
             }
@@ -365,7 +368,11 @@ fn stdio_boundaries() {
             .unwrap();
         assert_eq!(
             tools.iter().any(|t| t["name"] == "prepare_rollback"),
-            local && cfg!(all(target_os = "macos", feature = "firefox-pilot"))
+            local
+                && cfg!(all(
+                    target_os = "macos",
+                    any(feature = "firefox-pilot", feature = "code-pilot")
+                ))
         );
         if local {
             let entries = &r[16]["result"]["structuredContent"]["manager_results"];

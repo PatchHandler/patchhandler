@@ -312,7 +312,7 @@ pub(in crate::download) fn identity(path: &Path) -> Result<(u64, u64), Failure> 
     target_os = "macos",
     any(feature = "firefox-pilot", feature = "code-pilot")
 ))]
-fn exchange(app: &Path, other: &Path) -> Result<(), Failure> {
+pub(in crate::download) fn exchange(app: &Path, other: &Path) -> Result<(), Failure> {
     use std::{ffi::CString, os::unix::ffi::OsStrExt};
     let path = |p: &Path| CString::new(p.as_os_str().as_bytes()).map_err(|_| Failure::Storage);
     let a = path(app)?;
@@ -368,7 +368,8 @@ pub(in crate::download) fn inspect_current_code(
         return Err(Failure::PackageMismatch);
     }
     spec.version = current;
-    inspect(root, &spec, super::expected(a)?)
+    inspect(root, &spec, super::expected(a)?)?;
+    check_staged_system(root, &spec)
 }
 
 #[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
@@ -471,6 +472,28 @@ pub(in crate::download) fn place_code(
     let name = "Visual Studio Code.app";
     recheck()?;
     exclusive_move(&dir.path().join(name), &apps.join(name))
+}
+
+#[cfg(all(
+    target_os = "macos",
+    any(feature = "code-pilot", feature = "firefox-pilot")
+))]
+pub(in crate::download) fn recovery_risks(feed: &crate::advisory::Feed, version: &str) -> String {
+    use crate::advisory::Finding;
+    let mut lines = Vec::new();
+    let mut unknown = 0;
+    for entry in &feed.entries {
+        match entry.assess("macos", "stable", version) {
+            Finding::Affected => lines.push(format!("{} ({})", entry.cve, entry.severity)),
+            Finding::Unknown => unknown += 1,
+            _ => {}
+        }
+    }
+    format!(
+        "Known affected vulnerabilities: {}. Unknown ranges: {unknown}. Advisory coverage is partial.\n{}",
+        lines.len(),
+        lines.join("\n")
+    )
 }
 
 #[cfg(test)]

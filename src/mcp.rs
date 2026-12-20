@@ -139,12 +139,23 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
             "Read the last 100 local installer receipts, newest first. Historical results do not establish current installed state.",
             json!({}),
         );
-        #[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
-        add(
-            "prepare_rollback",
-            "Review the previous local Firefox bundle and security risks. No restore or approval.",
-            json!({"id":{"type":"string","enum":["mozilla.firefox"]}}),
-        );
+        #[cfg(all(
+            target_os = "macos",
+            any(feature = "firefox-pilot", feature = "code-pilot")
+        ))]
+        {
+            let supported = [
+                #[cfg(feature = "firefox-pilot")]
+                "mozilla.firefox",
+                #[cfg(feature = "code-pilot")]
+                "microsoft.visualstudiocode",
+            ];
+            add(
+                "prepare_rollback",
+                "Review the previous local bundle and security risks. No restore or approval.",
+                json!({"id":{"type":"string","enum":supported}}),
+            );
+        }
         add(
             "get_audit_history",
             "Latest scheduled check, local scan timestamps, aggregate counts, refresh deferrals and notification status.",
@@ -398,6 +409,10 @@ fn call(
         #[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
         "prepare_rollback" if arg("id") == "mozilla.firefox" => {
             patchhandler::download::pilot::rollback_preview(folder, cache)
+        }
+        #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+        "prepare_rollback" if arg("id") == "microsoft.visualstudiocode" => {
+            patchhandler::download::code::rollback_preview(folder, cache)
         }
         "check_rollback" => Ok(serde_json::to_value(patchhandler::rollback::check(
             folder,

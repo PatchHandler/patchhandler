@@ -41,10 +41,10 @@ impl Review {
             "excluded" => "Your exclusions block this version.",
             "policy_unavailable" => "Exclusions could not be verified.",
             "review_local_backup" => {
-                "A matching Firefox backup passed review. Review it again with rollback-plan before restoring."
+                "A matching local backup passed review. Restoring requires a separate terminal confirmation."
             }
             "backup_unverified" => {
-                "No matching Firefox backup could be verified. Check rollback-plan for details."
+                "No matching local backup could be verified. Check the installed version, app status and backup location."
             }
             _ => "This build has no verified restore method for this app.",
         };
@@ -179,10 +179,20 @@ pub fn check(folder: &Path, cache: &Path, id: &str, version: &str) -> Result<Rev
             }
         }
     }
-    #[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
-    if status == "unsupported" && id == "mozilla.firefox" {
+    #[cfg(all(
+        target_os = "macos",
+        any(feature = "firefox-pilot", feature = "code-pilot")
+    ))]
+    if status == "unsupported" {
         drop(_activity);
-        review.status = match crate::download::pilot::rollback_preview(folder, cache) {
+        let preview = match id {
+            #[cfg(feature = "firefox-pilot")]
+            "mozilla.firefox" => crate::download::pilot::rollback_preview(folder, cache),
+            #[cfg(feature = "code-pilot")]
+            "microsoft.visualstudiocode" => crate::download::code::rollback_preview(folder, cache),
+            _ => return Ok(review),
+        };
+        review.status = match preview {
             Ok(plan)
                 if plan["target"] == version
                     && plan["current"].as_str() == review.current.as_deref() =>
