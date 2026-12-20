@@ -153,6 +153,14 @@ fn code_update_requires_exact_selection() {
 }
 
 impl Pending {
+    fn update_choices(&self) -> &'static str {
+        #[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+        if self.code_eligible {
+            return "\n\nReview VS Code update shows the setup details. You must confirm separately before setup starts.\nDownload and verify only checks a temporary file and never opens setup.";
+        }
+        "\n\nDownload and verify only checks temporary files. Nothing will be installed."
+    }
+
     fn update(
         request: Review,
         _selected: usize,
@@ -1271,11 +1279,17 @@ impl Desktop {
                                     });
                             match pending {
                                 Ok(Some(mut pending)) => {
-                                    text.push_str(
-                                        "\n\nTemporary downloads only. Nothing will be installed.",
-                                    );
-                                    for item in pending.request.items() {
-                                        text.push_str(&format!("\n{} {}", item.name, item.version));
+                                    text.push_str(pending.update_choices());
+                                    if !pending.preflight_skips.is_empty()
+                                        || !pending.request.skipped().is_empty()
+                                    {
+                                        text.push_str("\n\nFiles to verify");
+                                        for item in pending.request.items() {
+                                            text.push_str(&format!(
+                                                "\n{} {}",
+                                                item.name, item.version
+                                            ));
+                                        }
                                     }
                                     for item in pending.request.skipped() {
                                         text.push_str(&format!(
@@ -4084,6 +4098,10 @@ impl Render for Desktop {
                                     if chosen { "Selected" } else { "Select" },
                                     c,
                                 )
+                                .w(px(90.))
+                                .flex_shrink_0()
+                                .text_center()
+                                .when(chosen, |button| button.border_color(rgb(c.accent)))
                                 .aria_label(format!(
                                     "{} {}",
                                     if chosen { "Deselect" } else { "Select" },
