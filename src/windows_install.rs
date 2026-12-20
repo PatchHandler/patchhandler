@@ -7,11 +7,18 @@ use std::{
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
-fn confirm(input: impl BufRead, mut output: impl Write, summary: &str, code: u32) -> Result<()> {
-    let phrase = format!("INSTALL {code:08X}");
+fn confirm(
+    input: impl BufRead,
+    mut output: impl Write,
+    summary: &str,
+    code: u32,
+    update: bool,
+) -> Result<()> {
+    let verb = if update { "UPDATE" } else { "INSTALL" };
+    let phrase = format!("{verb} {code:08X}");
     writeln!(
         output,
-        "{summary}\n\nType {phrase} to install the ready apps, or press Enter to cancel."
+        "{summary}\n\nType {phrase} to proceed with the ready apps, or press Enter to cancel."
     )?;
     output.flush()?;
     let mut line = String::new();
@@ -26,13 +33,23 @@ fn confirm(input: impl BufRead, mut output: impl Write, summary: &str, code: u32
     Ok(())
 }
 
-fn interactive(folder: &Path, cache: &Path, ids: &[String]) -> Result<BatchReport> {
+fn interactive(folder: &Path, cache: &Path, ids: &[String], update: bool) -> Result<BatchReport> {
     if !io::stdin().is_terminal() || !io::stderr().is_terminal() {
+        if update {
+            return Err(
+                "Interactive terminal required. Use review-winget-update for a read-only preview."
+                    .into(),
+            );
+        }
         return Err(
             "Interactive terminal required. Use review-winget for a read-only preview.".into(),
         );
     }
-    let batch = Batch::prepare(folder, cache, ids)?;
+    let batch = if update {
+        Batch::prepare_updates(folder, cache, ids)?
+    } else {
+        Batch::prepare(folder, cache, ids)?
+    };
     let summary = batch.summary().to_owned();
     let mut nonce = [0; 4];
     SystemRandom::new()
@@ -43,20 +60,26 @@ fn interactive(folder: &Path, cache: &Path, ids: &[String]) -> Result<BatchRepor
         io::stderr().lock(),
         &summary,
         u32::from_be_bytes(nonce),
+        update,
     )?;
     batch.install(folder, cache, &summary, |i, n, id| {
         eprintln!("Processing {i} of {n} · {id}")
     })
 }
 
-pub fn run(folder: &Path, cache: &Path, ids: &[String], json: bool) -> Result<()> {
-    let report = match interactive(folder, cache, ids) {
+pub fn run(folder: &Path, cache: &Path, ids: &[String], json: bool, update: bool) -> Result<()> {
+    let action = if update {
+        "update-winget"
+    } else {
+        "install-winget"
+    };
+    let report = match interactive(folder, cache, ids, update) {
         Ok(report) => report,
         Err(e) => {
             if json {
                 println!(
                     "{}",
-                    serde_json::json!({"schema":1,"action":"install-winget","error":e.to_string()})
+                    serde_json::json!({"schema":1,"action":action,"error":e.to_string()})
                 );
             }
             return Err(e);
@@ -65,7 +88,7 @@ pub fn run(folder: &Path, cache: &Path, ids: &[String], json: bool) -> Result<()
     if json {
         println!(
             "{}",
-            serde_json::json!({"schema":1,"action":"install-winget","complete":report.complete(),"result":report})
+            serde_json::json!({"schema":1,"action":action,"complete":report.complete(),"result":report})
         );
     } else {
         println!("{}", report.message);
@@ -87,10 +110,19 @@ fn requires_exact_fresh_terminal_phrase() {
         " INSTALL 000000AB\n",
         "INSTALL 000000AB extra\n",
     ] {
-        assert!(confirm(line.as_bytes(), io::sink(), "review", 0xab).is_err());
+        assert!(confirm(line.as_bytes(), io::sink(), "review", 0xab, false).is_err());
     }
+    assert!(confirm(&b"INSTALL 000000AB\n"[..], io::sink(), "review", 0xab, true).is_err());
+    confirm(&b"UPDATE 000000AB\n"[..], io::sink(), "review", 0xab, true).unwrap();
     let mut visible = Vec::new();
-    confirm(&b"INSTALL 000000AB\r\n"[..], &mut visible, "review", 0xab).unwrap();
+    confirm(
+        &b"INSTALL 000000AB\r\n"[..],
+        &mut visible,
+        "review",
+        0xab,
+        false,
+    )
+    .unwrap();
     assert!(
         String::from_utf8(visible)
             .unwrap()

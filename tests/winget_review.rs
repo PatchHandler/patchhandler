@@ -36,21 +36,23 @@ fn invalid_preview_returns_json_without_handoff() {
 #[test]
 fn redirected_install_refuses_before_package_lookup() {
     let profile = tempfile::tempdir().unwrap();
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_patchhandler"))
-        .env("LOCALAPPDATA", profile.path())
-        .current_dir(profile.path())
-        .args(["install-winget", "Demo.Fixture", "--json"])
-        .stdin(std::process::Stdio::null())
-        .output()
-        .unwrap();
-    assert!(!output.status.success());
-    let doc: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(doc["action"], "install-winget");
-    assert!(
-        doc["error"]
-            .as_str()
-            .unwrap()
-            .contains("Interactive terminal required")
-    );
-    assert!(!profile.path().join(".patchhandler").exists());
+    for action in ["install-winget", "update-winget"] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_patchhandler"))
+            .env("LOCALAPPDATA", profile.path())
+            .current_dir(profile.path())
+            .args([action, "Demo.Fixture", "--json"])
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        let doc: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(doc["action"], action);
+        assert!(
+            doc["error"]
+                .as_str()
+                .unwrap()
+                .contains("Interactive terminal required")
+        );
+        assert!(!profile.path().join(".patchhandler").exists());
+    }
 }

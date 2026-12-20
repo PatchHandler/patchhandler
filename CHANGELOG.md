@@ -1,5 +1,7 @@
 # Unreleased
 
+Add Windows CLI review and explicit interactive update approval for nine WinGet IDs. Recheck installed version, scope and installer selection before launch. Fresh installs retain --no-upgrade.
+
 Add `security/`: CVE records from the CVE List and NVD linked to every listed WinGet and Homebrew version, with per-version affected, not affected or unknown status, shared CVE facts by year and a reviewed `products.tsv` for identity. All links are unreviewed. See `security/README.md`.
 
 Add 266 app icons from Simple Icons whose name is unique on its platform and whose publisher or installer host matches the brand.

@@ -12,6 +12,7 @@ use std::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 #[derive(Debug, PartialEq)]
 struct Offer {
+    previous: Option<String>,
     architecture: Option<&'static str>,
     scope: Option<&'static str>,
     security: Option<Security>,
@@ -128,6 +129,10 @@ fn manager() -> Result<PathBuf> {
 }
 pub fn available_updates(folder: &Path, cache: &Path) -> Result<super::updates::Report> {
     let _guard = crate::schedule::guard(cache)?;
+    updates_locked(folder, cache)
+}
+
+fn updates_locked(folder: &Path, cache: &Path) -> Result<super::updates::Report> {
     let directory = Directory::current(folder, cache)?;
     let text = run(Command::new(manager()?).args([
         "list",
@@ -249,6 +254,7 @@ fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
         );
     }
     let mut offer = Offer {
+        previous: None,
         architecture: None,
         scope: None,
         security: Security::lookup(
@@ -281,7 +287,72 @@ fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
     })?;
     Ok(offer)
 }
+// Explicit opt-in per package. Keep mapped products on their native update path.
+fn update_supported(id: &str) -> bool {
+    matches!(
+        id,
+        "Git.Git"
+            | "7zip.7zip"
+            | "Notepad++.Notepad++"
+            | "SumatraPDF.SumatraPDF"
+            | "PuTTY.PuTTY"
+            | "KeePassXCTeam.KeePassXC"
+            | "Inkscape.Inkscape"
+            | "ShareX.ShareX"
+            | "RARLab.WinRAR"
+    ) && crate::updates::has_process_check(id)
+        && !crate::known_products().any(|p| p.1 == id)
+        && !results::needs_baseline(id)
+}
+
+fn update_offer(
+    folder: &Path,
+    cache: &Path,
+    id: &str,
+    report: &super::updates::Report,
+) -> Result<Offer> {
+    if !update_supported(id) {
+        return Err("This app does not support interactive updates here.".into());
+    }
+    let item = report
+        .items
+        .iter()
+        .find(|i| i.id == id)
+        .ok_or("No eligible update in the current Windows check.")?;
+    let mut o = offer(folder, cache, id)?;
+    if o.version != item.available
+        || o.architecture.is_none()
+        || o.preserve.is_some()
+        || !matches!(o.kind.as_str(), "msi" | "wix" | "inno" | "nullsoft" | "exe")
+    {
+        return Err("Cannot confirm the exact update installer.".into());
+    }
+    o.previous = Some(item.installed.clone());
+    let user = installed(&o.exe, id, Some("user"))?;
+    let machine = installed(&o.exe, id, Some("machine"))?;
+    o.scope = Some(match (user, machine) {
+        (Some(bytes), None) if o.matches_previous(Some(&bytes)) => "user",
+        (None, Some(bytes)) if o.matches_previous(Some(&bytes)) => "machine",
+        _ => return Err("Cannot confirm one installed copy and scope.".into()),
+    });
+    let pinned = run(Command::new(&o.exe)
+        .arg("show")
+        .args(o.selection()?)
+        .arg("--disable-interactivity"))?;
+    confirm_selection(&pinned, &o)?;
+    Ok(o)
+}
+
 impl Offer {
+    fn matches_previous(&self, bytes: Option<&[u8]>) -> bool {
+        match &self.previous {
+            None => bytes.is_none(),
+            Some(old) => bytes
+                .and_then(|b| std::str::from_utf8(b).ok())
+                .is_some_and(|s| results::observed(s, &self.id, old)),
+        }
+    }
+
     // Filters constrain WinGet's selection. They do not attest to the binary or its privileges.
     fn pin_filters(&mut self, mut show: impl FnMut(&Self) -> Result<String>) -> Result<()> {
         self.architecture = match std::env::consts::ARCH {
@@ -323,9 +394,19 @@ impl Offer {
         Ok(args)
     }
     fn args(&self) -> Result<Vec<&str>> {
-        let mut args = vec!["install"];
+        let upgrade = self.previous.is_some();
+        if upgrade
+            && (!update_supported(&self.id) || self.scope.is_none() || self.architecture.is_none())
+        {
+            return Err("Unsupported update selection.".into());
+        }
+        let mut args = vec![if upgrade { "upgrade" } else { "install" }];
         args.extend(self.selection()?);
-        args.extend(["--interactive", "--no-upgrade", "--disable-interactivity"]);
+        args.push("--interactive");
+        if !upgrade {
+            args.push("--no-upgrade");
+        }
+        args.push("--disable-interactivity");
         Ok(args)
     }
 }
@@ -422,6 +503,21 @@ impl Batch {
         Self::collect(ids, |id| Review::prepare_locked(folder, cache, id))
     }
 
+    pub fn prepare_updates(folder: &Path, cache: &Path, ids: &[String]) -> Result<Self> {
+        let _guard = crate::schedule::guard(cache)?;
+        let mut report = None;
+        Self::collect(ids, |id| {
+            if !update_supported(id) {
+                return Err("This app does not support interactive updates here.".into());
+            }
+            if report.is_none() {
+                report = Some(updates_locked(folder, cache)?);
+            }
+            let o = update_offer(folder, cache, id, report.as_ref().unwrap())?;
+            Review::checked(cache, o)
+        })
+    }
+
     fn collect(ids: &[String], mut prepare: impl FnMut(&str) -> Result<Review>) -> Result<Self> {
         let mut seen = std::collections::BTreeSet::new();
         if ids.is_empty()
@@ -464,8 +560,13 @@ impl Batch {
         }
         let mut summary = summaries.join("\n\n");
         if ids.len() > 1 {
+            let action = if reviews[0].offer.previous.is_some() {
+                "update"
+            } else {
+                "install"
+            };
             summary = format!(
-                "Ready to install {} of {} selected apps. Windows may prompt for each app. Unstarted offers expire after five minutes.\n\n{summary}",
+                "Ready to {action} {} of {} selected apps. Windows may prompt for each app. Unstarted offers expire after five minutes.\n\n{summary}",
                 reviews.len(),
                 ids.len()
             );
@@ -490,7 +591,7 @@ impl Batch {
             .map(|review| {
                 let o = &review.offer;
                 serde_json::json!({
-                    "id":o.id,"version":o.version,"installer_type":o.kind,
+                    "id":o.id,"previous":o.previous,"version":o.version,"installer_type":o.kind,
                     "architecture_filter":o.architecture,"scope_filter":o.scope,
                     "interactive":true,"may_request_elevation":true,
                     "url":o.url,"sha256":o.sha,
@@ -501,7 +602,7 @@ impl Batch {
             })
             .collect::<Vec<_>>();
         serde_json::json!({
-            "schema":1,"action":"review-winget","read_only":true,
+            "schema":1,"action":if self.reviews[0].offer.previous.is_some() {"review-winget-update"}else{"review-winget"},"read_only":true,
             "ready":ready,"skipped":self.skipped
         })
     }
@@ -682,15 +783,19 @@ impl Review {
         Self::prepare_locked(folder, cache, id)
     }
     fn prepare_locked(folder: &Path, cache: &Path, id: &str) -> Result<Self> {
-        let mut review = Self::from_offer(offer(folder, cache, id)?, |item| {
-            installed(&item.exe, &item.id, None)
-        })?;
+        Self::checked(cache, offer(folder, cache, id)?)
+    }
+    fn checked(cache: &Path, o: Offer) -> Result<Self> {
+        let mut review = Self::from_offer(o, |item| installed(&item.exe, &item.id, None))?;
         crate::updates::check_manager_install(cache, &review.offer.id, &review.offer.version)?;
         review.prior_receipt = prior_receipt(cache, &review.offer.id)?;
         Ok(review)
     }
     fn from_offer(o: Offer, list: impl FnOnce(&Offer) -> Result<Option<Vec<u8>>>) -> Result<Self> {
-        if list(&o)?.is_some() {
+        if !o.matches_previous(list(&o)?.as_deref()) {
+            if o.previous.is_some() {
+                return Err("Installed version changed. Review again.".into());
+            }
             return Err("Already installed. Check Installed for the current version.".into());
         }
         let notice = o
@@ -714,9 +819,19 @@ impl Review {
             Some("machine") => "All users",
             _ => "Automatic scope",
         };
+        let (title, intent) = match &o.previous {
+            Some(old) => (
+                format!("Update {}  |  {old} to {}", o.id, o.version),
+                "This replaces the installed version.",
+            ),
+            None => (
+                format!("Install {}  |  {}", o.id, o.version),
+                "No upgrade requested.",
+            ),
+        };
         let summary = format!(
-            "Install {}  |  {}\nRequested: {arch} · {scope} · Interactive\n\n{security}{notice}{process_notice}Windows Package Manager will run the {} installer. It may request administrator access, install dependencies or change PATH and defaults. No upgrade requested. No automatic rollback.\n\n{}\nSHA-256  {}\n\nWinGet handles download and verification. Publisher signature not independently checked by PatchHandler.",
-            o.id, o.version, o.kind, o.url, o.sha
+            "{title}\nRequested: {arch} · {scope} · Interactive\n\n{security}{notice}{process_notice}Windows Package Manager will run the {} installer. It may request administrator access, install dependencies or change PATH and defaults. {intent} No automatic rollback.\n\n{}\nSHA-256  {}\n\nWinGet handles download and verification. Publisher signature not independently checked by PatchHandler.",
+            o.kind, o.url, o.sha
         );
         Ok(Self {
             offer: o,
@@ -745,10 +860,17 @@ impl Review {
         use std::os::windows::process::CommandExt;
         let cache = profile.0;
         let shown = self.shown;
+        let upgrade = self.offer.previous.is_some();
         self.execute_at(
             profile,
             displayed,
-            |id| offer(folder, cache, id),
+            |id| {
+                if upgrade {
+                    update_offer(folder, cache, id, &updates_locked(folder, cache)?)
+                } else {
+                    offer(folder, cache, id)
+                }
+            },
             |(o, scope)| installed(&o.exe, &o.id, scope),
             |o| {
                 let Ok(args) = o.args() else {
@@ -844,9 +966,17 @@ impl Review {
             )
         };
 
-        if list((&o, None)).map_err(LookupFailed)?.is_some() {
+        if !o.matches_previous(list((&o, None)).map_err(LookupFailed)?.as_deref()) {
+            if o.previous.is_some() {
+                return Err("Installed version changed. Review again.".into());
+            }
             record(State::ExistingCopy, None)?;
             return Ok(State::ExistingCopy);
+        }
+        if o.previous.is_some()
+            && !o.matches_previous(list((&o, o.scope)).map_err(LookupFailed)?.as_deref())
+        {
+            return Err("Installed scope changed. Review again.".into());
         }
         if o.preserve
             .as_ref()
@@ -939,6 +1069,7 @@ fn bounded_manager_query() -> Result<()> {
 #[test]
 fn exact_install_arguments() {
     let o = Offer {
+        previous: None,
         architecture: Some("x64"),
         scope: Some("user"),
         security: None,
@@ -980,6 +1111,7 @@ mod workflow {
     use super::*;
     fn sample() -> Offer {
         Offer {
+            previous: None,
             architecture: None,
             scope: None,
             security: None,
@@ -991,6 +1123,56 @@ mod workflow {
             sha: "e".repeat(64),
             kind: "msi".into(),
         }
+    }
+    #[test]
+    fn update_requires_current_copy_and_matching_scope() -> Result<()> {
+        for id in [
+            "Python.Python.3.12",
+            "Microsoft.DotNet.SDK.9",
+            "Git.Git.Beta",
+            "RProject.R",
+            "Demo.App",
+        ] {
+            assert!(!update_supported(id));
+        }
+        let mut o = sample();
+        o.previous = Some("1.0".into());
+        o.id = "Git.Git".into();
+        o.scope = Some("machine");
+        o.architecture = Some("x64");
+        let args = o.args()?;
+        assert_eq!(args[0], "upgrade");
+        assert!(args.contains(&"--interactive"));
+        assert!(!args.contains(&"--no-upgrade"));
+        let current = b"Name   Id       Version\n-----------------------\nGit    Git.Git  1.0\n";
+        assert!(o.matches_previous(Some(current)));
+        assert!(!o.matches_previous(None));
+        assert!(!o.matches_previous(Some(
+            b"Name   Id       Version\n-----------------------\nGit    Git.Git  1.1\n"
+        )));
+        assert!(!o.matches_previous(Some(&[current.as_slice(), current.as_slice()].concat())));
+        let mut fresh = sample();
+        fresh.previous = o.previous.clone();
+        fresh.id = o.id.clone();
+        fresh.scope = o.scope;
+        fresh.architecture = o.architecture;
+        let review = Review::from_offer(o, |_| Ok(Some(current.to_vec())))?;
+        let summary = review.summary.clone();
+        assert!(summary.contains("Update Git.Git  |  1.0 to 1.2"));
+        let tmp = tempfile::tempdir()?;
+        let cache = tmp.path();
+        let error = review
+            .execute_at(
+                (cache, &crate::schedule::guard(cache)?),
+                &summary,
+                |_| Ok(fresh),
+                |(_, scope)| Ok(scope.is_none().then(|| current.to_vec())),
+                |_| panic!("scope changed"),
+                || 2,
+            )
+            .unwrap_err();
+        assert!(error.to_string().contains("scope changed"));
+        Ok(())
     }
     #[test]
     fn installer_security_uses_exact_package_and_fresh_signed_evidence() -> Result<()> {
