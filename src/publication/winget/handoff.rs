@@ -418,7 +418,8 @@ impl Batch {
                 detail: skip.reason,
             })
             .collect::<Vec<_>>();
-        let mut retry = Vec::new();
+        // Preparation skips have no approved offer. Only carry their IDs into a new review.
+        let mut retry = items.iter().map(|item| item.id.clone()).collect::<Vec<_>>();
         let mut needs_check = false;
         let mut stopped: Option<&str> = None;
         const CHECK_RUNTIME: &str = "Skipped. Check installed runtimes before reviewing again.";
@@ -488,8 +489,12 @@ impl Batch {
         if needs_check {
             results.push("Check unresolved installations in History before trying again.".into());
         }
-        if !retry.is_empty() {
-            results.push("Review failed or expired apps again before retrying.".into());
+        if stopped.is_some() {
+            retry.clear();
+            results.push("Resolve the installation warning before starting another batch.".into());
+        } else if !retry.is_empty() {
+            results
+                .push("Skipped, failed or expired apps require a new review and approval.".into());
         }
         Ok(BatchReport {
             items,
@@ -870,7 +875,54 @@ mod workflow {
         Ok(())
     }
     #[test]
-    fn batch_excludes_unavailable_and_retries_only_known_failures() -> Result<()> {
+    fn batch_retry_reviews_skips_and_failures_without_reusing_approval() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let ids = [
+            "Demo.Skip",
+            "Demo.Fail",
+            "Demo.Done",
+            "Demo.Pending",
+            "Demo.Existing",
+        ]
+        .map(str::to_owned);
+        let mut batch = Batch::collect(&ids, |id| {
+            if id == "Demo.Skip" {
+                return Err("temporarily unavailable".into());
+            }
+            let mut r = review(2);
+            r.offer.id = id.into();
+            Ok(r)
+        })?;
+        batch.ready -= std::time::Duration::from_secs(2);
+        let shown = batch.summary.clone();
+        let result = batch.run(tmp.path(), &shown, |r, _, _, _| {
+            Ok(match r.offer.id.as_str() {
+                "Demo.Fail" => State::Failed,
+                "Demo.Done" => State::VersionObserved,
+                "Demo.Pending" => State::Unconfirmed,
+                "Demo.Existing" => State::ExistingCopy,
+                _ => panic!("skipped app started"),
+            })
+        })?;
+        assert_eq!(result.retry, ["Demo.Skip", "Demo.Fail"]);
+        let mut fresh = Batch::collect(&result.retry, |id| {
+            let mut r = review(2);
+            r.offer.id = id.into();
+            r.summary = format!("New review {id}");
+            Ok(r)
+        })?;
+        fresh.ready -= std::time::Duration::from_secs(2);
+        assert!(
+            fresh
+                .run(tmp.path(), &shown, |_, _, _, _| panic!(
+                    "old approval reused"
+                ))
+                .is_err()
+        );
+        Ok(())
+    }
+    #[test]
+    fn batch_excludes_unavailable_and_stops_retries_on_runtime_warning() -> Result<()> {
         let temp = tempfile::tempdir()?;
         let ids = [
             "Demo.Missing",
@@ -912,7 +964,7 @@ mod workflow {
                 _ => panic!("unreviewed app"),
             })
         })?;
-        assert_eq!(report.retry, ["Demo.Failed"]);
+        assert!(report.retry.is_empty());
         assert!(!report.complete());
         let json = serde_json::to_value(&report)?;
         assert_eq!(json["items"][0]["id"], "Demo.Missing");
@@ -1153,7 +1205,7 @@ mod workflow {
                 }
             })?;
             assert_eq!(calls, 2);
-            assert_eq!(report.retry, ["Demo.One"]);
+            assert!(report.retry.is_empty());
             assert!(report.message.contains("Demo.Three — Skipped"));
             assert!(report.items[2].detail.contains(reason));
             assert!(!report.complete());

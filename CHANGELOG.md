@@ -1,4 +1,6 @@
 # Unreleased
+Review skipped, failed or expired Windows installations separately from the Discover selection.
+
 Put scheduling and notifications first in Settings and announce the schedule preview to screen readers.
 
 Choose online check intervals and optional sign-in checks in Settings. Preview local times before enabling a schedule.

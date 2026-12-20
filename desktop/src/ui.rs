@@ -292,6 +292,8 @@ pub struct Desktop {
     #[cfg(windows)]
     manager_results: Option<String>,
     #[cfg(windows)]
+    manager_retry: Vec<String>,
+    #[cfg(windows)]
     manager_ids: Vec<String>,
     #[cfg(windows)]
     windows_groups: Option<model::WindowsGroups>,
@@ -642,6 +644,8 @@ impl Desktop {
             portable_listings: BTreeSet::new(),
             #[cfg(windows)]
             manager_results: None,
+            #[cfg(windows)]
+            manager_retry: Vec::new(),
             #[cfg(windows)]
             manager_ids: Vec::new(),
             #[cfg(windows)]
@@ -1249,10 +1253,20 @@ impl Desktop {
                     }
                     Ok(Outcome::Review(_)) => "Review cancelled".into(),
                     Ok(Outcome::Finished(report)) => {
-                        if from_selection || view.manager_ids.is_empty() {
-                            view.manager_ids = report.retry;
+                        if from_selection {
+                            view.manager_ids.clear();
                         }
-                        report.message
+                        view.manager_retry = report.retry;
+                        view.manager_results = None;
+                        if view.manager_retry.is_empty() {
+                            report.message
+                        } else {
+                            format!(
+                                "{}\n\nIn Discover, choose Review again for {} apps.",
+                                report.message,
+                                view.manager_retry.len()
+                            )
+                        }
                     }
                     Err(e) => e,
                 };
@@ -2372,6 +2386,41 @@ impl Render for Desktop {
                         cx.notify();
                     },
                 )),
+            );
+        }
+        #[cfg(windows)]
+        if self.tab == 3
+            && !self.busy
+            && !self.manager_retry.is_empty()
+            && self.details.is_none()
+            && !self.prefs_error
+        {
+            content = content.child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(
+                        button(
+                            "manager-retry",
+                            format!("Review again ({})", self.manager_retry.len()),
+                            c,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.manager_action(
+                                WindowsAction::Imported(this.manager_retry.clone()),
+                                cx,
+                            );
+                        })),
+                    )
+                    .child(
+                        button("manager-defer", "Dismiss retry", c).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.manager_retry.clear();
+                                cx.notify();
+                            },
+                        )),
+                    ),
             );
         }
         #[cfg(windows)]
