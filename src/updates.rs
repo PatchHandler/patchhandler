@@ -341,6 +341,13 @@ fn compatible(item: &Instance, a: &crate::installer::Artifact) -> Option<bool> {
     if a.platform != "windows" || a.architecture != "x64" {
         return None;
     }
+    if a.id == "microsoft.visualstudiocode" {
+        return Some(
+            a.format == "exe"
+                && code_user_status(item, &a.architecture, || installed_code(item))
+                    == "verify_only",
+        );
+    }
     let (subdir, exe) = match a.id.as_str() {
         "mozilla.firefox" => ("Mozilla Firefox", "firefox.exe"),
         "videolan.vlc" => (r"VideoLAN\VLC", "vlc.exe"),

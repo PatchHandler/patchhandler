@@ -192,7 +192,7 @@ fn observed(
     let Some(i) = exact.next() else { return false };
     exact.next().is_none()
         && i.scope
-            == if a.platform == "macos" && a.id == "microsoft.visualstudiocode" {
+            == if a.id == "microsoft.visualstudiocode" {
                 "user"
             } else {
                 "machine"
@@ -269,6 +269,33 @@ mod tests {
                 unreadable: 0,
             },
         )
+    }
+    #[test]
+    fn windows_code_receipt_requires_matching_user_setup() {
+        let a: Artifact = serde_json::from_str(include_str!(
+            "../../catalog/installers/windows/x64/microsoft.visualstudiocode.json"
+        ))
+        .unwrap();
+        let (_, mut inv) = fixture("windows");
+        let item = &mut inv.instances[0];
+        item.id = Some("microsoft.visualstudiocode");
+        item.name = "Microsoft Visual Studio Code (User)".into();
+        item.publisher = Some("Microsoft Corporation".into());
+        item.identity = "{771FD6B0-FA20-440A-A002-3B3BAC16DC50}_is1".into();
+        item.version = Some(a.version.clone());
+        assert!(!observed(&a, &inv, |_, _| Some(true)));
+        inv.instances[0].scope = "user";
+        let matching = |i: &Instance, artifact: &Artifact| {
+            Some(
+                super::super::code_user_status(i, &artifact.architecture, || {
+                    Some((a.version.clone(), "x64"))
+                }) == "verify_only",
+            )
+        };
+        assert!(observed(&a, &inv, matching));
+        assert!(!observed(&a, &inv, |_, _| None));
+        inv.instances[0].identity.clear();
+        assert!(!observed(&a, &inv, matching));
     }
     #[test]
     fn code_receipt_requires_a_single_user_copy() {

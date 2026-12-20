@@ -1,4 +1,5 @@
 # Unreleased
+Require a matching per-user Windows VS Code installation when checking installer history.
 Check installed Windows x64 VS Code User Setup metadata before showing a verification-only update preview.
 Show installed Windows apps in Discover and withhold installation confirmation for existing WinGet packages.
 Pin the reviewed WinGet installer type and reject changes in the selected installer metadata.
