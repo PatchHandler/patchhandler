@@ -1,4 +1,6 @@
 # Unreleased
+Report known unsigned Mac images in CLI, MCP and desktop installation and update reviews before prompting users to close an app.
+
 Skip two previously verified unsigned Mac disk images before desktop download and explain the failed signature requirement. Keep manual CLI verification available.
 Retry failed process checks and incomplete inventory checks alongside open apps in update review. Only confirmed running apps appear in open_apps.
 

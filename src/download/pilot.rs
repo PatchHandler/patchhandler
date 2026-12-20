@@ -170,6 +170,9 @@ impl InstallRequest {
         #[cfg(windows)]
         system_directory()?;
         let review = updates::install_preview(folder, cache, &["mozilla.firefox".into()])?;
+        if review.states == [InstallState::UnsignedImage] {
+            return Err(super::UNSIGNED_IMAGE.into());
+        }
         if update {
             if !cfg!(target_os = "macos") || review.states != [InstallState::ExistingCopy] {
                 return Err("no eligible update. Check install-plan mozilla.firefox".into());

@@ -1,5 +1,7 @@
 # Live macOS publisher verification
 
+Install and update plans report `unsigned_image` for known unsigned disk images. Closing an app cannot resolve a signature failure, so this state stays out of the retry queue. A current installed version stays current. Run `cargo test --locked --lib unsigned_image_blocks_fresh_and_existing_mac_reviews` to check both review paths without a download.
+
 Desktop batches skip the two unsigned disk image digests below before download. Firefox uses identical bytes on both architectures. The Intel VLC digest differs and has no matching finding. The Firefox installation pilot also stops before downloading those bytes. This does not classify the apps inside the images. A different digest still requires the full publisher checks. For an explicit diagnostic retest, the interactive CLI retains `verify-publisher` and `verify-download`. Run `cargo test --locked --lib unsigned_` for offline fixtures.
 
 Observed on Apple silicon with macOS 27.2.1 on 2026-12-19 using Xcode 27.3 and catalog 2026.12.19.8 (sequence 8). The client code was at 098d2c4. Tests used temporary profiles and package storage. No app was installed, launched, replaced, signed or published.

@@ -51,6 +51,7 @@ impl Decision {
             "running" => {
                 "Skipped while open. Save your work and close the app before checking again."
             }
+            "unsigned_image" => crate::download::UNSIGNED_IMAGE,
             "running_state_unknown" => {
                 "Could not check whether this app is open. Retry the review."
             }
@@ -793,6 +794,14 @@ fn status(
     if target.id == "google.chrome" && item.staged_version.is_some() {
         return "update_staged";
     }
+    if target
+        .artifact
+        .as_ref()
+        .and_then(crate::download::unsigned_image)
+        .is_some()
+    {
+        return "unsigned_image";
+    }
     if active.is_some_and(|apps| apps.contains(target.id.as_str())) {
         return "running";
     }
@@ -838,6 +847,7 @@ fn status(
 #[serde(rename_all = "snake_case")]
 pub enum InstallState {
     BlockedAffected,
+    UnsignedImage,
     NoCopyDetected,
     ExistingCopy,
     MultipleCopies,
@@ -863,6 +873,7 @@ impl InstallState {
     pub fn message(self) -> &'static str {
         match self {
             Self::BlockedAffected => "This release matches a published affected range.",
+            Self::UnsignedImage => crate::download::UNSIGNED_IMAGE,
             Self::NoCopyDetected => "No existing copy detected in the checked locations.",
             Self::ExistingCopy => {
                 "An existing installation would be replaced. Review it under Updates."
@@ -1280,6 +1291,7 @@ fn classify_install(
     if !exact.is_empty() {
         return match status(t, &exact, policy, active) {
             "multiple_installations" => MultipleCopies,
+            "unsigned_image" => UnsignedImage,
             "current" => AlreadyCurrent,
             "ahead_of_catalog" => NewerInstalled,
             "running" => Running,
@@ -1304,6 +1316,9 @@ fn classify_install(
     let Some(artifact) = &t.artifact else {
         return Unsupported;
     };
+    if crate::download::unsigned_image(artifact).is_some() {
+        return UnsignedImage;
+    }
     let Some(active) = active else {
         return UnknownProcessState;
     };
@@ -1661,6 +1676,60 @@ fn code_user_setup_requires_matching_copy() {
         code_user_status(&item, "x64", || panic!()),
         "scope_mismatch"
     );
+}
+
+#[test]
+fn unsigned_image_blocks_fresh_and_existing_mac_reviews() -> Result<()> {
+    let cache = tempfile::tempdir()?;
+    let policy = Policy::load(cache.path())?;
+    let id = "mozilla.firefox";
+    let mut image = crate::installer::Artifact::expected(id, "162.0.1", "macos", "arm64").unwrap();
+    image.sha256 = "f992f44077efb801d011b7930d8767683281653d1b7ca8c17c0e8251c2b65835".into();
+    let target = plan::Selection {
+        security: None,
+        id: id.into(),
+        name: "Firefox".into(),
+        version: image.version.clone(),
+        artifact: Some(image),
+        privileges: "machine",
+        interaction: "interactive",
+        status: "preview_only",
+    };
+    let active = BTreeSet::from([id]);
+    let inspect = |inv: &inventory::Inventory| {
+        classify_install(&target, inv, &policy, Some(&active), |_| {
+            panic!("No destination probe needed")
+        })
+    };
+    let mut inv = inventory::Inventory::default();
+    assert_eq!(inspect(&inv), InstallState::UnsignedImage);
+    inv.instances.push(Instance {
+        staged_version: None,
+        name: "Firefox".into(),
+        version: Some("161.0".into()),
+        scope: "machine",
+        source: "Info.plist",
+        id: Some(id),
+        identity: "fixture".into(),
+        location: None,
+        publisher: None,
+    });
+    assert_eq!(inspect(&inv), InstallState::UnsignedImage);
+    assert_eq!(
+        status(&target, &[&inv.instances[0]], &policy, Some(&active)),
+        "unsigned_image"
+    );
+    assert_eq!(
+        serde_json::to_string(&inspect(&inv))?,
+        r#""unsigned_image""#
+    );
+    assert_eq!(
+        Some(inspect(&inv).message()),
+        crate::download::desktop_skip_reason(&target)
+    );
+    inv.instances[0].version = Some(target.version.clone());
+    assert_eq!(inspect(&inv), InstallState::AlreadyCurrent);
+    Ok(())
 }
 
 #[test]
@@ -2318,6 +2387,7 @@ fn update_verification_keeps_only_reviewed_targets() {
         "multiple_installations",
         "update_staged",
         "blocked_affected",
+        "unsigned_image",
         "review_install_source",
         "local_copy_unverified",
     ] {

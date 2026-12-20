@@ -2138,11 +2138,14 @@ impl Desktop {
                     if item.status == "verify_only" {
                         text.push_str(&format!("\n{}   /   {}", item.privileges, item.interaction));
                     }
-                    if let Some(state) = states.get(index) {
+                    let skip = patchhandler::download::desktop_skip_reason(item);
+                    if let Some(state) = states.get(index)
+                        && Some(state.message()) != skip
+                    {
                         text.push('\n');
                         text.push_str(state.message());
                     }
-                    if let Some(reason) = patchhandler::download::desktop_skip_reason(item) {
+                    if let Some(reason) = skip {
                         text.push_str(&format!("\nSkipped. {reason}"));
                         continue;
                     }

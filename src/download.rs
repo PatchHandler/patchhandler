@@ -501,7 +501,8 @@ pub struct Skipped {
 
 // Reproduced on Apple silicon. See docs/MACOS_PUBLISHER_VALIDATION.md.
 // Match bytes, never a product or version alone. A new digest gets a fresh check.
-fn unsigned_image(a: &Artifact) -> Option<&'static str> {
+pub(crate) const UNSIGNED_IMAGE: &str = "This disk image lacks the required outer signature. Use the app’s built-in updater or check its publisher’s website.";
+pub(crate) fn unsigned_image(a: &Artifact) -> Option<&'static str> {
     if a.platform == "macos"
         && a.format == "dmg"
         && matches!(
@@ -510,9 +511,7 @@ fn unsigned_image(a: &Artifact) -> Option<&'static str> {
                 | "64a89d93cdd30b0e97131743e246373db82d6826ea882d265d46d74b136da2b7"
         )
     {
-        Some(
-            "This disk image lacks the required outer signature. Use the app’s built-in updater or check its publisher’s website.",
-        )
+        Some(UNSIGNED_IMAGE)
     } else {
         None
     }
