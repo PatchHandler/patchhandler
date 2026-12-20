@@ -54,3 +54,7 @@ The public desktop uses a profile file lock and notify 8.2 for native directory 
 ## Mac helper processes
 
 Treat an absolute process path with an exact known app bundle component followed by Contents as a running-app warning. This can conservatively skip another copy of the same app. It never proves installed identity or allows an update. Renamed bundles without a recognizable executable may remain undetected. Run `cargo test --locked mac_bundle_helpers_block_replacement` for helper, copy, edition and unrelated Electron fixtures.
+
+## Unattended power checks
+
+The existing windows crate uses its Win32_System_Power feature for [GetSystemPowerStatus](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-system_power_status). macOS reads the first line of /usr/bin/pmset -g batt in the C locale. Only explicit AC permits an unattended refresh when opted in. Unknown values and UPS power defer it. No persistent watcher, extra scheduled jobs or new packages are needed. The power check runs before a refresh and does not interrupt active transfers.

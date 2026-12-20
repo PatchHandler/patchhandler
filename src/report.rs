@@ -205,6 +205,7 @@ pub fn history(dir: &Path) -> Result<Vec<Event>> {
                     | "vulnerabilities"
                     | "scheduled-check"
                     | "scheduled-no-matches"
+                    | "scheduled-refresh-deferred"
                     | "scheduled-refreshed"
                     | "scheduled-refresh-failed"
             )

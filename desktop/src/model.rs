@@ -218,6 +218,9 @@ pub fn sync_catalog(manual: bool) -> Option<String> {
             .err()
             .map(|_| "Some listings could not refresh. Using saved data.".into());
     }
+    if let Some(reason) = patchhandler::schedule::power::deferred(&dir) {
+        return Some(reason.into());
+    }
     publication::refresh_many(&dir, std::env::consts::OS, &ids)
         .err()
         .map(|_| "Could not refresh. Using saved data.".into())

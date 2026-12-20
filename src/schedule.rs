@@ -133,6 +133,7 @@ fn xml(value: &str) -> Result<String> {
 
 pub mod alerts;
 pub mod daily;
+pub mod power;
 #[cfg(any(windows, target_os = "macos"))]
 pub fn native(job: Option<&Calendar>, apply: bool) -> Result<String> {
     native_for(

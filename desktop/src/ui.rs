@@ -1654,6 +1654,12 @@ impl Render for Desktop {
                         Change::SecurityAlerts,
                     ),
                     (
+                        "power-policy",
+                        "Only refresh when plugged in",
+                        self.prefs.plugged_in_only,
+                        Change::PluggedInOnly,
+                    ),
+                    (
                         "quiet-nights",
                         "Quiet 22:00-08:00",
                         self.prefs.quiet_nights,
@@ -1667,9 +1673,9 @@ impl Render for Desktop {
                         ));
                 }
                 settings=settings.child(div().flex_none().flex().flex_col().gap_2().p_3().rounded_md().bg(rgb(c.panel))
-                    .child("Scheduled notifications")
+                    .child("Background checks and notifications")
                     .child(alerts)
-                    .child(div().text_sm().text_color(rgb(c.muted)).child("Only counts appear in alerts. Quiet hours skip alerts until a later check.")));
+                    .child(div().text_sm().text_color(rgb(c.muted)).child("Alerts show counts only. Power limits apply to background refreshes. Manual checks still work on battery.")));
                 let rate = if self.prefs.limits().bytes_per_second == 0 {
                     "Unlimited".into()
                 } else {

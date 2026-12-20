@@ -324,3 +324,7 @@ Use History, Recheck or `patchhandler recheck-winget Git.Git --json` with the ex
 ### Local Mac check
 
 From the public repository on a Mac with Rust stable and Python 3.11+, run `python3 scripts/check_macos.py`. This builds the native CLI, uses a disposable home for four Python versions, three SDKs and two JDKs, checks both Mac listing architectures and previews a daily schedule without registering it. The scanner can read system installation folders. No inventory is printed or sent. The first build may fetch dependencies. Run `python3 scripts/bundle.py --debug` to repeat the checks on the packaged CLI. Interactive desktop and platform signing checks remain separate.
+
+### Background checks on battery
+
+Settings > Background checks and notifications > Only refresh when plugged in is off by default. When enabled, the session timer and scheduled CLI skip online metadata refresh on battery or unknown power and still scan locally. The scheduler records scheduled-refresh-deferred. Unreadable settings also defer unattended network refresh. Manual checks, explicitly approved downloads and the separate private collector are unaffected. A deferred check waits for the next normal run. Use matching CLI and desktop builds because older versions may reject the new preferences or history field. Test with `cargo test --locked background_power_policy`.
