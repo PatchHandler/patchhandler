@@ -1,5 +1,7 @@
 # Unreleased
 
+Skip Windows Python package handoffs when a recognized versioned, debug or free-threaded interpreter is open. Check pyenv preservation in Windows and Mac package builds.
+
 Detect and preserve side-by-side pyenv Python installations on Windows and Mac without running interpreters or changing defaults.
 
 Compare direct installer receipts with current inventory from History, CLI and inventory-authorized MCP without changing the original result.

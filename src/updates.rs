@@ -448,6 +448,36 @@ pub(crate) fn has_process_check(package: &str) -> bool {
 }
 
 #[cfg(any(windows, target_os = "macos", test))]
+fn versioned_python_image(image: &str) -> bool {
+    // A family veto only. A process name never identifies an installed interpreter.
+    let Some(stem) = image.strip_suffix(".exe") else {
+        return false;
+    };
+    let stem = stem.strip_suffix("_d").unwrap_or(stem);
+    if stem == "python3w" {
+        return true;
+    }
+    let Some(tag) = stem
+        .strip_prefix("pythonw")
+        .or_else(|| stem.strip_prefix("python"))
+    else {
+        return false;
+    };
+    matches!(tag, "" | "3" | "3t")
+        || tag
+            .strip_suffix('t')
+            .unwrap_or(tag)
+            .split_once('.')
+            .is_some_and(|(major, minor)| {
+                matches!(major, "2" | "3" | "4")
+                    && !minor.is_empty()
+                    && minor.len() <= 2
+                    && (minor.len() == 1 || !minor.starts_with('0'))
+                    && minor.bytes().all(|b| b.is_ascii_digit())
+            })
+}
+
+#[cfg(any(windows, target_os = "macos", test))]
 fn running(output: &str, windows: bool) -> Option<BTreeSet<&'static str>> {
     let mut found = BTreeSet::new();
     let mut count = 0;
@@ -502,9 +532,9 @@ fn running(output: &str, windows: bool) -> Option<BTreeSet<&'static str>> {
             }
         }
         let id = match image.as_str() {
-            "python.exe" | "pythonw.exe" | "python3.exe" | "python3w.exe" | "py.exe"
-            | "pyw.exe" | "pymanager.exe" | "pypy.exe" | "pypy3.exe" | "ipy.exe" | "ipy64.exe"
-            | "conda.exe" | "mamba.exe" | "pythonw3.exe"
+            name if windows && versioned_python_image(name) => "python",
+            "py.exe" | "pyw.exe" | "pymanager.exe" | "pypy.exe" | "pypy3.exe" | "ipy.exe"
+            | "ipy64.exe" | "conda.exe" | "mamba.exe"
                 if windows =>
             {
                 "python"
@@ -2573,8 +2603,22 @@ fn update_verification_keeps_only_reviewed_targets() {
 #[test]
 fn manager_runtime_handoffs_skip_shared_tools() -> Result<()> {
     let tmp = tempfile::tempdir()?;
+    for other in [
+        "pythont.exe",
+        "python3.01.exe",
+        "pythonw3w.exe",
+        "python3.12-helper.exe",
+        "python3.12.exe.bak",
+    ] {
+        assert!(!versioned_python_image(other));
+    }
     for (package, exe) in [
         ("Python.Python.3.14", "PythonW.exe"),
+        ("Python.Python.3.14", "Python3.11.exe"),
+        ("Python.Python.3.14", "Python3.13t.exe"),
+        ("Python.Python.3.14", "PythonW3.14t.exe"),
+        ("Python.Python.3.14", "Python4.0.exe"),
+        ("Python.Python.3.14", "python_d.exe"),
         ("Python.Python.3.13", "py.exe"),
         ("Python.PythonInstallManager", "python.exe"),
         ("Anaconda.Anaconda3", "conda.exe"),

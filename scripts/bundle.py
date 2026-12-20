@@ -178,6 +178,40 @@ def check_portable(exe, work, env):
     print("Verified portable imports, duplicate handling, Python reminders and directory signature rejection")
 
 
+def check_pyenv(exe, work, mac):
+    """Exercise the packaged scanner against inert side-by-side launchers."""
+    home = (work / "Python QA").resolve()
+    base = home / (".pyenv/versions" if mac else ".pyenv/pyenv-win/versions")
+    versions = ("3.11.9", "3.12.2", "3.12.3", "4.0.0")
+    expected = {}
+    for version in (*versions, "3.13.1"):
+        folder = base / version
+        series = version.rsplit(".", 1)[0]
+        header = folder / "include"
+        if mac:
+            header /= "python" + series
+        header.mkdir(parents=True)
+        marker = version if version in versions else "3.13.2"
+        (header / "patchlevel.h").write_text(f'#define PY_VERSION "{marker}"\n', encoding="ascii")
+        launcher = folder / (f"bin/python{series}" if mac else "python.exe")
+        launcher.parent.mkdir(exist_ok=True)
+        launcher.write_bytes(b"inert")
+        if version in versions:
+            expected[launcher] = version
+    env = dict(os.environ, USERPROFILE=str(home), HOME=str(home),
+               LOCALAPPDATA=str(home), RUSTUP_HOME=str(home / ".rustup"))
+    result = subprocess.run([exe, "runtimes", "--json"], cwd=work, env=env,
+                            stdin=subprocess.DEVNULL, capture_output=True, timeout=90, check=True)
+    data = json.loads(result.stdout)
+    rows = [r for r in data["instances"] if r["source"] == "pyenv-header"]
+    if (len(rows) != len(expected) or data["unreadable"] < 1
+            or {Path(r["location"]): r["version"] for r in rows} != expected
+            or any((r["family"], r["scope"], r["policy"]) != ("python", "user", "preserve")
+                   for r in rows)):
+        raise RuntimeError("Packaged scanner did not preserve separate pyenv versions")
+    print("Verified four protected pyenv copies and rejected a conflicting header")
+
+
 def check_windows_scheduled(exe, work):
     """Exercise the shipped CLI in a disposable profile, without registering a task."""
     import msvcrt
@@ -451,6 +485,7 @@ def build(profile, pilot=False):
             check_windows_scheduled(extracted / cli, work)
             print(f"Verified extracted Windows architecture and executable roles for {host}")
         env = {**os.environ, "LOCALAPPDATA": temp, "HOME": temp}
+        check_pyenv(extracted / cli, work, mac)
         check_interactive_guards(extracted / cli, work, env, mac, pilot)
         def verify():
             return subprocess.run([extracted / cli, "verify-catalog"], cwd=work,
