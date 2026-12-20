@@ -1,4 +1,6 @@
 # Unreleased
+Retry failed process checks and incomplete inventory checks alongside open apps in update review. Only confirmed running apps appear in open_apps.
+
 Withhold the green status check when a requested catalog refresh fails or is deferred. Keep confirmed vulnerability and update counts visible.
 
 Show Conda environment names in Installed while keeping setup exports limited to Python series.

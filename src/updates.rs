@@ -51,7 +51,9 @@ impl Decision {
             "running" => {
                 "Skipped while open. Save your work and close the app before checking again."
             }
-            "running_state_unknown" => "Could not check whether this app is open.",
+            "running_state_unknown" => {
+                "Could not check whether this app is open. Retry the review."
+            }
             "blocked_affected" => {
                 "This release is affected by a published vulnerability. Choose a newer release."
             }
@@ -142,9 +144,18 @@ impl Review {
     /// Exact products skipped because a process was open. A fresh review is
     /// required even after the user closes the application.
     pub fn open_apps(&self) -> Vec<&'static str> {
+        self.products_with_status(&["running"])
+    }
+
+    /// Retry only transient checks. Never carry prior approval into another review.
+    pub fn retryable_skips(&self) -> Vec<&'static str> {
+        self.products_with_status(&["running", "running_state_unknown", "incomplete_scan"])
+    }
+
+    fn products_with_status(&self, statuses: &[&str]) -> Vec<&'static str> {
         self.decisions
             .iter()
-            .filter(|d| d.status == "running")
+            .filter(|d| statuses.contains(&d.status))
             .filter_map(|d| crate::known_products().find(|p| p.0 == d.id).map(|p| p.0))
             .collect::<BTreeSet<_>>()
             .into_iter()
@@ -157,6 +168,7 @@ impl Review {
         Ok(serde_json::json!({
             "preview_only":true,
             "open_apps":self.open_apps(),
+            "retryable_skips":self.retryable_skips(),
             "review":self,
             "fingerprint":self.fingerprint()?,
             "guidance":self.desktop_summary()
@@ -2294,14 +2306,23 @@ fn update_verification_keeps_only_reviewed_targets() {
     let preview = open.preview_json().unwrap();
     assert_eq!(preview["fingerprint"], open.fingerprint().unwrap());
     assert_eq!(preview["open_apps"], serde_json::json!(["mozilla.firefox"]));
+    assert_eq!(preview["retryable_skips"], preview["open_apps"]);
+    for state in ["running_state_unknown", "incomplete_scan"] {
+        let skipped = review(state).preview_json().unwrap();
+        assert_eq!(skipped["retryable_skips"], preview["open_apps"]);
+        assert_eq!(skipped["open_apps"], serde_json::json!([]));
+    }
     for state in [
-        "running_state_unknown",
         "update_excluded",
         "current",
         "multiple_installations",
         "update_staged",
+        "blocked_affected",
+        "review_install_source",
+        "local_copy_unverified",
     ] {
         assert!(review(state).open_apps().is_empty());
+        assert!(review(state).retryable_skips().is_empty());
     }
     assert_eq!(preview["review"]["targets"]["expires"], issued + 600);
     assert!(

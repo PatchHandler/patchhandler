@@ -1101,7 +1101,7 @@ fn product_name(id: &str) -> &str {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Retry {
     Update(&'static str),
-    Open(&'static str),
+    Skipped(&'static str),
     Download(&'static str),
 }
 impl Retry {
@@ -1317,11 +1317,11 @@ fn import_review_filters_by_identity_installation_and_artifact() {
 pub fn retry_selection(
     retry: &[Retry],
 ) -> Option<(usize, std::collections::BTreeSet<&'static str>)> {
-    let updates = matches!(retry.first()?, Retry::Update(_) | Retry::Open(_));
+    let updates = matches!(retry.first()?, Retry::Update(_) | Retry::Skipped(_));
     let mut ids = std::collections::BTreeSet::new();
     for item in retry {
         ids.insert(match *item {
-            Retry::Update(id) | Retry::Open(id) if updates => id,
+            Retry::Update(id) | Retry::Skipped(id) if updates => id,
             Retry::Download(id) if !updates => id,
             _ => return None,
         });
@@ -1333,7 +1333,7 @@ fn retries_preserve_review_context() {
     use patchhandler::download::audit::Source;
     let update = Retry::new("mozilla.firefox", Source::DesktopUpdates);
     let download = Retry::new("mozilla.firefox", Source::Desktop);
-    let open = Retry::Open("microsoft.visualstudiocode");
+    let open = Retry::Skipped("microsoft.visualstudiocode");
     let rows = vec![update, open];
     assert_eq!(retry_selection(&rows).unwrap().1.len(), 2);
     assert_eq!(retry_selection(&[open]).unwrap().0, 1);

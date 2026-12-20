@@ -264,7 +264,7 @@ fn download_reports_preserve_retry_scope_across_reopens() {
     let mut reports = SessionResults::default();
     let retry = [
         model::Retry::Update("mozilla.firefox"),
-        model::Retry::Open("google.chrome"),
+        model::Retry::Skipped("google.chrome"),
     ];
     reports.finish("completed in background", false, &retry);
     assert!(reports.available(1));
@@ -1234,9 +1234,9 @@ impl Desktop {
                         Err(e) => format!("Update review unavailable. {e}"),
                         Ok(review) => {
                             view.retry = review
-                                .open_apps()
+                                .retryable_skips()
                                 .into_iter()
-                                .map(model::Retry::Open)
+                                .map(model::Retry::Skipped)
                                 .collect();
                             let preflight_skips = review.preflight_skips();
                             let mut text = review.desktop_summary();
@@ -1998,7 +1998,7 @@ impl Desktop {
             return;
         };
         self.busy = true;
-        let open_apps = if pending.tab == 1 {
+        let retryable_skips = if pending.tab == 1 {
             std::mem::take(&mut self.retry)
         } else {
             Vec::new()
@@ -2058,7 +2058,7 @@ impl Desktop {
                     .unwrap_or_else(|e| (format!("Verification incomplete. {e}"), Vec::new()));
                 model::append_skipped(&mut text, &skipped);
                 text.push_str(&installation_warnings);
-                retry.extend(open_apps);
+                retry.extend(retryable_skips);
                 view.finish_download(text, retry);
                 model::refresh_receipts(&mut view.data, model::now());
                 cx.notify();
@@ -2876,7 +2876,7 @@ impl Render for Desktop {
                         if self
                             .retry
                             .iter()
-                            .any(|r| matches!(r, model::Retry::Open(_)))
+                            .any(|r| matches!(r, model::Retry::Skipped(_)))
                         {
                             format!("Review skipped or failed ({})", self.retry.len())
                         } else {
