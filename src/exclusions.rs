@@ -18,6 +18,26 @@ pub struct Rule {
     pub kind: Match,
     pub target: Option<String>,
 }
+/// Reviewed aliases share app policy. Other directory names are exact and platform-specific.
+pub fn listing_id(platform: &str, token: &str) -> String {
+    known_products()
+        .find(|p| match platform {
+            "windows" => p.1 == token,
+            "macos" => p.2 == token,
+            _ => false,
+        })
+        .map(|p| p.0.to_owned())
+        .unwrap_or_else(|| format!("{platform}:{token}"))
+}
+
+fn exact_label(label: &str) -> bool {
+    !label.is_empty()
+        && label.len() <= 128
+        && label
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b".,_+-".contains(&b))
+}
+
 impl Rule {
     pub fn new(id: &str, kind: &str, target: Option<&str>) -> Result<Self> {
         let kind = match kind {
@@ -28,7 +48,9 @@ impl Rule {
             _ => return Err("expected all, major, minor or version".into()),
         };
         let rule = Self {
-            id: id.into(),
+            id: crate::portable::listing(id)
+                .map(|(os, key)| listing_id(os, key))
+                .unwrap_or_else(|| id.into()),
             kind,
             target: target.map(str::to_owned),
         };
@@ -38,6 +60,14 @@ impl Rule {
         Ok(rule)
     }
     fn valid(&self) -> bool {
+        if let Some((platform, key)) = crate::portable::listing(&self.id) {
+            return listing_id(platform, key) == self.id
+                && match self.kind {
+                    Match::All => self.target.is_none(),
+                    Match::Version => self.target.as_deref().is_some_and(exact_label),
+                    _ => false,
+                };
+        }
         known_products().any(|p| p.0 == self.id)
             && match self.kind {
                 Match::All => self.target.is_none(),
@@ -64,6 +94,9 @@ impl Rule {
         }
         if self.kind == Match::All {
             return true;
+        }
+        if self.id.contains(':') {
+            return self.target.as_deref() == Some(v);
         }
         let (Some(target), Some(candidate)) =
             (self.target.as_deref().and_then(numeric), numeric(v))
@@ -157,7 +190,13 @@ impl Policy {
     }
     /// Only active rules decide the outcome. Historical changes may be truncated.
     pub fn explain<'a>(&'a self, id: &'a str, candidate: &'a str) -> Result<Explanation<'a>> {
-        if !known_products().any(|p| p.0 == id) || numeric(candidate).is_none() {
+        if !(Rule {
+            id: id.into(),
+            kind: Match::Version,
+            target: Some(candidate.into()),
+        })
+        .valid()
+        {
             return Err("Invalid app or candidate version".into());
         }
         let matching_rules: Vec<_> = self
@@ -275,6 +314,34 @@ fn roundtrip() -> Result<()> {
     }
     fs::write(dir.path().join("exclusions.json"), "{}")?;
     assert!(Policy::load(dir.path()).is_err());
+    Ok(())
+}
+
+#[test]
+fn exact_listing_rules() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let id = "windows:Python.Python.3.11";
+    let branch = Rule::new(id, "all", None)?;
+    let build = Rule::new("macos:inkscape", "version", Some("1.2,34"))?;
+    for rule in [branch.clone(), build.clone(), build.clone()] {
+        Policy::edit(dir.path(), rule, false)?;
+    }
+    let p = Policy::load(dir.path())?;
+    assert_eq!(p.changes.len(), 2);
+    assert!(p.excluded(id, "3.11.5"));
+    assert!(!p.excluded("windows:Python.Python.3.14", "3.14.0"));
+    assert!(p.excluded("macos:inkscape", "1.2,34"));
+    assert!(!p.excluded("macos:inkscape", "1.2,35"));
+    assert_eq!(
+        Rule::new("windows:Mozilla.Firefox", "all", None)?.id,
+        "mozilla.firefox"
+    );
+    for kind in ["major", "minor"] {
+        assert!(Rule::new(id, kind, Some("3.11")).is_err());
+    }
+    assert!(Rule::new("windows:../foo", "all", None).is_err());
+    Policy::edit(dir.path(), branch, true)?;
+    assert!(!Policy::load(dir.path())?.excluded(id, "3.11.5"));
     Ok(())
 }
 

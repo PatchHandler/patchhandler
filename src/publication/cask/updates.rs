@@ -290,7 +290,15 @@ fn compare(
             report.protected_branch += 1;
             continue;
         }
-        if crate::known_products().any(|p| p.2 == token && excluded(p.0, target)) {
+        let key = crate::exclusions::listing_id("macos", &token);
+        if excluded(
+            &key,
+            if key.starts_with("macos:") {
+                available
+            } else {
+                target
+            },
+        ) {
             report.excluded += 1;
             continue;
         }

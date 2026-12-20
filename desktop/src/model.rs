@@ -66,6 +66,18 @@ impl Row {
         self.status = "Installed".into();
         self.detail = "Already installed. Check Installed for version details.".into();
     }
+    pub fn detail_target(&self) -> Option<(String, String)> {
+        let version = self.target.clone()?;
+        let id = if let Some(id) = self.id {
+            id.to_owned()
+        } else {
+            match self.update_artwork.as_ref()? {
+                Listing::WinGet(token) => patchhandler::exclusions::listing_id("windows", token),
+                Listing::Cask(token) => patchhandler::exclusions::listing_id("macos", token),
+            }
+        };
+        Some((id, version))
+    }
     pub fn matches(&self, query: &str) -> bool {
         if let Some(text) = &self.keywords {
             return text.contains(query);
@@ -1585,6 +1597,15 @@ fn cask_update_row(
         ),
     );
     row.keywords = Some(format!("{} {} {}", name, token, row.meta).to_lowercase());
+    let id = patchhandler::exclusions::listing_id("macos", &token);
+    row.target = Some(
+        if id.starts_with("macos:") {
+            available
+        } else {
+            available.split(',').next().unwrap_or(available)
+        }
+        .into(),
+    );
     row.update_artwork = Some(Listing::Cask(token));
     row
 }
@@ -1606,6 +1627,11 @@ fn cask_update_artwork_does_not_enable_installation() {
         );
         assert!(row.id.is_none() && !row.available && row.cask_token.is_none());
         assert!(row.detail.contains("may be older"));
+        let build = cask_update_row("Inkscape", "inkscape".into(), "1.0", "1.1,42", false, false);
+        assert_eq!(
+            build.detail_target(),
+            Some(("macos:inkscape".into(), "1.1,42".into()))
+        );
         assert!(review_ids(&[row], "", &Default::default()).is_empty());
     }
 }
@@ -1667,8 +1693,10 @@ fn additional_rows(
         let Some(name) = names.get(item.id.as_str()) else {
             continue;
         };
-        if patchhandler::known_products().any(|p| p.1 == item.id && excluded(p.0, &item.available))
-        {
+        if excluded(
+            &patchhandler::exclusions::listing_id("windows", &item.id),
+            &item.available,
+        ) {
             continue;
         }
         let mut row = Row::new(
@@ -1685,6 +1713,7 @@ fn additional_rows(
             ),
         );
         row.keywords = Some(format!("{} {} {}", name, item.id, row.meta).to_lowercase());
+        row.target = Some(item.available);
         row.update_artwork = Some(Listing::WinGet(item.id));
         rows.push(row);
     }
@@ -1815,6 +1844,10 @@ fn additional_rows_never_enter_approval() {
     assert_eq!(
         extra.rows[0].update_artwork,
         Some(Listing::WinGet("Git.Git".to_owned()))
+    );
+    assert_eq!(
+        extra.rows[0].detail_target(),
+        Some(("windows:Git.Git".into(), "2.0".into()))
     );
     assert!(extra.rows[0].matches("git.git"));
     assert!(extra.rows[0].matches("2.0"));

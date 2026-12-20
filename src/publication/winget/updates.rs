@@ -50,7 +50,10 @@ pub struct SkippedItem {
 }
 impl SkippedItem {
     pub fn hidden_by(&self, excluded: impl Fn(&str, &str) -> bool) -> bool {
-        crate::known_products().any(|p| p.1 == self.id && excluded(p.0, &self.target))
+        excluded(
+            &crate::exclusions::listing_id("windows", &self.id),
+            &self.target,
+        )
     }
 }
 
@@ -74,15 +77,16 @@ impl Report {
     ) {
         self.skipped_items.retain(|item| !item.hidden_by(&excluded));
         self.items.retain(|item| {
-            let Some((id, _, _, _)) = crate::known_products().find(|p| p.1 == item.id) else {
-                return true;
-            };
-            if excluded(id, &item.available) {
+            let id = crate::exclusions::listing_id("windows", &item.id);
+            if excluded(&id, &item.available) {
                 self.reasons.excluded += 1;
                 self.skipped += 1;
                 return false;
             }
-            let reason = match security(id, &item.available) {
+            if id.starts_with("windows:") {
+                return true;
+            }
+            let reason = match security(&id, &item.available) {
                 Ok(Some(check)) if !check.affected.is_empty() => {
                     self.reasons.affected += 1;
                     SkipReason::AffectedRelease

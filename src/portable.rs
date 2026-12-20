@@ -70,7 +70,7 @@ pub fn installed_with(
     )
 }
 
-fn listing(key: &str) -> Option<(&str, &str)> {
+pub(crate) fn listing(key: &str) -> Option<(&str, &str)> {
     let (os, id) = key.split_once(':')?;
     let limit = match os {
         "windows" => 160,

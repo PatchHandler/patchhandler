@@ -376,7 +376,7 @@ pub struct Desktop {
     manager_review: Option<(patchhandler::publication::winget::handoff::Batch, bool)>,
     details: Option<String>,
     evidence: Option<(model::AdvisoryDetails, bool)>,
-    detail_target: Option<(&'static str, String)>,
+    detail_target: Option<(String, String)>,
     cursor: Option<usize>,
     details_scroll: gpui::ScrollHandle,
     settings_scroll: gpui::ScrollHandle,
@@ -1435,7 +1435,7 @@ impl Desktop {
             } else {
                 self.evidence = row.evidence.clone().map(|text| (text, false));
                 self.retry = row.retry.into_iter().collect();
-                self.detail_target = row.id.zip(row.target.clone());
+                self.detail_target = row.detail_target();
                 self.details = Some(self.data.listing_details(
                     format!("{}\n{}\n\n{}", row.name, row.meta, row.detail),
                     row.winget_index,
@@ -1487,7 +1487,7 @@ impl Desktop {
         self.busy = true;
         let work=cx.background_executor().spawn(async move{
             let cache=model::cache()?;
-            patchhandler::rollback::check(&model::catalog(),&cache,id,&version)
+            patchhandler::rollback::check(&model::catalog(),&cache,&id,&version)
                 .map(|review|review.summary())
                 .map_err(|_|"Could not check rollback. Wait for other checks to finish and try again. No changes made.".to_string())
         });
@@ -3779,7 +3779,7 @@ impl Render for Desktop {
                 let package = self.packages.as_ref().map(|_| r.name.clone());
                 let retry = r.retry;
                 let evidence = r.evidence.clone();
-                let detail_target = id.zip(r.target.clone());
+                let detail_target = r.detail_target();
                 let update_choice =
                     id.filter(|_| self.tab == 1 && r.available && !self.demo && !self.busy);
                 let chosen = update_choice.is_some_and(|key| self.chosen_updates.contains(key));

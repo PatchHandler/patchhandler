@@ -1075,11 +1075,11 @@ fn manager_checks(
     inventory: impl FnOnce() -> std::io::Result<inventory::Inventory>,
     running: impl FnOnce() -> Option<BTreeSet<&'static str>>,
 ) -> Result<()> {
+    let policy = Policy::load(cache)?;
+    if policy.excluded(&crate::exclusions::listing_id("windows", package), version) {
+        return Err("Skipped by your update settings.".into());
+    }
     let id = if let Some((id, _, _, title)) = crate::known_products().find(|p| p.1 == package) {
-        let policy = Policy::load(cache)?;
-        if policy.excluded(id, version) {
-            return Err("Skipped by your update settings.".into());
-        }
         let inv = inventory()?;
         if inv.unreadable != 0 {
             return Err("Local scan incomplete. Check Installed before trying again.".into());
@@ -2057,6 +2057,12 @@ fn manager_checks_preserve_open_and_excluded_apps() -> Result<()> {
         manager_checks(dir, package, "1.2", empty, || Some(BTreeSet::new()))?;
     }
     manager_checks(dir, "Demo.App", "1.2", || panic!(), || panic!())?;
+    crate::exclusions::Policy::edit(
+        dir,
+        crate::exclusions::Rule::new("windows:Demo.App", "all", None)?,
+        false,
+    )?;
+    assert!(manager_checks(dir, "Demo.App", "1.2", || panic!(), || panic!()).is_err());
     let package = "Mozilla.Firefox";
     let incomplete = || {
         Ok(inventory::Inventory {

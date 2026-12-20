@@ -1,4 +1,6 @@
 # Unreleased
+Exclude individual directory suggestions by exact version or listing on Windows and Mac. Keep runtime branches independent.
+
 Apply exclusions and signed advisory checks to additional Windows and Mac update suggestions before displaying them.
 
 Compare pending Windows Chrome builds against each CVE without clearing findings for the installed copy. Expose blocked release CVEs in MCP update checks.
