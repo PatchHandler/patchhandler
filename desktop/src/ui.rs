@@ -278,7 +278,7 @@ pub struct Desktop {
     #[cfg(windows)]
     manager_review: Option<patchhandler::publication::winget::handoff::Batch>,
     details: Option<String>,
-    evidence: Option<(String, bool)>,
+    evidence: Option<(model::AdvisoryDetails, bool)>,
     detail_target: Option<(&'static str, String)>,
     cursor: Option<usize>,
     details_scroll: gpui::ScrollHandle,
@@ -2176,7 +2176,7 @@ impl Render for Desktop {
         if let Some(details) = &self.details {
             let evidence = self.evidence.as_ref().filter(|_| self.tab == 2);
             let visible = match evidence {
-                Some((extra, true)) => format!("{details}\n\n{extra}"),
+                Some((extra, true)) => format!("{details}\n\n{}", extra.text),
                 _ => details.clone(),
             };
             content = content
@@ -2211,8 +2211,8 @@ impl Render for Desktop {
                         .rounded_md()
                         .child(visible),
                 );
-            if let Some((_, expanded)) = evidence {
-                content = content.child(
+            if let Some((source, expanded)) = evidence {
+                let mut controls = div().flex().flex_wrap().gap_2().child(
                     button(
                         "advisory-evidence",
                         if *expanded {
@@ -2230,6 +2230,31 @@ impl Render for Desktop {
                         }
                     })),
                 );
+                if *expanded && let Some(links) = &source.links {
+                    for (id, label, url) in [
+                        (
+                            "advisory-publisher",
+                            "Open publisher advisory",
+                            links.publisher(),
+                        ),
+                        ("advisory-cve", "Open CVE record", links.record()),
+                    ] {
+                        let target = url.to_owned();
+                        controls = controls.child(button(id, label, c).on_click(cx.listener(
+                            move |this, _, _, cx| {
+                                if this.tab == 2
+                                    && this.details.is_some()
+                                    && let Some((current, true)) = &this.evidence
+                                    && let Some(refs) = &current.links
+                                    && (refs.publisher() == target || refs.record() == target)
+                                {
+                                    cx.open_url(&target);
+                                }
+                            },
+                        )));
+                    }
+                }
+                content = content.child(controls);
             }
             if self.tab == 5
                 && !self.busy

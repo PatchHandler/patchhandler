@@ -1,4 +1,6 @@
 # Unreleased
+Open validated publisher advisories and CVE records from expanded vulnerability details.
+
 Show fix status for confirmed vulnerabilities and expand technical evidence on demand.
 
 Expose catalog and list totals to screen readers and count distinct confirmed CVEs in the sidebar.

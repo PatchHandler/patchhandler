@@ -86,7 +86,33 @@ fn desktop_bulletin(url: &str) -> bool {
                 (1..=20).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit())
             }))
 }
+#[derive(Clone, Debug)]
+pub struct SourceLinks {
+    publisher: String,
+    record: String,
+}
+impl SourceLinks {
+    pub fn publisher(&self) -> &str {
+        &self.publisher
+    }
+    pub fn record(&self) -> &str {
+        &self.record
+    }
+}
 impl Advisory {
+    pub(crate) fn source_links(&self, product: &str) -> Option<SourceLinks> {
+        if !self.valid_source(product)
+            || self.evidence != format!("https://www.cve.org/CVERecord?id={}", self.cve)
+            || self.vendor_advisory.len() > 512
+            || self.cve.len() > 32
+        {
+            return None;
+        }
+        Some(SourceLinks {
+            publisher: self.vendor_advisory.clone(),
+            record: self.evidence.clone(),
+        })
+    }
     fn valid_source(&self, product: &str) -> bool {
         let Some((year, serial)) = self
             .cve
@@ -331,4 +357,30 @@ fn code_security_bounds_and_evidence() {
     f.entries[0].affected[0].include_end = false;
     f.entries[0].vendor_advisory.push('x');
     assert!(!f.valid(1));
+}
+
+#[test]
+fn source_links_reject_untrusted_destinations() {
+    let feed: Feed = serde_json::from_str(include_str!(
+        "../catalog/vulnerabilities/google.chrome.json"
+    ))
+    .unwrap();
+    let mut a = feed.entries.into_iter().next().unwrap();
+    let links = a.source_links(&feed.id).unwrap();
+    assert_eq!(links.publisher(), a.vendor_advisory);
+    assert_eq!(links.record(), a.evidence);
+    assert!(a.source_links("mozilla.firefox").is_none());
+    let original = a.vendor_advisory.clone();
+    for bad in [
+        "file:///tmp/test",
+        "https://chromereleases.googleblog.com.invalid/",
+        "javascript:alert(1)",
+        "https://chromereleases.googleblog.com/@example.com",
+    ] {
+        a.vendor_advisory = bad.into();
+        assert!(a.source_links(&feed.id).is_none());
+    }
+    a.vendor_advisory = original;
+    a.evidence.push_str("&redirect=elsewhere");
+    assert!(a.source_links(&feed.id).is_none());
 }

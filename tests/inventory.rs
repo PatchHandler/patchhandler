@@ -180,6 +180,20 @@ fn chrome_evidence_and_fix_boundary() {
             now,
         )
         .unwrap();
+        for finding in before.findings.iter().chain(&firefox.findings) {
+            let links = finding.details.links.as_ref().unwrap();
+            assert_eq!(links.publisher(), finding.evidence);
+            assert_eq!(
+                links.record(),
+                format!("https://www.cve.org/CVERecord?id={}", finding.cve)
+            );
+            assert!(
+                serde_json::to_value(&finding.details)
+                    .unwrap()
+                    .get("links")
+                    .is_none()
+            );
+        }
         let first = &firefox.findings[0];
         assert_eq!(first.status, "affected");
         assert!(first.kev_added.is_some());

@@ -23,6 +23,8 @@ pub struct Notice {
 }
 #[derive(Default, Serialize, Debug)]
 pub struct Evidence {
+    #[serde(skip)]
+    pub links: Option<crate::advisory::SourceLinks>,
     pub remediation: Remediation,
     pub description: Option<crate::advisory::Description>,
     pub published: String,
@@ -186,6 +188,7 @@ pub fn assess(
             };
             let remediation = Remediation::for_release(&a, platform, &r.channel, &out);
             let description = a.description(id);
+            let links = a.source_links(id);
             out.findings.push(Notice {
                 cve: a.cve,
                 status,
@@ -194,6 +197,7 @@ pub fn assess(
                 evidence: a.vendor_advisory,
                 kev_added: a.kev_added,
                 details: Evidence {
+                    links,
                     remediation,
                     description,
                     published: a.published,

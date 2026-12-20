@@ -12,12 +12,17 @@ pub const TABS: [&str; 6] = [
     "Settings",
 ];
 #[derive(Clone, Debug)]
+pub struct AdvisoryDetails {
+    pub text: String,
+    pub links: Option<patchhandler::advisory::SourceLinks>,
+}
+#[derive(Clone, Debug)]
 pub struct Row {
     pub name: String,
     pub meta: String,
     pub status: String,
     pub detail: String,
-    pub evidence: Option<String>,
+    pub evidence: Option<AdvisoryDetails>,
     pub id: Option<&'static str>,
     pub alert: bool,
     pub available: bool,
@@ -389,16 +394,19 @@ fn notice_row(f: &report::Notice, name: &str, version: &str, time: u64) -> Row {
         1 => "one hour ago".into(),
         h => format!("{h} hours ago"),
     };
-    row.evidence = Some(format!(
-        "Affected versions\n{ranges}\n\nPublished {}    Updated {}\nEvidence checked {age}\nReported by {}\n{discovery}\n\n{}    {}\n\nPublisher advisory\n{}\n\nCVE record\n{}",
-        d.published.get(..10).unwrap_or("unknown"),
-        d.updated.get(..10).unwrap_or("unknown"),
-        d.reporter,
-        d.cvss_source,
-        d.vector,
-        f.evidence,
-        d.reference
-    ));
+    row.evidence = Some(AdvisoryDetails {
+        links: d.links.clone(),
+        text: format!(
+            "Affected versions\n{ranges}\n\nPublished {}    Updated {}\nEvidence checked {age}\nReported by {}\n{discovery}\n\n{}    {}\n\nPublisher advisory\n{}\n\nCVE record\n{}",
+            d.published.get(..10).unwrap_or("unknown"),
+            d.updated.get(..10).unwrap_or("unknown"),
+            d.reporter,
+            d.cvss_source,
+            d.vector,
+            f.evidence,
+            d.reference
+        ),
+    });
     row.alert = affected;
     row
 }
@@ -1717,7 +1725,7 @@ fn advisory_summary_separates_fix_status_and_technical_evidence() {
         assert_eq!(row.status, label);
         assert!(row.alert && row.detail.contains(state.guidance()));
         assert!(!row.detail.contains("https:") && !row.detail.contains("CVSS:"));
-        let evidence = row.evidence.unwrap();
+        let evidence = row.evidence.unwrap().text;
         assert!(
             evidence.contains("From 1.0 / Before 2.0")
                 && evidence.contains(&finding.evidence)
@@ -1732,6 +1740,7 @@ fn advisory_summary_separates_fix_status_and_technical_evidence() {
     assert!(
         row.evidence
             .unwrap()
+            .text
             .contains("No affected range confirmed")
     );
 }
