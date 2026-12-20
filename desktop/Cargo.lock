@@ -3450,9 +3450,11 @@ dependencies = [
  "gpui_platform",
  "notify",
  "patchhandler",
+ "raw-window-handle",
  "resvg",
  "tempfile",
  "tray-icon",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

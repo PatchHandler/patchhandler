@@ -10,8 +10,9 @@ use std::{
 #[serde(deny_unknown_fields)]
 pub struct Preferences {
     schema: u8,
-    // Legacy profile field; the public desktop always uses its dark palette.
-    pub light: bool,
+    // Preserve schema 1 files for older clients. Desktop always uses the dark palette.
+    #[serde(default)]
+    light: bool,
     pub workers: usize,
     pub rate_mib: u8,
     #[serde(default)]
@@ -54,7 +55,6 @@ pub enum Change {
     QuietEnd,
     PluggedInOnly,
     UnmeteredOnly,
-    Theme,
     Workers,
     Speed,
 }
@@ -125,7 +125,6 @@ impl Preferences {
                 }
                 self.quiet_hours = (hours != [22, 8]).then_some(hours);
             }
-            Change::Theme => self.light = !self.light,
             Change::Workers => {
                 self.workers = match self.workers {
                     1 => 2,
@@ -170,18 +169,24 @@ fn preferences_survive_restart_and_preserve_unrelated_changes() -> io::Result<()
     let dir = temp.path();
     assert_eq!(Preferences::load(dir)?, Preferences::default());
     assert!(!dir.join("preferences.json").exists());
-    Preferences::update(dir, Change::Theme)?;
+    let legacy = Preferences {
+        light: true,
+        security_alerts: true,
+        ..Preferences::default()
+    };
+    std::fs::write(dir.join("preferences.json"), serde_json::to_vec(&legacy)?)?;
+    assert_eq!(Preferences::load(dir)?, legacy);
     Preferences::update(dir, Change::Workers)?;
     for expected in [1, 5, 10, 0] {
         Preferences::update(dir, Change::Speed)?;
         let prefs = Preferences::load(dir)?;
-        assert!(prefs.light);
+        assert!(prefs.light && prefs.security_alerts);
         assert_eq!(prefs.limits().workers, 4);
         assert_eq!(prefs.limits().bytes_per_second, expected * 1048576);
     }
     let lock = File::open(dir.join("preferences.lock"))?;
     lock.lock()?;
-    assert!(Preferences::update(dir, Change::Theme).is_err());
+    assert!(Preferences::update(dir, Change::Workers).is_err());
     assert!(Preferences::load(dir)?.light);
     Ok(())
 }
@@ -200,7 +205,7 @@ fn unsupported_preferences_are_preserved() -> io::Result<()> {
         valid.replace('}', ",\"install\":true}"),
     ] {
         std::fs::write(&path, &bad)?;
-        assert!(Preferences::update(temp.path(), Change::Theme).is_err());
+        assert!(Preferences::update(temp.path(), Change::Workers).is_err());
         assert_eq!(std::fs::read_to_string(&path)?, bad);
     }
     Ok(())

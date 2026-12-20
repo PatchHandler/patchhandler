@@ -8,6 +8,9 @@ Check actual CLI and desktop Mach-O architectures against native archive labels,
 Add native Intel Mac core and desktop CI jobs with an architecture assertion, pilot checks and extracted-package validation.
 Run extracted Mac package validation on every CI push and pull request, retaining manual package checks on Windows.
 Require an exact generated Mac LaunchAgent definition for the current executable and working directory before CLI schedule removal; bound the definition read.
+Add explicit local staging of independently signed application archives, with a second integrity, expiration and rollback check. The pilot has no release trust key.
+Check both extracted Windows executable architectures and roles before running package smoke tests on every desktop CI build.
+Close the main window to the Windows tray or Mac menu bar. Right-click the status icon to reopen or quit.
 Remove the duplicate status line below the sidebar totals. Keep counts beside their tabs and retain the tray tooltip.
 Share the optional Windows x64 VS Code User update request across CLI and desktop with separate review and confirmation.
 Add an opt-in interactive Windows x64 VS Code User update pilot with signed package checks and immediate receipt verification.

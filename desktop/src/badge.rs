@@ -151,13 +151,54 @@ impl Badge {
     }
 }
 
+use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Action {
+    Open,
+    Quit,
+}
+fn action(id: &str) -> Option<Action> {
+    match id {
+        "patchhandler.open" => Some(Action::Open),
+        "patchhandler.quit" => Some(Action::Quit),
+        _ => None,
+    }
+}
+#[test]
+fn tray_menu_routes_only_own_actions() {
+    assert_eq!(action("patchhandler.open"), Some(Action::Open));
+    assert_eq!(action("patchhandler.quit"), Some(Action::Quit));
+    assert_eq!(action("quit"), None);
+}
+
 pub struct Tray {
+    quit: MenuItem,
+    menu: Option<Menu>,
+    busy: bool,
     icon: Option<TrayIcon>,
     demo: bool,
 }
 impl Tray {
-    pub fn new(demo: bool) -> (Self, async_channel::Receiver<()>) {
-        let (tx, rx) = async_channel::bounded(1);
+    pub fn new(demo: bool) -> (Self, async_channel::Receiver<Action>) {
+        let (tx, rx) = async_channel::bounded(8);
+        let open = MenuItem::with_id("patchhandler.open", "Open PatchHandler", true, None);
+        let quit = MenuItem::with_id(
+            "patchhandler.quit",
+            if cfg!(windows) {
+                "Exit PatchHandler"
+            } else {
+                "Quit PatchHandler"
+            },
+            true,
+            None,
+        );
+        let menu = Menu::with_items(&[&open, &PredefinedMenuItem::separator(), &quit]).ok();
+        let sender = tx.clone();
+        MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |event: MenuEvent| {
+            if let Some(command) = action(&event.id.0) {
+                let _ = sender.try_send(command);
+            }
+        })));
         TrayIconEvent::set_event_handler(Some(move |event| {
             if matches!(
                 event,
@@ -167,10 +208,28 @@ impl Tray {
                     ..
                 }
             ) {
-                let _ = tx.try_send(());
+                let _ = tx.try_send(Action::Open);
             }
         }));
-        (Self { icon: None, demo }, rx)
+        (
+            Self {
+                icon: None,
+                demo,
+                menu,
+                quit,
+                busy: false,
+            },
+            rx,
+        )
+    }
+    pub fn ready(&self) -> bool {
+        self.icon.is_some() && self.menu.is_some()
+    }
+    pub fn set_busy(&mut self, busy: bool) {
+        if self.busy != busy {
+            self.busy = busy;
+            self.quit.set_enabled(!busy);
+        }
     }
     pub fn show(&mut self, badge: Badge) -> bool {
         let title = format!(
@@ -188,11 +247,13 @@ impl Tray {
             }
             self.icon = None;
         }
-        self.icon = TrayIconBuilder::new()
-            .with_icon(image)
-            .with_tooltip(title)
-            .build()
-            .ok();
+        let mut builder = TrayIconBuilder::new()
+            .with_menu_on_left_click(false)
+            .with_menu_on_right_click(true);
+        if let Some(menu) = &self.menu {
+            builder = builder.with_menu(Box::new(menu.clone()));
+        }
+        self.icon = builder.with_icon(image).with_tooltip(title).build().ok();
         self.icon.is_some()
     }
 }

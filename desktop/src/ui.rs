@@ -225,6 +225,7 @@ pub struct Desktop {
     prefs: Preferences,
     prefs_error: bool,
     tray: crate::badge::Tray,
+    resident: bool,
     focus: FocusHandle,
     data: Data,
     packages: Option<Vec<model::Row>>,
@@ -258,7 +259,70 @@ pub struct Desktop {
     scroll: gpui::ScrollHandle,
     offset: usize,
 }
+#[cfg(windows)]
+fn native_window(window: &Window) -> Option<windows_sys::Win32::Foundation::HWND> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let RawWindowHandle::Win32(handle) = HasWindowHandle::window_handle(window).ok()?.as_raw()
+    else {
+        return None;
+    };
+    Some(handle.hwnd.get() as _)
+}
+fn restore(window: &Window) {
+    #[cfg(windows)]
+    if let Some(hwnd) = native_window(window) {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            IsIconic, SW_RESTORE, SW_SHOW, ShowWindowAsync,
+        };
+        // SAFETY: GPUI owns this live window for the duration of this callback.
+        unsafe {
+            ShowWindowAsync(
+                hwnd,
+                if IsIconic(hwnd) != 0 {
+                    SW_RESTORE
+                } else {
+                    SW_SHOW
+                },
+            );
+        }
+    }
+    window.activate_window();
+}
 impl Desktop {
+    fn hide_to_tray(&mut self, _window: &Window, _cx: &mut Context<Self>) -> bool {
+        if !self.resident || !self.tray.ready() {
+            return false;
+        }
+        let checking = self.preflight;
+        self.pending = None;
+        self.clear_install_reviews();
+        self.preflight = false;
+        #[cfg(windows)]
+        {
+            self.manager_review = None;
+        }
+        if checking || !self.busy {
+            self.details = None;
+        }
+        _cx.notify();
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{SW_HIDE, ShowWindowAsync};
+            // SAFETY: handle belongs to the GPUI window currently processing close.
+            native_window(_window)
+                .is_some_and(|hwnd| unsafe { ShowWindowAsync(hwnd, SW_HIDE) != 0 })
+        }
+        #[cfg(target_os = "macos")]
+        {
+            _cx.hide();
+            true
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            false
+        }
+    }
+
     pub fn open(
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -267,13 +331,21 @@ impl Desktop {
         action: Option<crate::ManualAction>,
         primary: Option<crate::instance::Primary>,
     ) -> Self {
+        let resident = primary.is_some();
+        if resident {
+            let weak = cx.weak_entity();
+            window.on_window_should_close(cx, move |window, cx| {
+                weak.update(cx, |view, cx| !view.hide_to_tray(window, cx))
+                    .unwrap_or(true)
+            });
+        }
         if let Some(owner) = primary {
             cx.spawn_in(window, async move |this, cx| {
                 while owner.requests.recv().await.is_ok() {
                     if this
                         .update_in(cx, |_, window, cx| {
                             cx.activate(true);
-                            window.activate_window();
+                            restore(window);
                         })
                         .is_err()
                     {
@@ -315,14 +387,21 @@ impl Desktop {
             })
             .detach();
         }
-        let (tray, rx) = crate::badge::Tray::new(demo);
+        let (mut tray, rx) = crate::badge::Tray::new(demo);
+        tray.show(crate::badge::Badge::Unknown);
         cx.spawn_in(window, async move |this, cx| {
-            while rx.recv().await.is_ok() {
+            while let Ok(action) = rx.recv().await {
                 if this
                     .update_in(cx, |view, window, cx| {
-                        view.select(view.data.badge.tab());
+                        if action == crate::badge::Action::Quit && !view.busy {
+                            cx.quit();
+                            return;
+                        }
+                        if !view.busy && view.details.is_none() {
+                            view.select(view.data.badge.tab());
+                        }
                         cx.activate(true);
-                        window.activate_window();
+                        restore(window);
                         cx.notify();
                     })
                     .is_err()
@@ -365,6 +444,7 @@ impl Desktop {
             prefs_error: prefs.is_err(),
             prefs: prefs.unwrap_or_default(),
             tray,
+            resident,
             focus,
             data: Data::default(),
             packages: None,
@@ -1664,6 +1744,7 @@ impl Render for Desktop {
         if self.details.is_none() {
             self.details_scroll.set_offset(Default::default());
         }
+        self.tray.set_busy(self.busy);
         let c = colors();
         let compact = _window.viewport_size().height < px(580.);
         let mut nav = div()
@@ -2110,7 +2191,7 @@ impl Render for Desktop {
             }
         } else if self.tab == 5 {
             let mut settings = div().flex().flex_col().gap_3();
-            settings=settings.child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab moves between controls. Control-Tab switches sections. Escape focuses the main view; type to filter, use arrows to move, Enter for details and Space to select updates or apps. Page Up/Down and Home/End scroll Settings. F5 checks for updates. F6 opens downloads."));
+            settings = settings.child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab moves between controls. Control-Tab switches sections. Escape focuses the main view; type to filter, use arrows to move, Enter for details and Space to select updates or apps. Page Up/Down and Home/End scroll Settings. F5 checks for updates. F6 opens downloads."));
             if !self.demo {
                 if let Some(folders) = &self.data.folders {
                     let mut panel =
@@ -2959,7 +3040,7 @@ impl Render for Desktop {
                 this.daily_action(crate::DailyAction::Status, cx);
                 cx.notify();
             }))
-            .on_action(|_: &crate::menu::CloseWindow, window, _| window.remove_window())
+            .on_action(cx.listener(|this,_:&crate::menu::CloseWindow,window,cx|{if !this.hide_to_tray(window,cx){window.remove_window()}}))
             .on_action(|_: &crate::menu::MinimizeWindow, window, _| window.minimize_window())
             .on_action(|_: &crate::menu::ZoomWindow, window, _| window.zoom_window())
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
