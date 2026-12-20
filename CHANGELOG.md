@@ -1,5 +1,11 @@
 # Unreleased
 Provide a tag-triggered, tested unsigned Apple silicon macOS prerelease with an archive and SHA-256 sidecar. No Developer ID signing or notarization.
+Allow stopping queued verification downloads while active checks finish.
+Frame tray counts and the all-clear check with the PatchHandler window mark.
+Require a matching per-user Windows VS Code installation when checking installer history.
+Check installed Windows x64 VS Code User Setup metadata before showing a verification-only update preview.
+Show installed Windows apps in Discover and withhold installation confirmation for existing WinGet packages.
+Pin the reviewed WinGet installer type and reject changes in the selected installer metadata.
 Add optional unmetered-only background checks for the Windows and Mac clients.
 Add optional plugged-in-only background metadata refresh in Windows and macOS Settings.
 Treat macOS processes inside known app bundles as running even when only a helper is visible.

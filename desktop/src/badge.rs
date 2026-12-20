@@ -8,8 +8,7 @@ pub enum Badge {
     Unknown,
     Current,
     Attention {
-        apps: usize,
-        urgent: bool,
+        count: usize,
         security: bool,
     },
 }
@@ -20,8 +19,7 @@ impl Badge {
         let mut complete = report.inventory.unreadable == 0
             && report.inventory.instances.len() == report.assessments.len();
         let mut mapped = false;
-        let mut urgent = false;
-        let mut security = false;
+        let mut vulnerabilities = BTreeSet::new();
         for (item, a) in report.inventory.instances.iter().zip(&report.assessments) {
             let Some(id) = item.id else { continue };
             mapped = true;
@@ -30,17 +28,18 @@ impl Badge {
                 ids.insert(id);
             }
             for f in a.findings.iter().filter(|f| f.status == "affected") {
-                ids.insert(id);
-                security = true;
-                urgent |=
-                    f.kev_added.is_some() || matches!(f.severity.as_str(), "high" | "critical");
+                vulnerabilities.insert(&f.cve);
             }
         }
-        if !ids.is_empty() {
+        if !vulnerabilities.is_empty() {
             Self::Attention {
-                apps: ids.len(),
-                urgent,
-                security,
+                count: vulnerabilities.len(),
+                security: true,
+            }
+        } else if !ids.is_empty() {
+            Self::Attention {
+                count: ids.len(),
+                security: false,
             }
         } else if complete && mapped {
             Self::Current
@@ -53,19 +52,20 @@ impl Badge {
             Self::Unknown => "Check incomplete".into(),
             Self::Current => "Mapped apps current".into(),
             Self::Attention {
-                apps,
-                urgent,
-                security,
-            } => {
-                let kind = if urgent {
-                    "High risk"
-                } else if security {
-                    "Security review"
+                count,
+                security: true,
+            } => format!(
+                "{count} confirmed {}",
+                if count == 1 {
+                    "vulnerability"
                 } else {
-                    "Updates"
-                };
-                format!("{kind} · {apps} app{}", if apps == 1 { "" } else { "s" })
-            }
+                    "vulnerabilities"
+                }
+            ),
+            Self::Attention {
+                count,
+                security: false,
+            } => format!("Updates · {count} app{}", if count == 1 { "" } else { "s" }),
         }
     }
     pub fn tab(self) -> usize {
@@ -93,23 +93,27 @@ impl Badge {
         let (bg, fg) = match self {
             Self::Current => ([12, 139, 85], [255; 3]),
             Self::Unknown => ([81, 99, 121], [255; 3]),
-            Self::Attention { urgent: true, .. } => ([201, 32, 48], [255; 3]),
+            Self::Attention { security: true, .. } => ([201, 32, 48], [255; 3]),
             _ => ([255, 194, 44], [25, 26, 31]),
         };
         let mut bytes = Vec::with_capacity(4096);
         for y in 0..32i32 {
             for x in 0..32i32 {
-                let dx = (x * 2 - 31).abs().saturating_sub(17).max(0);
-                let dy = (y * 2 - 31).abs().saturating_sub(17).max(0);
-                let alpha = if dx * dx + dy * dy <= 196 { 255 } else { 0 };
+                // Align the frame and title bar to the 16px Windows tray grid.
+                let navy = [16, 39, 68];
+                let edge = x.min(31 - x) + y.min(31 - y);
+                let alpha = if edge < 3 { 0 } else { 255 };
+                let frame = !(2..30).contains(&x) || y >= 30 || edge < 5;
+                let dot = (3..=5).contains(&y) && matches!(x, 4..=6 | 10..=12 | 16..=18);
+                let accent = x >= 23 && y < 8 && x + 4 >= y + 20;
                 let ink = match self {
                     Self::Current => {
-                        (5..=14).contains(&x) && (y - x - 10).abs() <= 3
-                            || (12..=27).contains(&x) && (y + x - 35).abs() <= 3
+                        (6..=14).contains(&x) && (y - x - 10).abs() <= 3
+                            || (13..=25).contains(&x) && (y + x - 37).abs() <= 3
                     }
                     _ => {
                         let n = match self {
-                            Self::Attention { apps, .. } => apps.min(99),
+                            Self::Attention { count, .. } => count.min(99),
                             _ => 0,
                         };
                         let (left, scale, digit) = if self == Self::Unknown {
@@ -117,17 +121,29 @@ impl Badge {
                         } else if n < 10 {
                             (10, 4, n)
                         } else if x < 16 {
-                            (2, 4, n / 10)
+                            (4, 3, n / 10)
                         } else {
-                            (18, 4, n % 10)
+                            (19, 3, n % 10)
                         };
                         let col = x - left;
                         (0..3 * scale).contains(&col)
-                            && (6..26).contains(&y)
-                            && DIGITS[digit][((y - 6) / 4) as usize] & (4 >> (col / scale)) != 0
+                            && (10..28).contains(&y)
+                            && DIGITS[digit][((y - 10) * 5 / 18) as usize] & (4 >> (col / scale))
+                                != 0
                     }
                 };
-                bytes.extend_from_slice(if ink { &fg } else { &bg });
+                let color = if accent {
+                    [0, 182, 157]
+                } else if dot {
+                    [255; 3]
+                } else if frame || y < 8 {
+                    navy
+                } else if ink {
+                    fg
+                } else {
+                    bg
+                };
+                bytes.extend_from_slice(&color);
                 bytes.push(alpha);
             }
         }
@@ -258,8 +274,7 @@ mod tests {
         assert_eq!(
             Badge::from_report(&r),
             Badge::Attention {
-                apps: 1,
-                urgent: false,
+                count: 1,
                 security: false
             }
         );
@@ -267,11 +282,12 @@ mod tests {
             .findings
             .push(finding("affected", "moderate"));
         assert_eq!(Badge::from_report(&r).tab(), 2);
+        let red = Badge::from_report(&r).pixels();
+        assert_eq!(&red[4 * 485..4 * 485 + 3], &[201, 32, 48]);
         r.assessments[0].status = "update_excluded";
         r.assessments[0].findings.push(finding("affected", "high"));
         let expected = Badge::Attention {
-            apps: 1,
-            urgent: true,
+            count: 1,
             security: true,
         };
         assert_eq!(Badge::from_report(&r), expected);
@@ -286,11 +302,14 @@ mod tests {
             .append(&mut another.inventory.instances);
         assert_eq!(Badge::from_report(&r), expected);
         r.inventory.instances[1].id = Some("videolan.vlc");
+        assert_eq!(Badge::from_report(&r), expected);
+        let mut other = finding("affected", "low");
+        other.cve = "second".into();
+        r.assessments[1].findings.push(other);
         assert_eq!(
             Badge::from_report(&r),
             Badge::Attention {
-                apps: 2,
-                urgent: true,
+                count: 2,
                 security: true
             }
         );
@@ -300,25 +319,38 @@ mod tests {
         for state in [
             Badge::Current,
             Badge::Attention {
-                apps: 3,
-                urgent: false,
+                count: 3,
                 security: false,
             },
             Badge::Attention {
-                apps: 2,
-                urgent: true,
+                count: 2,
                 security: true,
             },
             Badge::Unknown,
             Badge::Attention {
-                apps: 10,
-                urgent: false,
+                count: 10,
                 security: false,
             },
         ] {
             let pixels = state.pixels();
             assert_eq!(pixels.len(), 4096);
             assert_eq!(pixels[3], 0);
+            let rgb = |x: usize, y: usize| &pixels[4 * (32 * y + x)..4 * (32 * y + x) + 3];
+            let fill = match state {
+                Badge::Current => [12, 139, 85],
+                Badge::Unknown => [81, 99, 121],
+                Badge::Attention { security: true, .. } => [201, 32, 48],
+                _ => [255, 194, 44],
+            };
+            for x in 4..28 {
+                assert_eq!(rgb(x, 8), fill);
+                assert_eq!(rgb(x, 28), fill);
+            }
+            assert_eq!(rgb(5, 4), [255; 3]);
+            assert_eq!(rgb(26, 4), [0, 182, 157]);
+            for (x, y) in [(8, 4), (0, 16), (31, 16), (16, 31)] {
+                assert_eq!(rgb(x, y), [16, 39, 68]);
+            }
             assert_eq!(pixels[4 * (16 * 32 + 16) + 3], 255);
         }
     }

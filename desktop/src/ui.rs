@@ -75,6 +75,7 @@ pub struct Desktop {
     retry: Vec<&'static str>,
     installing: bool,
     progress: Option<model::VerificationProgress>,
+    stop_queue: patchhandler::download::QueueStop,
     viewing_progress: bool,
     unread_results: Option<(String, Vec<&'static str>)>,
     preflight: bool,
@@ -201,6 +202,7 @@ impl Desktop {
             retry: Vec::new(),
             installing: false,
             progress: None,
+            stop_queue: Default::default(),
             viewing_progress: false,
             unread_results: None,
             preflight: false,
@@ -388,7 +390,16 @@ impl Desktop {
             let _ = this.update(cx, |view, cx| {
                 view.busy = false;
                 match result {
-                    Ok(data) => view.data = data,
+                    Ok(data) => {
+                        for row in &data.sections[3] {
+                            if row.installed
+                                && let Some(id) = row.id
+                            {
+                                view.queue.remove(id);
+                            }
+                        }
+                        view.data = data;
+                    }
                     Err(e) => {
                         view.data = Data {
                             summary: e,
@@ -605,7 +616,7 @@ impl Desktop {
                 let Some(id) = row.id else { return };
                 let set = match self.tab {
                     1 if row.available && !self.demo => &mut self.chosen_updates,
-                    3 => &mut self.queue,
+                    3 if !row.installed => &mut self.queue,
                     _ => return,
                 };
                 if !set.remove(id) {
@@ -863,6 +874,8 @@ impl Desktop {
         self.details = Some(progress.text());
         self.viewing_progress = true;
         self.progress = Some(progress);
+        self.stop_queue = Default::default();
+        let stop = self.stop_queue.clone();
         self.unread_results = None;
         // Four transitions per approved item, no byte payloads or blocking UI callbacks.
         let (tx, rx) = async_channel::bounded(pending.request.items().len() * 4);
@@ -871,7 +884,7 @@ impl Desktop {
             let skipped = pending.request.skipped().to_vec();
             let results = pending
                 .request
-                .verify_with_progress(&path, &pending.fingerprint, |index, stage| {
+                .verify_with_stop(&path, &pending.fingerprint, &stop, |index, stage| {
                     let _ = tx.try_send((index, stage));
                 })
                 .map_err(|e| e.to_string())?;
@@ -1371,6 +1384,20 @@ impl Render for Desktop {
                         },
                     )),
                 ));
+            }
+            if self.viewing_progress && self.progress.as_ref().is_some_and(|p| p.waiting()) {
+                if self.stop_queue.requested() {
+                    content = content.child("Finishing active checks. Queued downloads will stop.");
+                } else {
+                    let stop = self.stop_queue.clone();
+                    content =
+                        content.child(button("stop-queue", "Stop queued downloads", c).on_click(
+                            cx.listener(move |_, _, _, cx| {
+                                stop.request();
+                                cx.notify();
+                            }),
+                        ));
+                }
             }
             if !self.retry.is_empty() && !self.busy && !self.demo && !self.prefs_error {
                 content = content.child(
@@ -1927,7 +1954,7 @@ impl Render for Desktop {
                 let update_choice =
                     id.filter(|_| self.tab == 1 && r.available && !self.demo && !self.busy);
                 let chosen = update_choice.is_some_and(|key| self.chosen_updates.contains(key));
-                let selectable = self.tab == 3 && id.is_some();
+                let selectable = self.tab == 3 && id.is_some() && !r.installed;
                 let picked = id.is_some_and(|key| self.queue.contains(key)) && selectable;
                 let winget_index = r.winget_index;
                 let app_icon = matches!(self.tab, 0 | 1 | 3).then(|| {
@@ -1976,7 +2003,8 @@ impl Render for Desktop {
                         .hover(move |s| s.bg(rgb(c.line)))
                         .when_some(
                             winget_index.filter(|_| {
-                                cfg!(windows)
+                                !r.installed
+                                    && cfg!(windows)
                                     && self.tab == 3
                                     && !self.busy
                                     && !self.demo
