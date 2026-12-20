@@ -32,7 +32,7 @@ pub enum Decision {
     ReviewPatch,
     Unknown,
 }
-fn sdk_band(version: &str) -> Option<(u32, u32, u32)> {
+pub(crate) fn sdk_band(version: &str) -> Option<(u32, u32, u32)> {
     let (core, suffix) = version.split_once('-').unwrap_or((version, ""));
     if core != version
         && (suffix.is_empty()

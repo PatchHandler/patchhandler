@@ -1,4 +1,6 @@
 # Unreleased
+Compare Mac receipt versions with numeric build suffixes and protect Java and .NET branches.
+
 Compare local Mac cask receipts with signed platform versions in Updates and the CLI.
 
 Explain skipped Windows updates per identified package in the desktop and CLI.

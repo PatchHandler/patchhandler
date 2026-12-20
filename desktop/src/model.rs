@@ -1291,7 +1291,11 @@ pub fn additional_updates() -> Result<AdditionalUpdates, String> {
         let mut row = Row::new(
             &item.name,
             format!("{}  →  {}", item.recorded, item.available),
-            "Possible update",
+            if item.protected_runtime() {
+                "Protected runtime"
+            } else {
+                "Possible update"
+            },
             format!(
                 "{}\nRecorded    {}\nCatalog    {}\n\nThe local Homebrew receipt may be older than the app. Check the app’s actual version and use its existing update method. No software was changed.",
                 item.token, item.recorded, item.available
