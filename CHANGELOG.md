@@ -1,4 +1,6 @@
 # Unreleased
+Choose local-only or online scheduled checks in Settings on Windows and Mac. Existing offline CLI schedules for the same bundle are recognized.
+
 Identify failed manual refreshes by catalog component and skip downloading unchanged Windows directory indexes after signature and local file checks.
 
 Reuse verified bundled product metadata during manual desktop and CLI refreshes, including the first check on a new profile.

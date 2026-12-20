@@ -455,8 +455,13 @@ fn schedule_summary(
     active: bool,
 ) -> String {
     let state = if active { "Scheduled" } else { "Off - preview" };
+    let mode = if options.refresh {
+        ""
+    } else {
+        "  |  Local only"
+    };
     format!(
-        "{state}  |  {}  |  {} local time",
+        "{state}{mode}  |  {}  |  {} local time",
         options.label(),
         options.local_times(time)
     )
@@ -469,9 +474,18 @@ fn schedule_summary_distinguishes_preview_from_active_checks() {
         schedule_summary(Default::default(), time, false),
         "Off - preview  |  Daily  |  09:00 local time"
     );
+    let local = patchhandler::schedule::daily::Options {
+        refresh: false,
+        ..Default::default()
+    };
+    assert_eq!(
+        schedule_summary(local, time, true),
+        "Scheduled  |  Local only  |  Daily  |  09:00 local time"
+    );
     let options = patchhandler::schedule::daily::Options {
         hours: 12,
         login: true,
+        refresh: true,
     };
     assert_eq!(
         schedule_summary(options, time, true),
@@ -3136,7 +3150,11 @@ impl Render for Desktop {
                         });
                     if self.resident {
                         panel = panel.child(div().text_sm().text_color(rgb(c.muted)).child(
-                            "Checks while signed in, even with the app closed. GitHub receives your platform and supported app IDs. No automatic installs."
+                            if self.schedule_options.refresh {
+                                "Checks while signed in. GitHub may receive your platform and supported app IDs. No automatic installs."
+                            } else {
+                                "Checks saved catalog data while signed in, even with the app closed. No online refresh or automatic installs."
+                            }
                         ));
                     }
                     if self.daily_wait {
@@ -3154,6 +3172,25 @@ impl Render for Desktop {
                             }
                             Some(Ok(None)) => {
                                 if self.resident {
+                                    controls = controls.child(
+                                        self.settings_button(
+                                            "schedule-refresh",
+                                            if self.schedule_options.refresh {
+                                                "Online refresh: on"
+                                            } else {
+                                                "Online refresh: off"
+                                            },
+                                            c,
+                                            cx,
+                                        )
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| {
+                                                this.schedule_options.refresh =
+                                                    !this.schedule_options.refresh;
+                                                cx.notify();
+                                            }),
+                                        ),
+                                    );
                                     let mut interval = self.schedule_options;
                                     interval.login = false;
                                     controls =

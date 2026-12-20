@@ -1,4 +1,4 @@
-//! Settings manages online checks for the CLI next to this desktop.
+//! Settings manages local and online checks for the CLI next to this desktop.
 #[cfg(any(windows, target_os = "macos", test))]
 use super::{Calendar, Result};
 #[cfg(any(windows, target_os = "macos", test))]
@@ -35,7 +35,7 @@ pub enum Action {
 fn calendar(time: Time, options: Options) -> Result<Calendar> {
     Ok(
         Calendar::parse(&time.to_string(), &options.hours.to_string(), options.login)?
-            .with_refresh(true),
+            .with_refresh(options.refresh),
     )
 }
 
@@ -43,12 +43,14 @@ fn calendar(time: Time, options: Options) -> Result<Calendar> {
 pub struct Options {
     pub hours: u8,
     pub login: bool,
+    pub refresh: bool,
 }
 impl Default for Options {
     fn default() -> Self {
         Self {
             hours: 24,
             login: false,
+            refresh: true,
         }
     }
 }
@@ -121,11 +123,16 @@ fn status(exe: &Path, root: &Path) -> Result<Option<(Time, Options)>> {
         return Ok(None);
     }
     let fields: Vec<_> = text.split_ascii_whitespace().collect();
-    let [time, hours, login] = fields.as_slice() else {
+    let [time, hours, login, refresh] = fields.as_slice() else {
         return Err("invalid schedule".into());
     };
     let options = Options {
         hours: hours.parse()?,
+        refresh: match *refresh {
+            "0" => false,
+            "1" => true,
+            _ => return Err("invalid refresh option".into()),
+        },
         login: match *login {
             "0" => false,
             "1" => true,
@@ -181,9 +188,6 @@ fn match_agent(text: &str, exe: &Path, root: &Path) -> Result<(Time, Options)> {
         exe.to_str().ok_or("invalid path")?,
         root.to_str().ok_or("invalid path")?,
     )?;
-    if !cal.refresh {
-        return Err("different LaunchAgent settings".into());
-    }
     Ok(normalized(
         Time {
             hour: cal.hour,
@@ -192,6 +196,7 @@ fn match_agent(text: &str, exe: &Path, root: &Path) -> Result<(Time, Options)> {
         Options {
             hours: cal.frequency,
             login: cal.login,
+            refresh: cal.refresh,
         },
     ))
 }
@@ -287,7 +292,8 @@ mod tests {
         assert_eq!(
             Options {
                 hours: 6,
-                login: true
+                login: true,
+                refresh: true
             }
             .local_times("23:37".parse()?),
             "05:37, 11:37, 17:37, 23:37"
@@ -300,10 +306,14 @@ mod tests {
                 let job = calendar(time, options)?;
                 let body = job.mac(exe.to_str().unwrap(), root.to_str().unwrap())?;
                 assert_eq!(match_agent(&body, exe, root)?, normalized(time, options));
-                assert!(
-                    match_agent(&body.replace("<string>--refresh</string>", ""), exe, root)
-                        .is_err()
-                );
+                let offline = Options {
+                    refresh: false,
+                    ..options
+                };
+                let local =
+                    calendar(time, offline)?.mac(exe.to_str().unwrap(), root.to_str().unwrap())?;
+                assert!(!local.contains("--refresh"));
+                assert_eq!(match_agent(&local, exe, root)?, normalized(time, offline));
             }
             options.next_interval();
         }
@@ -313,7 +323,8 @@ mod tests {
                 time,
                 Options {
                     hours: 0,
-                    login: false
+                    login: false,
+                    refresh: true
                 }
             )
             .is_err()
@@ -419,21 +430,24 @@ $def ={check}"#
         "{}",
         String::from_utf8_lossy(&ok.stderr)
     );
-    assert_eq!(std::str::from_utf8(&ok.stdout)?.trim(), "09:37 24 0");
+    assert_eq!(std::str::from_utf8(&ok.stdout)?.trim(), "09:37 24 0 1");
     let online = Calendar::parse("23:13", "6", true)?
         .with_refresh(true)
         .windows(exe, root, "S-1-5-21-123456")?;
     let detected = probe(&online, false)?;
-    assert_eq!(std::str::from_utf8(&detected.stdout)?.trim(), "05:13 6 1");
+    assert_eq!(std::str::from_utf8(&detected.stdout)?.trim(), "05:13 6 1 1");
     for other in [
         fixture.replace("patchhandler.exe", "other.exe"),
-        fixture.replace(" --refresh", ""),
+        fixture.replace(" --refresh", " --unexpected"),
         fixture.replace("<DaysInterval>1", "<DaysInterval>2"),
     ] {
         assert_eq!(probe(&other, false)?.status.code(), Some(2));
     }
     let custom = Calendar::parse("23:13", "6", true)?.windows(exe, root, "S-1-5-21-123456")?;
-    assert_eq!(probe(&custom, false)?.status.code(), Some(2));
+    assert_eq!(
+        std::str::from_utf8(&probe(&custom, false)?.stdout)?.trim(),
+        "05:13 6 1 0"
+    );
     let accepted = probe(&custom, true)?;
     assert_eq!(std::str::from_utf8(&accepted.stdout)?.trim(), "owned");
     for invalid in [
