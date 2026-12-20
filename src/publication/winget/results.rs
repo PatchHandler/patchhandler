@@ -17,6 +17,29 @@ pub enum State {
     CheckRuntimes,
 }
 impl State {
+    /// Historical observations cannot authorize another install.
+    pub fn guidance(self) -> Option<&'static str> {
+        match self {
+            Self::Approved | Self::WaitFailed => Some(
+                "Check for a running installer and confirm the installed version before another review.",
+            ),
+            Self::CheckRuntimes => Some(
+                "Compare installed Python versions with the versions you intended to keep before another review.",
+            ),
+            Self::LaunchFailed => {
+                Some("Check that WinGet is available to the current Windows account.")
+            }
+            Self::Failed => {
+                Some("Check for an existing copy or required agreements before another review.")
+            }
+            Self::VerificationPending | Self::Unconfirmed => Some(
+                "Check the installed version again. A successful exit alone cannot confirm installation.",
+            ),
+            Self::ExistingCopy => Some("Review the existing installation under Updates."),
+            Self::VersionObserved | Self::ObservedLater => None,
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::CheckRuntimes => {
@@ -49,12 +72,18 @@ pub struct Event {
 }
 
 impl Event {
+    pub fn code_source(&self) -> Option<&'static str> {
+        self.manager_code.map(|_| match self.state {
+            State::LaunchFailed | State::WaitFailed => "windows",
+            _ => "winget",
+        })
+    }
     pub fn description(&self) -> String {
         let label = self.state.label();
         let Some(code) = self.manager_code else {
             return label.to_owned();
         };
-        let kind = if matches!(self.state, State::LaunchFailed | State::WaitFailed) {
+        let kind = if self.code_source() == Some("windows") {
             "Windows error"
         } else {
             "WinGet exit"
@@ -475,8 +504,20 @@ fn manager_code_consistency_and_legacy_receipts() -> Result<()> {
     assert!(write(State::Failed, Some(0)).is_err());
     assert!(write(State::Approved, Some(0)).is_err());
     assert!(write(State::VersionObserved, Some(1)).is_err());
+    write(State::WaitFailed, Some(6))?;
     let rows = history(dir.path())?;
-    assert_eq!(rows.len(), 2);
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[0].code_source(), None);
+    assert_eq!(rows[1].code_source(), Some("winget"));
     assert!(rows[1].description().contains("0x8A150001"));
+    assert_eq!(rows[2].code_source(), Some("windows"));
+    assert!(
+        rows[2]
+            .state
+            .guidance()
+            .unwrap()
+            .contains("running installer")
+    );
+    assert!(State::CheckRuntimes.guidance().unwrap().contains("Python"));
     Ok(())
 }

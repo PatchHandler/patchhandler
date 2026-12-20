@@ -36,7 +36,12 @@ fn run(local: bool) -> Vec<Value> {
     for (time, code) in [(5, 0), (10, 1), (20, 3010)] {
         patchhandler::updates::results::record_exit(&cache, &a, time, Some(code)).unwrap();
     }
-    std::fs::write(cache.join("manager-actions.jsonl"),json!({"id":"Example.App","version":"1.0","at":32,"state":"version_observed","sha256":"a".repeat(64)}).to_string()).unwrap();
+    let manager=[
+        json!({"id":"Example.App","version":"1.0","at":32,"state":"version_observed","sha256":"a".repeat(64)}),
+        json!({"id":"Python.Python.3.12","version":"3.12.1","at":33,"state":"wait_failed","manager_code":6,"sha256":"b".repeat(64),"python_baseline":"c".repeat(64)}),
+        json!({"id":"Example.App","version":"2.0","at":34,"state":"failed","manager_code":0x8A150001u32,"sha256":"d".repeat(64)})
+    ].map(|row|row.to_string()).join("\n");
+    std::fs::write(cache.join("manager-actions.jsonl"), manager).unwrap();
     use patchhandler::exclusions::{Policy, Rule};
     let major = Rule::new("mozilla.firefox", "major", Some("162.0")).unwrap();
     let exact = Rule::new("mozilla.firefox", "version", Some("162.1")).unwrap();
@@ -247,7 +252,27 @@ fn stdio_boundaries() {
             local && cfg!(all(target_os = "macos", feature = "firefox-pilot"))
         );
         if local {
-            let manager = &r[16]["result"]["structuredContent"]["manager_results"][0];
+            let entries = &r[16]["result"]["structuredContent"]["manager_results"];
+            assert_eq!(entries[0]["manager_code"], 0x8A150001u32);
+            assert_eq!(entries[0]["code_source"], "winget");
+            assert!(
+                entries[0]["summary"]
+                    .as_str()
+                    .unwrap()
+                    .contains("0x8A150001")
+            );
+            assert_eq!(entries[1]["code_source"], "windows");
+            assert!(
+                entries[1]["guidance"]
+                    .as_str()
+                    .unwrap()
+                    .contains("running installer")
+            );
+            assert!(!r[16].to_string().contains(&"c".repeat(64)));
+            assert!(!entries.to_string().contains("sha256"));
+            let manager = &entries[2];
+            assert!(manager["code_source"].is_null());
+            assert!(manager["guidance"].is_null());
             assert_eq!(manager["state"], "version_observed");
             assert_eq!(manager["id"], "Example.App");
             assert!(manager.get("sha256").is_none());

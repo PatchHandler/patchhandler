@@ -328,7 +328,11 @@ fn call(
                 .into_iter()
                 .rev()
                 .take(100)
-                .map(|e| json!({"id":e.id,"version":e.version,"at":e.at,"state":e.state}))
+                .map(|e| {
+                    json!({"id":e.id,"version":e.version,"at":e.at,"state":e.state,
+                    "manager_code":e.manager_code,"code_source":e.code_source(),
+                    "summary":e.description(),"guidance":e.state.guidance()})
+                })
                 .collect::<Vec<_>>();
             Ok(json!({"results":results,"manager_results":manager}))
         }
