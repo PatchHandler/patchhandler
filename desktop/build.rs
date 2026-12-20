@@ -1,4 +1,33 @@
+fn application_icons() {
+    println!("cargo:rerun-if-changed=../icons");
+    let mut entries = String::from("&[");
+    for line in include_str!("../icons/index.tsv").lines() {
+        let fields: Vec<_> = line.split('\t').collect();
+        let [file, _, ids] = fields[..] else {
+            panic!("invalid icon index")
+        };
+        assert!(
+            file.ends_with(".svg")
+                && file
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b".-_".contains(&b))
+        );
+        let path = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap())
+            .join("../icons")
+            .join(file);
+        let data = std::fs::read(&path).unwrap();
+        resvg::usvg::Tree::from_data(&data, &Default::default()).expect("invalid application icon");
+        entries.push_str(&format!("({ids:?},include_bytes!({path:?}) as &[u8]),"));
+    }
+    entries.push(']');
+    std::fs::write(
+        std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("icons.rs"),
+        entries,
+    )
+    .unwrap();
+}
 fn main() {
+    application_icons();
     println!("cargo:rerun-if-env-changed=PATCHHANDLER_ICONSET");
     if let Some(folder) = std::env::var_os("PATCHHANDLER_ICONSET") {
         let folder = std::path::PathBuf::from(folder);

@@ -1,23 +1,24 @@
 use gpui::{Image, ImageFormat};
 use std::sync::Arc;
 
-pub struct Icons([(&'static str, Arc<Image>); 2]);
+pub struct Icons(std::collections::BTreeMap<&'static str, Arc<Image>>);
 impl Icons {
     pub fn new() -> Self {
-        let svg = |bytes: &[u8]| Arc::new(Image::from_bytes(ImageFormat::Svg, bytes.to_vec()));
-        Self([
-            ("Git.Git", svg(include_bytes!("../../icons/Git.Git.svg"))),
-            (
-                "GodotEngine.GodotEngine",
-                svg(include_bytes!("../../icons/GodotEngine.GodotEngine.svg")),
-            ),
-        ])
+        let mut images = std::collections::BTreeMap::new();
+        for &(ids, bytes) in include!(concat!(env!("OUT_DIR"), "/icons.rs")) as &[(&str, &[u8])] {
+            let image = Arc::new(Image::from_bytes(ImageFormat::Svg, bytes.to_vec()));
+            for id in ids.split(',') {
+                assert!(images.insert(id, image.clone()).is_none());
+            }
+        }
+        Self(images)
     }
     pub fn get(&self, id: &str) -> Option<Arc<Image>> {
-        self.0
-            .iter()
-            .find(|(key, _)| *key == id)
-            .map(|(_, image)| image.clone())
+        self.0.get(id).cloned().or_else(|| {
+            patchhandler::known_products()
+                .find(|p| p.0 == id)
+                .and_then(|p| self.0.get(p.1).cloned())
+        })
     }
 }
 pub fn initial(name: &str) -> String {
@@ -32,10 +33,19 @@ pub fn initial(name: &str) -> String {
 fn exact_icons_and_credits() {
     let icons = Icons::new();
     let notice = include_str!("../../icons/README.md");
-    for (id, _) in &icons.0 {
-        assert!(notice.contains(&format!("{id}.svg")));
-        assert!(icons.get(id).is_some());
+    for line in include_str!("../../icons/index.tsv").lines() {
+        let fields: Vec<_> = line.split('\t').collect();
+        assert!(notice.contains(fields[0]));
+        for id in fields[2].split(',') {
+            assert!(icons.get(id).is_some());
+        }
     }
+    assert!(icons.get("microsoft.visualstudiocode").is_some());
+    assert!(icons.get("Microsoft.VisualStudioCode.Insiders").is_none());
+    assert!(Arc::ptr_eq(
+        &icons.get("Python.Python.3.11").unwrap(),
+        &icons.get("Python.Python.3.14").unwrap()
+    ));
     assert!(icons.get("Git.Git.Beta").is_none());
     assert_eq!(initial("  7-Zip"), "7");
     assert_eq!(initial(".demo"), "D");

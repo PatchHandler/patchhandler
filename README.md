@@ -192,7 +192,7 @@ Offline fixtures run with `cargo test --locked --lib download::`. For an optiona
 
 ## Desktop status
 
-While the desktop is running, check the Windows notification area or macOS menu bar. The icon reflects the last scan. Press F5 to refresh. Green means mapped versions match, gray indicates an incomplete comparison, amber shows the app count needing attention, and red flags at least one high-risk or known-exploited finding. The number counts distinct apps across updates and confirmed findings. Click to review. Unmapped software remains outside the comparison and advisory coverage is partial.
+While the desktop is running, check the Windows notification area or macOS menu bar. The icon reflects the last scan. Press F5 to refresh. Green means mapped versions match, gray indicates an incomplete comparison, yellow counts apps with updates, and red counts distinct confirmed CVEs. Red takes priority. Click to review. Unmapped software remains outside the comparison and advisory coverage is partial.
 
 Run `cargo test --locked --manifest-path desktop/Cargo.toml badge::` for status tests and `cargo run --locked --manifest-path desktop/Cargo.toml -- --demo` to try the sample inventory.
 
@@ -338,3 +338,5 @@ Windows Discover labels mapped installed apps and keeps them out of fresh instal
 The tray icon uses the PatchHandler window frame with a green check for current mapped apps, a red count of distinct confirmed CVEs taking priority over a yellow count of apps with updates, and a gray question mark for incomplete checks. Run `cargo test --locked --manifest-path desktop/Cargo.toml badge` to check status selection and rendering.
 
 In Downloads, choose **Stop queued downloads** to prevent waiting transfers from starting. Active downloads and publisher checks finish normally. Stopped items appear in History and require a new review to start again. Run `cargo test --locked stop_preserves` and `cargo test --locked --manifest-path desktop/Cargo.toml stopped_download` for offline checks.
+
+The desktop embeds [reviewed application artwork](icons/) locally. Run `cargo test --locked icon_index_matches_packages` to check package IDs and digests and `cargo test --locked --manifest-path desktop/Cargo.toml exact_icons` for desktop mappings.
