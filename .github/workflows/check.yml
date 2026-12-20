@@ -17,7 +17,10 @@ jobs:
       - run: cargo test --locked
       - name: Check opt-in Firefox runner without installing
         if: runner.os != 'Linux'
-        run: cargo test --locked --features firefox-pilot guarded_handoff
+        run: |
+          cargo clippy --locked --all-targets --features firefox-pilot -- -D warnings
+          cargo test --locked --features firefox-pilot guarded_handoff
+          cargo test --locked --features firefox-pilot install_progress
       - name: Verify MCP permissions for the pilot
         if: runner.os != 'Linux'
         run: cargo test --locked --features firefox-pilot --test mcp
@@ -52,7 +55,9 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - name: Test desktop installation consent without installing
-        run: cargo test --locked --features firefox-pilot install_requires_current_visible_confirmation
+        run: |
+          cargo clippy --locked --all-targets --features firefox-pilot -- -D warnings
+          cargo test --locked --features firefox-pilot install_requires_current_visible_confirmation
       - name: Check extracted native package with current signed catalog
         if: github.event_name == 'workflow_dispatch'
         run: python ../scripts/bundle.py --debug

@@ -74,6 +74,7 @@ pub struct Desktop {
     )>,
     retry: Vec<&'static str>,
     installing: bool,
+    install_progress: Option<String>,
     progress: Option<model::VerificationProgress>,
     stop_queue: patchhandler::download::QueueStop,
     viewing_progress: bool,
@@ -206,6 +207,7 @@ impl Desktop {
             install: None,
             retry: Vec::new(),
             installing: false,
+            install_progress: None,
             progress: None,
             stop_queue: Default::default(),
             viewing_progress: false,
@@ -862,27 +864,57 @@ impl Desktop {
         };
         self.busy = true;
         self.installing = true;
-        self.details=Some("Downloading and verifying Firefox before installation. Closing this view does not cancel the operation.".into());
-        let work = cx
-            .background_executor()
-            .spawn(async move { request.install(&token).map_err(|e| e.to_string()) });
+        self.viewing_progress = true;
+        let initial = patchhandler::download::pilot::InstallStage::CheckingReview.text();
+        self.install_progress = Some(initial.clone());
+        self.details = Some(initial);
+        self.unread_results = None;
+        // At most eight named stages; no paths or package bytes cross the UI channel.
+        let (tx, rx) = async_channel::bounded(8);
+        let work = cx.background_executor().spawn(async move {
+            request
+                .install_with_progress(&token, |stage| {
+                    let _ = tx.try_send(stage);
+                })
+                .map_err(|e| e.to_string())
+        });
         cx.spawn(async move |this,cx|{
+            while let Ok(stage) = rx.recv().await {
+                let _ = this.update(cx, |view, cx| {
+                    let text = stage.text();
+                    view.install_progress = Some(text.clone());
+                    if view.viewing_progress {
+                        view.details = Some(text);
+                    }
+                    cx.notify();
+                });
+            }
             let result=work.await;
             let _=this.update(cx,|view,cx|{
                 view.busy=false;
                 view.installing=false;
+                view.install_progress = None;
                 let message=match result{
                     Ok(message)=>message,
                     Err(e)=>format!("Firefox installation could not be confirmed. {e} Check installed apps before retrying."),
                 };
-                if view.tab==3 && view.details.is_some(){view.details=Some(message)}else{view.data.summary=message}
+                if std::mem::take(&mut view.viewing_progress) {
+                    view.details = Some(message);
+                } else {
+                    view.unread_results = Some((message, Vec::new()));
+                }
+                model::refresh_receipts(&mut view.data, model::now());
                 cx.notify();
             });
         }).detach();
         cx.notify();
     }
     fn show_downloads(&mut self, cx: &mut Context<Self>) {
-        if let Some(progress) = &self.progress {
+        if let Some(text) = self.install_progress.clone() {
+            self.select(3);
+            self.viewing_progress = true;
+            self.details = Some(text);
+        } else if let Some(progress) = &self.progress {
             let text = progress.text();
             self.select(3);
             self.viewing_progress = true;
@@ -1352,7 +1384,7 @@ impl Render for Desktop {
                             c,
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
-                            if this.progress.is_some() {
+                            if this.progress.is_some() || this.installing {
                                 this.show_downloads(cx);
                             } else {
                                 this.rescan(true, cx)
@@ -1371,7 +1403,7 @@ impl Render for Desktop {
             );
         if !self.busy && self.unread_results.is_some() && self.details.is_none() {
             content = content.child(
-                button("download-results", "View download results", c)
+                button("download-results", "View results", c)
                     .on_click(cx.listener(|this, _, _, cx| this.show_downloads(cx))),
             );
         }

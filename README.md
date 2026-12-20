@@ -276,6 +276,8 @@ The pilot repeats local preflight before transfer and launch. It checks the sign
 
 Use `cargo test --locked --features firefox-pilot guarded_handoff` on Windows x64 for a simulated process with synthetic bytes. This test never runs an MSI.
 
+The opt-in Firefox pilot reports named installation stages in the desktop and CLI: review recheck, download, publisher verification, Mac bundle staging and staged verification, installation handoff, result recording, and awaiting a scan. These are operation stages, not byte percentages or proof of version verification. The desktop Check for updates button and F6 reopen live progress while installation is active. Navigating away does not cancel or repeat installation. Final results remain available under View results. An error still requires checking local installation history and installed apps before any retry. Test approval boundaries with `cargo test --locked --features firefox-pilot install_progress`. Full live progress remains untested.
+
 ## Installer results
 Desktop History and `patchhandler install-history --json` show up to 100 local installer results. Download verification has a separate history. An empty list is expected unless the separate installer pilot has run.
 
