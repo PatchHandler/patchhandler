@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "google.chrome",
   "channel": "stable",
-  "verified": 1797717338,
+  "verified": 1797769419,
   "kev_source": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
   "entries": [
     {
@@ -64,6 +64,318 @@
       "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N",
       "score": 6.5,
       "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-155244"
+    },
+    {
+      "display": {
+        "title": "Memory exposure while drawing pages",
+        "summary": "A page could read memory inside Chrome's sandbox when the browser drew page content."
+      },
+      "cve": "CVE-2026-155245",
+      "vendor_advisory": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "159.0.8154.112",
+      "severity": "high",
+      "published": "2026-12-17T19:56:39.518Z",
+      "updated": "2026-12-18T20:33:17.924Z",
+      "reporter": "Google",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+      "score": 8.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-155245"
+    },
+    {
+      "display": {
+        "title": "Browser interface data exposure",
+        "summary": "An attacker who already controlled a browser rendering process could access data belonging to another site."
+      },
+      "cve": "CVE-2026-155246",
+      "vendor_advisory": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "159.0.8154.112",
+      "severity": "high",
+      "published": "2026-12-17T19:56:39.629Z",
+      "updated": "2026-12-17T20:33:56.093Z",
+      "reporter": "B0y1n4o4",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:N/A:N",
+      "score": 3.1,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-155246"
+    },
+    {
+      "display": {
+        "title": "Sandbox risk when preloading pages",
+        "summary": "An attacker who already controlled a rendering process could potentially run code outside the sandbox while Chrome preloaded a page."
+      },
+      "cve": "CVE-2026-155247",
+      "vendor_advisory": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "159.0.8154.112",
+      "severity": "high",
+      "published": "2026-12-17T19:56:39.732Z",
+      "updated": "2026-12-18T04:55:54.741Z",
+      "reporter": "Xinyang Ge (Anthropic)",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:H/A:H",
+      "score": 8.3,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-155247"
+    },
+    {
+      "display": {
+        "title": "File system sandbox escape",
+        "summary": "A compromised rendering process could use a memory error in file handling to run code outside Chrome's sandbox."
+      },
+      "cve": "CVE-2026-155248",
+      "vendor_advisory": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "159.0.8154.112",
+      "severity": "high",
+      "published": "2026-12-17T19:56:39.837Z",
+      "updated": "2026-12-18T04:55:55.610Z",
+      "reporter": "zenneth (randomguy6407)",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:H/A:H",
+      "score": 8.3,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-155248"
+    },
+    {
+      "display": {
+        "title": "Media processing memory error",
+        "summary": "A page could trigger a buffer overflow in media handling and run code inside the browser sandbox."
+      },
+      "cve": "CVE-2026-155249",
+      "vendor_advisory": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "159.0.8154.112",
+      "severity": "high",
+      "published": "2026-12-17T19:56:39.937Z",
+      "updated": "2026-12-18T04:55:56.551Z",
+      "reporter": "Xinyang Ge (Anthropic)",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+      "score": 8.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-155249"
+    },
+    {
+      "display": {
+        "title": "Cross-site storage exposure",
+        "summary": "A flaw in storage checks could let a page read data belonging to another site."
+      },
+      "cve": "CVE-2026-155250",
+      "vendor_advisory": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "159.0.8154.112",
+      "severity": "high",
+      "published": "2026-12-17T19:56:40.043Z",
+      "updated": "2026-12-17T20:44:54.079Z",
+      "reporter": "Xinyang Ge (Anthropic)",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:N/A:N",
+      "score": 4.3,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-155250"
+    },
+    {
+      "display": {
+        "title": "Data exposure on warning pages",
+        "summary": "A timing error in Chrome's intermediate pages could expose data from another site."
+      },
+      "cve": "CVE-2026-155251",
+      "vendor_advisory": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "159.0.8154.112",
+      "severity": "high",
+      "published": "2026-12-17T19:56:40.144Z",
+      "updated": "2026-12-17T20:44:37.688Z",
+      "reporter": "Xinyang Ge (Anthropic)",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:N/A:N",
+      "score": 4.3,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-155251"
+    },
+    {
+      "display": {
+        "title": "Scrolling could bypass site isolation checks",
+        "summary": "An arithmetic error while scrolling could let a page bypass restrictions between web origins."
+      },
+      "cve": "CVE-2026-155252",
+      "vendor_advisory": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "159.0.8154.112",
+      "severity": "high",
+      "published": "2026-12-17T19:56:40.249Z",
+      "updated": "2026-12-18T20:31:12.841Z",
+      "reporter": "xinyang",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:H",
+      "score": 8.1,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-155252"
+    },
+    {
+      "display": {
+        "title": "Extension sandbox escape",
+        "summary": "An attacker who tricked someone into using a malicious extension could run code outside the browser sandbox."
+      },
+      "cve": "CVE-2026-155253",
+      "vendor_advisory": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "159.0.8154.112",
+      "severity": "high",
+      "published": "2026-12-17T19:56:40.354Z",
+      "updated": "2026-12-18T04:55:58.290Z",
+      "reporter": "octo",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+      "score": 8.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-155253"
+    },
+    {
+      "display": {
+        "title": "Memory error in page layout",
+        "summary": "A page could trigger a memory error while Chrome arranged content and potentially run code inside its sandbox."
+      },
+      "cve": "CVE-2026-155254",
+      "vendor_advisory": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "159.0.8154.112",
+      "severity": "high",
+      "published": "2026-12-17T19:56:40.455Z",
+      "updated": "2026-12-17T20:11:18.078Z",
+      "reporter": "Xinyang Ge (Anthropic)",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+      "score": 8.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-155254"
+    },
+    {
+      "display": {
+        "title": "Misleading browser controls",
+        "summary": "A deceptive page could use animation to make browser controls appear different and mislead a user."
+      },
+      "cve": "CVE-2026-155256",
+      "vendor_advisory": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "159.0.8154.112",
+      "severity": "moderate",
+      "published": "2026-12-17T19:56:40.661Z",
+      "updated": "2026-12-18T20:29:42.593Z",
+      "reporter": "Google",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:N",
+      "score": 4.3,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-155256"
+    },
+    {
+      "display": {
+        "title": "Scrolling permissions on privileged pages",
+        "summary": "A missing permission check while scrolling could let a site cross a security boundary into a privileged page."
+      },
+      "cve": "CVE-2026-155257",
+      "vendor_advisory": "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "159.0.8154.112",
+      "severity": "low",
+      "published": "2026-12-17T19:56:40.769Z",
+      "updated": "2026-12-18T20:28:33.108Z",
+      "reporter": "Zabith Mohammed",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:N",
+      "score": 4.3,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-155257"
+    },
+    {
+      "display": {
+        "title": "Chrome XML memory error",
+        "summary": "A crafted page could run code inside Chrome's sandbox through an XML memory error. Google reported exploitation in the wild."
+      },
+      "cve": "CVE-2026-125350",
+      "vendor_advisory": "https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_018223192.html",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [],
+      "fixed": "157.0.8103.50",
+      "severity": "high",
+      "published": "2026-11-10T17:20:21.161Z",
+      "updated": "2026-11-11T04:55:45.890Z",
+      "reporter": "Arni Hardarson (Neonix Security) and anonymous",
+      "discovery": "unknown",
+      "kev_added": "2026-11-10",
+      "cvss_source": "CISA-ADP",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+      "score": 8.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-125350"
     }
   ]
 }

@@ -5,7 +5,7 @@
 
 # PatchHandler
 
-**21,797 apps · 217,680 versions · 15 vulnerabilities**
+**21,797 apps · 217,680 versions · 31 vulnerabilities**
 
 [Light icon](desktop/mark.svg) · [Dark icon](desktop/mark-dark.svg) · [App icons and credits](icons/)
 
@@ -429,7 +429,7 @@ Run `cargo test --locked --features code-pilot code_` on macOS for temporary-fol
 
 <details><summary>Reviewed update coverage</summary>
 
-**Catalog 2026.12.19.8 | 15 apps | 20 versions | 15 vulnerabilities**
+**Catalog 2026.12.20.1 | 15 apps | 20 versions | 31 vulnerabilities**
 
 </details>
 

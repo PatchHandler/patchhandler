@@ -1,5 +1,7 @@
 # Unreleased
 
+Catalog 2026.12.20.1 adds 13 Chrome and three VS Code advisories. Check a sample with `patchhandler windows microsoft.visualstudiocode 1.134.0 --json`. Older Chrome versions with only a known fix remain unverified.
+
 Withhold the green desktop check for mixed inventories and show advisory coverage counts on the gray status icon.
 
 Clarify how Command-W works in the Mac desktop and demo.

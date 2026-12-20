@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "id": "microsoft.visualstudiocode",
+  "channel": "stable",
+  "verified": 1797769419,
+  "kev_source": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+  "entries": [
+    {
+      "cve": "CVE-2026-139931",
+      "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-x468-fqwv-r2vp",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [
+        {
+          "start": "1.0.0",
+          "include_start": true,
+          "end": "1.149.1",
+          "include_end": false
+        }
+      ],
+      "fixed": "1.149.1",
+      "severity": "high",
+      "published": "2026-12-08T17:59:37.577Z",
+      "updated": "2026-12-18T23:32:45.042Z",
+      "reporter": "Unknown",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "Microsoft CNA",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H/E:U/RL:O/RC:C",
+      "score": 8.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-139931"
+    },
+    {
+      "cve": "CVE-2026-139930",
+      "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-7qfr-jccp-vwq6",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [
+        {
+          "start": "1.0.0",
+          "include_start": true,
+          "end": "1.149.1",
+          "include_end": false
+        }
+      ],
+      "fixed": "1.149.1",
+      "severity": "high",
+      "published": "2026-12-08T17:59:37.129Z",
+      "updated": "2026-12-18T23:32:44.603Z",
+      "reporter": "Unknown",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "Microsoft CNA",
+      "vector": "CVSS:3.1/AV:L/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:H/E:U/RL:O/RC:C",
+      "score": 7.0,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-139930"
+    },
+    {
+      "cve": "CVE-2026-139929",
+      "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-69r7-f49h-xw5p",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [
+        {
+          "start": "1.0.0",
+          "include_start": true,
+          "end": "1.149.1",
+          "include_end": false
+        }
+      ],
+      "fixed": "1.149.1",
+      "severity": "high",
+      "published": "2026-12-08T17:59:36.680Z",
+      "updated": "2026-12-18T23:32:44.191Z",
+      "reporter": "Unknown",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "Microsoft CNA",
+      "vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H/E:U/RL:O/RC:C",
+      "score": 7.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-139929"
+    }
+  ]
+}

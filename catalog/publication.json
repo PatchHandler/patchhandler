@@ -1,6 +1,6 @@
 {
-  "daily_update": 8,
-  "expires": 1798323648,
+  "daily_update": 1,
+  "expires": 1798374308,
   "files": {
     "indexes/macos/audacity.audacity.json": "a94c2847fdbd2d5f016b9278698eef4f63cde55d3b6e411ec980678421d4434f",
     "indexes/macos/bitwarden.bitwarden.json": "bcdbe44f41c2242ade3c9eb71707ebe3df1f06eaa57ea0d9cad85806e88a4108",
@@ -43,10 +43,11 @@
     "installers/windows/x64/mozilla.firefox.json": "2626d55ae9742e10c5f9bd2f5f20472b87a2dc73622a7101d85482cd787ac78c",
     "installers/windows/x64/videolan.vlc.json": "488a700a1821d49b2f921484ca08e2f55d7623a06328899b8a62e8bfc4f55cb3",
     "releases/windows.json": "e8738f06f062250b58942dec8a65ccc019bd8ce476708bce3a658958133ec216",
-    "vulnerabilities/google.chrome.json": "dfc8f8dedc3a3dbc77f75c3da9a48fc6724ff22c39d8eb1ebab3576f32a83934",
-    "vulnerabilities/mozilla.firefox.json": "0f5bcbd276f309e34dc4edb87f870ac3599d34a3920b9f76290bd8188c2fee2e"
+    "vulnerabilities/google.chrome.json": "88cd89faece772114cdf6b3200c228e4d960c976e0d29e71cf3d4f566ac97745",
+    "vulnerabilities/microsoft.visualstudiocode.json": "1d7e3a313c8d2c19f0ca09efcc2ac78ee820bc5241f54e08f2b7c64dfc0c3249",
+    "vulnerabilities/mozilla.firefox.json": "7885143ab77e8e0dc0ec94503c30ac9e631842acc672de6b195b5348068304ba"
   },
-  "issued": 1797718848,
+  "issued": 1797769508,
   "schema": 1,
-  "sequence": 8
+  "sequence": 9
 }
