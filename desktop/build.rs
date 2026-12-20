@@ -41,7 +41,10 @@ fn application_icons() {
     .unwrap();
 }
 fn main() {
-    application_icons();
+    // Consumers reusing the launcher artwork get the app icons through the desktop library.
+    if env!("CARGO_PKG_NAME") == "patchhandler-desktop" {
+        application_icons();
+    }
     println!("cargo:rerun-if-env-changed=PATCHHANDLER_ICONSET");
     if let Some(folder) = std::env::var_os("PATCHHANDLER_ICONSET") {
         let folder = std::path::PathBuf::from(folder);
