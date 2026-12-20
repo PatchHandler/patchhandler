@@ -651,12 +651,75 @@ fn scheduled_notice_requires_a_known_check_result() {
     }
 }
 
-pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String> {
+use patchhandler::schedule::daily;
+
+pub type ActiveSchedule = (daily::Time, daily::Options);
+
+fn scheduled_refresh(
+    expected: ActiveSchedule,
+    registered: Option<ActiveSchedule>,
+) -> Result<bool, String> {
+    if registered != Some(expected) {
+        return Err("Schedule changed. Refresh Settings and try again.".into());
+    }
+    Ok(expected.1.refresh)
+}
+
+#[test]
+fn run_now_requires_unchanged_native_schedule() {
+    let time = daily::Time { hour: 9, minute: 0 };
+    for refresh in [true, false] {
+        let options = daily::Options {
+            refresh,
+            ..Default::default()
+        };
+        let expected = (time, options);
+        assert_eq!(scheduled_refresh(expected, Some(expected)), Ok(refresh));
+        assert!(scheduled_refresh(expected, None).is_err());
+        assert!(
+            scheduled_refresh(
+                expected,
+                Some((
+                    time,
+                    daily::Options {
+                        refresh: !refresh,
+                        ..options
+                    }
+                ))
+            )
+            .is_err()
+        );
+        assert!(
+            scheduled_refresh(expected, Some((daily::Time { hour: 10, ..time }, options))).is_err()
+        );
+    }
+}
+
+pub fn scan(
+    demo: bool,
+    record: bool,
+    sync: Option<bool>,
+    schedule: Option<ActiveSchedule>,
+) -> Result<Data, String> {
     let cache = cache()?;
-    let _activity = if demo {
-        None
+    let (_activity, _scheduled, run_online) = if let Some(expected) = schedule {
+        if demo || !record || sync.is_some() {
+            return Err("Invalid scheduled check.".into());
+        }
+        let locks = patchhandler::schedule::scheduled_guard(&cache).map_err(|e| e.to_string())?;
+        let refresh = scheduled_refresh(
+            expected,
+            daily::apply_options(daily::Action::Status, expected.1)?,
+        )?;
+        (None, Some(locks), Some(refresh))
+    } else if demo {
+        (None, None, None)
     } else {
-        Some(patchhandler::schedule::guard(&cache).map_err(|e| e.to_string())?)
+        (
+            Some(patchhandler::schedule::guard(&cache).map_err(|e| e.to_string())?),
+            None,
+            (record && sync == Some(false)).then_some(true),
+        )
     };
     let folder = catalog();
     let os = std::env::consts::OS;
@@ -697,8 +760,11 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
         inventory::scan().map_err(|_| "Inventory unavailable")?
     };
     use patchhandler::schedule::Background;
-    let background = (!demo && record && sync == Some(false))
-        .then(|| Background::refresh(&folder, &cache, &inventory));
+    let background = match run_online {
+        Some(false) => Some(Background::Offline),
+        Some(true) => Some(Background::refresh(&folder, &cache, &inventory)),
+        None => None,
+    };
     let status = if !demo && sync == Some(true) {
         let ids: Vec<_> = patchhandler::known_products().map(|p| p.0).collect();
         publication::catalog::refresh_status(&folder, &cache, os, &ids).err()

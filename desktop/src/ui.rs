@@ -341,6 +341,7 @@ enum ScanMode {
     Local,
     Exclusion,
     Online { manual: bool },
+    RunSchedule(model::ActiveSchedule),
     ScheduledResult,
 }
 impl ScanMode {
@@ -1456,12 +1457,16 @@ impl Desktop {
         self.detail_target = None;
         let demo = self.demo;
         let sync = mode.sync(demo);
-        if sync.is_some() {
+        let schedule = match mode {
+            ScanMode::RunSchedule(schedule) => Some(schedule),
+            _ => None,
+        };
+        if sync.is_some() || schedule.is_some() {
             self.data.summary = "Checking for updates...".into();
         }
         let work = cx
             .background_executor()
-            .spawn(async move { model::scan(demo, mode.record(), sync) });
+            .spawn(async move { model::scan(demo, mode.record(), sync, schedule) });
         cx.spawn(async move |this, cx| {
             let result = work.await;
             let _ = this.update(cx, |view, cx| {
@@ -1476,6 +1481,12 @@ impl Desktop {
                             }
                         }
                         view.data = data;
+                    }
+                    Err(e) if schedule.is_some() => {
+                        view.data.summary = format!("Scheduled check unavailable. {e}");
+                        if view.tab == 5 {
+                            view.daily_action(crate::DailyAction::Status, cx);
+                        }
                     }
                     Err(e) => {
                         view.data = Data {
@@ -3830,7 +3841,29 @@ impl Render for Desktop {
                     } else {
                         let mut controls = div().flex().flex_wrap().items_center().gap_2();
                         match &self.daily_state {
-                            Some(Ok(Some(_))) => {
+                            Some(Ok(Some(time))) => {
+                                if self.resident && !self.busy && !self.demo && !self.prefs_error {
+                                    let expected = (*time, self.schedule_options);
+                                    controls = controls.child(
+                                        self.settings_button("schedule-now", "Run now", c, cx)
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                if this.tab == 5
+                                                    && this.resident
+                                                    && !this.demo
+                                                    && !this.prefs_error
+                                                    && !this.daily_wait
+                                                    && this.daily_state
+                                                        == Some(Ok(Some(expected.0)))
+                                                    && this.schedule_options == expected.1
+                                                {
+                                                    this.scan_mode(
+                                                        ScanMode::RunSchedule(expected),
+                                                        cx,
+                                                    );
+                                                }
+                                            })),
+                                    );
+                                }
                                 controls = controls.child(
                                     self.settings_button("daily-off", "Turn off", c, cx)
                                         .on_click(cx.listener(|this, _, _, cx| {

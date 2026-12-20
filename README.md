@@ -579,3 +579,7 @@ Run `cargo test --locked --test advisories reviewed_desktop_ranges` for old and 
 ### Visual Studio Code advisory scope
 
 The client recognizes 13 additional reviewed Microsoft advisories with a Stable range from 1.0.0 inclusive to 1.145.3 exclusive. CVE-2026-119976 applies only to Windows. The other twelve cover Windows and macOS. Insiders remains unverified. These checks require a signed catalog containing the relevant records. Run `cargo test --locked --test advisories vscode_november_scope`.
+
+### Retry a scheduled check
+
+In Settings, choose **Run now** under an active Update schedule. This runs one check with the registered local or online options and keeps the next trigger unchanged. Online checks respect power and network preferences. The run uses the scheduled activity locks, writes scheduled history and honors existing notification and quiet-hour settings. It does not install software. A missing or changed registration stops the check. Run `cargo test --locked --manifest-path desktop/Cargo.toml run_now_requires` for the registration guard and `cargo test --locked scheduled_contention` for the overlap check. Live native registration and notification delivery need separate testing.
