@@ -1,4 +1,5 @@
 # Unreleased
+Frame tray counts and the all-clear check with the PatchHandler window mark.
 Require a matching per-user Windows VS Code installation when checking installer history.
 Check installed Windows x64 VS Code User Setup metadata before showing a verification-only update preview.
 Show installed Windows apps in Discover and withhold installation confirmation for existing WinGet packages.
