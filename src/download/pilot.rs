@@ -367,7 +367,12 @@ impl InstallRequest {
                 exit?;
                 let restart = results::restart(&a, code);
                 if code != Some(0) && restart.is_none() {
-                    return Err("installer did not report success".into());
+                    if let (Some(exit), Some(hint)) = (code, results::failure_guidance(&a, code)) {
+                        return Err(format!("Setup exited with {exit}. {hint}").into());
+                    }
+                    return Err(
+                        "Setup completion unknown. Check installed apps before retrying.".into(),
+                    );
                 }
                 if code == Some(0) {
                     progress(InstallStage::CheckingInstalled);

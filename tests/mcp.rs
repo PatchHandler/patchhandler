@@ -397,6 +397,14 @@ fn stdio_boundaries() {
             assert_eq!(results[0]["finished"], 20);
             assert_eq!(results[0]["restart_report"], "required");
             assert!(results[1]["restart_report"].is_null());
+            assert!(results[0]["failure_guidance"].is_null());
+            assert!(
+                results[1]["failure_guidance"]
+                    .as_str()
+                    .unwrap()
+                    .contains("publisher")
+            );
+            assert!(results[2]["failure_guidance"].is_null());
             for item in results.as_array().unwrap() {
                 let allowed = [
                     "id",
@@ -409,6 +417,7 @@ fn stdio_boundaries() {
                     "exit_code",
                     "state",
                     "restart_report",
+                    "failure_guidance",
                     "verification_issue",
                 ];
                 let fields = item.as_object().unwrap();

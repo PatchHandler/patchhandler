@@ -116,6 +116,29 @@ pub(crate) fn restart(a: &Artifact, code: Option<i32>) -> Option<Restart> {
     }
 }
 
+// Windows Installer meanings apply only to MSI, never to arbitrary EXE codes.
+// https://learn.microsoft.com/en-us/windows/win32/msi/error-codes
+pub(crate) fn failure_guidance(a: &Artifact, code: Option<i32>) -> Option<&'static str> {
+    if initial(a, code) != State::Failed {
+        return None;
+    }
+    Some(match (a.platform.as_str(), a.format.as_str(), code?) {
+        ("windows", "msi", 1602) => "Setup was cancelled. Review again if you want to continue.",
+        ("windows", "msi", 1603) => {
+            "Setup stopped with a fatal error. Check the installer log before retrying."
+        }
+        ("windows", "msi", 1618) => {
+            "Another installation was running. Wait for it to finish, then review again."
+        }
+        ("windows", "msi", 1625) => "System policy blocked setup. Contact your administrator.",
+        ("windows", "msi", 1633) => {
+            "This package does not support this platform. Check the publisher's requirements."
+        }
+        ("windows", "msi", 1638) => "Another version is installed. Scan again and check Updates.",
+        _ => "Check installed apps and the publisher's instructions before retrying.",
+    })
+}
+
 fn initial(a: &Artifact, code: Option<i32>) -> State {
     match code {
         Some(0) => State::Pending,
@@ -125,6 +148,9 @@ fn initial(a: &Artifact, code: Option<i32>) -> State {
     }
 }
 impl Receipt {
+    pub fn failure_guidance(&self) -> Option<&'static str> {
+        failure_guidance(&self.artifact, self.exit_code)
+    }
     pub fn restart_report(&self) -> Option<Restart> {
         restart(&self.artifact, self.exit_code)
     }
@@ -134,6 +160,9 @@ impl Receipt {
     pub fn status(&self) -> String {
         if self.started_ns.is_some() && self.finished == 0 {
             return "Completion unknown. Check installed apps before retrying.".into();
+        }
+        if let Some(hint) = self.failure_guidance() {
+            return format!("{} | {hint}", self.state.label());
         }
         match self.restart_report() {
             Some(r) => format!("{} | {}", self.state.label(), r.label()),
@@ -743,6 +772,43 @@ mod tests {
         assert!(!observed(&a, &inv, |_, _| None));
         inv.instances[0].version = Some("1.0".into());
         assert!(!observed(&a, &inv, |_, _| Some(true)));
+    }
+    #[test]
+    fn installer_failure_guidance_is_format_specific() -> io::Result<()> {
+        let (mut a, _) = fixture("windows");
+        let tmp = tempfile::tempdir()?;
+        for (code, hint) in [
+            (1602, "cancelled"),
+            (1603, "fatal"),
+            (1618, "running"),
+            (1625, "policy"),
+            (1633, "platform"),
+            (1638, "Another version"),
+            (42, "publisher"),
+        ] {
+            record_exit(tmp.path(), &a, code as u64 + 10, Some(code))?;
+            let rows = history(tmp.path())?;
+            let row = rows.last().unwrap();
+            assert_eq!(row.state, State::Failed);
+            assert!(row.description().contains(hint));
+            assert!(row.description().contains(&format!("exit {code} ")));
+        }
+        for code in [None, Some(0), Some(3010), Some(1641)] {
+            assert_eq!(failure_guidance(&a, code), None);
+        }
+        a.format = "exe".into();
+        assert!(
+            !failure_guidance(&a, Some(1618))
+                .unwrap()
+                .contains("running")
+        );
+        let (mac, _) = fixture("macos");
+        assert!(
+            !failure_guidance(&mac, Some(1625))
+                .unwrap()
+                .contains("policy")
+        );
+        Ok(())
     }
     #[test]
     fn restart_report_survives_verification() -> io::Result<()> {

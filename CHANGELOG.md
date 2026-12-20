@@ -1,5 +1,7 @@
 # Unreleased
 
+Explain failed setup exits in History, CLI and MCP while keeping restart requests and unknown outcomes separate.
+
 Add publisher links for manual recovery in Updates, failed History entries and single-app retry results.
 
 Let users defer failed or skipped downloads and updates until later in the same desktop session. Keep the two review lists separate across later batches.

@@ -243,7 +243,10 @@ impl InstallRequest {
     )?;
         exit?;
         if code != Some(0) {
-            return Err(format!("Setup exited with {code:?}. Check installation history.").into());
+            if let (Some(exit), Some(hint)) = (code, results::failure_guidance(a, code)) {
+                return Err(format!("Setup exited with {exit}. {hint}").into());
+            }
+            return Err("Setup completion unknown. Check installed apps before retrying.".into());
         }
         progress(InstallStage::CheckingResult);
         Ok(if results::confirm_windows(cache, a, at)? {
