@@ -369,6 +369,36 @@ enum ListExtras {
     Sdk,
 }
 
+fn schedule_summary(
+    options: patchhandler::schedule::daily::Options,
+    time: crate::DailyTime,
+    active: bool,
+) -> String {
+    let state = if active { "Scheduled" } else { "Off - preview" };
+    format!(
+        "{state}  |  {}  |  {} local time",
+        options.label(),
+        options.local_times(time)
+    )
+}
+
+#[test]
+fn schedule_summary_distinguishes_preview_from_active_checks() {
+    let time = crate::DailyTime { hour: 9, minute: 0 };
+    assert_eq!(
+        schedule_summary(Default::default(), time, false),
+        "Off - preview  |  Daily  |  09:00 local time"
+    );
+    let options = patchhandler::schedule::daily::Options {
+        hours: 12,
+        login: true,
+    };
+    assert_eq!(
+        schedule_summary(options, time, true),
+        "Scheduled  |  Every 12 hours and at sign-in  |  09:00, 21:00 local time"
+    );
+}
+
 fn take_list_result(active: &mut bool, tab: usize, details: Option<&str>, message: &str) -> bool {
     std::mem::take(active) && tab == 3 && details == Some(message)
 }
@@ -2813,7 +2843,6 @@ impl Render for Desktop {
             }
         } else if self.tab == 5 {
             let mut settings = div().flex().flex_col().gap_3();
-            settings = settings.child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab moves between controls. Control-Tab switches sections. Escape focuses the main view; type to filter, use arrows to move, Enter for details and Space to select updates or apps. Page Up/Down and Home/End scroll Settings. F5 checks for updates. F6 opens downloads."));
             if !self.demo {
                 if self.reports.is_empty()
                     && patchhandler::publication::release::configured()
@@ -2853,79 +2882,6 @@ impl Render for Desktop {
                         ),
                     );
                 }
-                if let Some(folders) = &self.data.folders {
-                    let mut panel =
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap_2()
-                            .p_4()
-                            .rounded_md()
-                            .bg(rgb(c.panel))
-                            .child("Portable apps")
-                            .child(div().text_sm().text_color(rgb(c.muted)).child(
-                                "Scan the top level only. Removing a folder keeps its files.",
-                            ));
-                    for (index, folder) in folders.iter().enumerate() {
-                        let path = folder.clone();
-                        panel = panel.child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap_2()
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .truncate()
-                                        .text_sm()
-                                        .child(folder.display().to_string()),
-                                )
-                                .child(
-                                    self.settings_button(("remove-folder", index), "Remove", c, cx)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.edit_folder(path.clone(), false, cx)
-                                        })),
-                                ),
-                        );
-                    }
-                    if !self.busy && folders.len() < 12 {
-                        panel = panel.child(
-                            div().flex().child(
-                                self.settings_button("add-folder", "Add folder", c, cx)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        if this.busy || this.demo || this.tab != 5 {
-                                            return;
-                                        }
-                                        let picker = cx.prompt_for_paths(gpui::PathPromptOptions {
-                                            files: false,
-                                            directories: true,
-                                            multiple: false,
-                                            prompt: Some("Scan folder".into()),
-                                        });
-                                        cx.spawn(async move |this, cx| match picker.await {
-                                            Ok(Ok(Some(mut paths))) if paths.len() == 1 => {
-                                                let path = paths.remove(0);
-                                                let _ = this.update(cx, |view, cx| {
-                                                    view.edit_folder(path, true, cx)
-                                                });
-                                            }
-                                            Ok(Ok(_)) => (),
-                                            _ => {
-                                                let _ = this.update(cx, |view, cx| {
-                                                    view.data.summary =
-                                                        "Folder picker unavailable".into();
-                                                    cx.notify()
-                                                });
-                                            }
-                                        })
-                                        .detach();
-                                    })),
-                            ),
-                        );
-                    }
-                    settings = settings.child(panel);
-                }
                 if !self.reports.is_empty() {
                     let mut actions = div().flex().flex_wrap().gap_2();
                     for (index, report) in self.reports.iter().copied().enumerate() {
@@ -2958,24 +2914,28 @@ impl Render for Desktop {
                         .gap_2()
                         .bg(rgb(c.panel))
                         .rounded_md()
-                        .child(control.title);
+                        .child(if self.resident {
+                            "Update schedule"
+                        } else {
+                            control.title
+                        });
+                    if self.resident {
+                        panel = panel.child(div().text_sm().text_color(rgb(c.muted)).child(
+                            "Checks while signed in, even with the app closed. GitHub receives your platform and supported app IDs. No automatic installs."
+                        ));
+                    }
                     if self.daily_wait {
                         panel = panel.child("Checking schedule...");
                     } else {
                         let mut controls = div().flex().flex_wrap().items_center().gap_2();
                         match &self.daily_state {
-                            Some(Ok(Some(hour))) => {
-                                controls = controls
-                                    .child(format!(
-                                        "{}  |  {hour} local time",
-                                        self.schedule_options.label()
-                                    ))
-                                    .child(
-                                        self.settings_button("daily-off", "Turn off", c, cx)
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.daily_action(crate::DailyAction::Disable, cx)
-                                            })),
-                                    );
+                            Some(Ok(Some(_))) => {
+                                controls = controls.child(
+                                    self.settings_button("daily-off", "Turn off", c, cx)
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.daily_action(crate::DailyAction::Disable, cx)
+                                        })),
+                                );
                             }
                             Some(Ok(None)) => {
                                 if self.resident {
@@ -3014,7 +2974,6 @@ impl Render for Desktop {
                                             );
                                 }
                                 controls = controls
-                                    .child("Off")
                                     .child(
                                         self.settings_button("earlier", "Earlier", c, cx).on_click(
                                             cx.listener(|this, _, _, cx| {
@@ -3077,14 +3036,19 @@ impl Render for Desktop {
                             }
                         }
                         panel = panel.child(controls);
-                        if self.resident
-                            && self.schedule_options.hours != 24
-                            && matches!(self.daily_state, Some(Ok(_)))
-                        {
-                            panel = panel.child(format!(
-                                "Local times: {}",
-                                self.schedule_options.local_times(self.daily_time)
-                            ));
+                        if let Some(Ok(active)) = &self.daily_state {
+                            let time = active.unwrap_or(self.daily_time);
+                            let summary =
+                                schedule_summary(self.schedule_options, time, active.is_some());
+                            panel = panel.child(
+                                div()
+                                    .id("schedule-preview")
+                                    .role(gpui::Role::Status)
+                                    .aria_label(summary.clone())
+                                    .text_sm()
+                                    .text_color(rgb(c.muted))
+                                    .child(summary),
+                            );
                         }
                         if self.resident
                             && !self.prefs_error
@@ -3259,6 +3223,79 @@ impl Render for Desktop {
                         })),
                     );
                 }
+                if let Some(folders) = &self.data.folders {
+                    let mut panel =
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .p_4()
+                            .rounded_md()
+                            .bg(rgb(c.panel))
+                            .child("Portable apps")
+                            .child(div().text_sm().text_color(rgb(c.muted)).child(
+                                "Scan the top level only. Removing a folder keeps its files.",
+                            ));
+                    for (index, folder) in folders.iter().enumerate() {
+                        let path = folder.clone();
+                        panel = panel.child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .truncate()
+                                        .text_sm()
+                                        .child(folder.display().to_string()),
+                                )
+                                .child(
+                                    self.settings_button(("remove-folder", index), "Remove", c, cx)
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.edit_folder(path.clone(), false, cx)
+                                        })),
+                                ),
+                        );
+                    }
+                    if !self.busy && folders.len() < 12 {
+                        panel = panel.child(
+                            div().flex().child(
+                                self.settings_button("add-folder", "Add folder", c, cx)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if this.busy || this.demo || this.tab != 5 {
+                                            return;
+                                        }
+                                        let picker = cx.prompt_for_paths(gpui::PathPromptOptions {
+                                            files: false,
+                                            directories: true,
+                                            multiple: false,
+                                            prompt: Some("Scan folder".into()),
+                                        });
+                                        cx.spawn(async move |this, cx| match picker.await {
+                                            Ok(Ok(Some(mut paths))) if paths.len() == 1 => {
+                                                let path = paths.remove(0);
+                                                let _ = this.update(cx, |view, cx| {
+                                                    view.edit_folder(path, true, cx)
+                                                });
+                                            }
+                                            Ok(Ok(_)) => (),
+                                            _ => {
+                                                let _ = this.update(cx, |view, cx| {
+                                                    view.data.summary =
+                                                        "Folder picker unavailable".into();
+                                                    cx.notify()
+                                                });
+                                            }
+                                        })
+                                        .detach();
+                                    })),
+                            ),
+                        );
+                    }
+                    settings = settings.child(panel);
+                }
                 let mut rules = div()
                     .flex_none()
                     .p_4()
@@ -3303,6 +3340,9 @@ impl Render for Desktop {
                 }
                 settings = settings.child(rules);
             }
+            settings = settings.child(div().p_3().bg(rgb(c.panel)).rounded_md().flex().flex_col().gap_2()
+                .child("Keyboard shortcuts")
+                .child(div().text_sm().text_color(rgb(c.muted)).child("Tab moves between controls. Ctrl+Tab switches sections. Escape returns to the list. Type to filter, use arrows to move, Enter for details and Space to select.\nPage Up, Page Down, Home and End scroll Settings. F5 checks for updates. F6 opens downloads.")));
             if self.resident {
                 let label = if cfg!(windows) {
                     "Exit PatchHandler   ·   Ctrl+Q"

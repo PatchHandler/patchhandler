@@ -1,4 +1,6 @@
 # Unreleased
+Put scheduling and notifications first in Settings and announce the schedule preview to screen readers.
+
 Choose online check intervals and optional sign-in checks in Settings. Preview local times before enabling a schedule.
 
 Verify existing .NET installations when rechecking interrupted Windows SDK and runtime installs.
