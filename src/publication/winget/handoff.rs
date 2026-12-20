@@ -208,10 +208,21 @@ impl Offer {
         Ok(args)
     }
 }
+#[derive(serde::Serialize)]
+struct Skipped {
+    id: String,
+    reason: String,
+}
+impl Skipped {
+    fn message(&self) -> String {
+        format!("{} — Skipped. {}", self.id, self.reason)
+    }
+}
+
 /// A single desktop confirmation freezes the order and exact text of every offer.
 pub struct Batch {
     reviews: Vec<Review>,
-    skipped: Vec<String>,
+    skipped: Vec<Skipped>,
     summary: String,
     ready: Instant,
 }
@@ -236,10 +247,30 @@ impl std::fmt::Display for UnrecordedWait {
 }
 impl std::error::Error for UnrecordedWait {}
 
+#[derive(serde::Serialize)]
+pub struct BatchItem {
+    pub id: String,
+    pub version: Option<String>,
+    pub state: Option<State>,
+    pub detail: String,
+}
+
+#[derive(serde::Serialize)]
 pub struct BatchReport {
+    pub items: Vec<BatchItem>,
     pub message: String,
     /// IDs only. A retry must build new offers and obtain fresh approval.
     pub retry: Vec<String>,
+}
+
+impl BatchReport {
+    pub fn complete(&self) -> bool {
+        !self.items.is_empty()
+            && self
+                .items
+                .iter()
+                .all(|item| item.state == Some(State::VersionObserved))
+    }
 }
 
 impl Batch {
@@ -270,7 +301,10 @@ impl Batch {
             let review = match prepare(id) {
                 Ok(item) => item,
                 Err(error) => {
-                    skipped.push(format!("{id} — Skipped. {error}"));
+                    skipped.push(Skipped {
+                        id: id.clone(),
+                        reason: error.to_string(),
+                    });
                     continue;
                 }
             };
@@ -280,7 +314,11 @@ impl Batch {
             summaries.push(review.summary.clone());
             reviews.push(review);
         }
-        let skipped_text = skipped.join("\n\n");
+        let skipped_text = skipped
+            .iter()
+            .map(Skipped::message)
+            .collect::<Vec<_>>()
+            .join("\n\n");
         if reviews.is_empty() {
             return Err(skipped_text.into());
         }
@@ -300,6 +338,26 @@ impl Batch {
             reviews,
             summary,
             ready: Instant::now(),
+        })
+    }
+
+    /// Read-only output intentionally omits profile paths and approval material.
+    pub fn preview(&self) -> serde_json::Value {
+        let ready = self
+            .reviews
+            .iter()
+            .map(|review| {
+                let o = &review.offer;
+                serde_json::json!({
+                    "id":o.id,"version":o.version,"installer_type":o.kind,
+                    "url":o.url,"sha256":o.sha,
+                    "runtime_notice":o.preserve.as_ref().map(Preservation::notice),
+                })
+            })
+            .collect::<Vec<_>>();
+        serde_json::json!({
+            "schema":1,"action":"review-winget","read_only":true,
+            "ready":ready,"skipped":self.skipped
         })
     }
 
@@ -332,19 +390,37 @@ impl Batch {
         }
         let lock = crate::schedule::guard(cache)?;
         let count = self.reviews.len();
-        let mut results = self.skipped;
+        let mut results = self
+            .skipped
+            .iter()
+            .map(Skipped::message)
+            .collect::<Vec<_>>();
+        let mut items = self
+            .skipped
+            .into_iter()
+            .map(|skip| BatchItem {
+                id: skip.id,
+                version: None,
+                state: None,
+                detail: skip.reason,
+            })
+            .collect::<Vec<_>>();
         let mut retry = Vec::new();
         let mut needs_check = false;
         let mut stopped = false;
         for (index, review) in self.reviews.into_iter().enumerate() {
             let id = review.offer.id.clone();
+            let version = review.offer.version.clone();
+            let mut observed = None;
             let outcome = if stopped {
                 "Skipped. Confirm the previous installer finished before reviewing again.".into()
             } else if review.shown.elapsed().as_secs() >= 300 {
                 retry.push(id.clone());
                 "Skipped. Review expired.".to_string()
             } else {
-                match install(review, &lock, index + 1, count) {
+                let result = install(review, &lock, index + 1, count);
+                observed = result.as_ref().ok().copied();
+                match result {
                     Ok(State::WaitFailed) => {
                         stopped = true;
                         State::WaitFailed.label().into()
@@ -378,17 +454,21 @@ impl Batch {
                 }
             };
             results.push(format!("{id} — {outcome}"));
+            items.push(BatchItem {
+                id,
+                version: Some(version),
+                state: observed,
+                detail: outcome,
+            });
         }
         if needs_check {
             results.push("Check unresolved installations in History before trying again.".into());
         }
         if !retry.is_empty() {
-            results.push(
-                "Failed or expired apps remain selected in Discover. Review them again to retry."
-                    .into(),
-            );
+            results.push("Review failed or expired apps again before retrying.".into());
         }
         Ok(BatchReport {
+            items,
             message: results.join("\n\n"),
             retry,
         })
@@ -459,6 +539,9 @@ impl Review {
                 };
                 let mut child = match Command::new(&o.exe)
                     .args(args)
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
                     .creation_flags(0x08000000)
                     .spawn()
                 {
@@ -751,6 +834,14 @@ mod workflow {
             Ok(r)
         })?;
         let summary = batch.summary().to_string();
+        let doc = batch.preview();
+        assert_eq!(doc["read_only"], true);
+        assert_eq!(doc["ready"].as_array().unwrap().len(), 4);
+        assert_eq!(doc["ready"][0]["id"], "Demo.Failed");
+        assert_eq!(doc["ready"][0]["sha256"], "e".repeat(64));
+        assert_eq!(doc["skipped"][0]["id"], "Demo.Missing");
+        assert_eq!(doc["skipped"][0]["reason"], "unsupported");
+        assert!(!doc.to_string().contains("fixture.exe"));
         assert!(summary.contains("Demo.Missing — Skipped") && summary.contains("4 of 5"));
         batch.ready -= std::time::Duration::from_secs(2);
         let report = batch.run(temp.path(), &summary, |r, _, _, n| {
@@ -764,6 +855,12 @@ mod workflow {
             })
         })?;
         assert_eq!(report.retry, ["Demo.Failed"]);
+        assert!(!report.complete());
+        let json = serde_json::to_value(&report)?;
+        assert_eq!(json["items"][0]["id"], "Demo.Missing");
+        assert!(json["items"][0]["version"].is_null());
+        assert_eq!(json["items"][1]["state"], "failed");
+        assert_eq!(json["items"][2]["state"], "unconfirmed");
         for id in ids {
             assert!(report.message.contains(&id));
         }
@@ -792,6 +889,23 @@ mod workflow {
         })?;
         assert_eq!(result.retry, ["Demo.App"]);
         assert!(results::history(tmp.path())?.is_empty());
+        Ok(())
+    }
+    #[test]
+    fn batch_success_requires_every_version_observed() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        for state in [
+            State::VersionObserved,
+            State::Unconfirmed,
+            State::ExistingCopy,
+            State::CheckRuntimes,
+        ] {
+            let mut batch = Batch::collect(&["Demo.App".into()], |_| Ok(review(2)))?;
+            batch.ready -= std::time::Duration::from_secs(2);
+            let report = batch.run(tmp.path(), "review", |_, _, _, _| Ok(state))?;
+            assert_eq!(report.complete(), state == State::VersionObserved);
+            assert_eq!(report.items[0].version.as_deref(), Some("1.2"));
+        }
         Ok(())
     }
     #[test]

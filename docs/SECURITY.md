@@ -44,7 +44,7 @@ Require deep signature validation and Gatekeeper, Microsoft team UBF8T346G9, com
 
 ## Windows directory
 
-The winget directory is a separate read-only snapshot of upstream facts. Its detached Ed25519 signature covers the exact prefix `PatchHandler WinGet directory v1`, a newline and the index.json bytes. Verify size-limited files against the signed SHA-256 map. Catalog version comparisons, installs and security claims never use this data. Only a source Git commit identifies its age. A previous valid directory can be replayed, so do not treat it as current update evidence. The original catalog has independent expiry and sequence checks.
+The winget directory is a separate read-only snapshot of upstream facts. Its detached Ed25519 signature covers the exact prefix `PatchHandler WinGet directory v1`, a newline and the index.json bytes. Verify size-limited files against the signed SHA-256 map. Windows handoffs require exact package IDs and versions in this directory. WinGet supplies the installer metadata and verifies the download. The directory alone cannot authorize installation or establish current vulnerability status. Only a source Git commit identifies its age. A previous valid directory can be replayed, so do not treat it as current update evidence. The original catalog has independent expiry and sequence checks.
 
 ## Application release review
 
@@ -59,6 +59,8 @@ After successful offline archive verification, a configured client atomically re
 Windows VS Code receipt checks require a single matching x64 User Setup registration and matching local executable metadata. This checks the observed version only. Setup execution remains disabled. Run `cargo test --locked windows_code_receipt` with offline fixtures.
 
 Windows Firefox compatibility and receipt verification require matching machine-wide x64 en-US registry evidence and Firefox executable product metadata at the expected path. A mismatch leaves the result unverified. Product metadata alone cannot establish signature trust or release channel. Existing Windows Firefox updates remain preview-only. Run `cargo test --locked firefox_registration_requires_matching_binary_version` with offline fixtures.
+
+The Windows install CLI displays a newly prepared batch on terminal stderr and requires an exact fresh phrase on terminal stdin. Redirected input, empty confirmation and expired approval cannot launch installers. No approval is read from a file, JSON or MCP. Child standard streams are isolated from the confirmation and result channels. Interactive installer windows may still appear.
 
 ## VS Code Mac desktop consent
 

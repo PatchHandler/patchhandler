@@ -24,3 +24,5 @@ These local SVG files identify third-party applications. All trademarks belong t
 The desktop build renders every icon at 24 and 28 pixels and rejects blank output. The desktop app embeds these images. Installed and Updates use confirmed app identities. Possible matches and other listings use initials. Run `cargo test --locked --manifest-path desktop/Cargo.toml exact_icons` to check this distinction. No icon is downloaded during searches.
 
 [index.tsv](index.tsv) records the file, SHA-256 and exact comma-separated package IDs. Multiple runtime releases can share artwork without merging package identities. Brand assets remain subject to their owners’ terms.
+
+The desktop library owns the generated application image table. A companion that includes the launcher build script can depend on that library without copying this directory. Run `cargo test --locked --manifest-path desktop/Cargo.toml exact_icons` to check the embedded assets.

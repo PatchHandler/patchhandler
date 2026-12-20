@@ -24,6 +24,74 @@ impl Source {
     }
 }
 
+/// Keep reviewed identities distinct from directory-only matches.
+#[derive(serde::Serialize)]
+pub struct Search {
+    pub matches: Vec<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub winget_listings: Option<Vec<serde_json::Value>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub homebrew_listings: Option<Vec<serde_json::Value>>,
+}
+
+pub fn search(
+    folder: &std::path::Path,
+    cache: &std::path::Path,
+    products: &[crate::Product],
+    query: &str,
+    limit: usize,
+) -> Search {
+    use serde_json::json;
+    let windows = winget::Directory::current(folder, cache).ok();
+    let mac = super::cask::Directory::current(folder, cache).ok();
+    let query = query.trim().to_lowercase();
+    let mut matches = Vec::new();
+    for &(id, win, token, name) in products {
+        let package = windows
+            .as_ref()
+            .and_then(|d| d.packages.iter().find(|p| p.id == win));
+        let cask = mac.as_ref().and_then(|d| d.casks.get(token));
+        let contains = |v: &str| v.to_lowercase().contains(&query);
+        if ![id, win, token, name].into_iter().any(contains)
+            && !package.is_some_and(|p| contains(&p.name) || contains(&p.publisher))
+            && !cask.is_some_and(|(label, _)| contains(label))
+        {
+            continue;
+        }
+        let mut listings = Vec::new();
+        if let Some(p) = package {
+            listings.push(
+                json!({"platform":"windows","id":p.id,"publisher":p.publisher,"versions":p.count}),
+            );
+        }
+        if cask.is_some() {
+            listings.push(json!({"platform":"macos","id":token}));
+        }
+        matches.push(json!({"id":id,"name":name,"listings":listings}));
+    }
+    // Reserve room for every possible reviewed alias before removing duplicates.
+    let fetch = limit.saturating_add(products.len());
+    let winget_listings = windows.map(|d| {
+        d.search(&query, fetch)
+            .into_iter()
+            .filter(|row| !products.iter().any(|p| row["id"] == p.1))
+            .take(limit)
+            .collect()
+    });
+    let homebrew_listings = mac.map(|d| {
+        d.search(&query, fetch)
+            .into_iter()
+            .filter(|row| !products.iter().any(|p| row["id"] == p.2))
+            .take(limit)
+            .collect()
+    });
+    Search {
+        matches,
+        winget_listings,
+        homebrew_listings,
+    }
+}
+
 impl winget::Directory {
     /// Verify and decode every history shard once before bulk import.
     pub fn histories(&self) -> Result<BTreeMap<String, Vec<String>>> {

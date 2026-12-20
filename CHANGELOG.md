@@ -6,6 +6,11 @@ Validate the live Mac arm64 VS Code ZIP with negative digest/version cases; reco
 Report named Firefox pilot installation stages in the desktop and CLI; retain results when navigating away without repeating an installation.
 Reread repaired preferences without restarting or resuming approvals; add keyboard scrolling for long Settings pages.
 Expose desktop section tabs, buttons, results and details to accessibility clients; support keyboard button activation and restore focus after controls disappear.
+Generate catalog artwork once in the desktop crate when a companion app reuses launcher branding.
+Keep publisher matches in CLI and MCP search and group exact Windows and Mac aliases under reviewed apps.
+Read paginated signed Windows versions and Mac platform variants through local MCP.
+Add interactive Windows batch installation to the CLI with typed approval and per-package JSON results.
+Preview Windows package batches in the CLI with structured offers and skip reasons.
 Record WinGet exit codes and Windows launch or wait errors. Skip remaining batch installs when process completion is unknown.
 Skip unavailable Windows offers before approval and retain failed or expired batch items for fresh review.
 Review up to five Windows package installs in Discover, track sequential progress and see combined outcomes.

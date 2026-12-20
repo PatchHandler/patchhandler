@@ -19,7 +19,7 @@ Run `patchhandler catalog-counts` for the same totals. In `--json` and MCP `get_
 
 The signed [WinGet directory](winget/) includes 17,470 Windows package IDs and 213,155 versions from [Microsoft's WinGet snapshot](https://github.com/microsoft/winget-pkgs/tree/055aa44157260776cc233910f66b291380a3c877) under its [MIT license](winget/LICENSE.txt). Discover searches Windows package IDs, display names and publishers alongside the reviewed catalog. Select a directory row to see historical versions. On reviewed rows use Enter for details. Separate package IDs preserve runtime series. Listings alone grant no update or advisory coverage. Package counts overlap with the reviewed catalog and must not be added together.
 
-Run `patchhandler verify-winget`, `patchhandler search Python.Python` or `patchhandler winget-versions Python.Python.3.12`. MCP search_catalog returns up to 50 source listings under winget_listings. IDs from that list are never accepted as executable commands. Counts appear under winget in the JSON totals. Test with `cargo test --locked winget_directory`.
+Run `patchhandler verify-winget`, `patchhandler search Python.Python` or `patchhandler winget-versions Python.Python.3.12`. CLI search and MCP search_catalog attach verified platform IDs to reviewed apps under listings. Search by publisher, name or package ID. MCP returns up to 50 additional results per directory under winget_listings and homebrew_listings. Only explicit aliases share a result. Test with `cargo test --locked search_preserves_runtime_series_and_exact_aliases`. IDs from that list are never accepted as executable commands. Counts appear under winget in the JSON totals. Test with `cargo test --locked winget_directory`.
 
 ## Native build checks
 The Mac desktop provides native application and Window menus, including Command-comma to open Settings, Command-Q to quit, Command-H to hide, Option-Command-H to hide other apps, Command-M to minimize and Command-W to close. Opening Settings clears pending reviews without changing preferences. Closing the last window quits the desktop. See [macOS validation](docs/MACOS_VALIDATION.md) for source-build checks and observed limitations.
@@ -360,3 +360,21 @@ Confirm the displayed set once. Each package is rechecked in selection order und
 Run `cargo test --locked publication::winget::handoff` on Windows for simulated batches, mixed eligibility and retry selection. No installer is launched by this test.
 
 History and `patchhandler manager-history` show WinGet exit codes or Windows launch and wait errors in decimal and hexadecimal. JSON includes the optional unsigned `manager_code`. The code belongs to WinGet or Windows and may differ from a nested installer result. Older entries have no code. If Windows cannot confirm process completion, PatchHandler skips the remaining apps in that batch. Check for an active installer before starting another review. Run `cargo test --locked publication::winget` for offline diagnostics and interrupted batch fixtures.
+
+### Preview Windows installs from the CLI
+
+Run `patchhandler review-winget 7zip.7zip Notepad++.Notepad++ Git.Git --json` on Windows for a read-only preview of one to five distinct package IDs. WinGet may contact its source for metadata. The command shares Discover's checks, never starts an installer and does not issue approval tokens.
+
+Schema 1 lists eligible offers in selection order under `ready` with their versions, installer types, URLs, SHA-256 values and optional runtime notices. Check `skipped` for IDs and reasons even on exit zero. If no review can be prepared, the command exits nonzero and reports the review error. Omit `--json` for readable output. Offline checks use `cargo test --locked --test winget_review` and `cargo test --locked batch_excludes_unavailable`.
+
+### Confirm a Windows installation in the terminal
+
+`patchhandler install-winget ID... [--json]` can install real software. Use `review-winget` for a preview instead. The install command prepares a new review of one to five package IDs. Check the versions, sources, checksums and any skipped apps. Type the displayed one-time phrase to authorize only the ready offers. Press Enter to cancel. Stdin and stderr must be terminals. JSON changes stdout only. No unattended confirmation is accepted.
+
+Each offer gets a fresh check before its turn. WinGet manages the downloads and may request elevation or display installer prompts. The command exits zero only when every selected version was observed. Other outcomes, including cancellation and partial batches, exit nonzero. Schema 1 returns an error or a result containing individual items, a readable message and IDs eligible for fresh review. Items with no manager state include a detail explaining why. Use manager-history for recorded exit codes.
+
+Test without running an installer with `cargo test --locked requires_exact_fresh_terminal_phrase`, `cargo test --locked --test winget_review` and `cargo test --locked batch_success_requires_every_version_observed`.
+
+### Read package versions through MCP
+
+Call `get_package_versions` with the exact `platform` and `id` returned by `search_catalog` and integer `offset` zero. For example, use `{"platform":"windows","id":"Microsoft.VisualStudioCode","offset":0}`. Each page contains up to 32 entries. Follow `next_offset` until null and restart if the directory revision changes. Windows entries are catalog version labels in directory order. Mac entries carry a platform tag and a version that may be null. The count covers entries, so multiple Mac tags can report the same version. No inventory access is required. A listing does not indicate installability, update priority or vulnerability status. Test with `cargo test --locked --test mcp`.

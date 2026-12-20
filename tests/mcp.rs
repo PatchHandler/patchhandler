@@ -47,6 +47,13 @@ fn run(local: bool) -> Vec<Value> {
  ("tools/call",json!({"name":"get_installation_results","arguments":{}})),
  ("tools/call",json!({"name":"get_installation_results","arguments":{"path":"other"}})),
  ("tools/call",json!({"name":"prepare_rollback","arguments":{"id":"mozilla.firefox","apply":true}})),
+ ("tools/call",json!({"name":"get_package_versions","arguments":{"platform":"windows","id":"Microsoft.VisualStudioCode","offset":0}})),
+ ("tools/call",json!({"name":"get_package_versions","arguments":{"platform":"windows","id":"Microsoft.VisualStudioCode","offset":32}})),
+ ("tools/call",json!({"name":"get_package_versions","arguments":{"platform":"macos","id":"visual-studio-code","offset":0}})),
+ ("tools/call",json!({"name":"get_package_versions","arguments":{"platform":"windows","id":"Microsoft.VisualStudioCode","offset":-1}})),
+ ("tools/call",json!({"name":"get_package_versions","arguments":{"platform":"windows","id":"Microsoft.VisualStudioCode","offset":"0"}})),
+ ("tools/call",json!({"name":"get_package_versions","arguments":{"platform":"windows","id":"microsoft.visualstudiocode","offset":0}})),
+ ("tools/call",json!({"name":"search_catalog","arguments":{"query":" Microsoft Corporation "}})),
  ].into_iter().enumerate(){
  let mut request=json!({"jsonrpc":"2.0","method":method,"params":params});
  if i!=3{request["id"]=json!(i)}
@@ -65,7 +72,7 @@ fn run(local: bool) -> Vec<Value> {
 fn stdio_boundaries() {
     for local in [false, true] {
         let r = run(local);
-        assert_eq!(r.len(), 19);
+        assert_eq!(r.len(), 26);
         assert_eq!(r[0]["error"]["code"], -32700);
         assert_eq!(r[1]["error"]["code"], -32002);
         assert_eq!(r[2]["result"]["protocolVersion"], "2025-11-25");
@@ -73,9 +80,9 @@ fn stdio_boundaries() {
         assert_eq!(
             r[4]["result"]["tools"].as_array().unwrap().len(),
             if local {
-                14 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
+                15 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
             } else {
-                7
+                8
             }
         );
         assert_eq!(
@@ -143,6 +150,44 @@ fn stdio_boundaries() {
         } else {
             assert_eq!(r[16]["error"]["code"], -32602);
         }
+        let first = &r[19]["result"]["structuredContent"];
+        let second = &r[20]["result"]["structuredContent"];
+        assert_eq!(first["listing_only"], true);
+        assert_eq!(first["entries"].as_array().unwrap().len(), 32);
+        assert_eq!(first["next_offset"], 32);
+        assert_eq!(first["next_offset"], second["offset"]);
+        assert_eq!(first["revision"].as_str().unwrap().len(), 40);
+        assert_eq!(second["revision"], first["revision"]);
+        assert_ne!(first["entries"][0], second["entries"][0]);
+        let mac = &r[21]["result"]["structuredContent"];
+        assert!(mac["entries"].as_array().unwrap().iter().any(|entry| {
+            entry["platform_tag"]
+                .as_str()
+                .unwrap()
+                .starts_with("arm64_")
+                && entry["version"].is_string()
+        }));
+        assert!(mac["next_offset"].is_null());
+        for i in [22, 23] {
+            assert_eq!(r[i]["error"]["code"], -32602);
+        }
+        assert_eq!(r[24]["result"]["isError"], true);
+        let search = &r[25]["result"]["structuredContent"];
+        let code = search["matches"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["id"] == "microsoft.visualstudiocode")
+            .unwrap();
+        assert_eq!(code["listings"][0]["id"], "Microsoft.VisualStudioCode");
+        assert_eq!(code["listings"][1]["id"], "visual-studio-code");
+        let extra = search["winget_listings"].as_array().unwrap();
+        assert!(
+            extra.len() <= 50
+                && extra
+                    .iter()
+                    .all(|p| p["id"] != "Microsoft.VisualStudioCode")
+        );
         let edge = r[15]["result"]["structuredContent"]["matches"]
             .as_array()
             .unwrap();
