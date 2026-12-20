@@ -1,4 +1,4 @@
-//! Explicit approval for one fresh user-scoped macOS installation.
+//! Explicit approval for one user-scoped macOS installation or update.
 use super::{Failure, publisher::macos};
 use crate::{
     preferences::Preferences,
@@ -97,7 +97,45 @@ impl InstallStage {
     }
 }
 
+const APP: &str = "Visual Studio Code.app";
+const BACKUP: &str = ".patchhandler-vscode-previous";
+
+#[derive(serde::Serialize, PartialEq, Eq)]
+struct Prior {
+    version: String,
+    identity: (u64, u64),
+}
+impl Prior {
+    fn inspect(location: &Location, a: &crate::installer::Artifact, version: &str) -> Result<Self> {
+        location.check()?;
+        match location.apps.join(BACKUP).symlink_metadata() {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            _ => {
+                return Err(
+                    "Backup location occupied. Preserve the previous VS Code copy before retrying."
+                        .into(),
+                );
+            }
+        }
+        let path = location.apps.join(APP);
+        let meta = path.symlink_metadata()?;
+        if !meta.is_dir() || meta.uid() != location.uid || meta.mode() & 0o022 != 0 {
+            return Err("Require a user-owned VS Code bundle without shared write access".into());
+        }
+        let identity = (meta.dev(), meta.ino());
+        macos::inspect_current_code(a, &location.apps, version).map_err(Failure::guidance)?;
+        if macos::identity(&path).map_err(Failure::guidance)? != identity {
+            return Err("VS Code changed during inspection".into());
+        }
+        Ok(Self {
+            version: version.into(),
+            identity,
+        })
+    }
+}
+
 pub struct InstallRequest {
+    prior: Option<Prior>,
     location: Location,
     review: updates::InstallPreview,
     cache: PathBuf,
@@ -107,30 +145,51 @@ pub struct InstallRequest {
 }
 impl InstallRequest {
     pub fn prepare(folder: &Path, cache: &Path) -> Result<Self> {
+        Self::prepare_action(folder, cache, false)
+    }
+    pub fn prepare_update(folder: &Path, cache: &Path) -> Result<Self> {
+        Self::prepare_action(folder, cache, true)
+    }
+    pub fn updating(&self) -> bool {
+        self.prior.is_some()
+    }
+    fn prepare_action(folder: &Path, cache: &Path, update: bool) -> Result<Self> {
         let uid = current_user()?;
         let home = PathBuf::from(std::env::var_os("HOME").ok_or("Missing HOME")?);
         let location = Location::new(&home, uid)?;
-        let review =
-            updates::install_preview(folder, cache, &["microsoft.visualstudiocode".into()])?;
-        if review.states == [InstallState::PendingVerification] {
-            return Err(InstallState::PendingVerification.message().into());
-        }
-        if review.states != [InstallState::NoCopyDetected] {
-            return Err(
-                "Fresh install unavailable. Check install-plan microsoft.visualstudiocode".into(),
-            );
-        }
+        let (review, old) = if update {
+            let (review, current) = updates::code_update_review(folder, cache)?;
+            (review, Some(current))
+        } else {
+            let review =
+                updates::install_preview(folder, cache, &["microsoft.visualstudiocode".into()])?;
+            if review.states == [InstallState::PendingVerification] {
+                return Err(InstallState::PendingVerification.message().into());
+            }
+            if review.states != [InstallState::NoCopyDetected] {
+                return Err(
+                    "Fresh install unavailable. Check install-plan microsoft.visualstudiocode"
+                        .into(),
+                );
+            }
+            (review, None)
+        };
         let id = review.review_id().ok_or("missing review")?;
         let a = review.plan.items()[0]
             .artifact
             .as_ref()
             .ok_or("missing archive")?;
+        let prior = old
+            .as_deref()
+            .map(|v| Prior::inspect(&location, a, v))
+            .transpose()?;
         let team = super::publisher::expected(a).map_err(Failure::guidance)?;
         let rate = Preferences::load(cache)?.limits().slots(1)?.1;
         let hash = ring::digest::digest(
             &ring::digest::SHA256,
             &serde_json::to_vec(&(
-                "code-install-v2",
+                "code-action-v3",
+                &prior,
                 id,
                 &location.apps,
                 location.uid,
@@ -143,17 +202,33 @@ impl InstallRequest {
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
-        let summary = format!(
-            "Install Visual Studio Code {} ({}) for this user in {:?}\nURL {}\nSHA-256 {}\nApple team {}. Rate limit {} bytes/sec (0 unlimited).\nNo elevation, replacement, launch or automatic rollback. The next complete scan checks the installed version.",
-            a.version,
-            a.architecture,
-            location.apps.join("Visual Studio Code.app"),
-            a.url,
-            a.sha256,
-            team,
-            rate
-        );
+        let summary = if let Some(old) = &prior {
+            format!(
+                "Update Visual Studio Code {} to {} ({}) in {:?}\nURL {}\nSHA-256 {}\nApple team {}. Rate limit {} bytes/sec (0 unlimited).\nThe previous app will remain in {:?}. No elevation, launch, profile backup or automatic rollback. The next complete scan checks the installed version.",
+                old.version,
+                a.version,
+                a.architecture,
+                location.apps.join(APP),
+                a.url,
+                a.sha256,
+                team,
+                rate,
+                location.apps.join(BACKUP)
+            )
+        } else {
+            format!(
+                "Install Visual Studio Code {} ({}) for this user in {:?}\nURL {}\nSHA-256 {}\nApple team {}. Rate limit {} bytes/sec (0 unlimited).\nNo elevation, replacement, launch or automatic rollback. The next complete scan checks the installed version.",
+                a.version,
+                a.architecture,
+                location.apps.join("Visual Studio Code.app"),
+                a.url,
+                a.sha256,
+                team,
+                rate
+            )
+        };
         Ok(Self {
+            prior,
             location,
             review,
             cache: cache.to_owned(),
@@ -196,6 +271,15 @@ impl InstallRequest {
             return Err("Transfer settings changed".into());
         }
         self.review.recheck_locked(&self.cache, id)?;
+        let verify_old = || -> Result<()> {
+            if let Some(old) = &self.prior
+                && Prior::inspect(&self.location, a, &old.version)? != *old
+            {
+                return Err("VS Code changed. Review again.".into());
+            }
+            Ok(())
+        };
+        verify_old()?;
         progress(InstallStage::Downloading);
         let mut staged = super::stage(
             a,
@@ -215,7 +299,7 @@ impl InstallRequest {
         progress(InstallStage::VerifyingBundle);
         macos::stage_code(a, &mut staged.file, &dir).map_err(Failure::guidance)?;
         let mut attempt = None;
-        macos::place_code(&dir, &self.location.apps, || {
+        let mut before_commit = || {
             self.location.check().map_err(|_| Failure::Storage)?;
             self.review
                 .recheck_locked(&self.cache, id)
@@ -224,8 +308,19 @@ impl InstallRequest {
             attempt = Some(results::begin_attempt(&self.cache, a).map_err(|_| Failure::Storage)?);
             progress(InstallStage::Installing);
             Ok(())
-        })
-        .map_err(Failure::guidance)?;
+        };
+        if let Some(old) = &self.prior {
+            let new = macos::identity(&dir.path().join(APP)).map_err(Failure::guidance)?;
+            verify_old()?;
+            before_commit().map_err(Failure::guidance)?;
+            macos::swap_bundle(APP, BACKUP, &self.location.apps, dir, old.identity, new)
+                .map_err(|_| {
+                    "Could not confirm VS Code replacement. Inspect Applications and .patchhandler-vscode-previous before retrying."
+                })?;
+        } else {
+            macos::place_code(&dir, &self.location.apps, before_commit)
+                .map_err(Failure::guidance)?;
+        }
         progress(InstallStage::SavingResult);
         attempt.ok_or("missing installer attempt")?.finish(
             SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
@@ -239,16 +334,20 @@ impl InstallRequest {
     }
 }
 
-pub fn interactive(folder: &Path, cache: &Path) -> Result<()> {
+pub fn interactive(folder: &Path, cache: &Path, update: bool) -> Result<()> {
     if !io::stdin().is_terminal() || !io::stderr().is_terminal() {
         return Err("Interactive terminal required".into());
     }
-    let request = InstallRequest::prepare(folder, cache)?;
+    let (request, verb) = if update {
+        (InstallRequest::prepare_update(folder, cache)?, "UPDATE")
+    } else {
+        (InstallRequest::prepare(folder, cache)?, "INSTALL")
+    };
     let token = request.token().to_owned();
-    eprintln!("{}\nType INSTALL {token} to continue.", request.summary());
+    eprintln!("{}\nType {verb} {token} to continue.", request.summary());
     let mut answer = String::new();
     io::stdin().read_line(&mut answer)?;
-    if answer.trim() != format!("INSTALL {token}") {
+    if answer.trim() != format!("{verb} {token}") {
         return Err("Cancelled".into());
     }
     let result = request.install_with_progress(&token, |stage| eprintln!("{}", stage.label()))?;
@@ -330,6 +429,7 @@ fn code_install_progress_requires_consent_and_a_local_review() {
         )
         .unwrap();
         InstallRequest {
+            prior: None,
             location: Location::new(&home, uid).unwrap(),
             review: updates::InstallPreview::demo(plan),
             cache: home.join("untouched"),
@@ -352,4 +452,27 @@ fn code_install_progress_requires_consent_and_a_local_review() {
     assert_eq!(*stages.borrow(), [InstallStage::CheckingReview]);
     assert!(!home.join("untouched").exists());
     assert!(!home.join("Applications/Visual Studio Code.app").exists());
+}
+
+#[test]
+fn code_swap_keeps_previous_and_rejects_backup_collision() {
+    let root = tempfile::tempdir().unwrap();
+    let live = root.path().join(APP);
+    fs::create_dir(&live).unwrap();
+    let old = macos::identity(&live).unwrap();
+    let stage = || {
+        let dir = tempfile::tempdir_in(root.path()).unwrap();
+        let staged = dir.path().join(APP);
+        fs::create_dir(&staged).unwrap();
+        (dir, macos::identity(&staged).unwrap())
+    };
+    let (dir, new) = stage();
+    macos::swap_bundle(APP, BACKUP, root.path(), dir, old, new).unwrap();
+    let backup = root.path().join(BACKUP).join(APP);
+    assert_eq!(macos::identity(&backup).unwrap(), old);
+    assert_eq!(macos::identity(&live).unwrap(), new);
+    let (dir, next) = stage();
+    assert!(macos::swap_bundle(APP, BACKUP, root.path(), dir, new, next).is_err());
+    assert_eq!(macos::identity(&backup).unwrap(), old);
+    assert_eq!(macos::identity(&live).unwrap(), new);
 }

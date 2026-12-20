@@ -970,6 +970,27 @@ fn status(
         return "running";
     }
     if target.id == "microsoft.visualstudiocode" {
+        #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+        if let Some(a) = target
+            .artifact
+            .as_ref()
+            .filter(|a| a.platform == "macos" && a.format == "zip")
+        {
+            if active.is_none() {
+                return "running_state_unknown";
+            }
+            if item.scope != "user" {
+                return "scope_mismatch";
+            }
+            if item.staged_version.is_some() {
+                return "update_staged";
+            }
+            return match compatible(item, a) {
+                Some(true) => "preview_only",
+                Some(false) => "architecture_mismatch",
+                None => "architecture_unverified",
+            };
+        }
         #[cfg(windows)]
         if let Some(a) = target
             .artifact
@@ -1606,7 +1627,10 @@ pub fn install_preview(folder: &Path, cache: &Path, ids: &[String]) -> Result<In
     let plan = plan::preview(folder, cache, std::env::consts::OS, arch, ids, now)?;
     local_review(plan, cache, &inv)
 }
-#[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+#[cfg(all(
+    any(target_os = "macos", all(windows, target_arch = "x86_64")),
+    feature = "code-pilot"
+))]
 pub(crate) fn code_update_review(folder: &Path, cache: &Path) -> Result<(InstallPreview, String)> {
     let _activity = crate::schedule::guard(cache)?;
     let inv = inventory::scan()?;
@@ -1614,7 +1638,19 @@ pub(crate) fn code_update_review(folder: &Path, cache: &Path) -> Result<(Install
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_secs();
-    let plan = plan::preview(folder, cache, "windows", "x64", &[id.to_string()], now)?;
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        _ => return Err("unsupported architecture".into()),
+    };
+    let plan = plan::preview(
+        folder,
+        cache,
+        std::env::consts::OS,
+        arch,
+        &[id.to_string()],
+        now,
+    )?;
     let review = local_review(plan, cache, &inv)?;
     if review.states != [InstallState::ExistingCopy] {
         return Err(review

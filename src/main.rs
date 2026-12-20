@@ -310,8 +310,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         #[cfg(all(target_os = "macos", feature = "code-pilot"))]
-        [op] if op == "install-vscode" && !json => {
-            patchhandler::download::code::interactive(folder, &cache)?;
+        [op] if matches!(op.as_str(), "install-vscode" | "update-vscode") && !json => {
+            patchhandler::download::code::interactive(folder, &cache, op == "update-vscode")?;
         }
         #[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
         [op] if op == "update-vscode" && !json => {

@@ -295,6 +295,82 @@ fn exclusive_move(source: &Path, destination: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
+#[cfg(all(
+    target_os = "macos",
+    any(feature = "firefox-pilot", feature = "code-pilot")
+))]
+pub(in crate::download) fn identity(path: &Path) -> Result<(u64, u64), Failure> {
+    use std::os::unix::fs::MetadataExt;
+    let m = path.symlink_metadata().map_err(|_| Failure::Storage)?;
+    if !m.is_dir() {
+        return Err(Failure::PackageMismatch);
+    }
+    Ok((m.dev(), m.ino()))
+}
+
+#[cfg(all(
+    target_os = "macos",
+    any(feature = "firefox-pilot", feature = "code-pilot")
+))]
+fn exchange(app: &Path, other: &Path) -> Result<(), Failure> {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+    let path = |p: &Path| CString::new(p.as_os_str().as_bytes()).map_err(|_| Failure::Storage);
+    let a = path(app)?;
+    let b = path(other)?;
+    // SAFETY: both C strings are live for this call. No fallback to replacing a directory.
+    if unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_SWAP) } != 0 {
+        return Err(Failure::Storage);
+    }
+    Ok(())
+}
+
+#[cfg(all(
+    target_os = "macos",
+    any(feature = "firefox-pilot", feature = "code-pilot")
+))]
+pub(in crate::download) fn swap_bundle(
+    name: &str,
+    backup: &str,
+    root: &Path,
+    dir: tempfile::TempDir,
+    old: (u64, u64),
+    new: (u64, u64),
+) -> Result<(), Failure> {
+    let live = root.join(name);
+    let recovery = root.join(backup);
+    if identity(&live)? != old || identity(&dir.path().join(name))? != new {
+        return Err(Failure::PackageMismatch);
+    }
+    // Relocate staging before swapping. Its destructor must never own the original app.
+    exclusive_move(dir.path(), &recovery)?;
+    let _ = dir.keep();
+    let staged = recovery.join(name);
+    if identity(&live)? != old || identity(&staged)? != new {
+        return Err(Failure::PackageMismatch);
+    }
+    exchange(&live, &staged)?;
+    if identity(&staged)? != old || identity(&live)? != new {
+        return Err(Failure::PackageMismatch);
+    }
+    Ok(())
+}
+
+#[cfg(all(target_os = "macos", feature = "code-pilot"))]
+pub(in crate::download) fn inspect_current_code(
+    a: &Artifact,
+    root: &Path,
+    current: &str,
+) -> Result<(), Failure> {
+    let mut spec = App::expected(a)?;
+    if a.id != "microsoft.visualstudiocode"
+        || !matches!((crate::numeric(current),crate::numeric(&a.version)),(Some(old),Some(new)) if old<new)
+    {
+        return Err(Failure::PackageMismatch);
+    }
+    spec.version = current;
+    inspect(root, &spec, super::expected(a)?)
+}
+
 #[cfg(all(target_os = "macos", feature = "firefox-pilot"))]
 fn copy_bundle(source: &Path, staged: &Path) -> Result<(), Failure> {
     if staged.symlink_metadata().is_ok() {

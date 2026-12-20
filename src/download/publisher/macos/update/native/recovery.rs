@@ -3,6 +3,7 @@ use crate::{
     advisory::{Feed, Finding},
     publication, updates,
 };
+use std::os::unix::fs::MetadataExt;
 use std::{
     io::{IsTerminal, Write},
     time::{SystemTime, UNIX_EPOCH},

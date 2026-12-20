@@ -91,9 +91,8 @@ fn upgrade(from: &str, to: &str) -> Result<(), Failure> {
 
 #[cfg(target_os = "macos")]
 mod native {
-    use super::super::{exclusive_move, inspect, property};
+    use super::super::{exchange, identity, inspect, property};
     use super::*;
-    use std::os::unix::fs::MetadataExt;
 
     #[derive(serde::Serialize, serde::Deserialize, PartialEq, Eq)]
     #[serde(deny_unknown_fields)]
@@ -103,14 +102,6 @@ mod native {
         inode: u64,
     }
     const RECOVERY: &str = ".patchhandler-firefox-previous";
-
-    fn identity(path: &Path) -> Result<(u64, u64), Failure> {
-        let m = path.symlink_metadata().map_err(|_| Failure::Storage)?;
-        if !m.is_dir() {
-            return Err(Failure::PackageMismatch);
-        }
-        Ok((m.dev(), m.ino()))
-    }
 
     pub(in crate::download) fn existing(a: &Artifact) -> Result<Existing, Failure> {
         let root = Path::new("/Applications");
@@ -137,41 +128,13 @@ mod native {
         })
     }
 
-    fn exchange(app: &Path, other: &Path) -> Result<(), Failure> {
-        use std::{ffi::CString, os::unix::ffi::OsStrExt};
-        let path = |p: &Path| CString::new(p.as_os_str().as_bytes()).map_err(|_| Failure::Storage);
-        let a = path(app)?;
-        let b = path(other)?;
-        // SAFETY: both C strings are live for this call. No fallback to replacing a directory.
-        if unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_SWAP) } != 0 {
-            return Err(Failure::Storage);
-        }
-        Ok(())
-    }
-
     fn commit(
         root: &Path,
         dir: tempfile::TempDir,
         old: (u64, u64),
         new: (u64, u64),
     ) -> Result<(), Failure> {
-        let live = root.join("Firefox.app");
-        let recovery = root.join(RECOVERY);
-        if identity(&live)? != old || identity(&dir.path().join("Firefox.app"))? != new {
-            return Err(Failure::PackageMismatch);
-        }
-        // Relocate staging before swapping. Its destructor must never own the original app.
-        exclusive_move(dir.path(), &recovery)?;
-        let _ = dir.keep();
-        let staged = recovery.join("Firefox.app");
-        if identity(&live)? != old || identity(&staged)? != new {
-            return Err(Failure::PackageMismatch);
-        }
-        exchange(&live, &staged)?;
-        if identity(&staged)? != old || identity(&live)? != new {
-            return Err(Failure::PackageMismatch);
-        }
-        Ok(())
+        super::super::swap_bundle("Firefox.app", RECOVERY, root, dir, old, new)
     }
 
     pub(in crate::download) fn replace(
