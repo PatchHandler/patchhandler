@@ -1,4 +1,6 @@
 # Unreleased
+Retry scheduled checks briefly while the desktop is busy and reject duplicate scheduled triggers.
+
 Check both Mac executable architectures and require a distinct CLI signing identifier during release inspection.
 
 Validate Windows executable roles and architecture again during release signature inspection.

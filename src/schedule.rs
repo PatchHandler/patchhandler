@@ -5,15 +5,46 @@ use std::{io::Write, process::Command};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub fn guard(dir: &Path) -> io::Result<crate::ProfileLock> {
+    lock(dir, "activity.lock")
+}
+
+fn lock(dir: &Path, name: &str) -> io::Result<crate::ProfileLock> {
     fs::create_dir_all(dir)?;
     let file = fs::File::options()
         .write(true)
         .create(true)
         .truncate(false)
-        .open(dir.join("activity.lock"))?;
-    file.try_lock()
-        .map_err(|_| io::Error::other("profile busy or activity lock unavailable"))?;
-    Ok(crate::ProfileLock(file))
+        .open(dir.join(name))?;
+    match file.try_lock() {
+        Ok(()) => Ok(crate::ProfileLock(file)),
+        Err(fs::TryLockError::WouldBlock) => {
+            Err(io::Error::new(io::ErrorKind::WouldBlock, "profile busy"))
+        }
+        Err(fs::TryLockError::Error(error)) => Err(error),
+    }
+}
+
+/// Only a scheduled scan may wait for the profile. Hold a separate lock
+/// while waiting and scanning so duplicate triggers never queue another scan.
+pub fn scheduled_guard(dir: &Path) -> io::Result<(crate::ProfileLock, crate::ProfileLock)> {
+    wait_for_scan(dir, std::thread::sleep)
+}
+
+fn wait_for_scan(
+    dir: &Path,
+    mut wait: impl FnMut(std::time::Duration),
+) -> io::Result<(crate::ProfileLock, crate::ProfileLock)> {
+    let scheduled = lock(dir, "scheduled.lock")?;
+    for seconds in [1, 2, 4] {
+        match guard(dir) {
+            Ok(activity) => return Ok((activity, scheduled)),
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                wait(std::time::Duration::from_secs(seconds))
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok((guard(dir)?, scheduled))
 }
 
 /// Best-effort wakeup for an existing desktop. No UI launch or inventory payload.
@@ -397,6 +428,32 @@ fn native_calendars() -> Result<()> {
     assert!(daily.mac("ph", "\ndir").is_err());
     Ok(())
 }
+#[test]
+fn scheduled_contention_is_bounded_and_never_queues_duplicates() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path();
+    let mut active = Some(guard(root)?);
+    let mut pauses = Vec::new();
+    let failed = wait_for_scan(root, |delay| {
+        assert!(wait_for_scan(root, |_| panic!()).is_err());
+        pauses.push(delay.as_secs());
+    });
+    assert!(matches!(failed,Err(e) if e.kind()==io::ErrorKind::WouldBlock));
+    assert_eq!(pauses, [1, 2, 4]);
+    let scan = wait_for_scan(root, |delay| {
+        assert_eq!(delay.as_secs(), 1);
+        drop(active.take());
+    })?;
+    assert!(guard(root).is_err());
+    assert!(wait_for_scan(root, |_| panic!()).is_err());
+    drop(scan);
+    drop(wait_for_scan(root, |_| panic!())?);
+    let invalid = root.join("invalid");
+    fs::create_dir_all(invalid.join("activity.lock"))?;
+    assert!(wait_for_scan(&invalid, |_| panic!()).is_err());
+    Ok(())
+}
+
 #[test]
 fn overlap() -> Result<()> {
     let dir = tempfile::tempdir()?;

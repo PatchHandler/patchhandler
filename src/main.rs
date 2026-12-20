@@ -372,7 +372,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         [op, flags @ ..]
             if op == "scheduled-check" && (flags.is_empty() || flags == ["--refresh"]) =>
         {
-            let _activity = patchhandler::schedule::guard(&cache)?;
+            let _activity = patchhandler::schedule::scheduled_guard(&cache)?;
             let inventory = inventory::scan()?;
             let platform = std::env::consts::OS;
             let mut deferred = None;
