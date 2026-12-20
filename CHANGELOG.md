@@ -1,4 +1,6 @@
 # Unreleased
+Check both Mac executable architectures and require a distinct CLI signing identifier during release inspection.
+
 Validate Windows executable roles and architecture again during release signature inspection.
 
 Show embedded Mac icons for exact Homebrew listings under Updates > Check more apps.

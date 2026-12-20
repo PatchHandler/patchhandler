@@ -1,13 +1,30 @@
 """Read-only checks on an extracted Mac release. Never launch the supplied app."""
 import argparse
 from pathlib import Path
+import os
+import platform
 import plistlib
 import re
 import subprocess
 import sys
 
 
-def verify(app, team, version, run=subprocess.run):
+def check_executables(gui, cli, architecture, run=subprocess.run):
+    if architecture not in ("arm64", "x86_64"):
+        raise ValueError("Expected an arm64 or x86_64 Mac target")
+    for binary in (gui, cli):
+        if binary.is_symlink() or not binary.is_file() or not os.access(binary, os.X_OK):
+            raise ValueError("Expected a regular executable Mac binary")
+    if gui.samefile(cli):
+        raise ValueError("Desktop and CLI must be separate executables")
+    for binary in (gui, cli):
+        result = run(["/usr/bin/lipo", "-archs", binary], check=True, timeout=30,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
+        if result.stdout.split() != [architecture]:
+            raise ValueError(f"Unexpected Mac architecture for {binary.name}")
+
+
+def verify(app, team, version, run=subprocess.run, *, architecture=None):
     if not re.fullmatch(r"[A-Z0-9]{10}", team):
         raise ValueError("Supply the reviewed ten-character Developer ID team")
     if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:[.](?:0|[1-9][0-9]*)){2}", version):
@@ -33,6 +50,7 @@ def verify(app, team, version, run=subprocess.run):
     if any(metadata.get(k) != v for k, v in expected.items()):
         raise ValueError("App identity or version mismatch")
 
+    check_executables(gui, cli, platform.machine() if architecture is None else architecture, run)
     requirement = ("-R=anchor apple generic and "
                    "certificate 1[field.1.2.840.113635.100.6.2.6] exists and "
                    "certificate leaf[field.1.2.840.113635.100.6.1.13] exists and "
@@ -41,7 +59,7 @@ def verify(app, team, version, run=subprocess.run):
     commands = [
         [*codesign, "--deep", app],
         [*codesign, requirement + ' and identifier "com.patchhandler.desktop"', app],
-        [*codesign, requirement, cli],
+        [*codesign, requirement + ' and identifier "com.patchhandler.cli"', cli],
         ["/usr/bin/xcrun", "stapler", "validate", app],
         ["/usr/bin/syspolicy_check", "distribution", app],
     ]
@@ -54,11 +72,12 @@ def main():
     parser.add_argument("app", type=Path)
     parser.add_argument("--team", required=True)
     parser.add_argument("--version", required=True)
+    parser.add_argument("--architecture", choices=("arm64", "x86_64"), default=platform.machine())
     args = parser.parse_args()
     if sys.platform != "darwin":
         parser.error("Release verification requires macOS")
-    verify(args.app, args.team, args.version)
-    print(f"Verified PatchHandler {args.version} for team {args.team} and Mac distribution")
+    verify(args.app, args.team, args.version, architecture=args.architecture)
+    print(f"Verified PatchHandler {args.version} for {args.architecture}, team {args.team} and Mac distribution")
 
 
 if __name__ == "__main__":

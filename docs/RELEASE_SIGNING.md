@@ -23,6 +23,10 @@ Use the first command only for unsigned development builds. The release check re
 
 Titan's x64 candidate from d3b1fcd returned NotSigned on both files. The unsigned check succeeded and the release check rejected it. A positive test with a real approved identity remains outstanding. This script is a packaging diagnostic and grants no installation authority.
 
+## Mac candidate inspection
+
+Sign the CLI first with identifier `com.patchhandler.cli`, then sign the enclosing app with identifier `com.patchhandler.desktop`. Both must use the reviewed Developer ID team. After notarization and stapling, verify each extracted single-architecture package with `python3 scripts/check_mac_release.py PatchHandler.app --team TEAM_ID --version X.Y.Z --architecture arm64` or use `--architecture x86_64` for Intel. The app and CLI must be distinct executable files. Both architecture checks run before signature verification. Run `python -m unittest discover -s scripts -p test_bundle.py` for offline tool simulations. A signed candidate still needs native verification.
+
 ## Before public distribution
 
 1. Sign both native executables before archiving. Keep signing credentials out of source, CI logs and untrusted builds. Check the extracted signatures, architecture and contents of the final archive.

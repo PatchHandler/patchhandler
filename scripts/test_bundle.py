@@ -87,19 +87,25 @@ class MacRelease(unittest.TestCase):
         binaries.mkdir(parents=True)
         self.cli = binaries / "patchhandler"
         self.cli.write_bytes(b"fixture")
-        (binaries / "patchhandler-desktop").write_bytes(b"fixture")
+        self.gui = binaries / "patchhandler-desktop"
+        self.gui.write_bytes(b"fixture")
+        for binary in (self.gui, self.cli):
+            binary.chmod(0o755)
         (binaries.parent / "Info.plist").write_bytes(plistlib.dumps(dict(
             CFBundleIdentifier="com.patchhandler.desktop", CFBundlePackageType="APPL",
             CFBundleExecutable="patchhandler-desktop", CFBundleVersion="1.2.3",
             CFBundleShortVersionString="1.2.3")))
-        self.run_tool = Mock()
+        self.run_tool = Mock(return_value=Mock(stdout="arm64\n"))
 
     def check(self, team="AB12345678", version="1.2.3"):
-        verify(self.app, team, version, self.run_tool)
+        verify(self.app, team, version, self.run_tool, architecture="arm64")
 
     def test_release_commands(self):
         self.check()
         commands = [call.args[0] for call in self.run_tool.call_args_list]
+        self.assertEqual(commands[:2], [["/usr/bin/lipo", "-archs", path]
+                                       for path in (self.gui, self.cli)])
+        commands = commands[2:]
         self.assertEqual(len(commands), 5)
         self.assertIn("--deep", commands[0])
         for c in commands[1:3]:
@@ -107,10 +113,37 @@ class MacRelease(unittest.TestCase):
             self.assertIn("100.6.1.13", c[-2])
             self.assertIn("--all-architectures", c)
         self.assertIn('identifier "com.patchhandler.desktop"', commands[1][-2])
+        self.assertIn('identifier "com.patchhandler.cli"', commands[2][-2])
         self.assertEqual(commands[2][-1], self.cli)
         self.assertEqual(commands[3][1:], ["stapler", "validate", self.app])
         self.assertEqual(commands[4], ["/usr/bin/syspolicy_check", "distribution", self.app])
         self.assertTrue(all(c.kwargs["check"] for c in self.run_tool.call_args_list))
+
+    def test_mac_targets(self):
+        self.run_tool.return_value = Mock(stdout="x86_64")
+        verify(self.app, "AB12345678", "1.2.3", self.run_tool, architecture="x86_64")
+        for first, second in [("arm64", "x86_64"), ("x86_64", "arm64"),
+                              ("arm64", "arm64 x86_64"), ("", "arm64")]:
+            self.run_tool.reset_mock()
+            self.run_tool.side_effect = [Mock(stdout=first), Mock(stdout=second)]
+            with self.assertRaisesRegex(ValueError, "Unexpected Mac architecture"):
+                self.check()
+            self.assertTrue(all(call.args[0][0] == "/usr/bin/lipo"
+                                for call in self.run_tool.call_args_list))
+
+    def test_duplicate_binary_never_reaches_tools(self):
+        self.cli.unlink()
+        self.cli.hardlink_to(self.gui)
+        with self.assertRaisesRegex(ValueError, "separate executables"):
+            self.check()
+        self.run_tool.assert_not_called()
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX executable permissions")
+    def test_missing_execute_permission(self):
+        self.cli.chmod(0o644)
+        with self.assertRaisesRegex(ValueError, "regular executable"):
+            self.check()
+        self.run_tool.assert_not_called()
 
     def test_invalid_inputs_never_reach_tools(self):
         with self.assertRaises(ValueError):
@@ -123,9 +156,9 @@ class MacRelease(unittest.TestCase):
         self.run_tool.assert_not_called()
 
     def test_each_native_failure_blocks_release(self):
-        for index in range(5):
+        for index in range(7):
             self.run_tool.reset_mock()
-            self.run_tool.side_effect = [None] * index + [subprocess.CalledProcessError(1, "tool")]
+            self.run_tool.side_effect = [Mock(stdout="arm64")] * index + [subprocess.CalledProcessError(1, "tool")]
             with self.assertRaises(subprocess.CalledProcessError):
                 self.check()
             self.assertEqual(self.run_tool.call_count, index + 1)

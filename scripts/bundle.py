@@ -116,13 +116,8 @@ def check_macos_bundle(binaries, gui, cli, v, work, host):
     architecture = {"aarch64-apple-darwin": "arm64", "x86_64-apple-darwin": "x86_64"}.get(host)
     if architecture is None:
         raise RuntimeError("Unsupported native Mac architecture")
-    for name in (gui, cli):
-        binary = binaries / name
-        if binary.is_symlink() or not binary.is_file() or not os.access(binary, os.X_OK):
-            raise RuntimeError("Packaged Mac executable is missing or not executable")
-        slices = subprocess.check_output(["/usr/bin/lipo", "-archs", binary], text=True).split()
-        if slices != [architecture]:
-            raise RuntimeError(f"Packaged Mac executable architecture differs from host: {name}")
+    from check_mac_release import check_executables
+    check_executables(binaries / gui, binaries / cli, architecture)
     decoded = work / "decoded.iconset"
     subprocess.run(["/usr/bin/iconutil", "-c", "iconset",
                     contents / "Resources/PatchHandler.icns", "-o", decoded], check=True)
