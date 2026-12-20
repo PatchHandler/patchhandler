@@ -25,6 +25,41 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def check_windows_bundle(binaries, gui, cli, host):
+    """Check PE headers in both extracted files before executing the packaged CLI."""
+    machine = {
+        "x86_64-pc-windows-msvc": 0x8664,
+        "x86_64-pc-windows-gnu": 0x8664,
+        "x86_64-pc-windows-gnullvm": 0x8664,
+        "aarch64-pc-windows-msvc": 0xAA64,
+        "aarch64-pc-windows-gnullvm": 0xAA64,
+    }.get(host)
+    if machine is None:
+        raise ValueError("Unsupported Windows package host")
+    for name, subsystem in ((gui, 2), (cli, 3)):
+        path = binaries / name
+        with path.open("rb") as stream:
+            dos = stream.read(64)
+            if len(dos) != 64 or dos[:2] != b"MZ":
+                raise ValueError(f"Invalid Windows executable: {name}")
+            offset, = struct.unpack_from("<I", dos, 60)
+            if not 64 <= offset <= 1024 * 1024:
+                raise ValueError(f"Invalid PE offset: {name}")
+            stream.seek(offset)
+            header = stream.read(24)
+            if len(header) != 24 or header[:4] != b"PE\0\0":
+                raise ValueError(f"Missing PE header: {name}")
+            cpu, sections, size, flags = struct.unpack_from("<HH12xHH", header, 4)
+            if cpu != machine or flags & 0x2002 != 2 or not 1 <= sections <= 96:
+                raise ValueError(f"Wrong Windows executable type or architecture: {name}")
+            optional = stream.read(size)
+            if (len(optional) != size or size < 112 or optional[:2] != b"\x0b\x02"
+                    or len(stream.read(40 * sections)) != 40 * sections):
+                raise ValueError(f"Invalid PE32+ headers: {name}")
+            if struct.unpack_from("<H", optional, 68)[0] != subsystem:
+                raise ValueError(f"Unexpected Windows subsystem: {name}")
+
+
 def check_macos_bundle(binaries, gui, cli, v, work, host):
     contents = binaries.parent
     info = plistlib.loads((contents / "Info.plist").read_bytes())
@@ -179,6 +214,9 @@ def build(profile):
             check_macos_bundle(extracted, gui, cli, v, work, host)
             from check_macos import check
             check(extracted / cli)
+        else:
+            check_windows_bundle(extracted, gui, cli, host)
+            print(f"Verified extracted Windows architecture and executable roles for {host}")
         env = {**os.environ, "LOCALAPPDATA": temp, "HOME": temp}
         def verify():
             return subprocess.run([extracted / cli, "verify-catalog"], cwd=work,
