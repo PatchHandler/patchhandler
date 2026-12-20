@@ -159,6 +159,17 @@ fn runtime_family(token: &str) -> Option<&str> {
         base,
         "dotnet-sdk"
             | "dotnet-runtime"
+            | "android-commandlinetools"
+            | "android-platform-tools"
+            | "flutter"
+            | "julia-app"
+            | "mono-mdk"
+            | "r-app"
+            | "yubihsm2-sdk"
+            | "anaconda"
+            | "miniconda"
+            | "miniforge"
+            | "python"
             | "oracle-jdk"
             | "corretto"
             | "temurin"
@@ -191,6 +202,18 @@ fn compatible(token: &str, old: &str, new: &str) -> bool {
     let (Some(a), Some(b)) = (crate::numeric(old), crate::numeric(new)) else {
         return false;
     };
+    // Distribution releases do not establish the Python version in an environment.
+    if matches!(family, "anaconda" | "miniconda" | "miniforge") {
+        return false;
+    }
+    if family == "python" {
+        return a[..2] == b[..2]
+            && old.split('.').count() == 3
+            && new.split('.').count() == 3
+            && token
+                .split_once('@')
+                .is_none_or(|(_, series)| series == format!("{}.{}", a[0], a[1]));
+    }
     if a[0] != b[0]
         || token
             .split_once('@')
@@ -201,8 +224,9 @@ fn compatible(token: &str, old: &str, new: &str) -> bool {
     match family {
         "dotnet-sdk" => crate::runtime::sdk_band(old)
             .is_some_and(|band| Some(band) == crate::runtime::sdk_band(new)),
-        "dotnet-runtime" => a[1] == b[1],
-        _ => a[0] >= 8,
+        "oracle-jdk" | "corretto" | "temurin" | "microsoft-openjdk" | "semeru-jdk-open"
+        | "zulu" | "zulufx" => a[0] >= 8,
+        _ => a[1] == b[1],
     }
 }
 
@@ -424,8 +448,52 @@ fn local_cask_receipts_are_read_only_hints() -> Result<()> {
 }
 
 #[test]
+fn cask_sdk_hints_stay_in_series_on_both_architectures() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path();
+    let mut directory = Directory::open(Path::new("catalog"))?;
+    let tags = &mut directory.casks.get_mut("flutter").unwrap().1;
+    for tag in ["sequoia", "arm64_sequoia"] {
+        tags.insert(tag.into(), Some("3.50.1".into()));
+    }
+    let meta = root.join("flutter/.metadata");
+    fs::create_dir_all(&meta)?;
+    let path = meta.join("INSTALL_RECEIPT.json");
+    for arm in [false, true] {
+        for (version, blocked) in [("3.49.2", true), ("3.50.0", false)] {
+            let bytes = serde_json::to_vec(&serde_json::json!({
+                "source": {"tap": "homebrew/cask", "version": version}
+            }))?;
+            fs::write(&path, &bytes)?;
+            let report = compare(&directory, &[(root, arm)], "sequoia", |_, _| false)?;
+            assert_eq!(report.protected_branch, usize::from(blocked));
+            assert_eq!(report.items.len(), usize::from(!blocked));
+            assert!(report.items.iter().all(Candidate::protected_runtime));
+            assert_eq!(fs::read(&path)?, bytes);
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn cask_versions_preserve_branches_and_build_labels() -> Result<()> {
     for (token, old, new, ok) in [
+        ("python@3.13", "3.13.1", "3.13.2", true),
+        ("python@3.13", "3.12.1", "3.12.2", false),
+        ("python", "3.13.1", "3.14.0", false),
+        ("python", "3.13.1", "4.13.1", false),
+        ("python", "3.13", "3.13.2", false),
+        ("anaconda", "2026.1.1", "2026.1.2", false),
+        ("miniconda", "26.1.1", "26.1.2", false),
+        ("miniforge", "26.1.1", "26.1.2", false),
+        ("flutter", "3.50.0", "3.50.1", true),
+        ("flutter", "3.49.0", "3.50.1", false),
+        ("flutterflow", "3.49.0", "3.50.1", true),
+        ("android-platform-tools", "37.0.2", "37.0.3", true),
+        ("android-platform-tools", "36.0.2", "37.0.3", false),
+        ("mono-mdk", "6.11.0.200", "6.12.0.206", false),
+        ("julia-app@nightly", "1.15.0", "1.15.1", false),
+        ("r-app", "4.5.2", "4.6.2", false),
         ("dotnet-sdk", "10.0.404", "10.0.405", true),
         ("dotnet-sdk", "10.0.404", "11.0.101", false),
         ("dotnet-sdk@10", "10.0.304", "10.0.405", false),
