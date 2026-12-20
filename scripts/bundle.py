@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import plistlib
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -22,6 +23,39 @@ def version(folder):
 def digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def check_macos_bundle(binaries, gui, cli, v, work):
+    contents = binaries.parent
+    info = plistlib.loads((contents / "Info.plist").read_bytes())
+    expected = dict(CFBundleExecutable=gui, CFBundleIdentifier="com.patchhandler.desktop",
+                    CFBundleIconFile="PatchHandler.icns", CFBundleName="PatchHandler",
+                    CFBundlePackageType="APPL", CFBundleShortVersionString=v,
+                    CFBundleVersion=v, NSHighResolutionCapable=True)
+    if any(info.get(key) != value for key, value in expected.items()):
+        raise RuntimeError("Unexpected macOS application metadata")
+    for name in (gui, cli):
+        binary = binaries / name
+        if binary.is_symlink() or not binary.is_file() or not os.access(binary, os.X_OK):
+            raise RuntimeError("Packaged Mac executable is missing or not executable")
+    decoded = work / "decoded.iconset"
+    subprocess.run(["/usr/bin/iconutil", "-c", "iconset",
+                    contents / "Resources/PatchHandler.icns", "-o", decoded], check=True)
+    expected_files = set()
+    for side in (16, 32, 128, 256, 512):
+        for scale in (1, 2):
+            suffix = "" if scale == 1 else "@2x"
+            name = f"icon_{side}x{side}{suffix}.png"
+            expected_files.add(name)
+            with (decoded / name).open("rb") as stream:
+                header = stream.read(24)
+            if (len(header) != 24 or header[:8] != b"\x89PNG\r\n\x1a\n"
+                    or header[12:16] != b"IHDR"
+                    or struct.unpack(">II", header[16:24]) != (side * scale, side * scale)):
+                raise RuntimeError(f"Unexpected packaged icon dimensions: {name}")
+    if {p.name for p in decoded.iterdir()} != expected_files:
+        raise RuntimeError("Unexpected packaged Mac icon members")
+    print("Verified extracted Mac app metadata, executable permissions and ten icon sizes")
 
 
 def check_release_review(archive, checksum, work, host, version, mac, exe, env):
@@ -136,6 +170,7 @@ def build(profile):
                 raise ValueError("Archive content mismatch")
         if mac:
             subprocess.run(["plutil", "-lint", extracted.parent / "Info.plist"], check=True)
+            check_macos_bundle(extracted, gui, cli, v, work)
             from check_macos import check
             check(extracted / cli)
         env = {**os.environ, "LOCALAPPDATA": temp, "HOME": temp}
