@@ -384,7 +384,7 @@ Closing the main desktop window hides it while its status icon is available. Cli
 
 The tray icon uses the PatchHandler window frame with a green check for current mapped apps, a red count of distinct confirmed CVEs taking priority over a yellow count of apps with updates, and a gray question mark for incomplete checks. Run `cargo test --locked --manifest-path desktop/Cargo.toml badge` to check status selection and rendering.
 
-In Downloads, choose **Stop queued downloads** to prevent waiting transfers from starting. Active downloads and publisher checks finish normally. Stopped items appear in History and require a new review to start again. Run `cargo test --locked stop_preserves` and `cargo test --locked --manifest-path desktop/Cargo.toml stopped_download` for offline checks.
+In Downloads, choose **Stop downloads** to interrupt active verification transfers and skip waiting downloads. Completed transfers can finish their hash and publisher checks. This control does not stop installers. Stopped items appear in History and require a new review to start again. Run `cargo test --locked stop_` and `cargo test --locked --manifest-path desktop/Cargo.toml stopped_download` for offline checks.
 
 The desktop embeds [reviewed application artwork](icons/) locally. Run `cargo test --locked icon_index_matches_packages` to check package IDs and digests and `cargo test --locked --manifest-path desktop/Cargo.toml exact_icons` for desktop mappings.
 

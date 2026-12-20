@@ -2155,18 +2155,17 @@ impl Render for Desktop {
                     )),
                 ));
             }
-            if self.viewing_progress && self.progress.as_ref().is_some_and(|p| p.waiting()) {
+            if self.viewing_progress && self.progress.as_ref().is_some_and(|p| p.can_stop()) {
                 if self.stop_queue.requested() {
-                    content = content.child("Finishing active checks. Queued downloads will stop.");
+                    content = content.child("Stopping downloads. Publisher checks will finish.");
                 } else {
                     let stop = self.stop_queue.clone();
-                    content =
-                        content.child(button("stop-queue", "Stop queued downloads", c).on_click(
-                            cx.listener(move |_, _, _, cx| {
-                                stop.request();
-                                cx.notify();
-                            }),
-                        ));
+                    content = content.child(button("stop-queue", "Stop downloads", c).on_click(
+                        cx.listener(move |_, _, _, cx| {
+                            stop.request();
+                            cx.notify();
+                        }),
+                    ));
                 }
             }
             if !self.retry.is_empty() && !self.busy && !self.demo && !self.prefs_error {

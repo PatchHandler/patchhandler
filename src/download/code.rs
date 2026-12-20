@@ -195,7 +195,7 @@ impl InstallRequest {
             a,
             self.rate,
             deadline,
-            &|a, r, file| super::transfer(a, r, file, deadline),
+            &|a, r, file| super::transfer(a, r, file, deadline, None),
             std::thread::sleep,
         )
         .map_err(Failure::guidance)?;

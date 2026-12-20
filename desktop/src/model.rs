@@ -917,7 +917,7 @@ pub fn verification_summary(results: &[patchhandler::download::Outcome]) -> Stri
     for outcome in results {
         let state = match outcome.result {
             Ok(bytes) => format!("Verified ({bytes} bytes)"),
-            Err(patchhandler::download::Failure::Stopped) => "Stopped before downloading".into(),
+            Err(patchhandler::download::Failure::Stopped) => "Download stopped".into(),
             Err(e) => format!("Failed\n{}", e.guidance()),
         };
         text.push_str(&format!(
@@ -1070,8 +1070,13 @@ impl VerificationProgress {
             skipped,
         }
     }
-    pub fn waiting(&self) -> bool {
-        self.rows.iter().any(|(_, stage)| stage.is_none())
+    pub fn can_stop(&self) -> bool {
+        self.rows.iter().any(|(_, stage)| {
+            matches!(
+                stage,
+                None | Some(patchhandler::download::Progress::Downloading)
+            )
+        })
     }
     pub fn update(&mut self, index: usize, stage: patchhandler::download::Progress) {
         if let Some((_, state)) = self.rows.get_mut(index) {
@@ -1133,9 +1138,11 @@ fn progress_preserves_selection_order_and_counts_finished_checks() {
 fn stopped_download_is_not_a_failure_or_retry() {
     use patchhandler::download::{Failure, Outcome, Progress};
     let mut progress = VerificationProgress::new(["Firefox".into()].into_iter(), 0);
-    assert!(progress.waiting());
+    assert!(progress.can_stop());
+    progress.update(0, Progress::Downloading);
+    assert!(progress.can_stop());
     progress.update(0, Progress::Stopped);
-    assert!(!progress.waiting());
+    assert!(!progress.can_stop());
     assert!(progress.text().contains("1/1 complete"));
     assert!(progress.text().contains("Stopped"));
     let results = [Outcome {
@@ -1144,7 +1151,7 @@ fn stopped_download_is_not_a_failure_or_retry() {
         result: Err(Failure::Stopped),
     }];
     let text = verification_summary(&results);
-    assert!(text.contains("Stopped before downloading") && !text.contains("Failed"));
+    assert!(text.contains("Download stopped") && !text.contains("Failed"));
     assert!(retry_ids(&results).is_empty());
 }
 

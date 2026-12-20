@@ -1,4 +1,6 @@
 # Unreleased
+Stop active verification downloads from Downloads, including stalled connections and single-item checks.
+
 Stop Windows installation batches when runtime preservation is uncertain or saving an installer result fails.
 
 Record Firefox and VS Code installation attempts before handoff so interrupted runs remain visible in History.

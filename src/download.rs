@@ -73,7 +73,7 @@ impl Failure {
     }
     pub fn guidance(self) -> &'static str {
         match self {
-            Self::Stopped => "Stopped before downloading.",
+            Self::Stopped => "Download stopped.",
             Self::Transport => "Download interrupted. Check your connection and try again.",
             Self::Http => "The publisher's server did not provide the file. Try again later.",
             Self::Expired => {
@@ -153,7 +153,59 @@ fn remaining(expires: u64, delay: Duration) -> Result<u64, Failure> {
         .map_err(|_| Failure::Expired)?;
     transfer_budget(expires, elapsed, delay)
 }
-fn transfer(a: &Artifact, rate: u64, file: &mut File, expires: u64) -> Result<(), Failure> {
+// The reader can block on a silent network connection. Keep the child handle
+// on a separate thread so Stop can interrupt that read without polling the pipe.
+fn drain_transfer(
+    mut child: std::process::Child,
+    file: &mut File,
+    stop: Option<&QueueStop>,
+) -> Result<(u64, std::process::Output), Failure> {
+    let mut stream = child.stdout.take().expect("piped transfer").take(LIMIT + 1);
+    let (written, stopped) = if let Some(stop) = stop {
+        thread::scope(|scope| {
+            let (done, rx) = std::sync::mpsc::channel::<()>();
+            let handle = &mut child;
+            let watcher = scope.spawn(move || {
+                loop {
+                    if stop.requested() {
+                        let _ = handle.kill();
+                        return true;
+                    }
+                    if !matches!(
+                        rx.recv_timeout(Duration::from_millis(75)),
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+                    ) {
+                        return false;
+                    }
+                }
+            });
+            let written = io::copy(&mut stream, file);
+            drop(done);
+            (written, watcher.join().expect("transfer watcher"))
+        })
+    } else {
+        (io::copy(&mut stream, file), false)
+    };
+    drop(stream);
+    if !matches!(written,Ok(n) if n<=LIMIT) {
+        let _ = child.kill();
+    }
+    let out = child.wait_with_output().map_err(|_| Failure::Transport)?;
+    if stopped || stop.is_some_and(QueueStop::requested) {
+        return Err(Failure::Stopped);
+    }
+    Ok((written.map_err(|_| Failure::Storage)?, out))
+}
+fn transfer(
+    a: &Artifact,
+    rate: u64,
+    file: &mut File,
+    expires: u64,
+    stop: Option<&QueueStop>,
+) -> Result<(), Failure> {
+    if stop.is_some_and(QueueStop::requested) {
+        return Err(Failure::Stopped);
+    }
     let seconds = remaining(expires, Duration::ZERO)?;
     #[cfg(windows)]
     let curl = std::path::PathBuf::from(std::env::var_os("SystemRoot").ok_or(Failure::Transport)?)
@@ -182,21 +234,15 @@ fn transfer(a: &Artifact, rate: u64, file: &mut File, expires: u64) -> Result<()
     if rate > 0 {
         cmd.args(["--limit-rate", &rate.to_string()]);
     }
-    let mut child = cmd
+    let child = cmd
         .arg(&a.url)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|_| Failure::Transport)?;
-    let mut stream = child.stdout.take().unwrap().take(LIMIT + 1);
-    let written = io::copy(&mut stream, file);
-    drop(stream);
-    if !matches!(written,Ok(n) if n<=LIMIT) {
-        let _ = child.kill();
-    }
-    let out = child.wait_with_output().map_err(|_| Failure::Transport)?;
-    if written.map_err(|_| Failure::Storage)? > LIMIT || out.status.code() == Some(63) {
+    let (written, out) = drain_transfer(child, file, stop)?;
+    if written > LIMIT || out.status.code() == Some(63) {
         return Err(Failure::TooLarge);
     }
     fresh(expires)?;
@@ -628,7 +674,7 @@ impl Review {
                             approval.expires(),
                             &|a, rate, file| {
                                 current()?;
-                                transfer(a, rate, file, approval.expires())
+                                transfer(a, rate, file, approval.expires(), Some(stop))
                             },
                             thread::sleep,
                         )
@@ -854,6 +900,53 @@ mod tests {
             inspect(&sample(), &mut f, |_, _| panic!()),
             Err(Failure::DigestMismatch)
         );
+    }
+    #[test]
+    fn silent_transfer_fixture() {
+        if std::env::var_os("PH_TEST_SILENT_TRANSFER").is_some() {
+            thread::sleep(Duration::from_secs(10));
+        }
+    }
+    #[test]
+    fn normal_transfer_preserves_output_with_and_without_stop_control() -> io::Result<()> {
+        let stop = QueueStop::default();
+        for control in [Some(&stop), None] {
+            let child = Command::new(std::env::current_exe()?)
+                .args(["--exact", "download::tests::silent_transfer_fixture"])
+                .env_remove("PH_TEST_SILENT_TRANSFER")
+                .stdout(Stdio::piped())
+                .spawn()?;
+            let mut file = tempfile::tempfile()?;
+            let (bytes, output) = drain_transfer(child, &mut file, control).unwrap();
+            assert!(output.status.success());
+            assert_eq!(bytes, file.metadata()?.len());
+            file.rewind()?;
+            let mut body = String::new();
+            file.read_to_string(&mut body)?;
+            assert!(body.contains("1 passed"));
+        }
+        Ok(())
+    }
+    #[test]
+    fn stop_interrupts_silent_transfer() -> io::Result<()> {
+        let child = Command::new(std::env::current_exe()?)
+            .args(["--exact", "download::tests::silent_transfer_fixture"])
+            .env("PH_TEST_SILENT_TRANSFER", "1")
+            .stdout(Stdio::piped())
+            .spawn()?;
+        let stop = QueueStop::default();
+        let request = stop.clone();
+        let mut file = tempfile::tempfile()?;
+        let start = std::time::Instant::now();
+        let signal = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(150));
+            request.request();
+        });
+        let result = drain_transfer(child, &mut file, Some(&stop));
+        signal.join().unwrap();
+        assert_eq!(result.unwrap_err(), Failure::Stopped);
+        assert!(start.elapsed() < Duration::from_secs(5));
+        Ok(())
     }
     #[test]
     fn stop_preserves_active_checks_and_prevents_refill() -> io::Result<()> {
