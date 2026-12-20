@@ -1,4 +1,5 @@
 # Unreleased
+Apply the Mac active-work quit guard even when no window is focused, including hidden resident windows.
 Recognize 12 additional Chrome desktop advisory IDs from December 17. Exclude Android-only CVE-2026-155255.
 Add a full exit control in Settings and Ctrl+Q on Windows. Disable tray exit during scheduled task changes as well as active checks and installations.
 Refresh the resident desktop and tray after scheduled checks without opening a window or duplicating network checks and scan history.

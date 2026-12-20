@@ -19,7 +19,7 @@ Show the last completed scan while the desktop is open. A green check means all 
 
 ## Closing and quitting
 
-The primary window hides on close when the tray is available. Settings explains where the app remains and provides a full exit action. The window checks active work again when handling quit. Test Windows modifier and repeat handling with `cargo test --locked --manifest-path desktop/Cargo.toml quit_requires`.
+The primary window hides on close when the tray is available. Settings explains where the app remains and provides a full exit action. The window checks active work again when handling quit. On Mac, the global menu fallback also reads the same guard from every remaining desktop window before exiting, because GPUI dispatches directly to global handlers when no window is active. An unreadable or unexpected window prevents that fallback from quitting. Test Windows modifier and repeat handling with `cargo test --locked --manifest-path desktop/Cargo.toml quit_requires`.
 
 ## Palette checks
 
