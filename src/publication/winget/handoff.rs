@@ -279,6 +279,17 @@ pub struct Batch {
     ready: Instant,
 }
 
+// Only final lookups before launching an installer can produce this marker.
+// A failed observation after launch stays in History for manual verification.
+#[derive(Debug)]
+struct LookupFailed(Box<dyn std::error::Error>);
+impl std::fmt::Display for LookupFailed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Skipped before installation. {}", self.0)
+    }
+}
+impl std::error::Error for LookupFailed {}
+
 #[derive(Debug)]
 struct ReviewExpired;
 impl std::fmt::Display for ReviewExpired {
@@ -512,7 +523,7 @@ impl Batch {
                             State::WaitFailed => CHECK_WAIT,
                             _ => CHECK_RESULT,
                         });
-                        if e.is::<ReviewExpired>() {
+                        if e.is::<ReviewExpired>() || e.is::<LookupFailed>() {
                             retry.push(id.clone());
                         }
                         e.to_string()
@@ -679,7 +690,7 @@ impl Review {
             return Err("Review the package again before installing.".into());
         }
         let o = self.offer;
-        if recheck(&o.id)? != o {
+        if recheck(&o.id).map_err(LookupFailed)? != o {
             return Err(
                 "Package, security data or installed runtimes changed. Review again.".into(),
             );
@@ -706,7 +717,7 @@ impl Review {
             )
         };
 
-        if list(&o)?.is_some() {
+        if list(&o).map_err(LookupFailed)?.is_some() {
             record(State::ExistingCopy, None)?;
             return Ok(State::ExistingCopy);
         }
@@ -1090,6 +1101,63 @@ mod workflow {
         assert!(report.message.contains("History"));
         Ok(())
     }
+    #[test]
+    fn final_lookup_failure_retries_only_before_launch() -> Result<()> {
+        for mode in ["offer", "inventory", "changed", "after"] {
+            let tmp = tempfile::tempdir()?;
+            let mut batch = Batch::collect(&["Demo.App".into()], |_| Ok(review(2)))?;
+            batch.ready -= std::time::Duration::from_secs(2);
+            let started = std::cell::Cell::new(false);
+            let report = batch.run(tmp.path(), "review", |r, lock, _, _| {
+                r.execute_at(
+                    (tmp.path(), lock),
+                    "review",
+                    |_| {
+                        if mode == "offer" {
+                            return Err("offline".into());
+                        }
+                        let mut offer = sample();
+                        if mode == "changed" {
+                            offer.sha = "f".repeat(64);
+                        }
+                        Ok(offer)
+                    },
+                    |_| {
+                        if mode == "inventory" || started.get() {
+                            Err("offline".into())
+                        } else {
+                            Ok(None)
+                        }
+                    },
+                    |_| {
+                        assert_eq!(mode, "after");
+                        started.set(true);
+                        ProcessResult::Exit(0)
+                    },
+                    || 2,
+                )
+            })?;
+            assert!(!report.complete());
+            assert_eq!(started.get(), mode == "after");
+            if matches!(mode, "offer" | "inventory") {
+                assert_eq!(report.retry, ["Demo.App"]);
+                assert!(
+                    report
+                        .message
+                        .contains("Skipped before installation. offline")
+                );
+            } else {
+                assert!(report.retry.is_empty());
+            }
+            if mode == "after" {
+                assert_eq!(report.items[0].state, Some(State::Unconfirmed));
+            } else {
+                assert!(results::history(tmp.path())?.is_empty());
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn expired_during_preflight_requires_fresh_review() -> Result<()> {
         let tmp = tempfile::tempdir()?;

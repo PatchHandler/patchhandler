@@ -1,4 +1,6 @@
 # Unreleased
+Include failed final Windows package and inventory lookups in Review again when the installer never started.
+
 Check Windows ZIP and Mac tarball members against staging before extracting development packages.
 
 Embed publisher SVGs for the exact Windows Deno and Alacritty listings.
