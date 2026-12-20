@@ -1,5 +1,7 @@
 # Unreleased
 
+Windows users can select up to five individual updates with the mouse or Space, then review them together. Retry eligible failures from Updates with fresh approval, or dismiss the reminder.
+
 Keep the desktop tray and Updates sidebar counts in sync after Check more apps. Include supported Windows suggestions and Mac receipt matches verified against installed bundles. Confirmed vulnerabilities retain priority.
 
 Expand Windows interactive update review to 21 packages and veto matching Chocolatey directories. Keep supported Check more apps results in Updates until the next scan, with separate approval for publisher downloads.

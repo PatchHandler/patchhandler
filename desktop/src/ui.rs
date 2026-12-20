@@ -474,7 +474,81 @@ fn windows_reports_survive_dismissal_and_stay_in_history() {
 }
 
 #[cfg(windows)]
+#[derive(Default)]
+struct WindowsUpdates {
+    picked: BTreeSet<String>,
+    retry: Vec<String>,
+}
+
+#[cfg(windows)]
+impl WindowsUpdates {
+    const LIMIT: usize = patchhandler::publication::winget::handoff::Batch::LIMIT;
+
+    fn toggle(&mut self, id: &str) {
+        if !self.picked.remove(id) && self.picked.len() < Self::LIMIT {
+            self.picked.insert(id.to_owned());
+        }
+    }
+
+    fn selection(&self, mut visible: Vec<String>) -> Vec<String> {
+        if self.picked.is_empty() {
+            visible.truncate(Self::LIMIT);
+        } else {
+            visible.retain(|id| self.picked.contains(id));
+            if visible.len() != self.picked.len() {
+                return vec![];
+            }
+        }
+        visible
+    }
+
+    fn finish(&mut self, report: &patchhandler::publication::winget::handoff::BatchReport) {
+        self.picked.clear();
+        self.retry = report.retry.clone();
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_update_selection_and_retry_never_expand_consent() {
+    use patchhandler::publication::winget::handoff::BatchReport;
+    let mut selection = WindowsUpdates::default();
+    let all: Vec<_> = ["Z", "X", "Y", "A", "B", "C"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+    assert_eq!(selection.selection(all.clone()), all[..5]);
+    selection.toggle("Y");
+    selection.toggle("Z");
+    assert_eq!(selection.selection(all.clone()), ["Z", "Y"]);
+    assert!(selection.selection(vec!["Z".into(), "X".into()]).is_empty());
+    for id in &all {
+        if !selection.picked.contains(id) {
+            selection.toggle(id)
+        }
+    }
+    assert_eq!(selection.picked.len(), 5);
+    selection.toggle("Z");
+    selection.toggle("C");
+    assert_eq!(selection.selection(all.clone()), all[1..]);
+    selection.finish(&BatchReport {
+        items: vec![],
+        message: String::new(),
+        retry: vec!["Y".into()],
+    });
+    assert!(selection.picked.is_empty());
+    assert_eq!(selection.retry, ["Y"]);
+    selection.finish(&BatchReport {
+        items: vec![],
+        message: String::new(),
+        retry: vec![],
+    });
+    assert!(selection.retry.is_empty());
+}
+
+#[cfg(windows)]
 enum WindowsAction {
+    RetryUpdates,
     Updates(Vec<String>),
     Selection,
     Imported(Vec<String>),
@@ -541,6 +615,8 @@ pub struct Desktop {
     portable_listings: BTreeSet<String>,
     #[cfg(windows)]
     manager_results: SessionResults,
+    #[cfg(windows)]
+    update_queue: WindowsUpdates,
     #[cfg(windows)]
     manager_retry: Vec<String>,
     #[cfg(windows)]
@@ -1050,6 +1126,8 @@ impl Desktop {
             #[cfg(windows)]
             manager_results: SessionResults::default(),
             #[cfg(windows)]
+            update_queue: WindowsUpdates::default(),
+            #[cfg(windows)]
             manager_retry: Vec::new(),
             #[cfg(windows)]
             manager_ids: Vec::new(),
@@ -1473,7 +1551,7 @@ impl Desktop {
             if mode != ScanMode::Exclusion {
                 self.extra = None;
             }
-            self.chosen_updates.clear();
+            self.clear_update_selection();
         }
         self.badge_timer = None;
         self.data.badge = crate::badge::Badge::Unknown;
@@ -1655,6 +1733,7 @@ impl Desktop {
         if self.busy || self.demo || self.tab != 1 || self.details.is_some() {
             return;
         }
+        self.clear_update_selection();
         if self.extra.is_some() {
             self.extra = None;
             self.query.clear();
@@ -1729,9 +1808,13 @@ impl Desktop {
     }
     #[cfg(windows)]
     fn review_packages(&mut self, cx: &mut Context<Self>) {
-        let mut ids = self.update_packages();
-        ids.truncate(patchhandler::publication::winget::handoff::Batch::LIMIT);
+        let ids = self.update_queue.selection(self.update_packages());
         self.manager_action(WindowsAction::Updates(ids), cx);
+    }
+    fn clear_update_selection(&mut self) {
+        self.chosen_updates.clear();
+        #[cfg(windows)]
+        self.update_queue.picked.clear();
     }
     fn review_updates(&mut self, cx: &mut Context<Self>) {
         if self.busy || self.demo {
@@ -1739,7 +1822,10 @@ impl Desktop {
         }
         let ids = model::review_ids(&self.data.sections[1], &self.query, &self.chosen_updates);
         #[cfg(windows)]
-        if self.extra.is_some() || (ids.is_empty() && self.chosen_updates.is_empty()) {
+        if !self.update_queue.picked.is_empty()
+            || self.extra.is_some()
+            || (ids.is_empty() && self.chosen_updates.is_empty())
+        {
             self.review_packages(cx);
             return;
         }
@@ -1859,6 +1945,7 @@ impl Desktop {
     fn manager_action(&mut self, action: WindowsAction, cx: &mut Context<Self>) {
         let origin = self.tab;
         let updating = match &action {
+            WindowsAction::RetryUpdates => true,
             WindowsAction::Updates(ids) => {
                 let visible = self.update_packages();
                 if !ids.iter().all(|id| visible.contains(id)) {
@@ -1905,6 +1992,7 @@ impl Desktop {
                 }
             }
             _ if self.details.is_some() => return,
+            WindowsAction::RetryUpdates => (Some(self.update_queue.retry.clone()), None, false),
             WindowsAction::Selection => (Some(self.manager_ids.clone()), None, true),
             WindowsAction::Updates(ids) | WindowsAction::Imported(ids) => (Some(ids), None, false),
             WindowsAction::Single(id) => (Some(vec![id]), None, false),
@@ -1987,6 +2075,7 @@ impl Desktop {
                     }
                     Ok(Outcome::Review(_)) => "Review cancelled".into(),
                     Ok(Outcome::Finished(report)) if updating => {
+                        view.update_queue.finish(&report);
                         view.extra = None;
                         view.data.sections[1].retain(|row| row.additional_id.is_none());
                         if !view.busy {
@@ -1996,7 +2085,7 @@ impl Desktop {
                             report.message
                         } else {
                             format!(
-                                "{}\n\nChoose Check more apps to review remaining updates.",
+                                "{}\n\nChoose Review again in Updates to recheck skipped or failed apps.",
                                 report.message
                             )
                         }
@@ -2127,12 +2216,25 @@ impl Desktop {
                 return;
             };
             if key == "space" {
+                #[cfg(windows)]
+                if self.tab == 1
+                    && !self.demo
+                    && !self.busy
+                    && !self.prefs_error
+                    && let Some(key) = &row.update_package
+                {
+                    self.chosen_updates.clear();
+                    self.update_queue.toggle(key);
+                    return;
+                }
                 let Some(id) = row.id else { return };
                 let set = match self.tab {
                     1 if row.available && !self.demo => &mut self.chosen_updates,
                     3 if !row.installed => &mut self.queue,
                     _ => return,
                 };
+                #[cfg(windows)]
+                self.update_queue.picked.clear();
                 if !set.remove(id) {
                     set.insert(id);
                 }
@@ -2165,7 +2267,7 @@ impl Desktop {
         self.tab = tab;
         self.query.clear();
         self.reset_list();
-        self.chosen_updates.clear();
+        self.clear_update_selection();
         self.pending = None;
         self.clear_install_reviews();
         self.retry.clear();
@@ -3231,6 +3333,42 @@ impl Render for Desktop {
                         cx.notify();
                     },
                 )),
+            );
+        }
+        #[cfg(windows)]
+        if self.tab == 1
+            && !self.busy
+            && !self.demo
+            && self.details.is_none()
+            && !self.prefs_error
+            && self.query.is_empty()
+            && self.extra.is_none()
+            && self.chosen_updates.is_empty()
+            && self.update_queue.picked.is_empty()
+            && !self.update_queue.retry.is_empty()
+        {
+            content = content.child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(
+                        button(
+                            "retry-updates",
+                            format!("Review again ({})", self.update_queue.retry.len()),
+                            c,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.manager_action(WindowsAction::RetryUpdates, cx)
+                        })),
+                    )
+                    .child(
+                        button("defer-updates", "Dismiss retry", c).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.update_queue.retry.clear();
+                                cx.notify();
+                            },
+                        )),
+                    ),
             );
         }
         #[cfg(windows)]
@@ -4515,11 +4653,18 @@ impl Render for Desktop {
             let count =
                 model::review_ids(&self.data.sections[1], &self.query, &self.chosen_updates).len();
             #[cfg(windows)]
-            let package_count = if self.tab == 1 && !self.prefs_error {
-                self.update_packages().len()
+            let count = if self.update_queue.picked.is_empty() {
+                count
             } else {
                 0
             };
+            #[cfg(windows)]
+            let package_count =
+                if self.tab == 1 && !self.prefs_error && self.chosen_updates.is_empty() {
+                    self.update_packages().len()
+                } else {
+                    0
+                };
             #[cfg(not(windows))]
             let package_count = 0usize;
             let review_label = if !self.chosen_updates.is_empty() {
@@ -4591,7 +4736,9 @@ impl Render for Desktop {
                         let el = if package_count > 0 {
                             let count = package_count;
                             let limit = patchhandler::publication::winget::handoff::Batch::LIMIT;
-                            let label = if count > limit {
+                            let label = if !self.update_queue.picked.is_empty() {
+                                format!("Review selected ({})", self.update_queue.picked.len())
+                            } else if count > limit {
                                 format!("Review first {limit} of {count}")
                             } else {
                                 format!("Review updates ({count})")
@@ -4883,17 +5030,53 @@ impl Render for Desktop {
                                 && !self.prefs_error
                                 && let Some(key) = r.update_package.clone()
                             {
-                                return row.child(
-                                    button(("review-package", ix), "Review", c).on_click(
-                                        cx.listener(move |this, _, _, cx| {
-                                            cx.stop_propagation();
-                                            this.manager_action(
-                                                WindowsAction::Updates(vec![key.clone()]),
-                                                cx,
-                                            );
-                                        }),
-                                    ),
-                                );
+                                let selected = self.update_queue.picked.contains(&key);
+                                if !selected
+                                    && self.update_queue.picked.len() >= WindowsUpdates::LIMIT
+                                {
+                                    return row;
+                                }
+                                let single = key.clone();
+                                return row
+                                    .child(
+                                        button(
+                                            ("select-package", ix),
+                                            if selected { "Selected" } else { "Select" },
+                                            c,
+                                        )
+                                        .aria_label(format!(
+                                            "{} {}",
+                                            if selected { "Deselect" } else { "Select" },
+                                            r.name
+                                        ))
+                                        .when(selected, |b| b.border_color(rgb(c.accent)))
+                                        .on_click(
+                                            cx.listener(move |this, _, _, cx| {
+                                                cx.stop_propagation();
+                                                if !this.busy {
+                                                    this.cursor = Some(ix);
+                                                    this.chosen_updates.clear();
+                                                    this.update_queue.toggle(&key);
+                                                    cx.notify();
+                                                }
+                                            }),
+                                        ),
+                                    )
+                                    .when(self.update_queue.picked.is_empty(), |row| {
+                                        row.child(
+                                            button(("review-package", ix), "Review", c).on_click(
+                                                cx.listener(move |this, _, _, cx| {
+                                                    cx.stop_propagation();
+                                                    this.manager_action(
+                                                        WindowsAction::Updates(vec![
+                                                            single.clone(),
+                                                        ]),
+                                                        cx,
+                                                    );
+                                                }),
+                                            ),
+                                        )
+                                    });
                             }
                             row
                         })
@@ -5077,6 +5260,8 @@ impl Render for Desktop {
                                     move |this, _, _, cx| {
                                         cx.stop_propagation();
                                         this.cursor = Some(ix);
+                                        #[cfg(windows)]
+                                        this.update_queue.picked.clear();
                                         if !this.busy && !this.chosen_updates.remove(key) {
                                             this.chosen_updates.insert(key);
                                         }
@@ -5302,15 +5487,16 @@ impl Render for Desktop {
                             this.manager_review = None;
                         }
                         if this.details.is_none() && this.query.is_empty() && this.extra.take().is_some() {
+                            this.clear_update_selection();
                             this.reset_list();
                         } else if this.details.take().is_none() {
-                            this.chosen_updates.clear();
+                            this.clear_update_selection();
                             this.query.clear();
                             this.reset_list()
                         }
                     }
                     "backspace" if this.tab != 5 && this.details.is_none() && this.focus.is_focused(window) => {
-                        this.chosen_updates.clear();
+                        this.clear_update_selection();
                         this.query.pop();
                         this.reset_list()
                     }
@@ -5322,7 +5508,7 @@ impl Render for Desktop {
                         && this.query.len() < 100 =>
                     {
                         if let Some(text) = &k.key_char {
-                            this.chosen_updates.clear();
+                            this.clear_update_selection();
                             this.query.push_str(&text.to_lowercase());
                             this.reset_list()
                         }
