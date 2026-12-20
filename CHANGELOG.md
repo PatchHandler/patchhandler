@@ -1,4 +1,6 @@
 # Unreleased
+Show embedded Mac icons for exact Homebrew listings under Updates > Check more apps.
+
 Map the credited Rust logo to the three exact Windows Rust toolchains.
 
 Recheck Windows installations after a wait error and keep the original error in History. Show recovery guidance in desktop receipts.

@@ -3202,7 +3202,7 @@ impl Render for Desktop {
                         winget_index.and_then(|i| self.data.winget.as_ref()?.packages.get(i));
                     let image = r
                         .update_artwork
-                        .as_deref()
+                        .as_ref()
                         .and_then(|key| self.icons.update_artwork(key))
                         .or_else(|| {
                             self.icons.for_row(

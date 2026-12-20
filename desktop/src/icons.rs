@@ -2,9 +2,10 @@ use gpui::{Image, ImageFormat};
 use std::sync::Arc;
 
 pub struct Icons(std::collections::BTreeMap<&'static str, Arc<Image>>);
-pub enum Listing<'a> {
-    WinGet(&'a str),
-    Cask(&'a str),
+#[derive(Clone, Debug, PartialEq)]
+pub enum Listing<T> {
+    WinGet(T),
+    Cask(T),
 }
 impl Icons {
     pub fn new() -> Self {
@@ -18,28 +19,28 @@ impl Icons {
         Self(images)
     }
     // Only exact manager update rows carry this display key. No inventory hints.
-    pub fn update_artwork(&self, key: &str) -> Option<Arc<Image>> {
-        if key.contains(':') {
-            return None;
+    pub fn update_artwork(&self, listing: &Listing<impl AsRef<str>>) -> Option<Arc<Image>> {
+        match listing {
+            Listing::WinGet(id) if !id.as_ref().contains(':') => self.0.get(id.as_ref()).cloned(),
+            Listing::Cask(token) => self
+                .0
+                .get(format!("macos:{}", token.as_ref()).as_str())
+                .cloned(),
+            _ => None,
         }
-        self.0.get(key).cloned()
     }
     // Inventory package hints can be ambiguous. Only Discover owns a listing ID.
     pub fn for_row(
         &self,
         tab: usize,
         app: Option<&str>,
-        listing: Option<Listing<'_>>,
+        listing: Option<Listing<&str>>,
     ) -> Option<Arc<Image>> {
         if let Some(id) = app {
             return self.get(id);
         }
         if tab == 3 {
-            return match listing? {
-                Listing::WinGet(id) if id.contains(':') => None,
-                Listing::WinGet(id) => self.get(id),
-                Listing::Cask(token) => self.get(&format!("macos:{token}")),
-            };
+            return self.update_artwork(&listing?);
         }
         None
     }
@@ -86,7 +87,9 @@ fn exact_icons_and_credits() {
             assert!(icons.get(id).is_some());
         }
     }
-    let rust = icons.update_artwork("Rustlang.Rust.MSVC").unwrap();
+    let rust = icons
+        .update_artwork(&Listing::WinGet("Rustlang.Rust.MSVC"))
+        .unwrap();
     assert!(icons.needs_backplate(&rust));
     for id in ["Rustlang.Rust.GNU", "Rustlang.Rust.GNU.LLVM"] {
         assert!(Arc::ptr_eq(
@@ -95,11 +98,19 @@ fn exact_icons_and_credits() {
         ));
     }
     for id in ["Rustlang.Rustup", "Rustlang.rust-analyzer"] {
-        assert!(icons.update_artwork(id).is_none());
+        assert!(icons.update_artwork(&Listing::WinGet(id)).is_none());
     }
-    assert!(icons.update_artwork("Git.Git").is_some());
-    assert!(icons.update_artwork("Git.Git.Beta").is_none());
-    assert!(icons.update_artwork("macos:inkscape").is_none());
+    assert!(icons.update_artwork(&Listing::WinGet("Git.Git")).is_some());
+    assert!(
+        icons
+            .update_artwork(&Listing::WinGet("Git.Git.Beta"))
+            .is_none()
+    );
+    assert!(
+        icons
+            .update_artwork(&Listing::WinGet("macos:inkscape"))
+            .is_none()
+    );
     assert!(icons.get("microsoft.visualstudiocode").is_some());
     assert!(icons.get("Microsoft.VisualStudioCode.Insiders").is_none());
     assert!(Arc::ptr_eq(
@@ -153,7 +164,7 @@ fn exact_icons_and_credits() {
 }
 
 #[test]
-fn cask_artwork_requires_an_exact_discover_listing() {
+fn cask_artwork_requires_an_exact_listing() {
     let icons = Icons::new();
     let catalog = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../catalog");
     let directory = patchhandler::publication::cask::Directory::open(&catalog).unwrap();
@@ -172,6 +183,10 @@ fn cask_artwork_requires_an_exact_discover_listing() {
             );
             assert!(directory.casks.contains_key(token));
             let image = icons.for_row(3, None, Some(Listing::Cask(token))).unwrap();
+            let update = icons
+                .update_artwork(&Listing::Cask(token.to_owned()))
+                .unwrap();
+            assert!(Arc::ptr_eq(&image, &update));
             assert!(Arc::ptr_eq(&image, &icons.get(package).unwrap()));
             assert_eq!(
                 icons.needs_backplate(&image),
@@ -211,6 +226,7 @@ fn cask_artwork_requires_an_exact_discover_listing() {
         "luanti-beta",
         "unknown",
     ] {
+        assert!(icons.update_artwork(&Listing::Cask(token)).is_none());
         assert!(icons.for_row(3, None, Some(Listing::Cask(token))).is_none());
     }
 }

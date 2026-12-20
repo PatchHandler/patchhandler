@@ -1,3 +1,4 @@
+use crate::icons::Listing;
 use patchhandler::{PRODUCTS, inventory, publication, report};
 use std::{
     path::PathBuf,
@@ -31,7 +32,7 @@ pub struct Row {
     pub can_recheck: bool,
     pub installed: bool,
     pub winget_index: Option<usize>,
-    pub update_artwork: Option<String>,
+    pub update_artwork: Option<Listing<String>>,
     pub cask_token: Option<String>,
     keywords: Option<String>,
 }
@@ -292,7 +293,7 @@ fn runtime_row(item: &inventory::Instance) -> Option<Row> {
     if family == "python"
         && let Some(branch) = patchhandler::runtime::python_series(version)
     {
-        row.update_artwork = Some(format!("Python.Python.{branch}"));
+        row.update_artwork = Some(Listing::WinGet(format!("Python.Python.{branch}")));
     }
     row.keywords = Some(
         format!(
@@ -1336,6 +1337,59 @@ pub struct AdditionalUpdates {
     pub summary: String,
 }
 
+#[cfg(any(target_os = "macos", test))]
+fn cask_update_row(
+    name: &str,
+    token: String,
+    recorded: &str,
+    available: &str,
+    checked_bundle: bool,
+    protected_runtime: bool,
+) -> Row {
+    let evidence = if checked_bundle {
+        "The installed app version matches the local Homebrew receipt."
+    } else {
+        "The local Homebrew receipt may be older than the app. Check the app's actual version."
+    };
+    let mut row = Row::new(
+        name,
+        format!("{}  →  {}", recorded, available),
+        if protected_runtime {
+            "Protected runtime"
+        } else {
+            "Possible update"
+        },
+        format!(
+            "{}\nRecorded    {}\nCatalog    {}\n\n{evidence} Use the existing update method. No software was changed.",
+            token, recorded, available
+        ),
+    );
+    row.keywords = Some(format!("{} {} {}", name, token, row.meta).to_lowercase());
+    row.update_artwork = Some(Listing::Cask(token));
+    row
+}
+
+#[test]
+fn cask_update_artwork_does_not_enable_installation() {
+    let icons = crate::icons::Icons::new();
+    for (token, expected) in [
+        ("inkscape", true),
+        ("inkscape@beta", false),
+        ("Git.Git", false),
+    ] {
+        let row = cask_update_row("Inkscape", token.to_owned(), "1.0", "1.1", false, false);
+        assert_eq!(
+            icons
+                .update_artwork(row.update_artwork.as_ref().unwrap())
+                .is_some(),
+            expected
+        );
+        assert!(row.id.is_none() && !row.available && row.cask_token.is_none());
+        assert!(row.detail.contains("may be older"));
+        assert!(review_ids(&[row], "", &Default::default()).is_empty());
+    }
+}
+
 #[cfg(target_os = "macos")]
 pub fn additional_updates() -> Result<AdditionalUpdates, String> {
     let report = publication::cask::updates::available_updates(&catalog(), &cache()?)
@@ -1344,26 +1398,14 @@ pub fn additional_updates() -> Result<AdditionalUpdates, String> {
     let skipped = (report.skipped() > 0).then(|| report.reasons());
     let mut rows = Vec::new();
     for item in report.items {
-        let evidence = if item.checked_bundle() {
-            "The installed app version matches the local Homebrew receipt."
-        } else {
-            "The local Homebrew receipt may be older than the app. Check the app's actual version."
-        };
-        let mut row = Row::new(
+        rows.push(cask_update_row(
             &item.name,
-            format!("{}  →  {}", item.recorded, item.available),
-            if item.protected_runtime() {
-                "Protected runtime"
-            } else {
-                "Possible update"
-            },
-            format!(
-                "{}\nRecorded    {}\nCatalog    {}\n\n{evidence} Use the existing update method. No software was changed.",
-                item.token, item.recorded, item.available
-            ),
-        );
-        row.keywords = Some(format!("{} {} {}", item.name, item.token, row.meta).to_lowercase());
-        rows.push(row);
+            item.token.clone(),
+            &item.recorded,
+            &item.available,
+            item.checked_bundle(),
+            item.protected_runtime(),
+        ));
     }
     rows.sort_by_cached_key(|r| r.name.to_lowercase());
     Ok(AdditionalUpdates {
@@ -1423,7 +1465,7 @@ fn additional_rows(
             ),
         );
         row.keywords = Some(format!("{} {} {}", name, item.id, row.meta).to_lowercase());
-        row.update_artwork = Some(item.id);
+        row.update_artwork = Some(Listing::WinGet(item.id));
         rows.push(row);
     }
     rows.sort_by_cached_key(|r| r.name.to_lowercase());
@@ -1541,7 +1583,10 @@ fn additional_rows_never_enter_approval() {
             .iter()
             .any(|r| r.status == "Protected runtime" && !r.available && r.id.is_none())
     );
-    assert_eq!(extra.rows[0].update_artwork.as_deref(), Some("Git.Git"));
+    assert_eq!(
+        extra.rows[0].update_artwork,
+        Some(Listing::WinGet("Git.Git".to_owned()))
+    );
     assert!(extra.rows[0].matches("git.git"));
     assert!(extra.rows[0].matches("2.0"));
     assert!(extra.rows[0].winget_index.is_none() && extra.rows[0].id.is_none());
@@ -1638,7 +1683,10 @@ fn parallel_python_rows_keep_identity_without_install_actions() {
                 "All users"
             }
         );
-        assert_eq!(row.update_artwork.as_deref(), Some("Python.Python.3.11"));
+        assert_eq!(
+            row.update_artwork,
+            Some(Listing::WinGet("Python.Python.3.11".to_owned()))
+        );
         assert!(
             !row.available
                 && row.id.is_none()
