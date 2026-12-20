@@ -107,6 +107,9 @@ fn run(local: bool) -> Vec<Value> {
  ("tools/call",json!({"name":"prepare_update","arguments":{"ids":[]}})),
  ("tools/call",json!({"name":"get_download_results","arguments":{}})),
  ("tools/call",json!({"name":"get_download_results","arguments":{"retry":true}})),
+ ("tools/call",json!({"name":"prepare_local_install","arguments":{"ids":["mozilla.firefox","videolan.vlc"]}})),
+ ("tools/call",json!({"name":"prepare_local_install","arguments":{"ids":["mozilla.firefox"],"approved":true}})),
+ ("tools/call",json!({"name":"prepare_local_install","arguments":{"ids":[]}})),
  ].into_iter().enumerate(){
  let mut request=json!({"jsonrpc":"2.0","method":method,"params":params});
  if i!=3{request["id"]=json!(i)}
@@ -130,7 +133,32 @@ fn run(local: bool) -> Vec<Value> {
 fn stdio_boundaries() {
     for local in [false, true] {
         let r = run(local);
-        assert_eq!(r.len(), 39);
+        assert_eq!(r.len(), 42);
+        for i in [40, 41] {
+            assert_eq!(r[i]["error"]["code"], -32602);
+        }
+        if !local {
+            assert_eq!(r[39]["error"]["code"], -32602);
+        } else if cfg!(any(windows, target_os = "macos")) {
+            let preview = &r[39]["result"]["structuredContent"];
+            assert_eq!(preview["preview_only"], true);
+            let rows = preview["decisions"].as_array().unwrap();
+            assert_eq!(rows.len(), 2);
+            for (i, row) in rows.iter().enumerate() {
+                assert_eq!(row["id"], preview["plan"]["items"][i]["id"]);
+                assert!(row["message"].is_string());
+            }
+            for field in [
+                "location",
+                "identity",
+                "review_id",
+                "approval",
+                "command",
+                "arguments",
+            ] {
+                assert!(!preview.to_string().contains(&format!("\"{field}\":")));
+            }
+        }
         assert_eq!(r[38]["error"]["code"], -32602);
         if local {
             let rows = &r[37]["result"]["structuredContent"]["results"];
@@ -213,7 +241,7 @@ fn stdio_boundaries() {
         assert_eq!(
             r[4]["result"]["tools"].as_array().unwrap().len(),
             if local {
-                19 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
+                20 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
             } else {
                 8
             }

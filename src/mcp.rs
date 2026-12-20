@@ -75,6 +75,11 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
             json!({}),
         );
         add(
+            "prepare_local_install",
+            "Check selected signed products against local copies, running apps, exclusions and destinations. The fingerprint identifies the catalog plan only. No download or execution.",
+            json!({"ids":{"type":"array","items":id,"minItems":1,"maxItems":32,"uniqueItems":true}}),
+        );
+        add(
             "prepare_update",
             "Review selected installed products, exclusions and running state. No execution.",
             json!({"ids":{"type":"array","items":id,"minItems":1,"maxItems":32,"uniqueItems":true}}),
@@ -259,6 +264,10 @@ fn call(
                 serde_json::from_value(a["ids"].clone())?
             };
             patchhandler::updates::prepare(folder, cache, &ids)?.preview_json()
+        }
+        "prepare_local_install" => {
+            let ids: Vec<String> = serde_json::from_value(a["ids"].clone())?;
+            patchhandler::updates::install_preview(folder, cache, &ids)?.preview_json()
         }
         "prepare_install" => {
             let ids: Vec<String> = serde_json::from_value(a["ids"].clone())?;

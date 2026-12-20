@@ -138,6 +138,8 @@ Run `patchhandler install-plan mozilla.firefox videolan.vlc --json` for a read-o
 
 The local `install-plan` review ID binds the signed plan, selected registrations, destination roots, transfer limits and preflight decisions. The ID alone grants no permissions. The core recheck consumes the original in-memory review and repeats inventory, process, destination, exclusion and package-manager checks before comparing the catalog checkpoint and expiry. Run `cargo test --locked local_binding_rejects_changed_target`. Live execution remains disabled.
 
+Discover keeps installation warnings in the final file verification results. A verified file can still conflict with an existing app. In `mcp --inventory`, `prepare_local_install` takes an array of exact product IDs in `ids` and returns the signed plan with one local decision and explanation per product. The fingerprint covers the catalog plan only. Local paths and the local review ID stay private. The tool cannot approve, download or install. Run `cargo test --locked --test mcp` and `cargo test --locked local_binding_rejects_changed_target`.
+
 In Discover, select Firefox and choose Review to inspect the source, hash, publisher and transfer limits. Choosing **Download and verify only** starts a temporary transfer. All selected packages must support native publisher checks. Simultaneous download count and speed limits are saved locally. Demo changes stay in memory. Escape cancels the review. Installation is disabled.
 
 

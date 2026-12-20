@@ -161,6 +161,7 @@ impl Pending {
         Ok(Self {
             tab: 1,
             preflight_skips,
+            installation_warnings: String::new(),
             summary: String::new(),
             #[cfg(all(
                 feature = "firefox-pilot",
@@ -185,6 +186,7 @@ impl Pending {
     }
 }
 struct Pending {
+    installation_warnings: String,
     preflight_skips: Vec<patchhandler::download::Skipped>,
     tab: usize,
     summary: String,
@@ -1681,6 +1683,7 @@ impl Desktop {
         self.unread_results = None;
         // Four transitions per approved item, no byte payloads or blocking UI callbacks.
         let (tx, rx) = async_channel::bounded(pending.request.items().len() * 4);
+        let installation_warnings = pending.installation_warnings;
         let mut skipped = pending.preflight_skips;
         skipped.extend_from_slice(pending.request.skipped());
         let work = cx.background_executor().spawn(async move {
@@ -1719,6 +1722,7 @@ impl Desktop {
                 let (mut text, mut retry) = result
                     .unwrap_or_else(|e| (format!("Verification incomplete. {e}"), Vec::new()));
                 model::append_skipped(&mut text, &skipped);
+                text.push_str(&installation_warnings);
                 retry.extend(open_apps);
                 if std::mem::take(&mut view.viewing_progress) {
                     view.retry = retry;
@@ -1793,6 +1797,7 @@ impl Desktop {
     ) {
         self.details = Some(match result {
             Ok(preview) => {
+                let installation_warnings = preview.installation_warnings();
                 let (plan, states) = preview.into_parts();
                 let mut text = "Download review\nPatchHandler can check the files and remove them afterward. This check installs nothing.".to_string();
                 for (index, item) in plan.items().iter().enumerate() {
@@ -1839,6 +1844,7 @@ impl Desktop {
                         Ok(Pending {
                             tab: 3,
                             preflight_skips: vec![],
+                            installation_warnings,
                             summary: String::new(),
                             #[cfg(all(
                                 feature = "firefox-pilot",

@@ -1,4 +1,6 @@
 # Unreleased
+Keep installation warnings after Discover file checks and expose local installation reviews to inventory-authorized MCP clients.
+
 Keep skipped apps and their reasons in mixed update verification results.
 
 Keep apps skipped while open in update results and offer a fresh review after closing them.

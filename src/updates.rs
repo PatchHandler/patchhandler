@@ -839,6 +839,44 @@ impl InstallPreview {
             review_id: None,
         }
     }
+    pub fn installation_warnings(&self) -> String {
+        let mut text = String::new();
+        for (item, state) in self.plan.items().iter().zip(&self.states) {
+            if *state == InstallState::NoCopyDetected {
+                continue;
+            }
+            if text.is_empty() {
+                text.push_str("\n\nInstallation warnings from review");
+            }
+            text.push_str(&format!(
+                "\n{} {}  /  {}",
+                item.name,
+                item.version,
+                state.message()
+            ));
+        }
+        text
+    }
+    /// Only the signed plan and classified decisions leave the local profile.
+    pub fn preview_json(&self) -> Result<serde_json::Value> {
+        if self.review_id.is_none() || self.plan.items().len() != self.states.len() {
+            return Err("incomplete local installation review".into());
+        }
+        let guidance = self
+            .plan
+            .items()
+            .iter()
+            .zip(&self.states)
+            .map(|(item, state)| {
+                serde_json::json!({
+                    "id":item.id,"state":state,"message":state.message()
+                })
+            })
+            .collect::<Vec<_>>();
+        Ok(
+            serde_json::json!({"action":"install","preview_only":true,"plan":self.plan,"decisions":guidance,"fingerprint":self.plan.fingerprint()?}),
+        )
+    }
     pub fn into_parts(self) -> (plan::Plan, Vec<InstallState>) {
         (self.plan, self.states)
     }
@@ -1869,6 +1907,21 @@ fn local_binding_rejects_changed_target() -> Result<()> {
     };
     let mut inv = inventory::Inventory::default();
     let original = make(&inv, NoCopyDetected, 1)?;
+    assert!(original.installation_warnings().is_empty());
+    let blocked = make(&inv, ExistingCopy, 1)?;
+    assert!(
+        blocked
+            .installation_warnings()
+            .contains(ExistingCopy.message())
+    );
+    let preview = blocked.preview_json()?;
+    assert_eq!(preview["decisions"][0]["state"], "existing_copy");
+    assert!(preview.get("review_id").is_none());
+    assert!(
+        InstallPreview::demo(original.plan.clone())
+            .preview_json()
+            .is_err()
+    );
     let key = original.review_id().unwrap().to_owned();
     assert_ne!(key, original.plan.fingerprint()?);
     original.validate(dir, &key, now)?;
