@@ -1,13 +1,13 @@
 # Phase 1 progress
 
-This is a development preview. Milestone work overlaps. No production installer or self-update is published.
+This is a development preview. Milestone work overlaps. No production installer or self-update is published. See [Mac release gates](MACOS_RELEASE_GATES.md) for current evidence, limitations and outstanding approvals.
 
 | Milestone | Available for evaluation | Remaining work |
 | --- | --- | --- |
 | M0 Foundation | Rust client, separate desktop, locked dependencies, multi-platform CI and schema tests | Finalize licensing, dependency and release policy |
 | M1 Catalog | Signed pilot publication 2026.12.19.8 covers fifteen products on Windows and macOS | Broaden verified sources, automate safe renewal and key rotation |
 | M2 Security | Selected Firefox and Chrome advisories, affected ranges, fix information and exploitation flags | Expand products and attributed disclosures, review uncertain version ranges |
-| M3 Inventory | Native scans, Edge and WebView2 separation, runtime protection, local comparisons and selective signed refresh | Increase identity coverage, persist private snapshots and validate on additional machines |
+| M3 Inventory | Native scans, Edge and WebView2 separation, runtime protection, opt-in local snapshots, nested app discovery, coverage explanations and selective signed refresh | Increase identity coverage and validate persistence/recovery on additional machines |
 | M4 Updates | Plan review, bounded verification queue, publisher checks, exclusions, local receipts and live arm64 VS Code ZIP verification | Validate remaining publisher files; obtain Mac DMGs satisfying signature policy; validate approved installations, result verification and rollback |
 | M5 Desktop | Six GPUI views, native status icon, batch preview, keyboard list/button navigation, accessible control labels, live verification and Firefox/VS Code pilot installation stages, settings recovery and exclusion management | Live installation progress validation, broader error recovery and full assistive technology verification |
 | M6 Automation | Opt-in scheduling, CLI, MCP previews, installation results, macOS Firefox pilot recovery review and portable lists | Live registration tests, notifications, automatic policy and signed self-update |

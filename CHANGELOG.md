@@ -1,4 +1,5 @@
 # Unreleased
+Check actual CLI and desktop Mach-O architectures against native archive labels, and document the remaining Mac Phase 1 release gates.
 Add native Intel Mac core and desktop CI jobs with an architecture assertion, pilot checks and extracted-package validation.
 Run extracted Mac package validation on every CI push and pull request, retaining manual package checks on Windows.
 Require an exact generated Mac LaunchAgent definition for the current executable and working directory before CLI schedule removal; bound the definition read.
