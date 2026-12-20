@@ -93,8 +93,7 @@ pub fn interactive(
     if input.trim() != format!("{verb} FIREFOX {token}") {
         return Err("cancelled before download".into());
     }
-    request.install(&token)?;
-    eprintln!("Version verification pending the next scan.");
+    eprintln!("{}", request.install(&token)?);
     Ok(())
 }
 
@@ -199,7 +198,7 @@ impl InstallRequest {
             rate,
         })
     }
-    pub fn install(self, approved: &str) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn install(self, approved: &str) -> Result<String, Box<dyn std::error::Error>> {
         use crate::{preferences::Preferences, updates::results};
         use std::time::{SystemTime, UNIX_EPOCH};
         if approved != self.token {
@@ -256,8 +255,10 @@ impl InstallRequest {
             }
             checked.map_err(Failure::guidance)?;
         }
+        #[cfg(target_os = "macos")]
+        let restart: Option<results::Restart> = None;
         #[cfg(windows)]
-        {
+        let restart = {
             let mut outcome = None;
             let checked = handoff(
                 &a,
@@ -282,15 +283,26 @@ impl InstallRequest {
                 );
                 checked.map_err(|_| "installer attempted but temporary package cleanup failed")?;
                 exit?;
-                if !matches!(code, Some(0 | 3010 | 1641)) {
+                let restart = results::restart(&a, code);
+                if code != Some(0) && restart.is_none() {
                     return Err("installer did not report success".into());
                 }
+                restart
             } else {
                 checked.map_err(Failure::guidance)?;
                 return Err("installer was not started".into());
             }
-        }
-        Ok(())
+        };
+        Ok(match restart {
+            Some(r) => format!(
+                "{}. After Windows restarts, scan again to verify Firefox. Do not repeat the installation.",
+                r.label()
+            ),
+            None => {
+                "Firefox installation finished. The next scan will check the installed version."
+                    .into()
+            }
+        })
     }
 }
 

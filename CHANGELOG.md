@@ -1,4 +1,5 @@
 # Unreleased
+Show historical Windows MSI restart reports separately from version verification in desktop History, CLI and inventory-enabled MCP.
 Exercise macOS side-by-side runtime discovery, Mac version listings and a daily LaunchAgent preview in native checks.
 Recheck unresolved WinGet actions from Windows History or the CLI without repeating an installation.
 Require native bundles to pass isolated application release review and reject test credentials in the shipped CLI.

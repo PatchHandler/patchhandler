@@ -11,7 +11,7 @@ fn run(local: bool) -> Vec<Value> {
         patchhandler::installer::Artifact::expected("mozilla.firefox", "162.0", "windows", "x64")
             .unwrap();
     a.sha256 = "ab".repeat(32);
-    for (time, code) in [(10, 1), (20, 0)] {
+    for (time, code) in [(10, 1), (20, 3010)] {
         patchhandler::updates::results::record_exit(&cache, &a, time, Some(code)).unwrap();
     }
     std::fs::write(cache.join("manager-actions.jsonl"),json!({"id":"Example.App","version":"1.0","at":32,"state":"version_observed","sha256":"a".repeat(64)}).to_string()).unwrap();
@@ -120,7 +120,24 @@ fn stdio_boundaries() {
             assert_eq!(results[0]["state"], "pending");
             assert_eq!(results[1]["state"], "failed");
             assert_eq!(results[0]["finished"], 20);
-            assert_eq!(results[0].as_object().unwrap().len(), 8);
+            assert_eq!(results[0]["restart_report"], "required");
+            assert!(results[1]["restart_report"].is_null());
+            for item in results.as_array().unwrap() {
+                let allowed = [
+                    "id",
+                    "version",
+                    "platform",
+                    "architecture",
+                    "finished",
+                    "checked",
+                    "exit_code",
+                    "state",
+                    "restart_report",
+                ];
+                let fields = item.as_object().unwrap();
+                assert_eq!(fields.len(), allowed.len());
+                assert!(allowed.iter().all(|key| fields.contains_key(*key)));
+            }
             assert!(!r[16].to_string().contains("https://"));
             assert!(!r[16].to_string().contains("sha256"));
         } else {

@@ -41,21 +41,53 @@ pub struct Receipt {
     pub checked: Option<u64>,
     pub state: State,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Restart {
+    Required,
+    Initiated,
+}
+impl Restart {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Required => "Installer requested a restart",
+            Self::Initiated => "Installer reported starting a restart",
+        }
+    }
+}
+
+pub(crate) fn restart(a: &Artifact, code: Option<i32>) -> Option<Restart> {
+    match (a.platform.as_str(), a.format.as_str(), code) {
+        ("windows", "msi", Some(3010)) => Some(Restart::Required),
+        ("windows", "msi", Some(1641)) => Some(Restart::Initiated),
+        _ => None,
+    }
+}
+
 fn initial(a: &Artifact, code: Option<i32>) -> State {
     match code {
         Some(0) => State::Pending,
-        Some(3010 | 1641) if a.format == "msi" => State::Pending,
+        _ if restart(a, code).is_some() => State::Pending,
         Some(_) => State::Failed,
         None => State::Unknown,
     }
 }
 impl Receipt {
+    pub fn restart_report(&self) -> Option<Restart> {
+        restart(&self.artifact, self.exit_code)
+    }
+    pub fn status(&self) -> String {
+        match self.restart_report() {
+            Some(r) => format!("{} | {}", self.state.label(), r.label()),
+            None => self.state.label().to_owned(),
+        }
+    }
     pub fn description(&self) -> String {
         format!(
             "{} {} | {} | exit {} | finished {} UTC epoch | checked {}",
             self.artifact.id,
             self.artifact.version,
-            self.state.label(),
+            self.status(),
             self.exit_code
                 .map_or_else(|| "unknown".into(), |c| c.to_string()),
             self.finished,
@@ -255,6 +287,26 @@ mod tests {
         assert!(!observed(&a, &inv, |_, _| None));
         inv.instances[0].version = Some("1.0".into());
         assert!(!observed(&a, &inv, |_, _| Some(true)));
+    }
+    #[test]
+    fn restart_report_survives_verification() -> io::Result<()> {
+        for (code, expected) in [(3010, Restart::Required), (1641, Restart::Initiated)] {
+            let (a, inv) = fixture("windows");
+            let tmp = tempfile::tempdir()?;
+            record_exit(tmp.path(), &a, 10, Some(code))?;
+            let rows = history(tmp.path())?;
+            assert_eq!(rows[0].restart_report(), Some(expected));
+            assert_eq!(rows[0].state, State::Pending);
+            reconcile_with(tmp.path(), &inv, 11, "windows", |_, _| Some(true))?;
+            let rows = history(tmp.path())?;
+            assert_eq!(rows[0].state, State::Verified);
+            assert!(rows[0].description().contains(expected.label()));
+            let (mac, _) = fixture("macos");
+            assert_eq!(restart(&mac, Some(code)), None);
+            assert_eq!(initial(&mac, Some(code)), State::Failed);
+            assert_eq!(restart(&a, Some(0)), None);
+        }
+        Ok(())
     }
     #[test]
     fn only_later_complete_scans_verify() -> io::Result<()> {

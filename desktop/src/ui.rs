@@ -819,7 +819,7 @@ impl Desktop {
                 view.busy=false;
                 view.installing=false;
                 let message=match result{
-                    Ok(())=>"Firefox installation finished. The next scan will check the installed version.".to_string(),
+                    Ok(message)=>message,
                     Err(e)=>format!("Firefox installation could not be confirmed. {e} Check installed apps before retrying."),
                 };
                 if view.tab==3 && view.details.is_some(){view.details=Some(message)}else{view.data.summary=message}

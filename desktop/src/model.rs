@@ -485,7 +485,12 @@ pub fn scan(demo: bool) -> Result<Data, String> {
                 for row in rows.iter().rev() {
                     data.sections[4].push(Row::new(
                         &row.artifact.id,
-                        format!("Installer for {}", row.artifact.version),
+                        match row.restart_report() {
+                            Some(restart) => {
+                                format!("{} · {}", row.artifact.version, restart.label())
+                            }
+                            None => format!("Installer for {}", row.artifact.version),
+                        },
                         row.state.label(),
                         row.description(),
                     ));
