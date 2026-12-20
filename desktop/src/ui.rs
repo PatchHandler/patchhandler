@@ -2732,14 +2732,11 @@ impl Render for Desktop {
             }
             if self.tab == 5
                 && !self.busy
-                && self
-                    .archive
-                    .as_ref()
-                    .is_some_and(|r| r.summary() == *details)
+                && let Some(request) = self.archive.as_ref().filter(|r| r.summary() == *details)
             {
                 content =
                     content
-                        .child(button("save-release", "Save verified archive", c).on_click(
+                        .child(button("save-release", request.save_label(), c).on_click(
                             cx.listener(|this, _, _, cx| this.release_archive(None, cx)),
                         ));
             }

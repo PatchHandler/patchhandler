@@ -3,6 +3,8 @@
 Allow a desktop host to specify an absolute signed catalog directory at startup. Standard package discovery is unchanged.
 
 
+Allow separately confirmed recovery of a corrupted staged PatchHandler archive without replacing the original or running an installer.
+
 Keep app names and icons stationary when moving focus between rows.
 
 Keep update icons aligned when selecting rows and explain the separate VS Code review and verification choices in the Windows installer pilot.

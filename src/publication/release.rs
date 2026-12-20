@@ -50,26 +50,100 @@ pub fn configured() -> bool {
     RELEASE_KEY.is_some_and(|key| key != super::PILOT)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Slot {
+    Original,
+    Recovery,
+}
+impl Slot {
+    fn path(self, dir: &Path, r: &Review) -> std::path::PathBuf {
+        let suffix = match self {
+            Self::Original => "archive",
+            Self::Recovery => "recovery",
+        };
+        dir.join(format!("{}.{suffix}", r.manifest_sha256))
+    }
+    fn verb(self) -> &'static str {
+        match self {
+            Self::Original => "STAGE",
+            Self::Recovery => "RECOVER",
+        }
+    }
+    fn notice(self) -> &'static str {
+        match self {
+            Self::Original => "Save a verified archive in your local PatchHandler profile.",
+            Self::Recovery => {
+                "The saved archive is damaged. Save a separate verified recovery copy and keep the original."
+            }
+        }
+    }
+}
+
+fn regular_exists(path: &Path) -> Result<bool> {
+    match path.symlink_metadata() {
+        Ok(meta) if meta.is_file() => Ok(true),
+        Ok(_) => Err("Expected a regular archive file".into()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e.into()),
+    }
+}
+
+fn save_slot(dir: &Path, r: &Review) -> Result<Slot> {
+    let recovery = Slot::Recovery.path(dir, r);
+    if regular_exists(&recovery)? {
+        return Err(
+            "A recovery copy already exists. Verify the saved update or review a newer release."
+                .into(),
+        );
+    }
+    let original = Slot::Original.path(dir, r);
+    if regular_exists(&original)?
+        && !matches_archive(
+            fs::File::open(original)?,
+            r.size,
+            &r.sha256,
+            std::io::sink(),
+        )?
+    {
+        Ok(Slot::Recovery)
+    } else {
+        Ok(Slot::Original)
+    }
+}
+
 /// Bind a desktop confirmation to the signed offer, source and profile.
 pub struct ArchiveRequest {
     folder: std::path::PathBuf,
     cache: std::path::PathBuf,
     reviewed: Review,
+    slot: Slot,
 }
 impl ArchiveRequest {
     pub fn prepare(folder: std::path::PathBuf, cache: std::path::PathBuf) -> Result<Self> {
         let reviewed = review(&folder, &cache)?;
+        let slot = save_slot(&cache.join("application-releases"), &reviewed)?;
         Ok(Self {
+            slot,
             folder,
             cache,
             reviewed,
         })
     }
+    pub fn save_label(&self) -> &'static str {
+        match self.slot {
+            Slot::Original => "Save verified archive",
+            Slot::Recovery => "Save recovery copy",
+        }
+    }
     pub fn summary(&self) -> String {
         let r = &self.reviewed;
         format!(
-            "PatchHandler {}   /   {}\n\n{} bytes\nSHA-256  {}\n\nSave a verified archive in your local PatchHandler profile. The running app and your settings will stay unchanged. Installation requires a separate platform signature check and approval.",
-            r.version, r.revision, r.size, r.sha256
+            "PatchHandler {}   /   {}\n\n{} bytes\nSHA-256  {}\n\n{} The running app and your settings will stay unchanged. Installation requires a separate platform signature check and approval.",
+            r.version,
+            r.revision,
+            r.size,
+            r.sha256,
+            self.slot.notice()
         )
     }
     pub fn save(self, displayed: &str) -> Result<()> {
@@ -90,7 +164,14 @@ impl ArchiveRequest {
         if self.summary() != displayed {
             return Err("Release review changed".into());
         }
-        stage_verified(&self.reviewed, &self.folder, &self.cache, key, clock)
+        stage_verified(
+            &self.reviewed,
+            &self.folder,
+            &self.cache,
+            key,
+            self.slot,
+            clock,
+        )
     }
 }
 
@@ -274,7 +355,12 @@ fn staged_review(
         .ok_or("Truncated release checkpoint")?;
     let m = authenticate(key, signature, raw)?;
     let mut review = eligible(&m, raw, os, arch, current, clock()?)?;
-    let archive = dir.join(format!("{}.archive", review.manifest_sha256));
+    let recovery = Slot::Recovery.path(&dir, &review);
+    let archive = if regular_exists(&recovery)? {
+        recovery
+    } else {
+        Slot::Original.path(&dir, &review)
+    };
     if !archive.symlink_metadata()?.is_file() {
         return Err("Expected regular staged archive".into());
     }
@@ -294,11 +380,22 @@ fn archive_name(os: &str) -> Result<&'static str> {
     }
 }
 
-fn stream(input: fs::File, m: &Manifest, mut output: impl std::io::Write) -> Result<()> {
-    if input.metadata()?.len() != m.size {
-        return Err("release size mismatch".into());
+fn stream(input: fs::File, m: &Manifest, output: impl std::io::Write) -> Result<()> {
+    if !matches_archive(input, m.size, &m.sha256, output)? {
+        return Err("release size or digest mismatch".into());
     }
-    let mut input = input.take(m.size + 1);
+    Ok(())
+}
+fn matches_archive(
+    input: fs::File,
+    size: u64,
+    sha: &str,
+    mut output: impl std::io::Write,
+) -> Result<bool> {
+    if input.metadata()?.len() != size {
+        return Ok(false);
+    }
+    let mut input = input.take(size + 1);
     let mut digest = Context::new(&SHA256);
     let mut buffer = vec![0; 65536];
     let mut total = 0;
@@ -317,10 +414,7 @@ fn stream(input: fs::File, m: &Manifest, mut output: impl std::io::Write) -> Res
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    if total != m.size || actual != m.sha256 {
-        return Err("release digest mismatch".into());
-    }
-    Ok(())
+    Ok(total == size && actual == sha)
 }
 
 pub fn interactive_stage(folder: &Path, cache: &Path) -> Result<()> {
@@ -330,9 +424,15 @@ pub fn interactive_stage(folder: &Path, cache: &Path) -> Result<()> {
     }
     let review = review(folder, cache)?;
     let token = &review.manifest_sha256[..12];
+    let slot = save_slot(&cache.join("application-releases"), &review)?;
     eprintln!(
-        "Stage PatchHandler {} ({}) · {} bytes\nSHA-256 {}\nSave a local archive only. No extraction, installation or restart.\nType STAGE {token} to save or press Enter to cancel.",
-        review.version, review.revision, review.size, review.sha256
+        "Stage PatchHandler {} ({}) · {} bytes\nSHA-256 {}\n{} No extraction, installation or restart.\nType {} {token} to save or press Enter to cancel.",
+        review.version,
+        review.revision,
+        review.size,
+        review.sha256,
+        slot.notice(),
+        slot.verb()
     );
     let mut answer = String::new();
     io::stdin().read_line(&mut answer)?;
@@ -352,7 +452,8 @@ fn stage(
     answer: &str,
     clock: impl Fn() -> Result<u64>,
 ) -> Result<()> {
-    let phrase = format!("STAGE {}", &review.manifest_sha256[..12]);
+    let slot = save_slot(&cache.join("application-releases"), review)?;
+    let phrase = format!("{} {}", slot.verb(), &review.manifest_sha256[..12]);
     if answer
         .strip_suffix("\r\n")
         .or_else(|| answer.strip_suffix('\n'))
@@ -360,7 +461,7 @@ fn stage(
     {
         return Err("Staging cancelled".into());
     }
-    stage_verified(review, folder, cache, key, clock)
+    stage_verified(review, folder, cache, key, slot, clock)
 }
 
 fn stage_verified(
@@ -368,6 +469,7 @@ fn stage_verified(
     folder: &Path,
     cache: &Path,
     key: &[u8; 32],
+    slot: Slot,
     clock: impl Fn() -> Result<u64>,
 ) -> Result<()> {
     let dir = cache.join("application-releases");
@@ -407,8 +509,13 @@ fn stage_verified(
         Ok(())
     };
     current()?;
-    let dest = dir.join(format!("{}.archive", review.manifest_sha256));
-    if dest.try_exists()? {
+    if regular_exists(&Slot::Recovery.path(&dir, review))?
+        || (slot == Slot::Recovery && save_slot(&dir, review)? != slot)
+    {
+        return Err("Saved archive changed. Review again.".into());
+    }
+    let dest = slot.path(&dir, review);
+    if slot == Slot::Original && regular_exists(&dest)? {
         stream(regular(&dest)?, &m, std::io::sink())?;
         return current();
     }
@@ -537,6 +644,7 @@ mod tests {
             assert!(!staged.exists());
             let desktop = || -> Result<ArchiveRequest> {
                 Ok(ArchiveRequest {
+                    slot: save_slot(&state.join("application-releases"), &result)?,
                     folder: root.into(),
                     cache: state.clone(),
                     reviewed: check()?,
@@ -577,6 +685,20 @@ mod tests {
             );
             fs::write(&staged, vec![4; bytes.len()])?;
             assert!(recheck().is_err());
+            let request = desktop()?;
+            assert_eq!(request.save_label(), "Save recovery copy");
+            let recovery_summary = request.summary();
+            assert!(recovery_summary.contains("keep the original"));
+            assert!(request.save_with(&summary, &key, || Ok(now)).is_err());
+            desktop()?.save_with(&recovery_summary, &key, || Ok(now))?;
+            let recovered = Slot::Recovery.path(&state.join("application-releases"), &result);
+            assert_eq!(fs::read(&recovered)?, bytes);
+            assert_eq!(fs::read(&staged)?, vec![4; bytes.len()]);
+            recheck()?;
+            fs::write(&recovered, b"invalid")?;
+            assert!(recheck().is_err());
+            assert!(desktop().is_err());
+            fs::remove_file(&recovered)?;
             fs::remove_file(&staged)?;
             assert!(recheck().is_err());
             copy(&answer, now)?;
@@ -584,6 +706,17 @@ mod tests {
             assert_eq!(fs::read(&staged)?, bytes);
             fs::write(&staged, b"damaged")?;
             assert!(copy(&answer, now).is_err());
+            let recover = answer.replace("STAGE ", "RECOVER ");
+            assert!(copy(&recover, now + 3600).is_err());
+            fs::write(&path, b"changed")?;
+            assert!(copy(&recover, now).is_err());
+            assert!(!recovered.exists());
+            fs::write(&path, &bytes)?;
+            copy(&recover, now)?;
+            recheck()?;
+            assert!(copy(&recover, now).is_err());
+            assert_eq!(fs::read(&recovered)?, bytes);
+            fs::remove_file(&recovered)?;
             assert_eq!(fs::read(&staged)?, b"damaged");
             fs::remove_file(&staged)?;
             assert!(
