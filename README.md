@@ -22,6 +22,8 @@ The signed [WinGet directory](winget/) includes 17,470 Windows package IDs and 2
 Run `patchhandler verify-winget`, `patchhandler search Python.Python` or `patchhandler winget-versions Python.Python.3.12`. MCP search_catalog returns up to 50 source listings under winget_listings. IDs from that list are never accepted as executable commands. Counts appear under winget in the JSON totals. Test with `cargo test --locked winget_directory`.
 
 ## Native build checks
+Tags beginning `macos-preview-v` run the macOS unsigned-preview workflow. It publishes an explicitly unsigned GitHub prerelease only after shared/desktop checks and extracted archive validation pass. It does not sign, notarize or provision trusted application updates.
+
 The Mac desktop provides native application and Window menus, including Command-Q to quit, Command-H to hide, Option-Command-H to hide other apps, Command-M to minimize and Command-W to close. Closing the last window quits the desktop. See [macOS validation](docs/MACOS_VALIDATION.md) for source-build checks and observed limitations.
 
 On Windows or macOS with stable Rust and Python 3.11+, run `python scripts/bundle.py --debug` from the repository root. Omit `--debug` for optimized builds. Use a native toolchain with default target settings. The script stages a Windows ZIP or macOS app in a tar.gz under target/bundles with a SHA-256 sidecar. Only a current signed catalog passes. A manual run of the check workflow exercises debug staging on both platforms without uploading the archives.

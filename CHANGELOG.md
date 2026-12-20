@@ -1,4 +1,5 @@
 # Unreleased
+Provide a tag-triggered, tested unsigned Apple silicon macOS prerelease with an archive and SHA-256 sidecar. No Developer ID signing or notarization.
 Add optional unmetered-only background checks for the Windows and Mac clients.
 Add optional plugged-in-only background metadata refresh in Windows and macOS Settings.
 Treat macOS processes inside known app bundles as running even when only a helper is visible.
