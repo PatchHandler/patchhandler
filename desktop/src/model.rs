@@ -23,6 +23,7 @@ pub struct Row {
     pub retry: Option<&'static str>,
     pub target: Option<String>,
     pub can_recheck: bool,
+    pub installed: bool,
     pub winget_index: Option<usize>,
     keywords: Option<String>,
 }
@@ -39,9 +40,15 @@ impl Row {
             retry: None,
             target: None,
             can_recheck: false,
+            installed: false,
             winget_index: None,
             keywords: None,
         }
+    }
+    fn mark_installed(&mut self) {
+        self.installed = true;
+        self.status = "Installed".into();
+        self.detail = "Already installed. Check Installed for version details.".into();
     }
     pub fn matches(&self, query: &str) -> bool {
         if let Some(text) = &self.keywords {
@@ -408,10 +415,32 @@ pub fn scan(demo: bool) -> Result<Data, String> {
         if row.status != "Unavailable" {
             row.id = Some(id)
         }
+        if cfg!(windows)
+            && report
+                .inventory
+                .instances
+                .iter()
+                .any(|item| item.id == Some(id))
+        {
+            row.mark_installed();
+        }
         data.sections[3].push(row)
     }
     if let Some(directory) = directory {
         data.add_winget(directory);
+        if cfg!(windows) && !hints.is_empty() {
+            let possible: std::collections::BTreeSet<_> = hints.values().copied().collect();
+            for row in &mut data.sections[3] {
+                if !row.installed
+                    && row
+                        .winget_index
+                        .is_some_and(|index| possible.contains(&index))
+                {
+                    row.status = "Possible match".into();
+                    row.detail.push_str("\nAn installed app has matching metadata. Windows will check its package ID before installation.");
+                }
+            }
+        }
     }
     if let Some(mac) = mac {
         for (token, (name, tags)) in mac.casks {
@@ -836,4 +865,22 @@ fn progress_preserves_selection_order_and_counts_finished_checks() {
     assert!(text.contains("2/2 complete") && text.contains("1 skipped"));
     assert!(text.find("Firefox").unwrap() < text.find("VS Code").unwrap());
     assert!(text.contains("Verified") && text.contains("Failed"));
+}
+
+#[test]
+fn installed_listing_retains_identity() {
+    let mut row = Row::new(
+        "Firefox",
+        "stable".into(),
+        "Verified",
+        "Select this app".into(),
+    );
+    row.id = Some("mozilla.firefox");
+    row.winget_index = Some(4);
+    row.mark_installed();
+    assert!(row.installed);
+    assert_eq!(row.winget_index, Some(4));
+    assert_eq!(row.id, Some("mozilla.firefox"));
+    assert_eq!(row.status, "Installed");
+    assert!(!row.detail.contains("Select this app"));
 }

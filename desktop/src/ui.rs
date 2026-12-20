@@ -388,7 +388,16 @@ impl Desktop {
             let _ = this.update(cx, |view, cx| {
                 view.busy = false;
                 match result {
-                    Ok(data) => view.data = data,
+                    Ok(data) => {
+                        for row in &data.sections[3] {
+                            if row.installed
+                                && let Some(id) = row.id
+                            {
+                                view.queue.remove(id);
+                            }
+                        }
+                        view.data = data;
+                    }
                     Err(e) => {
                         view.data = Data {
                             summary: e,
@@ -605,7 +614,7 @@ impl Desktop {
                 let Some(id) = row.id else { return };
                 let set = match self.tab {
                     1 if row.available && !self.demo => &mut self.chosen_updates,
-                    3 => &mut self.queue,
+                    3 if !row.installed => &mut self.queue,
                     _ => return,
                 };
                 if !set.remove(id) {
@@ -1927,7 +1936,7 @@ impl Render for Desktop {
                 let update_choice =
                     id.filter(|_| self.tab == 1 && r.available && !self.demo && !self.busy);
                 let chosen = update_choice.is_some_and(|key| self.chosen_updates.contains(key));
-                let selectable = self.tab == 3 && id.is_some();
+                let selectable = self.tab == 3 && id.is_some() && !r.installed;
                 let picked = id.is_some_and(|key| self.queue.contains(key)) && selectable;
                 let winget_index = r.winget_index;
                 let app_icon = matches!(self.tab, 0 | 1 | 3).then(|| {
@@ -1976,7 +1985,8 @@ impl Render for Desktop {
                         .hover(move |s| s.bg(rgb(c.line)))
                         .when_some(
                             winget_index.filter(|_| {
-                                cfg!(windows)
+                                !r.installed
+                                    && cfg!(windows)
                                     && self.tab == 3
                                     && !self.busy
                                     && !self.demo

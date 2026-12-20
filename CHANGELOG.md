@@ -1,4 +1,5 @@
 # Unreleased
+Show installed Windows apps in Discover and withhold installation confirmation for existing WinGet packages.
 Pin the reviewed WinGet installer type and reject changes in the selected installer metadata.
 Add optional unmetered-only background checks for the Windows and Mac clients.
 Add optional plugged-in-only background metadata refresh in Windows and macOS Settings.

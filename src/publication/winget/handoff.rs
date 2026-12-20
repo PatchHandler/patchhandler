@@ -213,6 +213,12 @@ impl Review {
         let _review = crate::schedule::guard(cache)
             .map_err(|_| "Another check is running. Try again when it finishes.")?;
         let o = offer(folder, cache, id)?;
+        Self::from_offer(o, |item| installed(&item.exe, &item.id))
+    }
+    fn from_offer(o: Offer, list: impl FnOnce(&Offer) -> Result<Option<Vec<u8>>>) -> Result<Self> {
+        if list(&o)?.is_some() {
+            return Err("Already installed. Check Installed for the current version.".into());
+        }
         let notice = o
             .preserve
             .as_ref()
@@ -365,6 +371,13 @@ mod workflow {
             kind: "msi".into(),
         }
     }
+    #[test]
+    fn existing_copy_cannot_get_an_install_confirmation() {
+        assert!(Review::from_offer(sample(), |_| Ok(Some(Vec::new()))).is_err());
+        assert!(Review::from_offer(sample(), |_| Err("offline".into())).is_err());
+        assert!(Review::from_offer(sample(), |_| Ok(None)).is_ok());
+    }
+
     #[test]
     fn pinned_selection_requires_identical_metadata() {
         let o = sample();
