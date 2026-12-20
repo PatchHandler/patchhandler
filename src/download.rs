@@ -2,6 +2,8 @@
 pub mod audit;
 #[cfg(all(target_os = "macos", feature = "code-pilot"))]
 pub mod code;
+#[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+pub mod code_windows;
 #[cfg(any(
     all(windows, target_arch = "x86_64", any(feature = "firefox-pilot", test)),
     all(target_os = "macos", feature = "firefox-pilot")

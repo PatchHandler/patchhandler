@@ -238,6 +238,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         [op] if op == "install-vscode" && !json => {
             patchhandler::download::code::interactive(folder, &cache)?;
         }
+        #[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+        [op] if op == "update-vscode" && !json => {
+            patchhandler::download::code_windows::interactive(folder, &cache)?;
+        }
         [op] if op == "catalog-counts" => {
             let summary = patchhandler::publication::snapshot::directory_summary(
                 folder,

@@ -210,7 +210,14 @@ fn observed(
 }
 /// Confirm only this attempt. A slow registry refresh must not consume the
 /// next normal scan or change pending receipts for unrelated applications.
-#[cfg(any(test, all(windows, target_arch = "x86_64", feature = "firefox-pilot")))]
+#[cfg(any(
+    test,
+    all(
+        windows,
+        target_arch = "x86_64",
+        any(feature = "firefox-pilot", feature = "code-pilot")
+    )
+))]
 fn confirm_attempt(
     dir: &Path,
     artifact: &Artifact,
@@ -242,7 +249,11 @@ fn confirm_attempt(
     Ok(verified)
 }
 
-#[cfg(all(windows, target_arch = "x86_64", feature = "firefox-pilot"))]
+#[cfg(all(
+    windows,
+    target_arch = "x86_64",
+    any(feature = "firefox-pilot", feature = "code-pilot")
+))]
 pub(crate) fn confirm_windows(dir: &Path, artifact: &Artifact, finished: u64) -> io::Result<bool> {
     use std::time::{SystemTime, UNIX_EPOCH};
     let inv = crate::inventory::scan()?;

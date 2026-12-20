@@ -23,7 +23,7 @@ pub fn expected(a: &Artifact) -> Result<&'static str, Failure> {
 }
 
 #[cfg(any(windows, target_os = "macos"))]
-fn run(cmd: &mut Command) -> Result<(), Failure> {
+pub(super) fn run(cmd: &mut Command) -> Result<(), Failure> {
     run_output(cmd, Stdio::null())
 }
 #[cfg(any(windows, target_os = "macos"))]
@@ -56,7 +56,7 @@ fn run_output(cmd: &mut Command, output: Stdio) -> Result<(), Failure> {
     }
 }
 #[cfg(windows)]
-fn powershell() -> Result<Command, Failure> {
+pub(super) fn powershell() -> Result<Command, Failure> {
     let root = std::env::var_os("SystemRoot").ok_or(Failure::VerifierUnavailable)?;
     let shell = Path::new(&root).join("System32/WindowsPowerShell/v1.0");
     let mut cmd = Command::new(shell.join("powershell.exe"));

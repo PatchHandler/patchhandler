@@ -26,10 +26,7 @@ pub struct Plan {
 impl Plan {
     #[cfg(all(
         any(all(windows, target_arch = "x86_64"), target_os = "macos"),
-        any(
-            feature = "firefox-pilot",
-            all(target_os = "macos", feature = "code-pilot")
-        )
+        any(feature = "firefox-pilot", feature = "code-pilot")
     ))]
     pub(crate) fn deadline(&self) -> u64 {
         self.expires

@@ -734,7 +734,7 @@ fn bind_review(
         .filter(|i| plan.items().iter().any(|t| i.id == Some(&t.id)))
         .collect();
     let roots: Vec<_> = match std::env::consts::OS {
-        "windows" => vec!["ProgramFiles", "ProgramFiles(x86)"],
+        "windows" => vec!["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"],
         "macos" => vec!["HOME"],
         _ => vec![],
     }
@@ -996,6 +996,8 @@ fn classify_install(
             "running" => Running,
             "running_state_unknown" => UnknownProcessState,
             "update_excluded" => Excluded,
+            #[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+            "verify_only" if t.id == "microsoft.visualstudiocode" => ExistingCopy,
             "preview_only"
                 if t.artifact
                     .as_ref()
@@ -1084,6 +1086,32 @@ pub fn install_preview(folder: &Path, cache: &Path, ids: &[String]) -> Result<In
         .as_secs();
     let plan = plan::preview(folder, cache, std::env::consts::OS, arch, ids, now)?;
     local_review(plan, cache, &inv)
+}
+#[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+pub(crate) fn code_update_review(folder: &Path, cache: &Path) -> Result<(InstallPreview, String)> {
+    let _activity = crate::schedule::guard(cache)?;
+    let inv = inventory::scan()?;
+    let id = "microsoft.visualstudiocode";
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_secs();
+    let plan = plan::preview(folder, cache, "windows", "x64", &[id.to_string()], now)?;
+    let review = local_review(plan, cache, &inv)?;
+    if review.states != [InstallState::ExistingCopy] {
+        return Err(review
+            .states
+            .first()
+            .map(|s| s.message())
+            .unwrap_or("No eligible installation")
+            .into());
+    }
+    let version = inv
+        .instances
+        .iter()
+        .find(|i| i.id == Some(id))
+        .and_then(|i| i.version.clone())
+        .ok_or("Missing installed version")?;
+    Ok((review, version))
 }
 fn local_review(
     plan: plan::Plan,

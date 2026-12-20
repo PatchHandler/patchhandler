@@ -1,4 +1,5 @@
 # Unreleased
+Add an opt-in interactive Windows x64 VS Code User update pilot with signed package checks and immediate receipt verification.
 Explain skipped Windows update suggestions and compare padded Bambu Studio and LightBurn versions and Unity final builds.
 Add Check more apps in Windows Updates for searchable, read-only package suggestions with local icons and exclusion filtering.
 Add an on-demand Windows update report for WinGet candidates with signed version history.
