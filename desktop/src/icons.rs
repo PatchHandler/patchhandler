@@ -1,5 +1,7 @@
 use gpui::{Image, ImageFormat};
 use std::sync::Arc;
+#[cfg(any(windows, target_os = "macos"))]
+mod local;
 
 pub struct Icons(std::collections::BTreeMap<&'static str, Arc<Image>>);
 #[derive(Clone, Debug, PartialEq)]
@@ -9,11 +11,33 @@ pub enum Listing<T> {
 }
 impl Icons {
     pub fn new() -> Self {
+        #[cfg(all(any(windows, target_os = "macos"), not(test)))]
+        return Self::with_local(local::load);
+        #[cfg(any(test, not(any(windows, target_os = "macos"))))]
+        Self::with_local(|_| None)
+    }
+    fn with_local(load: impl Fn(&str) -> Option<Vec<u8>>) -> Self {
         let mut images = std::collections::BTreeMap::new();
         for &(ids, bytes) in include!(concat!(env!("OUT_DIR"), "/icons.rs")) as &[(&str, &[u8])] {
             let image = Arc::new(Image::from_bytes(ImageFormat::Svg, bytes.to_vec()));
             for id in ids.split(',') {
                 assert!(images.insert(id, image.clone()).is_none());
+            }
+        }
+        for (id, windows, mac, _) in patchhandler::known_products() {
+            if !images.contains_key(windows)
+                && let Some(bytes) = load(windows)
+            {
+                let image = Arc::new(Image::from_bytes(ImageFormat::Png, bytes));
+                images.insert(windows, image.clone());
+                images.entry(id).or_insert(image.clone());
+                let key = match mac {
+                    "google-chrome" => "macos:google-chrome",
+                    "microsoft-edge" => "macos:microsoft-edge",
+                    "firefox" => "macos:firefox",
+                    _ => continue,
+                };
+                images.entry(key).or_insert(image);
             }
         }
         Self(images)
@@ -245,4 +269,31 @@ fn cask_artwork_requires_an_exact_listing() {
         assert!(icons.update_artwork(&Listing::Cask(token)).is_none());
         assert!(icons.for_row(3, None, Some(Listing::Cask(token))).is_none());
     }
+}
+
+#[test]
+fn local_browser_keys_are_exact() {
+    let icons = Icons::with_local(|id| (id == "Google.Chrome").then(|| vec![0]));
+    let chrome = icons.for_row(1, Some("google.chrome"), None).unwrap();
+    for key in [
+        Listing::WinGet("Google.Chrome"),
+        Listing::Cask("google-chrome"),
+    ] {
+        assert!(Arc::ptr_eq(&chrome, &icons.update_artwork(&key).unwrap()));
+    }
+    assert!(
+        icons
+            .update_artwork(&Listing::WinGet("Google.Chrome.Beta"))
+            .is_none()
+    );
+    assert!(
+        icons
+            .update_artwork(&Listing::Cask("google-chrome@beta"))
+            .is_none()
+    );
+    assert!(
+        icons
+            .for_row(0, None, Some(Listing::WinGet("Google.Chrome")))
+            .is_none()
+    );
 }

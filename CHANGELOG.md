@@ -1,4 +1,6 @@
 # Unreleased
+
+Show local Chrome and Edge icons when available on Windows and Mac, plus Firefox on Mac.
 CLI and MCP update previews now report the next step for each product and explicitly identify that unattended installation is unavailable.
 
 Stop downloads now interrupts network retry waits during verification. Installer retries are unchanged.
