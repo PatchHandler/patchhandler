@@ -9,7 +9,7 @@ This is a development preview. Milestone work overlaps. No production installer 
 | M2 Security | Selected Firefox and Chrome advisories, affected ranges, fix information and exploitation flags | Expand products and attributed disclosures, review uncertain version ranges |
 | M3 Inventory | Native scans, Edge and WebView2 separation, runtime protection, local comparisons and selective signed refresh | Increase identity coverage, persist private snapshots and validate on additional machines |
 | M4 Updates | Plan review, bounded verification queue, publisher checks, exclusions and local receipts | Test real publisher files, validate package contents, implement approved sequential installation, result verification and supported rollback |
-| M5 Desktop | Six GPUI views, native status icon, batch preview, keyboard list navigation, live download verification progress and exclusion management | Interactive install progress, error recovery, keyboard access to buttons and assistive technology verification |
+| M5 Desktop | Six GPUI views, native status icon, batch preview, keyboard list/button navigation, accessible control labels, live download verification progress and exclusion management | Interactive install progress, error recovery and full assistive technology verification |
 | M6 Automation | Opt-in scheduling, CLI, MCP previews, installation results, macOS Firefox pilot recovery review and portable lists | Live registration tests, notifications, automatic policy and signed self-update |
 | M7 Website | Public pilot catalog and publisher links | Expand coverage, deploy refreshed pages after review and validate caching |
 | M8 Communications | Public support address and RSS | Review workflow and communications tooling |

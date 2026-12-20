@@ -123,7 +123,7 @@ In Discover, select Firefox and choose Review to inspect the source, hash, publi
 
 On Windows or macOS, run cargo run --locked --manifest-path desktop/Cargo.toml from this checkout. Add -- --demo to exercise example installations without reading installed software or writing history. Both modes read and validate the local catalog. A packaged app will need a catalog directory next to its executable.
 
-Tab cycles the six sections. Type to filter and press Escape to clear. F5 checks online and rescans. Click a row for details. In Discover select Firefox and VLC to review a batch. This preview cannot launch installers. An unreadable preferences file pauses new desktop downloads. Close the app, back up preferences.json and move it out of the profile to restore defaults. Run cargo test --locked preferences:: for storage tests. Windows was exercised locally. Full macOS UI verification, screen-reader support, release packaging and code signing remain open.
+Tab and Shift+Tab move through controls. Control-Tab and Control-Shift-Tab cycle the six sections. Press Escape to focus the main view, then type to filter. F5 checks online and rescans. Click a row for details. In Discover select Firefox and VLC to review a batch. This preview cannot launch installers. An unreadable preferences file pauses new desktop downloads. Close the app, back up preferences.json and move it out of the profile to restore defaults. Run cargo test --locked preferences:: for storage tests. Windows was exercised locally. Full macOS UI verification, screen-reader support, release packaging and code signing remain open.
 
 ## Local MCP preview
 
@@ -285,7 +285,7 @@ Run `cargo test --locked updates::results` for offline Windows and macOS fixture
 
 The sidebar uses the official mark in light mode and a high-contrast version in dark mode. Switch themes in Settings to check both without restarting. Run `cargo test --locked --manifest-path desktop/Cargo.toml dark_sidebar`.
 
-Use Tab or Shift+Tab to change sections. Type to filter, then use Up and Down, Page Up and Page Down, Home or End to move through the results. Enter opens details. Space on a focused row toggles selection in Updates or Discover. Escape returns from details or clears the filter and update selection. Use Ctrl+Enter on Windows or Cmd+Enter on macOS to open an update or Discover review. Scroll details with arrows, Page Up, Page Down, Home and End. Confirmation buttons still require a pointer. Test with `cargo test --locked --manifest-path desktop/Cargo.toml keyboard_traverses`.
+Use Control-Tab or Control-Shift-Tab to change sections. Tab and Shift+Tab move between section tabs and buttons; Enter or Space activates the focused control. With the main view focused, type to filter, then use Up and Down, Page Up and Page Down, Home or End to move through the results. Enter opens details. Space on a focused row toggles selection in Updates or Discover. Escape returns from details or clears the filter and update selection. Use Ctrl+Enter on Windows or Cmd+Enter on macOS to open an update or Discover review. Scroll details with arrows, Page Up, Page Down, Home and End. Buttons expose accessible names and a visible keyboard focus border. The main view regains focus when a focused control disappears. Installation confirmation still requires the current reviewed plan and its existing consent delay. Test with `cargo test --locked --manifest-path desktop/Cargo.toml keyboard_traverses`.
 
 ### macOS VS Code pilot
 

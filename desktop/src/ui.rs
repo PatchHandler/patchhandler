@@ -134,8 +134,12 @@ impl Desktop {
             })
             .detach();
         }
-        let focus = cx.focus_handle();
+        let focus = cx.focus_handle().tab_index(0).tab_stop(true);
         focus.focus(window, cx);
+        cx.on_focus_lost(window, |this, window, cx| {
+            this.focus.focus(window, cx);
+        })
+        .detach();
         let demo = std::env::args().any(|s| s == "--demo");
         if !demo && daily.is_none() {
             cx.spawn(async move |this, cx| {
@@ -1131,8 +1135,14 @@ fn button(
     label: impl Into<gpui::SharedString>,
     c: Palette,
 ) -> gpui::Stateful<gpui::Div> {
+    let label = label.into();
     div()
         .id(id)
+        .role(gpui::Role::Button)
+        .aria_label(label.clone())
+        .border_2()
+        .border_color(rgb(c.chosen))
+        .tab_index(0)
         .cursor_pointer()
         .px_3()
         .py_2()
@@ -1142,7 +1152,8 @@ fn button(
         .text_sm()
         .font_weight(FontWeight::SEMIBOLD)
         .hover(move |s| s.bg(rgb(c.line)))
-        .child(label.into())
+        .focus_visible(move |s| s.border_color(rgb(c.accent)))
+        .child(label)
 }
 impl Render for Desktop {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1152,6 +1163,9 @@ impl Render for Desktop {
         let c = colors(self.prefs.light);
         let compact = _window.viewport_size().height < px(580.);
         let mut nav = div()
+            .id("sections")
+            .role(gpui::Role::TabList)
+            .aria_label("Sections")
             .w(px(222.))
             .flex_shrink_0()
             .h_full()
@@ -1187,6 +1201,13 @@ impl Render for Desktop {
             nav = nav.child(
                 div()
                     .id(("tab", i))
+                    .role(gpui::Role::Tab)
+                    .aria_label(name)
+                    .aria_selected(active)
+                    .border_2()
+                    .border_color(rgb(if active { c.chosen } else { c.panel }))
+                    .tab_index(0)
+                    .focus_visible(move |s| s.border_color(rgb(c.accent)))
                     .flex()
                     .justify_between()
                     .items_center()
@@ -1208,8 +1229,9 @@ impl Render for Desktop {
                     } else {
                         String::new()
                     }))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, _, window, cx| {
                         this.select(i);
+                        this.focus.focus(window, cx);
                         if i == 5 {
                             this.daily_action(crate::DailyAction::Status, cx);
                         }
@@ -1269,6 +1291,10 @@ impl Render for Desktop {
                     .items_center()
                     .child(
                         div()
+                            .id("section-heading")
+                            .role(gpui::Role::Heading)
+                            .aria_level(1)
+                            .aria_label(TABS[self.tab])
                             .text_2xl()
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(TABS[self.tab]),
@@ -1298,6 +1324,9 @@ impl Render for Desktop {
             )
             .child(
                 div()
+                    .id("scan-summary")
+                    .role(gpui::Role::Status)
+                    .aria_label(self.data.summary.clone())
                     .text_sm()
                     .text_color(rgb(c.muted))
                     .child(self.data.summary.clone()),
@@ -1340,6 +1369,8 @@ impl Render for Desktop {
                 .child(
                     div()
                         .id("details")
+                        .role(gpui::Role::Document)
+                        .aria_label(details.clone())
                         .track_scroll(&self.details_scroll)
                         .flex_1()
                         .overflow_y_scroll()
@@ -1925,6 +1956,8 @@ impl Render for Desktop {
             );
             let mut list = div()
                 .id(("list", self.tab))
+                .role(gpui::Role::List)
+                .aria_label(format!("{} results", TABS[self.tab]))
                 .track_scroll(&self.scroll)
                 .flex_1()
                 .min_h_0()
@@ -1982,6 +2015,10 @@ impl Render for Desktop {
                 list = list.child(
                     div()
                         .id(("row", ix))
+                        .role(gpui::Role::ListItem)
+                        .aria_label(format!("{}. {}. {}", r.name, r.meta, r.status))
+                        .aria_selected(chosen || picked)
+                        .when(self.cursor == Some(ix), |row| row.aria_active_descendant())
                         .when(self.cursor == Some(ix), |row| {
                             row.bg(rgb(c.chosen))
                                 .border_l_4()
@@ -2044,6 +2081,11 @@ impl Render for Desktop {
                                     if chosen { "Selected" } else { "Select" },
                                     c,
                                 )
+                                .aria_label(format!(
+                                    "{} {}",
+                                    if chosen { "Deselect" } else { "Select" },
+                                    r.name
+                                ))
                                 .on_click(cx.listener(
                                     move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -2093,7 +2135,8 @@ impl Render for Desktop {
                                     r.status.clone()
                                 }),
                         )
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.focus.focus(window, cx);
                             this.cursor = Some(ix);
                             if let Some(package) = &package {
                                 this.package_history(Some(package.clone()), cx);
@@ -2147,6 +2190,11 @@ impl Render for Desktop {
             }
         }
         div()
+            .id("desktop")
+            .role(gpui::Role::Application)
+            .aria_label("PatchHandler")
+            .aria_description("Tab moves between controls. Control-Tab changes sections. With the main view focused, type to filter and use arrows to navigate results. Escape returns to the main view.")
+            .tab_group()
             .size_full()
             .flex()
             .bg(rgb(c.bg))
@@ -2160,18 +2208,28 @@ impl Render for Desktop {
             .on_action(|_: &crate::menu::CloseWindow, window, _| window.remove_window())
             .on_action(|_: &crate::menu::MinimizeWindow, window, _| window.minimize_window())
             .on_action(|_: &crate::menu::ZoomWindow, window, _| window.zoom_window())
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let k = &event.keystroke;
                 match k.key.as_str() {
-                    "tab" => {
+                    "tab" if k.modifiers.control && !k.modifiers.platform && !k.modifiers.alt => {
                         this.select((this.tab + if k.modifiers.shift { 5 } else { 1 }) % 6);
+                        this.focus.focus(window, cx);
                         if this.tab == 5 {
                             this.daily_action(crate::DailyAction::Status, cx);
                         }
                     }
+                    "tab" if !k.modifiers.platform && !k.modifiers.alt => {
+                        if k.modifiers.shift {
+                            window.focus_prev(cx);
+                        } else {
+                            window.focus_next(cx);
+                        }
+                        cx.stop_propagation();
+                    }
                     key @ ("down" | "up" | "home" | "end" | "pageup" | "pagedown" | "enter"
                     | "space")
                         if this.tab != 5
+                            && this.focus.is_focused(window)
                             && !this.busy
                             && this.details.is_none()
                             && !k.modifiers.control
@@ -2211,6 +2269,7 @@ impl Render for Desktop {
                     "f6" => this.show_downloads(cx),
                     "f5" => this.rescan(true, cx),
                     "escape" => {
+                        this.focus.focus(window, cx);
                         this.viewing_progress = false;
                         this.update_target = None;
                         this.pending = None;
@@ -2233,12 +2292,13 @@ impl Render for Desktop {
                             this.reset_list()
                         }
                     }
-                    "backspace" if this.tab != 5 && this.details.is_none() => {
+                    "backspace" if this.tab != 5 && this.details.is_none() && this.focus.is_focused(window) => {
                         this.chosen_updates.clear();
                         this.query.pop();
                         this.reset_list()
                     }
                     _ if this.tab != 5
+                        && this.focus.is_focused(window)
                         && this.details.is_none()
                         && !k.modifiers.control
                         && !k.modifiers.platform

@@ -1,4 +1,5 @@
 # Unreleased
+Expose desktop section tabs, buttons, results and details to accessibility clients; support keyboard button activation and restore focus after controls disappear.
 Allow stopping queued verification downloads while active checks finish.
 Frame tray counts and the all-clear check with the PatchHandler window mark.
 Require a matching per-user Windows VS Code installation when checking installer history.
