@@ -1,5 +1,7 @@
 # Unreleased
 
+Test packaged CLI and MCP portable plans across four targets, including denied inventory access and tampered directory signatures.
+
 Export Python series and stable .NET SDK bands together from Installed or inventory-enabled MCP. Runtime entries remain manual reminders.
 
 Suggest an alert-friendly check time for fully muted schedules and list remaining alert times for partially muted schedules.

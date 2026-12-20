@@ -103,6 +103,53 @@ def check_windows_bundle(binaries, gui, cli, host):
                 raise ValueError(f"Unexpected Windows subsystem: {name}")
 
 
+def check_portable_mcp(exe, work, env, entries, text, reviews, *, reject=False):
+    """Compare the extracted CLI and default MCP server without inventory access."""
+    requests = []
+
+    def request(method, params, number=None):
+        row = dict(jsonrpc="2.0", method=method, params=params)
+        if number is not None:
+            row["id"] = number
+        requests.append(json.dumps(row))
+
+    request("initialize", dict(protocolVersion="2025-11-25", capabilities={},
+                               clientInfo=dict(name="portable-check", version="1")), 1)
+    request("notifications/initialized", {})
+    request("tools/call", dict(name="export_installed_with_python_and_sdks", arguments={}), 2)
+    request("tools/call", dict(name="export_software_list", arguments=dict(ids=sorted(set(entries)))), 3)
+    for number, (platform, arch, _) in enumerate(reviews, 4):
+        request("tools/call", dict(name="import_software_list",
+                arguments=dict(text=text, platform=platform, architecture=arch)), number)
+    result = subprocess.run([exe, "mcp"], cwd=work, env=env, timeout=90, capture_output=True,
+                            input=("\n".join(requests) + "\n").encode())
+    if result.returncode or result.stderr:
+        raise RuntimeError("Packaged MCP portable session failed")
+    replies = [json.loads(line) for line in result.stdout.splitlines()]
+    if ([row.get("id") for row in replies] != list(range(1, 4 + len(reviews)))
+            or replies[0]["result"]["protocolVersion"] != "2025-11-25"
+            or replies[1].get("error", {}).get("code") != -32602):
+        raise RuntimeError("Packaged MCP session or inventory boundary mismatch")
+    if reject:
+        for reply in replies[2:]:
+            if reply["result"].get("isError") is not True or "structuredContent" in reply["result"]:
+                raise RuntimeError("Packaged MCP accepted a damaged directory")
+        return
+    if replies[2]["result"]["structuredContent"] != {"text": text}:
+        raise RuntimeError("Packaged MCP inventory boundary or selected export mismatch")
+    for reply, (_, _, expected) in zip(replies[3:], reviews):
+        actual = reply["result"]["structuredContent"]
+        # Independent reviews have different creation times and deadlines.
+        def stable(review):
+            plan = review["plan"]
+            if not 0 < plan["created"] < plan["expires"]:
+                raise RuntimeError("Invalid packaged plan lifetime")
+            return {**review, "plan": {k: v for k, v in plan.items() if k not in ("created", "expires")}}
+        if stable(actual) != stable(expected):
+            raise RuntimeError("Packaged MCP and CLI portable plans differ")
+    print("Verified packaged MCP inventory denial, selected export and portable plan parity")
+
+
 def check_portable(exe, work, env):
     """Exercise both target platforms from an extracted package without installing."""
     path = work / "Portable & QA.txt"
@@ -127,8 +174,11 @@ def check_portable(exe, work, env):
     probe("export", path, "mozilla.firefox", reject=True)
     if path.read_text(encoding="utf-8").splitlines() != expected:
         raise RuntimeError("Export differs from selected IDs or allowed overwrite")
+    reviews = []
     for target, arch, mapped, source, native, other in [
         ("windows", "x64", "microsoft.visualstudiocode", entries[1], [entries[0], entries[2]], entries[3]),
+        ("windows", "arm64", "microsoft.visualstudiocode", entries[1], [entries[0], entries[2]], entries[3]),
+        ("macos", "x64", "mozilla.firefox", entries[0], [entries[1], entries[3]], entries[2]),
         ("macos", "arm64", "mozilla.firefox", entries[0], [entries[1], entries[3]], entries[2]),
     ]:
         review = probe("import", path, target, arch)
@@ -141,6 +191,9 @@ def check_portable(exe, work, env):
                 or plan["platform"] != target or plan["architecture"] != arch
                 or [row["id"] for row in plan["items"]] != [mapped]):
             raise RuntimeError("Unexpected cross-platform portable review")
+        reviews.append((target, arch, review))
+    text = path.read_text(encoding="utf-8")
+    check_portable_mcp(exe, work, env, entries, text, reviews)
     # Only the receiving machine's preferences affect a local import.
     profile = work / "portable-profile"
     profile.mkdir()
@@ -173,6 +226,7 @@ def check_portable(exe, work, env):
         try:
             signature.write_bytes(bytes(len(original)))
             probe("import", path, "windows", "x64", reject=True)
+            check_portable_mcp(exe, work, env, entries, text, reviews, reject=True)
         finally:
             signature.write_bytes(original)
     print("Verified portable imports, duplicate handling, Python reminders and directory signature rejection")
