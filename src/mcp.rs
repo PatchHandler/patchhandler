@@ -285,7 +285,7 @@ fn call(
             let results=rows.iter().rev().map(|r|json!({
                 "id":r.artifact.id,"version":r.artifact.version,"platform":r.artifact.platform,
                 "architecture":r.artifact.architecture,"finished":r.finished,"checked":r.checked,
-                "exit_code":r.exit_code,"restart_report":r.restart_report(),"state":r.state
+                "exit_code":r.exit_code,"restart_report":r.restart_report(),"state":r.state,"verification_issue":r.verification_issue
             })).collect::<Vec<_>>();
             let manager = publication::winget::results::history(cache)?
                 .into_iter()

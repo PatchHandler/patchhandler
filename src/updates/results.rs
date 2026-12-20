@@ -32,9 +32,59 @@ impl State {
     }
 }
 
+/// Fixed categories only. Never persist other registrations or file paths.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum VerificationIssue {
+    Superseded,
+    UnsupportedProduct,
+    DifferentPlatform,
+    IncompleteInventory,
+    PossibleConflict,
+    MultipleCopies,
+    NotDetected,
+    DifferentScope,
+    VersionMissing,
+    DifferentVersion,
+    UnexpectedRegistration,
+    BinaryUnverified,
+}
+impl VerificationIssue {
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::Superseded => "A later installation attempt replaced this pending check.",
+            Self::UnsupportedProduct => "This product has no supported verification method.",
+            Self::DifferentPlatform => "The receipt belongs to a different operating system.",
+            Self::IncompleteInventory => "The inventory scan was incomplete.",
+            Self::PossibleConflict => {
+                "A similar registration may belong to another edition. Check Installed."
+            }
+            Self::MultipleCopies => {
+                "Several copies matched. Check their versions and locations in Installed."
+            }
+            Self::NotDetected => "The scan did not find a matching installation.",
+            Self::DifferentScope => {
+                "The copy found has a different installation scope. Check the user and all-users installations."
+            }
+            Self::VersionMissing => "The installed version could not be read.",
+            Self::DifferentVersion => {
+                "The installed version differs from the installer version. Check Installed before retrying."
+            }
+            Self::UnexpectedRegistration => {
+                "The installation source or edition differs from the expected one."
+            }
+            Self::BinaryUnverified => {
+                "The installed executable could not be verified. Check its location and architecture."
+            }
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Receipt {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification_issue: Option<VerificationIssue>,
     pub artifact: Artifact,
     pub finished: u64,
     pub exit_code: Option<i32>,
@@ -84,7 +134,7 @@ impl Receipt {
     }
     pub fn description(&self) -> String {
         format!(
-            "{} {} | {} | exit {} | finished {} UTC epoch | checked {}",
+            "{} {} | {} | exit {} | finished {} UTC epoch | checked {}{}",
             self.artifact.id,
             self.artifact.version,
             self.status(),
@@ -92,12 +142,25 @@ impl Receipt {
                 .map_or_else(|| "unknown".into(), |c| c.to_string()),
             self.finished,
             self.checked
-                .map_or_else(|| "never".into(), |v| v.to_string())
+                .map_or_else(|| "never".into(), |v| v.to_string()),
+            self.verification_issue
+                .map(|issue| format!(" | {}", issue.message()))
+                .unwrap_or_default()
         )
     }
     fn valid(&self) -> bool {
         let start = initial(&self.artifact, self.exit_code);
-        self.artifact.valid()
+        let consistent = match self.verification_issue {
+            None => true,
+            Some(VerificationIssue::IncompleteInventory) => false,
+            Some(reason) => {
+                self.state == State::Unknown
+                    && start == State::Pending
+                    && (reason == VerificationIssue::Superseded) == self.checked.is_none()
+            }
+        };
+        consistent
+            && self.artifact.valid()
             && match self.checked {
                 None => {
                     self.state == start || (start == State::Pending && self.state == State::Unknown)
@@ -159,6 +222,7 @@ pub fn record_exit(
             .filter(|r| r.artifact.id == artifact.id && r.state == State::Pending)
         {
             r.state = State::Unknown;
+            r.verification_issue = Some(VerificationIssue::Superseded);
         }
         if rows.len() == KEEP {
             let i = rows
@@ -168,6 +232,7 @@ pub fn record_exit(
             rows.remove(i);
         }
         rows.push(Receipt {
+            verification_issue: None,
             artifact: artifact.clone(),
             finished,
             exit_code: code,
@@ -177,36 +242,61 @@ pub fn record_exit(
         Ok(true)
     })
 }
+fn verify_copy(
+    a: &Artifact,
+    inv: &Inventory,
+    compatible: impl FnOnce(&Instance, &Artifact) -> Option<bool>,
+) -> Result<(), VerificationIssue> {
+    use VerificationIssue::*;
+    let (_, _, _, title) = crate::PRODUCTS
+        .iter()
+        .find(|p| p.0 == a.id)
+        .ok_or(UnsupportedProduct)?;
+    if inv.unreadable != 0 {
+        return Err(IncompleteInventory);
+    }
+    if super::conflicting_copy(&a.id, title, inv).is_some() {
+        return Err(PossibleConflict);
+    }
+    let mut exact = inv.instances.iter().filter(|i| i.id == Some(a.id.as_str()));
+    let i = exact.next().ok_or(NotDetected)?;
+    if exact.next().is_some() {
+        return Err(MultipleCopies);
+    }
+    let scope = if a.id == "microsoft.visualstudiocode" {
+        "user"
+    } else {
+        "machine"
+    };
+    if i.scope != scope {
+        return Err(DifferentScope);
+    }
+    if i.version.as_deref().ok_or(VersionMissing)? != a.version {
+        return Err(DifferentVersion);
+    }
+    let registration = match a.platform.as_str() {
+        "windows" => {
+            i.source == "registry64"
+                && (a.id != "mozilla.firefox" || i.name == "Mozilla Firefox (x64 en-US)")
+        }
+        "macos" => i.source == "Info.plist",
+        _ => false,
+    };
+    if !registration {
+        return Err(UnexpectedRegistration);
+    }
+    if compatible(i, a) != Some(true) {
+        return Err(BinaryUnverified);
+    }
+    Ok(())
+}
+#[cfg(test)]
 fn observed(
     a: &Artifact,
     inv: &Inventory,
     compatible: impl FnOnce(&Instance, &Artifact) -> Option<bool>,
 ) -> bool {
-    let Some((_, _, _, title)) = crate::PRODUCTS.iter().find(|p| p.0 == a.id) else {
-        return false;
-    };
-    if inv.unreadable != 0 || super::conflicting_copy(&a.id, title, inv).is_some() {
-        return false;
-    }
-    let mut exact = inv.instances.iter().filter(|i| i.id == Some(a.id.as_str()));
-    let Some(i) = exact.next() else { return false };
-    exact.next().is_none()
-        && i.scope
-            == if a.id == "microsoft.visualstudiocode" {
-                "user"
-            } else {
-                "machine"
-            }
-        && i.version.as_deref() == Some(a.version.as_str())
-        && match a.platform.as_str() {
-            "windows" => {
-                i.source == "registry64"
-                    && (a.id != "mozilla.firefox" || i.name == "Mozilla Firefox (x64 en-US)")
-            }
-            "macos" => i.source == "Info.plist",
-            _ => false,
-        }
-        && compatible(i, a) == Some(true)
+    verify_copy(a, inv, compatible).is_ok()
 }
 /// Confirm only this attempt. A slow registry refresh must not consume the
 /// next normal scan or change pending receipts for unrelated applications.
@@ -226,7 +316,10 @@ fn confirm_attempt(
     inv: &Inventory,
     compatible: impl FnOnce(&Instance, &Artifact) -> Option<bool>,
 ) -> io::Result<bool> {
-    if now <= finished || artifact.platform != "windows" || !observed(artifact, inv, compatible) {
+    if now <= finished
+        || artifact.platform != "windows"
+        || verify_copy(artifact, inv, compatible).is_err()
+    {
         return Ok(false);
     }
     let mut verified = false;
@@ -302,9 +395,12 @@ fn reconcile_with(
             .iter_mut()
             .filter(|r| r.state == State::Pending && now > r.finished)
         {
-            let verified =
-                r.artifact.platform == platform && observed(&r.artifact, inv, &compatible);
-            r.state = if verified {
+            r.verification_issue = if r.artifact.platform == platform {
+                verify_copy(&r.artifact, inv, &compatible).err()
+            } else {
+                Some(VerificationIssue::DifferentPlatform)
+            };
+            r.state = if r.verification_issue.is_none() {
                 State::Verified
             } else {
                 State::Unknown
@@ -478,6 +574,52 @@ mod tests {
                 ]
             );
         }
+        Ok(())
+    }
+    #[test]
+    fn diagnostics_do_not_promote_or_expose_ambiguous_receipts() -> io::Result<()> {
+        use VerificationIssue::*;
+        let (a, mut inv) = fixture("windows");
+        let check = |inv: &Inventory| verify_copy(&a, inv, |_, _| Some(true));
+        assert_eq!(verify_copy(&a, &inv, |_, _| None), Err(BinaryUnverified));
+        inv.instances[0].source = "registry32";
+        assert_eq!(check(&inv), Err(UnexpectedRegistration));
+        inv.instances[0].source = "registry64";
+        inv.instances[0].scope = "user";
+        assert_eq!(check(&inv), Err(DifferentScope));
+        inv.instances[0].scope = "machine";
+        inv.instances[0].version = None;
+        assert_eq!(check(&inv), Err(VersionMissing));
+        inv.instances[0].version = Some("161.0".into());
+        assert_eq!(check(&inv), Err(DifferentVersion));
+        inv.instances.clear();
+        assert_eq!(check(&inv), Err(NotDetected));
+        let (_, mut inv) = fixture("windows");
+        inv.instances.push(fixture("windows").1.instances.remove(0));
+        inv.instances[1].location = Some("private-location".into());
+        assert_eq!(check(&inv), Err(MultipleCopies));
+        let tmp = tempfile::tempdir()?;
+        let dir = tmp.path();
+        record_exit(dir, &a, 1, Some(0))?;
+        inv.unreadable = 1;
+        reconcile_with(dir, &inv, 2, "windows", |_, _| panic!())?;
+        let pending = history(dir)?.remove(0);
+        assert_eq!(pending.state, State::Pending);
+        assert!(pending.verification_issue.is_none());
+        inv.unreadable = 0;
+        reconcile_with(dir, &inv, 3, "windows", |_, _| panic!())?;
+        let mut row = history(dir)?.remove(0);
+        assert_eq!(row.verification_issue, Some(MultipleCopies));
+        assert_eq!(row.state, State::Unknown);
+        assert!(row.description().contains("Several copies"));
+        assert!(!std::fs::read_to_string(dir.join(NAME))?.contains("private-location"));
+        row.state = State::Verified;
+        assert!(!row.valid());
+        row.state = State::Unknown;
+        row.verification_issue = None;
+        let legacy = serde_json::to_vec(&[row])?;
+        std::fs::write(dir.join(NAME), legacy)?;
+        assert!(history(dir)?[0].verification_issue.is_none());
         Ok(())
     }
     #[test]

@@ -1,4 +1,6 @@
 # Unreleased
+Explain unconfirmed native installation results in History, the CLI and inventory-authorized MCP sessions.
+
 Check rollback risks from observed version increases and verified installer receipts in desktop History.
 
 Check numeric rollback targets against installed copies, exclusions, listing history and known exploitation in CLI and inventory-authorized MCP sessions.
