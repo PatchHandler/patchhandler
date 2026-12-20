@@ -1,4 +1,6 @@
 # Unreleased
+Detect side-by-side .NET, ASP.NET Core and Windows Desktop shared runtimes separately from SDKs.
+
 Optionally preserve stable .NET SDK feature bands as separate manual reminders in portable lists.
 
 Check imported and selected app lists in the background. Hiding the window or dismissing the check discards its result.

@@ -28,7 +28,7 @@ fn valid(path: &Path) -> bool {
             .components()
             .any(|p| p == std::path::Component::ParentDir)
 }
-pub(super) fn ordinary(m: &fs::Metadata) -> bool {
+pub(crate) fn ordinary(m: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;

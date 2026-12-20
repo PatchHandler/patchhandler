@@ -279,6 +279,9 @@ fn runtime_row(item: &inventory::Instance) -> Option<Row> {
         "php" => "PHP",
         "rust" => "Rust",
         "dotnet-sdk" => ".NET SDK",
+        "dotnet-runtime" => ".NET Runtime",
+        "aspnet-runtime" => "ASP.NET Core Runtime",
+        "windowsdesktop-runtime" => ".NET Windows Desktop Runtime",
         _ => return None,
     };
     let location = item.location.as_deref().unwrap_or("Location unavailable");

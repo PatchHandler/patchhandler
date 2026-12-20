@@ -23,6 +23,16 @@ def fixtures(home):
         path.mkdir(parents=True)
         (path / 'dotnet.dll').touch()
         expected.add(('dotnet-sdk', version))
+    for framework, family, marker in [
+        ('Microsoft.NETCore.App', 'dotnet-runtime', 'System.Private.CoreLib.dll'),
+        ('Microsoft.AspNetCore.App', 'aspnet-runtime', 'Microsoft.AspNetCore.dll'),
+    ]:
+        for version in ('8.0.1', '8.0.2'):
+            path = home / '.dotnet/shared' / framework / version
+            path.mkdir(parents=True)
+            (path / marker).touch()
+            (path / (framework + '.deps.json')).touch()
+            expected.add((family, version))
     for version in ('17.0.11', '21.0.2'):
         path = home / 'Library/Java/JavaVirtualMachines' / version / 'Contents/Home'
         (path / 'bin').mkdir(parents=True)

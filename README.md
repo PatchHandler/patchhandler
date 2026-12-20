@@ -178,6 +178,8 @@ patchhandler import selected.txt windows x64 --json
 patchhandler import selected.txt macos arm64
 ```
 
+The Installed view and `patchhandler runtimes --json` show separate .NET, ASP.NET Core and Windows Desktop shared runtime directories in standard system and user .NET roots. Detection checks a version folder, framework dependency manifest and matching library without launching the runtime. These observations do not verify installation health or authorize replacement. Shared runtimes stay out of SDK exports.
+
 Use Installed > **Copy with .NET SDKs**, `patchhandler export setup.txt --include-sdks` or inventory-authorized MCP `export_installed_with_sdks` to include stable .NET SDK feature bands. SDKs 8.0.100 and 8.0.112 share one `dotnet.sdk.8.0.1xx` reminder. 8.0.200 gets its own. Preview SDKs are omitted. Imports show `manual_sdk_bands` for manual setup only. Combine both CLI flags to include Python and SDKs.
 
 To include Python, use Installed > **Copy with Python**, `patchhandler export setup.txt --include-python` or inventory-authorized MCP `export_installed_with_python`. Stable numeric Python versions contribute one reminder per detected major.minor series, such as `python.series.3.11`. A reminder omits patch, architecture, location and installation count. The desktop import preview checks for an observed series on this computer. CLI and MCP return `manual_python_series` for the requested target. These reminders never enter a download or installation plan. They neither guarantee target availability nor change existing interpreters or defaults. Older clients report them as unsupported. Run `cargo test --locked portable_python` and `cargo test --locked --manifest-path desktop/Cargo.toml parallel_python`.
@@ -388,7 +390,7 @@ Use History, Recheck or `patchhandler recheck-winget Git.Git --json` with the ex
 
 ### Local Mac check
 
-From the public repository on a Mac with Rust stable and Python 3.11+, run `python3 scripts/check_macos.py`. This builds the native CLI, uses a disposable home for four Python versions, three SDKs and two JDKs, checks both Mac listing architectures and previews a daily schedule without registering it. The scanner can read system installation folders. No inventory is printed or sent. The first build may fetch dependencies. Run `python3 scripts/bundle.py --debug` to repeat the checks on the packaged CLI. Interactive desktop and platform signing checks remain separate.
+From the public repository on a Mac with Rust stable and Python 3.11+, run `python3 scripts/check_macos.py`. This builds the native CLI, uses a disposable home for four Python versions, three SDKs, four shared framework installations and two JDKs, checks both Mac listing architectures and previews a daily schedule without registering it. The scanner can read system installation folders. No inventory is printed or sent. The first build may fetch dependencies. Run `python3 scripts/bundle.py --debug` to repeat the checks on the packaged CLI. Interactive desktop and platform signing checks remain separate.
 
 ### Background checks on battery
 

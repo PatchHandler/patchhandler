@@ -33,6 +33,13 @@ pub enum Decision {
     Unknown,
 }
 pub(crate) fn sdk_band(version: &str) -> Option<(u32, u32, u32)> {
+    let [major, minor, patch, _] = dotnet_version(version)?;
+    (100..=999)
+        .contains(&patch)
+        .then_some((major, minor, patch / 100))
+}
+
+fn dotnet_version(version: &str) -> Option<[u32; 4]> {
     let (core, suffix) = version.split_once('-').unwrap_or((version, ""));
     if core != version
         && (suffix.is_empty()
@@ -43,12 +50,10 @@ pub(crate) fn sdk_band(version: &str) -> Option<(u32, u32, u32)> {
     {
         return None;
     }
-    let [major, minor, patch, _] = numeric(core)?;
-    (core.split('.').count() == 3 && (100..=999).contains(&patch)).then_some((
-        major,
-        minor,
-        patch / 100,
-    ))
+    if core.split('.').count() != 3 {
+        return None;
+    }
+    numeric(core)
 }
 
 impl Runtime {
@@ -107,11 +112,80 @@ fn directories(root: &Path, out: &mut Runtimes) -> Vec<PathBuf> {
     }
     paths
 }
-fn sdks(root: &Path, scope: &'static str, out: &mut Runtimes) {
+fn dotnet(root: &Path, scope: &'static str, out: &mut Runtimes) {
+    use crate::inventory::folders::ordinary;
+    let dir = |p: &Path| {
+        p.symlink_metadata()
+            .is_ok_and(|m| m.is_dir() && ordinary(&m))
+    };
+    if !root.is_absolute() || !dir(root) {
+        return;
+    }
+    let shared = root.join("shared");
+    if dir(&shared) {
+        for (name, source, marker) in [
+            (
+                "Microsoft.NETCore.App",
+                "dotnet-core",
+                "System.Private.CoreLib.dll",
+            ),
+            (
+                "Microsoft.AspNetCore.App",
+                "dotnet-aspnet",
+                "Microsoft.AspNetCore.dll",
+            ),
+            (
+                "Microsoft.WindowsDesktop.App",
+                "dotnet-desktop",
+                "PresentationFramework.dll",
+            ),
+        ] {
+            let base = shared.join(name);
+            if !dir(&base) {
+                continue;
+            }
+            for location in directories(&base, out) {
+                if !dir(&location) {
+                    continue;
+                }
+                let Some(version) = location
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .filter(|v| dotnet_version(v).is_some())
+                else {
+                    continue;
+                };
+                let file = |p: PathBuf| {
+                    p.symlink_metadata()
+                        .is_ok_and(|m| m.is_file() && ordinary(&m))
+                };
+                if !file(location.join(marker)) || !file(location.join(format!("{name}.deps.json")))
+                {
+                    continue;
+                }
+                out.instances.push(Runtime {
+                    family: family(source).expect("known shared framework"),
+                    version: Some(version.into()),
+                    architecture: None,
+                    source,
+                    scope,
+                    tag: format!("{name} {version}"),
+                    location,
+                    policy: "preserve",
+                });
+            }
+        }
+    }
+    if !dir(&root.join("sdk")) {
+        return;
+    }
     for location in directories(&root.join("sdk"), out) {
-        match location.join("dotnet.dll").metadata() {
+        if !dir(&location) {
+            continue;
+        }
+        match location.join("dotnet.dll").symlink_metadata() {
             Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
-            Ok(meta) if meta.is_file() => (),
+            Ok(meta) if meta.is_file() && ordinary(&meta) => (),
             _ => {
                 out.unreadable += 1;
                 continue;
@@ -258,6 +332,9 @@ pub(crate) fn snapshot_version(source: &str, v: &str) -> bool {
 pub(crate) fn family(source: &str) -> Option<&'static str> {
     match source {
         "pep514-64" | "pep514-32" | "python-framework" => Some("python"),
+        "dotnet-core" => Some("dotnet-runtime"),
+        "dotnet-aspnet" => Some("aspnet-runtime"),
+        "dotnet-desktop" => Some("windowsdesktop-runtime"),
         "sdk-directory" => Some("dotnet-sdk"),
         "java-release" => Some("java"),
         "rustup-toolchain" => Some("rust"),
@@ -391,7 +468,7 @@ pub fn scan() -> Runtimes {
                     php::windows(&path, &mut out);
                 }
                 windows_java(&dir, &mut out);
-                sdks(&dir.join("dotnet"), "machine", &mut out)
+                dotnet(&dir.join("dotnet"), "machine", &mut out)
             }
         }
     }
@@ -413,8 +490,8 @@ pub fn scan() -> Runtimes {
             "machine",
             &mut out,
         );
-        sdks(Path::new("/usr/local/share/dotnet"), "machine", &mut out);
-        sdks(
+        dotnet(Path::new("/usr/local/share/dotnet"), "machine", &mut out);
+        dotnet(
             Path::new("/usr/local/share/dotnet/x64"),
             "machine",
             &mut out,
@@ -469,7 +546,7 @@ pub fn scan() -> Runtimes {
             "user",
             &mut out,
         );
-        sdks(&home.join(".dotnet"), "user", &mut out);
+        dotnet(&home.join(".dotnet"), "user", &mut out);
     }
     out.instances.sort_by(|a, b| {
         a.family
@@ -478,6 +555,50 @@ pub fn scan() -> Runtimes {
     });
     out
 }
+#[test]
+fn shared_frameworks_are_distinct_and_require_both_markers() -> io::Result<()> {
+    use std::fs;
+    let dir = tempfile::tempdir()?;
+    for (name, dll) in [
+        ("Microsoft.NETCore.App", "System.Private.CoreLib.dll"),
+        ("Microsoft.AspNetCore.App", "Microsoft.AspNetCore.dll"),
+        ("Microsoft.WindowsDesktop.App", "PresentationFramework.dll"),
+        ("Unknown.App", "System.Private.CoreLib.dll"),
+    ] {
+        for v in [
+            "8.0.1",
+            "8.0.2",
+            "9.0.0-rc.1",
+            "8.0",
+            "bad",
+            "8.0.3",
+            "8.0.4",
+        ] {
+            let p = dir.path().join("shared").join(name).join(v);
+            fs::create_dir_all(&p)?;
+            if v != "8.0.3" {
+                fs::write(p.join(dll), "")?;
+            }
+            if v != "8.0.4" {
+                fs::write(p.join(format!("{name}.deps.json")), "")?;
+            }
+        }
+    }
+    let mut out = Runtimes::default();
+    dotnet(dir.path(), "user", &mut out);
+    assert_eq!(out.instances.len(), 9);
+    for kind in ["dotnet-runtime", "aspnet-runtime", "windowsdesktop-runtime"] {
+        assert_eq!(
+            out.instances
+                .iter()
+                .filter(|r| r.family == kind && r.policy == "preserve" && r.scope == "user")
+                .count(),
+            3
+        );
+    }
+    Ok(())
+}
+
 #[test]
 fn preserve_parallel_installations() -> io::Result<()> {
     use std::fs;
@@ -510,7 +631,7 @@ fn preserve_parallel_installations() -> io::Result<()> {
         fs::create_dir_all(&p)?;
         fs::write(p.join("dotnet.dll"), "fixture")?;
     }
-    sdks(dir.path(), "machine", &mut out);
+    dotnet(dir.path(), "machine", &mut out);
     assert_eq!(out.instances.len(), 12);
     let preview = out
         .instances
