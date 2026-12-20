@@ -1,5 +1,6 @@
 """Synthetic header fixtures. No fixture is executed."""
 from pathlib import Path
+import json
 import struct
 import shutil
 import tarfile
@@ -13,7 +14,7 @@ from check_mac_release import verify
 import tempfile
 import unittest
 
-from bundle import check_archive_members, check_windows_bundle
+from bundle import build_settings, check_archive_members, check_windows_bundle, verify_features
 
 
 def fixture(cpu, subsystem):
@@ -229,3 +230,39 @@ class MacRelease(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 self.check()
             self.assertEqual(self.run_tool.call_count, index + 1)
+
+
+class InstallerBuilds(unittest.TestCase):
+    def test_native_pilot_is_explicit_and_separate(self):
+        for host in ("x86_64-pc-windows-msvc", "aarch64-apple-darwin", "x86_64-apple-darwin"):
+            for profile in ("release", "debug"):
+                regular, normal, baseline = build_settings(host, profile, False)
+                target, args, suffix = build_settings(host, profile, True)
+                self.assertNotEqual(target, regular)
+                self.assertEqual(baseline, "")
+                self.assertEqual(suffix, "-installer-pilot")
+                self.assertNotIn("--features", normal)
+                self.assertEqual(args[-2:], ["--features", "firefox-pilot,code-pilot"])
+                self.assertEqual("--release" in args, profile == "release")
+        with self.assertRaises(ValueError):
+            build_settings("aarch64-pc-windows-msvc", "release", True)
+
+    def test_each_binary_must_match_the_build(self):
+        for name in ("patchhandler", "patchhandler-desktop"):
+            path = Path("target") / "release" / name
+
+            def artifact(features):
+                return json.dumps({"reason": "compiler-artifact", "target": {"name": name, "kind": ["bin"]},
+                                   "features": features, "executable": str(path)}).encode()
+
+            pilot = artifact(["code-pilot", "firefox-pilot"])
+            regular = artifact([])
+            verify_features(pilot, name, True, path)
+            verify_features(regular, name, False, path)
+            for report in (b"", regular, artifact(["code-pilot"]), pilot + b"\n" + pilot):
+                with self.assertRaises(ValueError):
+                    verify_features(report, name, True, path)
+            with self.assertRaises(ValueError):
+                verify_features(pilot, name, False, path)
+            with self.assertRaises(ValueError):
+                verify_features(pilot, name, True, Path("other") / name)

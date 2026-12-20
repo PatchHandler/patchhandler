@@ -1,5 +1,7 @@
 # Unreleased
 
+Package interactive Firefox and VS Code pilots separately and check the installer command gates on extracted builds.
+
 Skip fresh ChatGPT installs on Windows when the existing desktop package family is present. Check for running ChatGPT, Zed and LibreOffice processes before WinGet handoff.
 
 Show which apps were open at the last check in Updates. A fresh review still checks running processes.

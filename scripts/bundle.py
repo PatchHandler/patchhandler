@@ -308,7 +308,45 @@ def check_release_review(archive, checksum, work, host, version, mac, exe, env):
     print("Verified archive review and rejection of disposable test credentials")
 
 
-def build(profile):
+def build_settings(host, profile, pilot):
+    if pilot and host not in {"x86_64-pc-windows-msvc", "aarch64-apple-darwin", "x86_64-apple-darwin"}:
+        raise ValueError("Installer pilots require Windows x64 MSVC or native Mac builds")
+    target = Path("target") / "installer-pilot" if pilot else Path("target")
+    args = ["cargo", "build", "--locked", "--message-format=json-render-diagnostics"]
+    if profile == "release":
+        args.append("--release")
+    if pilot:
+        args.extend(["--features", "firefox-pilot,code-pilot"])
+    return target, args, "-installer-pilot" if pilot else ""
+
+
+def verify_features(output, binary, pilot, expected):
+    features = []
+    for line in output.splitlines():
+        doc = json.loads(line)
+        if (doc.get("reason") == "compiler-artifact" and doc.get("executable")
+                and doc["target"]["name"] == binary and "bin" in doc["target"]["kind"]):
+            if Path(doc["executable"]) != expected:
+                raise ValueError(f"Unexpected executable path for {binary}")
+            features.append(set(doc["features"]) & {"firefox-pilot", "code-pilot"})
+    if features != [{"firefox-pilot", "code-pilot"} if pilot else set()]:
+        raise ValueError(f"Unexpected installer features for {binary}")
+
+
+def check_interactive_guards(cli, work, env, mac, pilot):
+    # Both the input and error streams must be non-terminal. Never supply confirmation.
+    commands = ["install-firefox", "update-firefox", "install-vscode", "update-vscode"]
+    enabled = {"install-firefox", "update-firefox", "install-vscode"} if mac else {"install-firefox", "update-vscode"}
+    for command in commands:
+        result = subprocess.run([cli, command], cwd=work, env=env, stdin=subprocess.DEVNULL,
+                                capture_output=True, timeout=15, encoding="utf-8")
+        expected = "interactive terminal required" if pilot and command in enabled else "usage: patchhandler"
+        if not result.returncode or result.stdout or expected not in result.stderr.lower():
+            raise RuntimeError(f"Unexpected installer command gate for {command}")
+    print("Verified interactive installer command gates with closed input")
+
+
+def build(profile, pilot=False):
     mac = sys.platform == "darwin"
     if not mac and sys.platform != "win32":
         raise SystemExit("Build on Windows or macOS")
@@ -318,19 +356,20 @@ def build(profile):
         raise ValueError("CLI and desktop versions differ")
     host = next(line.split()[1] for line in subprocess.check_output(
         ["rustc", "-vV"], text=True).splitlines() if line.startswith("host:"))
-    label = f"PatchHandler-{v}-{host}-{profile}-unsigned"
+    target, args, suffix = build_settings(host, profile, pilot)
+    label = f"PatchHandler-{v}-{host}-{profile}{suffix}-unsigned"
     if os.environ.get("CARGO_BUILD_TARGET"):
         raise ValueError("Native builds only")
     build_env = os.environ.copy()
     if mac:
-        icons = desktop / "target" / "PatchHandler.iconset"
+        icons = desktop / target / "PatchHandler.iconset"
         icons.mkdir(parents=True, exist_ok=True)
         build_env["PATCHHANDLER_ICONSET"] = str(icons)
-    for folder in (ROOT, desktop):
-        subprocess.run(["cargo", "build", "--locked"]
-                       + (["--release"] if profile == "release" else []),
-                       cwd=folder, check=True, env={**build_env,
-                       "CARGO_TARGET_DIR": str(folder / "target")})
+    for folder, binary in ((ROOT, "patchhandler"), (desktop, "patchhandler-desktop")):
+        output = subprocess.check_output(args, cwd=folder, env={**build_env,
+                                         "CARGO_TARGET_DIR": str(folder / target)})
+        executable = binary if mac else binary + ".exe"
+        verify_features(output, binary, pilot, folder / target / profile / executable)
     out = ROOT / "target" / "bundles"
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out) as temp:
@@ -343,7 +382,7 @@ def build(profile):
         cli = "patchhandler" if mac else "patchhandler.exe"
         gui = "patchhandler-desktop" if mac else "patchhandler-desktop.exe"
         for folder, exe in ((ROOT, cli), (desktop, gui)):
-            shutil.copy2(folder / "target" / profile / exe, binaries / exe)
+            shutil.copy2(folder / target / profile / exe, binaries / exe)
         if mac:
             resources = binaries.parent / "Resources"
             resources.mkdir()
@@ -412,6 +451,7 @@ def build(profile):
             check_windows_scheduled(extracted / cli, work)
             print(f"Verified extracted Windows architecture and executable roles for {host}")
         env = {**os.environ, "LOCALAPPDATA": temp, "HOME": temp}
+        check_interactive_guards(extracted / cli, work, env, mac, pilot)
         def verify():
             return subprocess.run([extracted / cli, "verify-catalog"], cwd=work,
                                   env=env, capture_output=True, encoding="utf-8")
@@ -459,4 +499,7 @@ def build(profile):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--debug", action="store_true")
-    build("debug" if parser.parse_args().debug else "release")
+    parser.add_argument("--installer-pilot", action="store_true",
+                        help="Build a separate local package with interactive Firefox and VS Code installer reviews")
+    options = parser.parse_args()
+    build("debug" if options.debug else "release", options.installer_pilot)
