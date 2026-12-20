@@ -1,5 +1,7 @@
 # Unreleased
 
+Keep Windows updates available for fresh review when every app is open or a process starts during approval. CLI JSON errors identify retryable process checks.
+
 Windows users can select up to five individual updates with the mouse or Space, then review them together. Retry eligible failures from Updates with fresh approval, or dismiss the reminder.
 
 Keep the desktop tray and Updates sidebar counts in sync after Check more apps. Include supported Windows suggestions and Mac receipt matches verified against installed bundles. Confirmed vulnerabilities retain priority.

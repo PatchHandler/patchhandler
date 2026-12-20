@@ -2016,6 +2016,7 @@ impl Desktop {
         }
         self.details = Some(title.into());
         enum Outcome {
+            Deferred(String, Vec<String>),
             Review(Box<patchhandler::publication::winget::handoff::Batch>),
             Finished(patchhandler::publication::winget::handoff::BatchReport),
         }
@@ -2026,11 +2027,19 @@ impl Desktop {
             async_channel::bounded(patchhandler::publication::winget::handoff::Batch::LIMIT);
         let job = cx.background_executor().spawn(async move {
             if let Some(ids) = offer {
-                use patchhandler::publication::winget::handoff::Batch;
-                let prepare=if updating {Batch::prepare_updates}else{Batch::prepare};
-                prepare(&folder, &cache, &ids)
-                    .map(|r| Outcome::Review(Box::new(r)))
-                    .map_err(|e| e.to_string())
+                use patchhandler::publication::winget::handoff::{Batch, DeferredReview};
+                let prepare = if updating { Batch::prepare_updates } else { Batch::prepare };
+                match prepare(&folder, &cache, &ids) {
+                    Ok(r) => Ok(Outcome::Review(Box::new(r))),
+                    Err(e) => {
+                        let retry = DeferredReview::retry_ids(e.as_ref());
+                        if updating && !retry.is_empty() {
+                            Ok(Outcome::Deferred(e.to_string(), retry.to_vec()))
+                        } else {
+                            Err(e.to_string())
+                        }
+                    }
+                }
             } else if let Some((review, text)) = approval {
                 review
                     .install(&folder, &cache, &text, |index,total,id|{
@@ -2073,7 +2082,12 @@ impl Desktop {
                         view.watch_confirmation(cx);
                         summary
                     }
-                    Ok(Outcome::Review(_)) => "Review cancelled".into(),
+                    Ok(Outcome::Deferred(message, ids)) if active => {
+                        view.update_queue.retry = ids;
+                        view.update_queue.picked.clear();
+                        format!("{message}\n\nNo updates started. Return to Updates and clear the filter to review again.")
+                    }
+                    Ok(Outcome::Review(_) | Outcome::Deferred(..)) => "Review cancelled".into(),
                     Ok(Outcome::Finished(report)) if updating => {
                         view.update_queue.finish(&report);
                         view.extra = None;

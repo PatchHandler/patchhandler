@@ -228,7 +228,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         #[cfg(windows)]
         [op, ids @ ..] if op == "review-winget" || op == "review-winget-update" => {
-            use patchhandler::publication::winget::handoff::Batch;
+            use patchhandler::publication::winget::handoff::{Batch, DeferredReview};
             let prepare = if op == "review-winget-update" {
                 Batch::prepare_updates
             } else {
@@ -240,7 +240,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Err(e) if json => {
                     println!(
                         "{}",
-                        serde_json::json!({"schema":1,"action":op,"read_only":true,"error":e.to_string()})
+                        serde_json::json!({"schema":1,"action":op,"read_only":true,"error":e.to_string(),"retry":DeferredReview::retry_ids(e.as_ref())})
                     );
                     return Err(e);
                 }

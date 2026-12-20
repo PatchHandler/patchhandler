@@ -1395,6 +1395,26 @@ fn chatgpt_copy(item: &Instance) -> bool {
         || item.name.eq_ignore_ascii_case("ChatGPT")
 }
 
+#[cfg(any(windows, test))]
+#[derive(Debug)]
+pub(crate) enum ProcessBlock {
+    Open,
+    Unknown,
+}
+#[cfg(any(windows, test))]
+impl std::fmt::Display for ProcessBlock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Open => {
+                "Skipped while open. Save your work and close the app before reviewing again."
+            }
+            Self::Unknown => "Unable to check running apps. Try again.",
+        })
+    }
+}
+#[cfg(any(windows, test))]
+impl std::error::Error for ProcessBlock {}
+
 // A process or inventory hint can veto a fresh handoff, never authorize it.
 #[cfg(any(windows, test))]
 fn manager_checks(
@@ -1435,11 +1455,9 @@ fn manager_checks(
     } else {
         return Ok(());
     };
-    let active = running().ok_or("Unable to check running apps. Try again.")?;
+    let active = running().ok_or(ProcessBlock::Unknown)?;
     if active.contains(id) {
-        return Err(
-            "Skipped while open. Save your work and close the app before reviewing again.".into(),
-        );
+        return Err(ProcessBlock::Open.into());
     }
     Ok(())
 }
@@ -2596,7 +2614,16 @@ fn manager_checks_preserve_open_and_excluded_apps() -> Result<()> {
                 .to_string()
                 .contains("while open")
         );
-        assert!(manager_checks(dir, package, "1.2", empty, || None).is_err());
+        assert!(
+            manager_checks(dir, package, "1.2", empty, running_apps)
+                .unwrap_err()
+                .is::<ProcessBlock>()
+        );
+        assert!(
+            manager_checks(dir, package, "1.2", empty, || None)
+                .unwrap_err()
+                .is::<ProcessBlock>()
+        );
         manager_checks(dir, package, "1.2", empty, || Some(BTreeSet::new()))?;
     }
     manager_checks(dir, "Demo.App", "1.2", || panic!(), || panic!())?;

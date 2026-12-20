@@ -1,5 +1,5 @@
 //! Explicit terminal-only confirmation. No argument, environment or JSON approval.
-use patchhandler::publication::winget::handoff::{Batch, BatchReport};
+use patchhandler::publication::winget::handoff::{Batch, BatchReport, DeferredReview};
 use ring::rand::{SecureRandom, SystemRandom};
 use std::{
     io::{self, BufRead, IsTerminal, Write},
@@ -79,7 +79,7 @@ pub fn run(folder: &Path, cache: &Path, ids: &[String], json: bool, update: bool
             if json {
                 println!(
                     "{}",
-                    serde_json::json!({"schema":1,"action":action,"error":e.to_string()})
+                    serde_json::json!({"schema":1,"action":action,"error":e.to_string(),"retry":DeferredReview::retry_ids(e.as_ref())})
                 );
             }
             return Err(e);

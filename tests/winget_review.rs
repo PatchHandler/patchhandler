@@ -24,6 +24,7 @@ fn invalid_preview_returns_json_without_handoff() {
         assert_eq!(doc["read_only"], true);
         assert!(doc["error"].as_str().unwrap().contains("distinct apps"));
         assert!(doc.get("ready").is_none());
+        assert_eq!(doc["retry"], serde_json::json!([]));
     }
     assert!(
         !profile

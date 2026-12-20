@@ -410,9 +410,32 @@ struct Skipped {
 }
 impl Skipped {
     fn message(&self) -> String {
+        if self.reason.starts_with("Skipped while open.") {
+            return format!("{} — {}", self.id, self.reason);
+        }
         format!("{} — Skipped. {}", self.id, self.reason)
     }
 }
+
+/// A review without any eligible offer never carries installation authority.
+#[derive(Debug)]
+pub struct DeferredReview {
+    message: String,
+    retry: Vec<String>,
+}
+impl DeferredReview {
+    pub fn retry_ids<'a>(error: &'a (dyn std::error::Error + 'static)) -> &'a [String] {
+        error
+            .downcast_ref::<Self>()
+            .map_or(&[], |blocked| blocked.retry.as_slice())
+    }
+}
+impl std::fmt::Display for DeferredReview {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+impl std::error::Error for DeferredReview {}
 
 /// A single desktop confirmation freezes the order and exact text of every offer.
 pub struct Batch {
@@ -526,10 +549,14 @@ impl Batch {
         let mut reviews = Vec::new();
         let mut summaries = Vec::new();
         let mut skipped = Vec::new();
+        let mut retry = Vec::new();
         for id in ids {
             let review = match prepare(id) {
                 Ok(item) => item,
                 Err(error) => {
+                    if error.is::<crate::updates::ProcessBlock>() {
+                        retry.push(id.clone());
+                    }
                     skipped.push(Skipped {
                         id: id.clone(),
                         reason: error.to_string(),
@@ -549,7 +576,11 @@ impl Batch {
             .collect::<Vec<_>>()
             .join("\n\n");
         if reviews.is_empty() {
-            return Err(skipped_text.into());
+            return Err(DeferredReview {
+                message: skipped_text,
+                retry,
+            }
+            .into());
         }
         let mut summary = summaries.join("\n\n");
         if ids.len() > 1 {
@@ -733,7 +764,10 @@ impl Batch {
                             State::WaitFailed => CHECK_WAIT,
                             _ => CHECK_RESULT,
                         });
-                        if e.is::<ReviewExpired>() || e.is::<LookupFailed>() {
+                        if e.is::<ReviewExpired>()
+                            || e.is::<LookupFailed>()
+                            || e.is::<crate::updates::ProcessBlock>()
+                        {
                             retry.push(id.clone());
                         }
                         e.to_string()
@@ -1631,6 +1665,42 @@ mod workflow {
             assert!(report.message.contains(&id));
         }
         assert!(report.message.contains("History"));
+        Ok(())
+    }
+    #[test]
+    fn process_blocks_allow_fresh_review_before_and_after_approval() -> Result<()> {
+        use crate::updates::ProcessBlock;
+        let ids = ["Demo.Open", "Demo.Unavailable", "Demo.Unknown"].map(str::to_owned);
+        let err = Batch::collect(&ids, |id| match id {
+            "Demo.Open" => Err(ProcessBlock::Open.into()),
+            "Demo.Unknown" => Err(ProcessBlock::Unknown.into()),
+            _ => Err("Unsupported app".into()),
+        })
+        .err()
+        .ok_or("unexpected approval")?;
+        assert_eq!(
+            DeferredReview::retry_ids(err.as_ref()),
+            ["Demo.Open", "Demo.Unknown"]
+        );
+        assert!(err.to_string().contains("Unsupported app"));
+        let dir = tempfile::tempdir()?;
+        let mut batch = Batch::collect(&ids, |id| {
+            let mut r = review(2);
+            r.offer.id = id.into();
+            Ok(r)
+        })?;
+        batch.ready -= std::time::Duration::from_secs(2);
+        let shown = batch.summary.clone();
+        let result = batch.run(dir.path(), &shown, |review, _, _, _| {
+            match review.offer.id.as_str() {
+                "Demo.Open" => Err(ProcessBlock::Open.into()),
+                "Demo.Unknown" => Err(ProcessBlock::Unknown.into()),
+                _ => Ok(State::VersionObserved),
+            }
+        })?;
+        assert_eq!(result.retry, ["Demo.Open", "Demo.Unknown"]);
+        assert_eq!(result.items[1].state, Some(State::VersionObserved));
+        assert!(results::history(dir.path())?.is_empty());
         Ok(())
     }
     #[test]
