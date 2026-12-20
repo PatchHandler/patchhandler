@@ -1,4 +1,5 @@
 # Unreleased
+Restore cross-platform CI compilation for Java inventory and scope Python package matching to Windows and tests.
 Use saved history counts for scheduled results, including unreadable exclusions. Exercise offline checks and activity lock contention in extracted Windows packages.
 Keep staged Chrome updates visible with the pending version and omit them from desktop installation selections.
 Show protected runtime versions, scope and searchable locations in Installed. Restrict Python update suggestions to the installed series.

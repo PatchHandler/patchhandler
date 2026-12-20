@@ -291,7 +291,6 @@ fn java_release(text: &str) -> Option<(String, Option<String>)> {
     };
     Some((version.to_owned(), arch))
 }
-#[cfg(any(windows, target_os = "macos", test))]
 #[cfg(any(windows, test))]
 fn windows_java(root: &Path, out: &mut Runtimes) {
     for vendor in [
@@ -312,6 +311,7 @@ fn windows_java(root: &Path, out: &mut Runtimes) {
     }
 }
 
+#[cfg(any(windows, target_os = "macos", test))]
 fn java(root: &Path, scope: &'static str, mac: bool, out: &mut Runtimes) {
     use std::io::Read;
     if root
@@ -620,6 +620,7 @@ pub fn python_series(version: &str) -> Option<String> {
     (version.split('.').count() == 3 && major >= 2).then(|| format!("{major}.{minor}"))
 }
 
+#[cfg(any(windows, test))]
 pub(crate) fn python_package_matches(id: &str, version: &str) -> bool {
     let Some(branch) = id.strip_prefix("Python.Python.") else {
         return false;
