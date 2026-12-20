@@ -1,0 +1,65 @@
+"""Read-only checks on an extracted Mac release. Never launch the supplied app."""
+import argparse
+from pathlib import Path
+import plistlib
+import re
+import subprocess
+import sys
+
+
+def verify(app, team, version, run=subprocess.run):
+    if not re.fullmatch(r"[A-Z0-9]{10}", team):
+        raise ValueError("Supply the reviewed ten-character Developer ID team")
+    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:[.](?:0|[1-9][0-9]*)){2}", version):
+        raise ValueError("Expected a stable three-part release version")
+    app = Path(app).absolute()
+    contents = app / "Contents"
+    binaries = contents / "MacOS"
+    info = contents / "Info.plist"
+    gui = binaries / "patchhandler-desktop"
+    cli = binaries / "patchhandler"
+    for folder in (app, contents, binaries):
+        if folder.is_symlink() or not folder.is_dir():
+            raise ValueError("Expected a regular Mac app directory")
+    for member in (info, gui, cli):
+        if member.is_symlink() or not member.is_file():
+            raise ValueError("Expected regular app metadata and executables")
+    if info.stat().st_size > 65536:
+        raise ValueError("Unexpected app metadata size")
+    metadata = plistlib.loads(info.read_bytes())
+    expected = dict(CFBundleIdentifier="com.patchhandler.desktop",
+                    CFBundleExecutable=gui.name, CFBundlePackageType="APPL",
+                    CFBundleVersion=version, CFBundleShortVersionString=version)
+    if any(metadata.get(k) != v for k, v in expected.items()):
+        raise ValueError("App identity or version mismatch")
+
+    requirement = ("-R=anchor apple generic and "
+                   "certificate 1[field.1.2.840.113635.100.6.2.6] exists and "
+                   "certificate leaf[field.1.2.840.113635.100.6.1.13] exists and "
+                   f'certificate leaf[subject.OU] = "{team}"')
+    codesign = ["/usr/bin/codesign", "--verify", "--strict", "--all-architectures"]
+    commands = [
+        [*codesign, "--deep", app],
+        [*codesign, requirement + ' and identifier "com.patchhandler.desktop"', app],
+        [*codesign, requirement, cli],
+        ["/usr/bin/xcrun", "stapler", "validate", app],
+        ["/usr/bin/syspolicy_check", "distribution", app],
+    ]
+    for command in commands:
+        run(command, check=True, timeout=120, stdin=subprocess.DEVNULL)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("app", type=Path)
+    parser.add_argument("--team", required=True)
+    parser.add_argument("--version", required=True)
+    args = parser.parse_args()
+    if sys.platform != "darwin":
+        parser.error("Release verification requires macOS")
+    verify(args.app, args.team, args.version)
+    print(f"Verified PatchHandler {args.version} for team {args.team} and Mac distribution")
+
+
+if __name__ == "__main__":
+    main()

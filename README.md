@@ -40,6 +40,8 @@ On Windows or macOS with stable Rust and Python 3.11+, run `python scripts/bundl
 
 After extraction, run `PatchHandler/patchhandler.exe verify-catalog` on Windows or `PatchHandler.app/Contents/MacOS/patchhandler verify-catalog` on macOS. The CLI prefers the catalog beside the executable, checks the full snapshot offline and advances the local profile checkpoint on success. The build test uses an isolated profile and also checks rejection of an altered signature on a disposable copy.
 
+On macOS 14 or newer with Xcode tools, inspect a separately signed and stapled release using `python3 scripts/check_mac_release.py /path/to/PatchHandler.app --team TEAM_ID --version X.Y.Z`. Supply the independently reviewed Developer ID team and expected version. The check validates the app identity, nested signatures, team on the app and CLI, stapled ticket and system distribution assessment. It never launches PatchHandler. An unsigned development bundle must fail at codesign. A successful check does not replace a clean-machine launch test. Run `python -m unittest discover -s scripts -p test_bundle.py` for simulated failures on any host.
+
 The bundle check also creates temporary application metadata for the actual archive and tests it with an ephemeral key against a simulated older client. The packaged CLI must reject that metadata. The archive contains neither the test signature nor the test key. These unsigned builds are for local testing. Checksums detect corruption. Publisher signing, macOS notarization and desktop launch checks are separate release steps.
 
 ## Reading a finding

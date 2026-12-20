@@ -256,6 +256,15 @@ def build(profile):
         if mac:
             subprocess.run(["plutil", "-lint", extracted.parent / "Info.plist"], check=True)
             check_macos_bundle(extracted, gui, cli, v, work, host)
+            from check_mac_release import verify as verify_mac_release
+            try:
+                verify_mac_release(extracted.parent.parent, "0000000000", v)
+            except subprocess.CalledProcessError as error:
+                if error.cmd[0] != "/usr/bin/codesign":
+                    raise
+                print("Mac development build rejected by release signature checks")
+            else:
+                raise RuntimeError("Unsigned Mac app passed release checks")
             from check_macos import check
             check(extracted / cli)
         else:

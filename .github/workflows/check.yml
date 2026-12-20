@@ -68,7 +68,7 @@ jobs:
         run: |
           cargo clippy --locked --all-targets --features firefox-pilot,code-pilot -- -D warnings
           cargo test --locked --features firefox-pilot,code-pilot
-      - name: Reject mislabeled Windows executables in offline fixtures
+      - name: Check Windows executable roles and Mac release verification in offline fixtures
         run: python -m unittest discover -s ../scripts -p test_bundle.py
       - name: Check extracted native package with current signed catalog
         run: python ../scripts/bundle.py --debug

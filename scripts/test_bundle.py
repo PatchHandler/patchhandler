@@ -1,6 +1,10 @@
 """Synthetic header fixtures. No fixture is executed."""
 from pathlib import Path
 import struct
+import plistlib
+import subprocess
+from unittest.mock import Mock
+from check_mac_release import verify
 import tempfile
 import unittest
 
@@ -52,3 +56,55 @@ class WindowsBundle(unittest.TestCase):
             with self.subTest(size=size), self.assertRaises(ValueError):
                 self.cli.write_bytes(data[:size])
                 self.check()
+
+class MacRelease(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.app = Path(folder.name) / "Patch Handler.app"
+        binaries = self.app / "Contents/MacOS"
+        binaries.mkdir(parents=True)
+        self.cli = binaries / "patchhandler"
+        self.cli.write_bytes(b"fixture")
+        (binaries / "patchhandler-desktop").write_bytes(b"fixture")
+        (binaries.parent / "Info.plist").write_bytes(plistlib.dumps(dict(
+            CFBundleIdentifier="com.patchhandler.desktop", CFBundlePackageType="APPL",
+            CFBundleExecutable="patchhandler-desktop", CFBundleVersion="1.2.3",
+            CFBundleShortVersionString="1.2.3")))
+        self.run_tool = Mock()
+
+    def check(self, team="AB12345678", version="1.2.3"):
+        verify(self.app, team, version, self.run_tool)
+
+    def test_release_commands(self):
+        self.check()
+        commands = [call.args[0] for call in self.run_tool.call_args_list]
+        self.assertEqual(len(commands), 5)
+        self.assertIn("--deep", commands[0])
+        for c in commands[1:3]:
+            self.assertIn('subject.OU] = "AB12345678"', c[-2])
+            self.assertIn("100.6.1.13", c[-2])
+            self.assertIn("--all-architectures", c)
+        self.assertIn('identifier "com.patchhandler.desktop"', commands[1][-2])
+        self.assertEqual(commands[2][-1], self.cli)
+        self.assertEqual(commands[3][1:], ["stapler", "validate", self.app])
+        self.assertEqual(commands[4], ["/usr/bin/syspolicy_check", "distribution", self.app])
+        self.assertTrue(all(c.kwargs["check"] for c in self.run_tool.call_args_list))
+
+    def test_invalid_inputs_never_reach_tools(self):
+        with self.assertRaises(ValueError):
+            self.check(team='AB12345678" or true')
+        with self.assertRaises(ValueError):
+            self.check(version="1.2.4")
+        self.cli.unlink()
+        with self.assertRaises(ValueError):
+            self.check()
+        self.run_tool.assert_not_called()
+
+    def test_each_native_failure_blocks_release(self):
+        for index in range(5):
+            self.run_tool.reset_mock()
+            self.run_tool.side_effect = [None] * index + [subprocess.CalledProcessError(1, "tool")]
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.check()
+            self.assertEqual(self.run_tool.call_count, index + 1)
