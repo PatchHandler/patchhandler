@@ -34,6 +34,37 @@ impl Review {
         let hash = ring::digest::digest(&ring::digest::SHA256, &serde_json::to_vec(self)?);
         Ok(hash.as_ref().iter().map(|b| format!("{b:02x}")).collect())
     }
+    /// Consume only the signed targets that passed this local review.
+    pub fn verification(
+        self,
+        limits: crate::download::Limits,
+    ) -> std::io::Result<Option<crate::download::Review>> {
+        let Some(mut plan) = self.targets else {
+            return Ok(None);
+        };
+        if self.unreadable != 0 {
+            return Ok(None);
+        }
+        if self.decisions.len() != plan.items().len()
+            || self
+                .decisions
+                .iter()
+                .zip(plan.items())
+                .any(|(d, t)| d.id != t.id)
+        {
+            return Err(std::io::Error::other("Mismatched update review"));
+        }
+        plan.retain_for_verification(|item| {
+            self.decisions
+                .iter()
+                .any(|d| d.id == item.id && matches!(d.status, "preview_only" | "verify_only"))
+        });
+        if plan.items().is_empty() {
+            return Ok(None);
+        }
+        crate::download::Review::batch(plan, limits, true, crate::download::audit::Source::Desktop)
+            .map(Some)
+    }
     pub fn desktop_summary(&self) -> String {
         let mut text = String::from("Update review");
         let mut count = 0;
@@ -79,9 +110,7 @@ impl Review {
                     "verify_only" => {
                         "User setup matches. Update from Help > Check for Updates in VS Code."
                     }
-                    "preview_only" => {
-                        "Open Discover to review the download. Installation is manual."
-                    }
+                    "preview_only" => "Installation is manual.",
                     _ => "Could not confirm the installed version.",
                 };
                 count += 1;
@@ -1881,4 +1910,83 @@ fn installed_executable_rejects_unsigned_file() {
     .unwrap();
     assert!(checked_executable(&exe, None).is_some());
     assert!(checked_executable(&exe, Some(&artifact)).is_none());
+}
+
+#[cfg(all(test, any(windows, target_os = "macos")))]
+#[test]
+fn update_verification_keeps_only_reviewed_targets() {
+    let tmp = tempfile::tempdir().unwrap();
+    let issued =
+        serde_json::from_str::<serde_json::Value>(include_str!("../catalog/publication.json"))
+            .unwrap()["issued"]
+            .as_u64()
+            .unwrap();
+    let plan = plan::preview(
+        Path::new("catalog"),
+        tmp.path(),
+        std::env::consts::OS,
+        "x64",
+        &[
+            "mozilla.firefox".into(),
+            "microsoft.visualstudiocode".into(),
+        ],
+        issued,
+    )
+    .unwrap();
+    let review = |blocked| Review {
+        action: "update",
+        decisions: plan
+            .items()
+            .iter()
+            .map(|item| Decision {
+                id: item.id.clone(),
+                installed: Some("1.0".into()),
+                staged_version: None,
+                scope: None,
+                source: None,
+                status: if item.id == "mozilla.firefox" {
+                    blocked
+                } else {
+                    "verify_only"
+                },
+            })
+            .collect(),
+        targets: Some(plan.clone()),
+        unavailable: vec![],
+        unreadable: 0,
+        unmapped: 0,
+        protected: 0,
+    };
+    let limits = crate::download::Limits {
+        workers: 2,
+        bytes_per_second: 0,
+    };
+    for status in [
+        "running",
+        "current",
+        "update_excluded",
+        "local_copy_unverified",
+        "review_install_source",
+        "possible_conflict",
+        "unknown",
+    ] {
+        let request = review(status).verification(limits).unwrap().unwrap();
+        assert_eq!(request.items().len(), 1);
+        assert_eq!(request.items()[0].id, "microsoft.visualstudiocode");
+    }
+    let mut incomplete = review("preview_only");
+    incomplete.unreadable = 1;
+    assert!(incomplete.verification(limits).unwrap().is_none());
+    let mut mismatch = review("preview_only");
+    mismatch.decisions.reverse();
+    assert!(mismatch.verification(limits).is_err());
+    assert_eq!(
+        review("preview_only")
+            .verification(limits)
+            .unwrap()
+            .unwrap()
+            .items()
+            .len(),
+        2
+    );
 }

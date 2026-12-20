@@ -88,7 +88,29 @@ fn install_requires_current_visible_confirmation() {
         ready
     ));
 }
+impl Pending {
+    fn update(request: Review) -> std::io::Result<Self> {
+        Ok(Self {
+            tab: 1,
+            summary: String::new(),
+            #[cfg(all(
+                feature = "firefox-pilot",
+                any(target_os = "macos", all(windows, target_arch = "x86_64"))
+            ))]
+            fresh_firefox: false,
+            #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+            fresh_code: false,
+            fingerprint: request.fingerprint()?,
+            request,
+        })
+    }
+    fn visible(&self, tab: usize, details: Option<&str>) -> bool {
+        self.tab == tab && !self.summary.is_empty() && details == Some(self.summary.as_str())
+    }
+}
 struct Pending {
+    tab: usize,
+    summary: String,
     #[cfg(all(
         feature = "firefox-pilot",
         any(target_os = "macos", all(windows, target_arch = "x86_64"))
@@ -538,6 +560,46 @@ impl Desktop {
             }
         }
     }
+    fn describe_checks(&self, text: &mut String, pending: &Pending) {
+        let bandwidth = if self.prefs.limits().bytes_per_second == 0 {
+            "Unlimited".to_string()
+        } else {
+            format!("{} MiB/s", self.prefs.limits().bytes_per_second / 1048576)
+        };
+        text.push_str(&format!("\n\nDownload speed limit   {bandwidth}"));
+        text.push_str(&format!(
+            "\nTo verify   {}     Skipped   {}",
+            pending.request.items().len(),
+            pending.request.skipped().len()
+        ));
+        if pending.request.items().len() > 1 {
+            text.push_str(&format!(
+                "\nSimultaneous downloads   {}",
+                self.prefs.limits().workers
+            ));
+        }
+        text.push_str("\nPatchHandler checks the file hash, publisher and package details. Results stay on this device. Your system may contact a certificate service.");
+        if pending
+            .request
+            .items()
+            .iter()
+            .any(|i| i.artifact.as_ref().is_some_and(|a| a.format == "dmg"))
+        {
+            text.push_str("\nDisk images will be mounted read-only for inspection.")
+        }
+        if pending
+            .request
+            .items()
+            .iter()
+            .any(|i| i.artifact.as_ref().is_some_and(|a| a.format == "zip"))
+        {
+            text.push_str("\nZIP files will be extracted temporarily for app verification.");
+        }
+        text.push_str(&format!(
+            "\nReview reference {}",
+            &pending.fingerprint[..12]
+        ));
+    }
     fn review_updates(&mut self, cx: &mut Context<Self>) {
         if self.busy || self.demo {
             return;
@@ -547,6 +609,7 @@ impl Desktop {
         if ids.is_empty() || self.tab != 1 {
             return;
         }
+        self.pending = None;
         let reviewed = ids.clone();
         self.preflight = true;
         self.details = Some("Checking updates for review...".into());
@@ -554,7 +617,6 @@ impl Desktop {
         let work = cx.background_executor().spawn(async move {
             model::cache().and_then(|cache| {
                 patchhandler::updates::prepare(&model::catalog(), &cache, &ids)
-                    .map(|r| r.desktop_summary())
                     .map_err(|e| e.to_string())
             })
         });
@@ -571,8 +633,39 @@ impl Desktop {
                             &view.chosen_updates,
                         )
                 {
-                    view.details =
-                        Some(result.unwrap_or_else(|e| format!("Update review unavailable. {e}")));
+                    view.details = Some(match result {
+                        Err(e) => format!("Update review unavailable. {e}"),
+                        Ok(review) => {
+                            let mut text = review.desktop_summary();
+                            let pending = review
+                                .verification(view.prefs.limits())
+                                .and_then(|request| request.map(Pending::update).transpose());
+                            match pending {
+                                Ok(Some(mut pending)) => {
+                                    text.push_str(
+                                        "\n\nTemporary downloads only. Nothing will be installed.",
+                                    );
+                                    for item in pending.request.items() {
+                                        text.push_str(&format!("\n{} {}", item.name, item.version));
+                                    }
+                                    for item in pending.request.skipped() {
+                                        text.push_str(&format!(
+                                            "\n{} skipped. {}",
+                                            item.name, item.reason
+                                        ));
+                                    }
+                                    view.describe_checks(&mut text, &pending);
+                                    pending.summary = text.clone();
+                                    view.pending = Some(pending);
+                                }
+                                Ok(None) => {}
+                                Err(e) => {
+                                    text.push_str(&format!("\n\nVerification unavailable. {e}"))
+                                }
+                            }
+                            text
+                        }
+                    });
                 }
                 cx.notify()
             });
@@ -1083,10 +1176,14 @@ impl Desktop {
         cx.notify();
     }
     fn verify(&mut self, cx: &mut Context<Self>) {
-        if self.prefs_error || self.demo || self.busy || self.tab != 3 {
+        if self.prefs_error || self.demo || self.busy || !matches!(self.tab, 1 | 3) {
             return;
         }
-        let Some(pending) = self.pending.take() else {
+        let Some(pending) = self
+            .pending
+            .take()
+            .filter(|p| p.visible(self.tab, self.details.as_deref()))
+        else {
             return;
         };
         self.busy = true;
@@ -1252,6 +1349,8 @@ impl Desktop {
                     let pending = request.and_then(|request| {
                         let fingerprint = request.fingerprint()?;
                         Ok(Pending {
+                            tab: 3,
+                            summary: String::new(),
                             #[cfg(all(
                                 feature = "firefox-pilot",
                                 any(target_os = "macos", all(windows, target_arch = "x86_64"))
@@ -1264,47 +1363,9 @@ impl Desktop {
                         })
                     });
                     match pending {
-                        Ok(pending) => {
-                            let bandwidth = if self.prefs.limits().bytes_per_second == 0 {
-                                "Unlimited".to_string()
-                            } else {
-                                format!("{} MiB/s", self.prefs.limits().bytes_per_second / 1048576)
-                            };
-                            text.push_str(&format!("\n\nDownload speed limit   {bandwidth}"));
-                            text.push_str(&format!(
-                                "\nTo verify   {}     Skipped   {}",
-                                pending.request.items().len(),
-                                pending.request.skipped().len()
-                            ));
-                            if pending.request.items().len() > 1 {
-                                text.push_str(&format!(
-                                    "\nSimultaneous downloads   {}",
-                                    self.prefs.limits().workers
-                                ));
-                            }
-                            text.push_str("\nPatchHandler checks the file hash, publisher and package details. Results stay on this device. Your system may contact a certificate service.");
-                            if pending
-                                .request
-                                .items()
-                                .iter()
-                                .any(|i| i.artifact.as_ref().is_some_and(|a| a.format == "dmg"))
-                            {
-                                text.push_str(
-                                    "\nDisk images will be mounted read-only for inspection.",
-                                )
-                            }
-                            if pending
-                                .request
-                                .items()
-                                .iter()
-                                .any(|i| i.artifact.as_ref().is_some_and(|a| a.format == "zip"))
-                            {
-                                text.push_str("\nZIP files will be extracted temporarily for app verification.");
-                            }
-                            text.push_str(&format!(
-                                "\nReview reference {}",
-                                &pending.fingerprint[..12]
-                            ));
+                        Ok(mut pending) => {
+                            self.describe_checks(&mut text, &pending);
+                            pending.summary = text.clone();
                             self.pending = Some(pending);
                         }
                         Err(e) => {
@@ -1713,8 +1774,10 @@ impl Render for Desktop {
                     })),
                 );
             }
-            if self.tab == 3
-                && self.pending.is_some()
+            if self
+                .pending
+                .as_ref()
+                .is_some_and(|p| p.visible(self.tab, Some(details)))
                 && !self.prefs_error
                 && !self.busy
                 && !self.demo

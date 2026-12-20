@@ -1,4 +1,5 @@
 # Unreleased
+Verify eligible downloads directly from Updates with a single review, progress, cancellation of queued checks and consolidated results.
 Keep Windows and Mac Discover lookups distinct while using one shared artwork index.
 Check Windows task ownership and recheck its definition before schedule removal from the CLI or Settings.
 Require a valid Microsoft signature on the existing Windows VS Code User executable before offering package verification in an update review.
