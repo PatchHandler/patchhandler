@@ -355,6 +355,7 @@ enum WindowsAction {
     Selection,
     Imported(Vec<String>),
     Single(String),
+    Refresh,
     Confirm,
 }
 
@@ -420,6 +421,8 @@ pub struct Desktop {
     manager_ids: Vec<String>,
     #[cfg(windows)]
     windows_groups: Option<model::WindowsGroups>,
+    #[cfg(windows)]
+    manager_timer: Option<gpui::Task<()>>,
     #[cfg(windows)]
     manager_review: Option<(patchhandler::publication::winget::handoff::Batch, bool)>,
     details: Option<String>,
@@ -849,6 +852,8 @@ impl Desktop {
             manager_ids: Vec::new(),
             #[cfg(windows)]
             windows_groups: None,
+            #[cfg(windows)]
+            manager_timer: None,
             #[cfg(windows)]
             manager_review: None,
             details: None,
@@ -1435,25 +1440,58 @@ impl Desktop {
         cx.notify();
     }
     #[cfg(windows)]
+    fn watch_confirmation(&mut self, cx: &mut Context<Self>) {
+        let mut next = self
+            .manager_review
+            .as_ref()
+            .and_then(|(r, _)| r.confirmation().1);
+        self.manager_timer = Some(cx.spawn(async move |this, cx| {
+            while let Some(delay) = next {
+                cx.background_executor().timer(delay).await;
+                next = this
+                    .update(cx, |view, cx| {
+                        let (review, _) = view.manager_review.as_ref()?;
+                        cx.notify();
+                        review.confirmation().1
+                    })
+                    .ok()
+                    .flatten();
+            }
+        }));
+    }
+    #[cfg(windows)]
     fn manager_action(&mut self, action: WindowsAction, cx: &mut Context<Self>) {
         if self.tab != 3 || self.busy || self.demo || self.prefs_error {
             return;
         }
         let Ok(cache) = model::cache() else { return };
         let folder = model::catalog();
+        use patchhandler::publication::winget::handoff::Confirmation;
         let (offer, approval, from_selection) = match action {
-            WindowsAction::Confirm => {
-                let Some((review, from_selection)) = self.manager_review.take() else {
+            WindowsAction::Confirm | WindowsAction::Refresh => {
+                let Some((review, from_selection)) = self.manager_review.as_ref() else {
                     return;
                 };
                 if self.details.as_deref() != Some(review.summary()) {
                     return;
                 }
-                (
-                    None,
-                    Some((review, self.details.clone().unwrap())),
-                    from_selection,
-                )
+                match (action, review.confirmation().0) {
+                    (WindowsAction::Refresh, Confirmation::Expired) => {
+                        (Some(review.selected_ids().to_vec()), None, *from_selection)
+                    }
+                    (WindowsAction::Confirm, Confirmation::Ready) => {
+                        let (review, from_selection) = self.manager_review.take().unwrap();
+                        (
+                            None,
+                            Some((review, self.details.clone().unwrap())),
+                            from_selection,
+                        )
+                    }
+                    _ => {
+                        cx.notify();
+                        return;
+                    }
+                }
             }
             _ if self.details.is_some() => return,
             WindowsAction::Selection => (Some(self.manager_ids.clone()), None, true),
@@ -1519,9 +1557,11 @@ impl Desktop {
                     view.scan_mode(ScanMode::Local, cx);
                 }
                 let message = match result {
-                    Ok(Outcome::Review(review)) if active => {
+                    Ok(Outcome::Review(mut review)) if active => {
+                        review.displayed();
                         let summary = review.summary().to_owned();
                         view.manager_review = Some((*review, from_selection));
+                        view.watch_confirmation(cx);
                         summary
                     }
                     Ok(Outcome::Review(_)) => "Review cancelled".into(),
@@ -3012,16 +3052,28 @@ impl Render for Desktop {
             #[cfg(windows)]
             if self.tab == 3
                 && !self.busy
-                && self
-                    .manager_review
-                    .as_ref()
-                    .is_some_and(|(r, _)| r.summary() == details)
+                && !self.demo
+                && !self.prefs_error
+                && let Some((review, _)) = &self.manager_review
+                && review.summary() == details
             {
-                content = content.child(div().flex().justify_end().child(
-                    button("manager-install", "Confirm installation", c).on_click(cx.listener(
-                        |this, _, _, cx| this.manager_action(WindowsAction::Confirm, cx),
-                    )),
-                ));
+                use patchhandler::publication::winget::handoff::Confirmation;
+                let controls = div().flex().justify_end();
+                content = content.child(match review.confirmation().0 {
+                    Confirmation::Waiting => controls.child("Review the installation details"),
+                    Confirmation::Ready => controls.child(
+                        button("manager-install", "Confirm installation", c).on_click(cx.listener(
+                            |this, _, _, cx| this.manager_action(WindowsAction::Confirm, cx),
+                        )),
+                    ),
+                    Confirmation::Expired => controls.child(
+                        button("manager-refresh", "Review expired · Check again", c).on_click(
+                            cx.listener(|this, _, _, cx| {
+                                this.manager_action(WindowsAction::Refresh, cx)
+                            }),
+                        ),
+                    ),
+                });
             }
             if let Some(action) = self.action
                 && self.tab == 5

@@ -1,5 +1,7 @@
 # Unreleased
 
+Show the Windows installation confirmation only during its review window. Recheck expired batches in the original order with fresh consent.
+
 Exercise portable Python discovery and scan folder removal in the extracted Windows and Mac packages.
 
 Recognize selected portable CPython prefixes on Mac and reject ambiguous, mismatched or oversized framework version headers.

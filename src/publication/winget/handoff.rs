@@ -327,6 +327,7 @@ impl Skipped {
 
 /// A single desktop confirmation freezes the order and exact text of every offer.
 pub struct Batch {
+    selected: Vec<String>,
     reviews: Vec<Review>,
     skipped: Vec<Skipped>,
     summary: String,
@@ -392,6 +393,13 @@ impl BatchReport {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub enum Confirmation {
+    Waiting,
+    Ready,
+    Expired,
+}
+
 impl Batch {
     pub const LIMIT: usize = 5;
     pub fn prepare(folder: &Path, cache: &Path, ids: &[String]) -> Result<Self> {
@@ -454,6 +462,7 @@ impl Batch {
             skipped,
             reviews,
             summary,
+            selected: ids.to_vec(),
             ready: Instant::now(),
         })
     }
@@ -484,6 +493,38 @@ impl Batch {
 
     pub fn summary(&self) -> &str {
         &self.summary
+    }
+
+    /// Restart only the minimum display delay. Individual offers keep their original expiry.
+    pub fn displayed(&mut self) {
+        self.ready = Instant::now();
+    }
+
+    pub fn confirmation(&self) -> (Confirmation, Option<std::time::Duration>) {
+        use std::time::Duration;
+        let now = Instant::now();
+        let remaining = self
+            .reviews
+            .iter()
+            .map(|review| {
+                Duration::from_secs(300).saturating_sub(now.saturating_duration_since(review.shown))
+            })
+            .min()
+            .unwrap_or_default();
+        let delay =
+            Duration::from_secs(1).saturating_sub(now.saturating_duration_since(self.ready));
+        if remaining.is_zero() {
+            (Confirmation::Expired, None)
+        } else if !delay.is_zero() {
+            (Confirmation::Waiting, Some(delay.min(remaining)))
+        } else {
+            (Confirmation::Ready, Some(remaining))
+        }
+    }
+
+    /// Rebuild in the original order, including skipped IDs. No approval transfers.
+    pub fn selected_ids(&self) -> &[String] {
+        &self.selected
     }
 
     pub fn install(
@@ -1143,6 +1184,28 @@ mod workflow {
             shown: Instant::now() - std::time::Duration::from_secs(seconds),
         }
     }
+    #[test]
+    fn batch_confirmation_tracks_oldest_offer_and_preserves_skips() -> Result<()> {
+        let ids = ["Demo.App".into(), "Demo.Skip".into(), "Demo.Last".into()];
+        let mut batch = Batch::collect(&ids, |id| {
+            if id == "Demo.Skip" {
+                return Err("unavailable".into());
+            }
+            let mut r = review(2);
+            r.offer.id = id.into();
+            Ok(r)
+        })?;
+        assert_eq!(batch.selected_ids(), ids);
+        batch.displayed();
+        assert_eq!(batch.confirmation().0, Confirmation::Waiting);
+        batch.ready -= std::time::Duration::from_secs(2);
+        assert_eq!(batch.confirmation().0, Confirmation::Ready);
+        batch.reviews[0].shown -= std::time::Duration::from_secs(300);
+        batch.displayed();
+        assert_eq!(batch.confirmation(), (Confirmation::Expired, None));
+        Ok(())
+    }
+
     #[test]
     fn batch_approval_order_and_failure_isolation() -> Result<()> {
         let temp = tempfile::tempdir()?;
