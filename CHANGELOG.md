@@ -1,4 +1,5 @@
 # Unreleased
+Check Windows task ownership and recheck its definition before schedule removal from the CLI or Settings.
 Require a valid Microsoft signature on the existing Windows VS Code User executable before offering package verification in an update review.
 Hold the Windows staging directory and package against renames during publisher checks and installer handoff.
 Share reviewed artwork with 14 exact Mac cask tokens while keeping platform identities separate.

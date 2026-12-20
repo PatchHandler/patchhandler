@@ -232,13 +232,7 @@ fn native_for(job: Option<&Calendar>, apply: bool, exe: &Path, work: &Path) -> R
         if !apply {
             return Ok(name);
         }
-        if !cmd
-            .args(["/Delete", "/TN", &name, "/F"])
-            .status()?
-            .success()
-        {
-            return Err("task removal failed".into());
-        }
+        daily::remove_owned(exe, work)?;
         Ok("Removed current-user task".into())
     }
 }
