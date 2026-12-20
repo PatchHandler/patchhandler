@@ -20,12 +20,51 @@ fn family(id: &str) -> Option<&'static str> {
         "Microsoft.DotNet" if id.starts_with("Microsoft.DotNet.SDK.") => "dotnet-sdk",
         "Rustlang.Rust" | "Rustlang.Rustup" => "rust",
         "EclipseAdoptium.Temurin"
+        | "Azul.Zulu"
+        | "Azul.ZuluFX"
+        | "BellSoft.LibericaJDK"
+        | "BellSoft.LibericaJRE"
         | "Microsoft.OpenJDK"
         | "Oracle.JDK"
         | "Oracle.JavaRuntimeEnvironment"
         | "Amazon.Corretto" => "java",
         _ => return None,
     })
+}
+
+fn java_series(version: &str) -> Option<u32> {
+    let core = version.split(['+', '-']).next()?;
+    let mut parts = core.split(['.', '_']);
+    let first = parts.next()?;
+    let major = if first == "1" { parts.next()? } else { first };
+    if major.starts_with('0')
+        || !major.bytes().all(|b| b.is_ascii_digit())
+        || !parts.all(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return None;
+    }
+    major.parse().ok().filter(|v| *v >= 2)
+}
+
+fn php_series(version: &str) -> Option<(u32, u32)> {
+    let [major, minor, _, _] = numeric(version)?;
+    (version.split('.').count() == 3).then_some((major, minor))
+}
+
+fn guard_series<T: PartialEq>(
+    instances: &[Runtime],
+    target: T,
+    parse: fn(&str) -> Option<T>,
+) -> Result<()> {
+    for item in instances {
+        let current = item.version.as_deref().and_then(parse).ok_or(
+            "Cannot identify the installed runtime series. Review the existing installation.",
+        )?;
+        if current == target {
+            return Err("This series is already installed. Keeping your existing runtime.".into());
+        }
+    }
+    Ok(())
 }
 
 impl Preservation {
@@ -86,6 +125,23 @@ impl Preservation {
                     _ => (),
                 }
             }
+        } else if family == "java" {
+            let major = java_series(version).ok_or("Cannot identify the Java version.")?;
+            if id != "Oracle.JavaRuntimeEnvironment"
+                && id.split('.').nth(2) != Some(major.to_string().as_str())
+            {
+                return Err("Java version conflicts with the selected package.".into());
+            }
+            guard_series(&instances, major, java_series)?;
+        } else if family == "php" {
+            let (major, minor) = php_series(version).ok_or("Cannot identify the PHP version.")?;
+            let branch = id
+                .strip_prefix("PHP.PHP.NTS.")
+                .or_else(|| id.strip_prefix("PHP.PHP."));
+            if branch != Some(format!("{major}.{minor}").as_str()) {
+                return Err("PHP version conflicts with the selected package.".into());
+            }
+            guard_series(&instances, (major, minor), php_series)?;
         } else if !instances.is_empty() && matches!(family, "nodejs" | "rust" | "python") {
             return Err("An existing runtime or launcher may be replaced. Use its version manager to add another copy.".into());
         } else if instances
@@ -202,6 +258,36 @@ mod tests {
         assert!(check("8", "8.0.200", "unidentified").is_err());
         assert!(check("Preview", "11.0.100-preview.2", "11.0.100-preview.1").is_err());
         assert!(check("3_1", "3.1.401", "8.0.401").is_ok());
+    }
+    #[test]
+    fn protect_java_and_php_series() {
+        let check = |id: &str, version: &str, installed: &str| {
+            let family = family(id).unwrap();
+            let mut scan = inventory(&[installed]);
+            scan.instances[0].family = family;
+            Preservation::check(family, id, version, scan)
+        };
+        for id in [
+            "Azul.Zulu.17.JDK",
+            "Azul.ZuluFX.17.JRE",
+            "BellSoft.LibericaJDK.17.Full",
+            "BellSoft.LibericaJRE.17",
+            "EclipseAdoptium.Temurin.17.JDK",
+        ] {
+            assert!(check(id, "17.0.13+12", "17.0.9").is_err());
+            assert!(check(id, "17.0.13+12", "11.0.1").is_ok());
+            assert!(check(id, "21.0.1", "11.0.1").is_err());
+            assert!(check(id, "17.0.1", "unknown").is_err());
+        }
+        assert!(check("Amazon.Corretto.8.JDK", "1.8.0.514", "1.8.0_402").is_err());
+        assert!(check("Oracle.JDK.8.x64", "8.0.401", "1.8.0_402").is_err());
+        assert!(check("Microsoft.OpenJDK.21", "21.0.2.7", "21-ea").is_err());
+        for id in ["PHP.PHP.8.4", "PHP.PHP.NTS.8.4"] {
+            assert!(check(id, "8.4.28", "8.4.1").is_err());
+            assert!(check(id, "8.4.28", "8.3.37").is_ok());
+            assert!(check(id, "8.3.37", "8.2.1").is_err());
+        }
+        assert_eq!(family("Azul.IcedTea-Web"), None);
     }
     #[test]
     fn exact_runtime_names_and_launchers() {

@@ -42,3 +42,7 @@ The shared Windows and macOS metadata fetcher retries a transient DNS, connectio
 ## SDK coexistence
 
 Treat .NET SDK major, minor and hundreds digit of the patch as a protected feature band, including preview builds. [Microsoft documents in-band replacement](https://learn.microsoft.com/en-us/dotnet/core/additional-tools/dnim-net-installs). Windows package review rejects conflicting bands, uncertain versions and mismatched package branches. Separate bands still require explicit review. Detection covers scanned SDK roots only. Test with `cargo test --locked preserve_sdk_feature_bands` and `cargo test --locked preserve_parallel_installations`.
+
+## Java and PHP coexistence
+
+For recognized Windows package IDs, guard Java by major version (including legacy 1.8) and PHP by major and minor. Detection cannot always distinguish JDK from JRE, vendor or PHP thread safety, so the review guard conservatively protects the entire detected series. Mismatched package and version labels require separate review. This applies only to recognized families and scanned installation roots. Run `cargo test --locked protect_java_and_php_series` with offline fixtures.
