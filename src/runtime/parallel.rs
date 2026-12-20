@@ -17,6 +17,12 @@ pub(crate) fn family(id: &str) -> Option<&'static str> {
         | "Python.PythonEmbeddablePackage" => "python",
         "OpenJS.NodeJS" => "nodejs",
         "PHP.PHP" => "php",
+        "Microsoft.DotNet" if id.starts_with("Microsoft.DotNet.Runtime.") => "dotnet-runtime",
+        "Microsoft.DotNet" if id.starts_with("Microsoft.DotNet.AspNetCore.") => "aspnet-runtime",
+        "Microsoft.DotNet" if id.starts_with("Microsoft.DotNet.DesktopRuntime.") => {
+            "windowsdesktop-runtime"
+        }
+        "Microsoft.DotNet" if id.starts_with("Microsoft.DotNet.HostingBundle.") => "dotnet-hosting",
         "Microsoft.DotNet" if id.starts_with("Microsoft.DotNet.SDK.") => "dotnet-sdk",
         "Rustlang.Rust" | "Rustlang.Rustup" => "rust",
         "AdoptOpenJDK.OpenJDK"
@@ -35,6 +41,36 @@ pub(crate) fn family(id: &str) -> Option<&'static str> {
         | "Amazon.Corretto" => "java",
         _ => return None,
     })
+}
+
+pub(crate) fn dotnet(kind: &str) -> bool {
+    matches!(
+        kind,
+        "dotnet-sdk"
+            | "dotnet-runtime"
+            | "aspnet-runtime"
+            | "windowsdesktop-runtime"
+            | "dotnet-hosting"
+    )
+}
+
+fn related(kind: &str, item: &Runtime) -> bool {
+    item.family == kind || (dotnet(kind) && dotnet(item.family))
+}
+
+fn runtime_branch(id: &str, version: &str) -> Option<(u32, u32)> {
+    let [major, minor, _, _] = super::dotnet_version(version)?;
+    if version.contains('-') || major < 5 || minor != 0 {
+        return None;
+    }
+    let mut parts = id.split('.').skip(3);
+    if parts.next()? != major.to_string()
+        || !matches!(parts.next(), None | Some("x86" | "x64" | "arm64"))
+        || parts.next().is_some()
+    {
+        return None;
+    }
+    Some((major, minor))
 }
 
 fn java_series(version: &str) -> Option<u32> {
@@ -81,6 +117,10 @@ pub(crate) fn same_branch(id: &str, old: &str, new: &str) -> bool {
             };
             id.strip_prefix("Microsoft.DotNet.SDK.") == Some(branch.as_str())
                 && super::sdk_band(new) == Some((major, minor, band))
+        }
+        Some("dotnet-hosting") => false,
+        Some(kind) if dotnet(kind) => {
+            runtime_branch(id, old).is_some_and(|branch| runtime_branch(id, new) == Some(branch))
         }
         Some("java") => {
             let Some(major) = java_series(old) else {
@@ -148,7 +188,7 @@ impl Preservation {
         let mut instances = scan
             .instances
             .into_iter()
-            .filter(|i| i.family == family)
+            .filter(|i| related(family, i))
             .collect::<Vec<_>>();
         instances.sort_by(|a, b| a.location.cmp(&b.location).then(a.tag.cmp(&b.tag)));
         if id.starts_with("Python.Python.") {
@@ -181,12 +221,40 @@ impl Preservation {
             if branch != expected && !(branch == "Preview" && version.contains('-')) {
                 return Err("SDK version does not match the selected package.".into());
             }
-            for item in &instances {
+            for item in instances.iter().filter(|r| r.family != family) {
+                let [a, b, _, _] = item
+                    .version
+                    .as_deref()
+                    .and_then(super::dotnet_version)
+                    .ok_or("Unknown installed .NET runtime version.")?;
+                if (a, b) == (major, minor) {
+                    return Err("This SDK may replace an existing shared runtime. Review the bundled frameworks manually.".into());
+                }
+            }
+            for item in instances.iter().filter(|r| r.family == family) {
                 match item.version.as_deref().and_then(super::sdk_band) {
                     None => return Err("An installed SDK feature band is unknown.".into()),
                     Some(current) if current == (major,minor,band) =>
                         return Err(format!("Keeping installed .NET SDK {major}.{minor}.{band}xx. This package could replace it.").into()),
                     _ => (),
+                }
+            }
+        } else if family == "dotnet-hosting" {
+            return Err("Hosting bundles require manual review of server components.".into());
+        } else if dotnet(family) {
+            let target = runtime_branch(id, version)
+                .ok_or("Cannot verify a stable .NET runtime branch for this package.")?;
+            for item in &instances {
+                if item.family != family && item.family != "dotnet-runtime" {
+                    continue;
+                }
+                let [major, minor, _, _] = item
+                    .version
+                    .as_deref()
+                    .and_then(super::dotnet_version)
+                    .ok_or("Unknown installed .NET runtime version.")?;
+                if (major, minor) == target {
+                    return Err("An existing .NET runtime in this series could be replaced. Keep it and review manually.".into());
                 }
             }
         } else if family == "java" {
@@ -266,7 +334,7 @@ impl Preservation {
             && scan
                 .instances
                 .iter()
-                .filter(|item| item.family == self.family)
+                .filter(|item| related(self.family, item))
                 .count()
                 == self.instances.len()
     }
@@ -280,6 +348,22 @@ impl Preservation {
     ) -> bool {
         if !self.retained(scan) {
             return false;
+        }
+        if success && dotnet(self.family) {
+            let mut added = scan
+                .instances
+                .iter()
+                .filter(|item| item.family == self.family && !self.instances.contains(item));
+            let Some(item) = added.next() else {
+                return false;
+            };
+            return added.next().is_none()
+                && item.version.as_deref() == Some(version)
+                && !self.instances.iter().any(|old| {
+                    old.location
+                        .to_string_lossy()
+                        .eq_ignore_ascii_case(&item.location.to_string_lossy())
+                });
         }
         if !success || self.family != "python" || !id.starts_with("Python.Python.") {
             return true;
@@ -344,7 +428,7 @@ impl Preservation {
             "php" => "PHP",
             "rust" => "Rust",
             "nodejs" => "Node.js",
-            "dotnet-sdk" => ".NET SDK",
+            kind if dotnet(kind) => ".NET SDKs and runtimes",
             other => other,
         };
         format!(
@@ -457,6 +541,51 @@ mod tests {
         let mut moved = inventory(&versions);
         moved.instances[0].location = "moved".into();
         assert!(!check(moved));
+    }
+    #[test]
+    fn shared_frameworks_guard_related_installs() {
+        for id in [
+            "Microsoft.DotNet.Runtime.8",
+            "Microsoft.DotNet.AspNetCore.8",
+            "Microsoft.DotNet.DesktopRuntime.8.x64",
+            "Microsoft.DotNet.SDK.8",
+        ] {
+            let kind = family(id).unwrap();
+            let version = if kind == "dotnet-sdk" {
+                "8.0.101"
+            } else {
+                "8.0.1"
+            };
+            let mut scan = inventory(&["8.0.0"]);
+            scan.instances[0].family = "dotnet-runtime";
+            assert!(Preservation::check(kind, id, version, scan).is_err());
+            let mut before = inventory(&["7.0.9"]);
+            before.instances[0].family = "dotnet-runtime";
+            let plan = Preservation::check(kind, id, version, before).unwrap();
+            let mut after = inventory(&["7.0.9", version]);
+            after.instances[0].family = "dotnet-runtime";
+            after.instances[1].family = kind;
+            assert!(!plan.unchanged(&after));
+            assert!(plan.verified_after(&after, id, version, true));
+            after.instances[1].location = "fixture-0".into();
+            assert!(!plan.verified_after(&after, id, version, true));
+            after.instances[1].location = "new".into();
+            after.instances[1].version = Some("8.0.3".into());
+            assert!(!plan.verified_after(&after, id, version, true));
+            after.instances.pop();
+            assert!(plan.unchanged(&after));
+            assert!(!plan.verified_after(&after, id, version, true));
+            after.instances.clear();
+            assert!(!plan.verified_after(&after, id, version, false));
+        }
+        for id in [
+            "Microsoft.DotNet.HostingBundle.8",
+            "Microsoft.DotNet.Runtime.9",
+            "Microsoft.DotNet.DesktopRuntime.Preview",
+            "Microsoft.DotNet.AspNetCore.2_2_402",
+        ] {
+            assert!(Preservation::check(family(id).unwrap(), id, "8.0.1", inventory(&[])).is_err());
+        }
     }
     #[test]
     fn preserve_sdk_feature_bands() {

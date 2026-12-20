@@ -393,6 +393,14 @@ pub fn protected_runtime(id: &str) -> bool {
 fn signed_runtime_updates_require_one_branch() -> Result<()> {
     let directory = Directory::open(std::path::Path::new("catalog"))?;
     for (id, old, new, other) in [
+        ("Microsoft.DotNet.Runtime.8", "8.0.0", "8.0.1", "9.0.0"),
+        ("Microsoft.DotNet.AspNetCore.8", "8.0.0", "8.0.1", "9.0.0"),
+        (
+            "Microsoft.DotNet.DesktopRuntime.8",
+            "8.0.0",
+            "8.0.1",
+            "9.0.0",
+        ),
         ("Microsoft.DotNet.SDK.8", "8.0.100", "8.0.101", "8.0.428"),
         ("OpenJS.NodeJS.LTS", "26.13.0", "26.13.1", "27.0.0"),
         ("PHP.PHP.8.3", "8.3.36", "8.3.37", "8.4.1"),
@@ -402,7 +410,7 @@ fn signed_runtime_updates_require_one_branch() -> Result<()> {
             review(
                 &directory,
                 &format!(
-                    "Name   {0:<32}{1:<16}Available\n-------------------------------------------------------------------\nApp    {id:<32}{old:<16}{target}\n1 upgrade available.",
+                    "Name   {0:<44}{1:<16}Available\n-------------------------------------------------------------------------------\nApp    {id:<44}{old:<16}{target}\n1 upgrade available.",
                     "Id", "Version"
                 ),
             )

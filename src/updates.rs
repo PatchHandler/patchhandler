@@ -306,7 +306,13 @@ fn manager_image_key(package: &str) -> Option<&str> {
     if MANAGER_IMAGES.iter().any(|(id, _)| *id == package) {
         Some(package)
     } else {
-        crate::runtime::parallel::family(package)
+        crate::runtime::parallel::family(package).map(|kind| {
+            if crate::runtime::parallel::dotnet(kind) {
+                "dotnet-sdk"
+            } else {
+                kind
+            }
+        })
     }
 }
 
@@ -2277,6 +2283,9 @@ fn manager_runtime_handoffs_skip_shared_tools() -> Result<()> {
         ("PHP.PHP.NTS.8.4", "php-cgi.exe"),
         ("Rustlang.Rustup", "Cargo.exe"),
         ("Microsoft.DotNet.SDK.9", "dotnet.exe"),
+        ("Microsoft.DotNet.Runtime.8", "dotnet.exe"),
+        ("Microsoft.DotNet.DesktopRuntime.8.x64", "dotnet.exe"),
+        ("Microsoft.DotNet.AspNetCore.9", "dotnet.exe"),
         ("AdoptOpenJDK.OpenJDK.11", "javac.exe"),
         ("IBM.Semeru.11.JRE", "javaw.exe"),
         ("OpenLogic.OpenJDK.17.JDK", "java.exe"),

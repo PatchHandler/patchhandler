@@ -1,4 +1,6 @@
 # Unreleased
+Check shared .NET runtimes during Windows package review and verify new SDK and runtime copies after handoff.
+
 Detect side-by-side .NET, ASP.NET Core and Windows Desktop shared runtimes separately from SDKs.
 
 Optionally preserve stable .NET SDK feature bands as separate manual reminders in portable lists.
