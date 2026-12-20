@@ -16,7 +16,21 @@ fn application_icons() {
             .join("../icons")
             .join(file);
         let data = std::fs::read(&path).unwrap();
-        resvg::usvg::Tree::from_data(&data, &Default::default()).expect("invalid application icon");
+        let tree = resvg::usvg::Tree::from_data(&data, &Default::default())
+            .expect("invalid application icon");
+        for side in [24, 28] {
+            let mut tile = resvg::tiny_skia::Pixmap::new(side, side).unwrap();
+            let scale = side as f32 / tree.size().width().max(tree.size().height());
+            resvg::render(
+                &tree,
+                resvg::tiny_skia::Transform::from_scale(scale, scale),
+                &mut tile.as_mut(),
+            );
+            assert!(
+                tile.pixels().iter().any(|p| p.alpha() > 0),
+                "{file} is blank at {side}px"
+            );
+        }
         entries.push_str(&format!("({ids:?},include_bytes!({path:?}) as &[u8]),"));
     }
     entries.push(']');

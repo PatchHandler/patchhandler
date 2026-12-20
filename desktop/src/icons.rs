@@ -29,7 +29,7 @@ impl Icons {
         None
     }
     pub fn needs_backplate(&self, icon: &Arc<Image>) -> bool {
-        ["Vivaldi.Vivaldi", "KandoMenu.Kando"]
+        ["Vivaldi.Vivaldi", "KandoMenu.Kando", "Debian.Debian"]
             .iter()
             .any(|id| self.0.get(id).is_some_and(|image| Arc::ptr_eq(icon, image)))
     }

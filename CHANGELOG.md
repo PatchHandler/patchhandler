@@ -1,4 +1,5 @@
 # Unreleased
+Include GIMP, Debian, OpenBao and Zig artwork and verify visible pixels at desktop icon sizes.
 Embed Yarn, Kando and Vivaldi SVG files and keep monochrome icons visible in dark mode.
 Add exact Brave, Bitwarden and .NET artwork mappings.
 Add local VS Code, Python, Go and Node.js icons and share one artwork index across 40 package IDs.
