@@ -1,5 +1,7 @@
 # Unreleased
 
+Recheck direct installation results from History and discard observations when another attempt replaces the selected receipt during a scan.
+
 Start a separate single-app review from a mixed desktop pilot batch and keep retryable skips in the session.
 
 Recognize 13 additional VS Code advisories, including a Windows-only disclosure. Keep the three previous records on their separate fix boundary.

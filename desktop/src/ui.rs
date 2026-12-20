@@ -1916,6 +1916,47 @@ impl Desktop {
         .detach();
         cx.notify();
     }
+    fn recheck_direct(
+        &mut self,
+        receipt: std::sync::Arc<patchhandler::updates::results::Receipt>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.tab != 4 || self.busy || self.demo || self.details.is_some() {
+            return;
+        }
+        let title = format!(
+            "Checking {} {}…",
+            receipt.artifact.id, receipt.artifact.version
+        );
+        self.busy = true;
+        self.details = Some(title.clone());
+        let job = cx.background_executor().spawn(async move {
+            match model::cache()
+                .and_then(|dir| receipt.recheck_latest(&dir).map_err(|e| e.to_string()))
+            {
+                Ok(observation) => format!(
+                    "{} {}\n\n{}\n\nOriginal result · {}\nNo installer was run.",
+                    observation.id,
+                    observation.version,
+                    observation.description(),
+                    observation.original_state.label()
+                ),
+                Err(err) => format!("Recheck unavailable. {err}"),
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            let message = job.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                if view.tab == 4 && view.details.as_deref() == Some(&title) {
+                    view.details = Some(message);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
     #[cfg(windows)]
     fn recheck_manager(&mut self, id: String, cx: &mut Context<Self>) {
         if self.tab != 4 || self.busy || self.demo || self.details.is_some() {
@@ -4706,6 +4747,19 @@ impl Render for Desktop {
                                 }
                                 let _ = index;
                                 row
+                            },
+                        )
+                        .when_some(
+                            r.direct_receipt
+                                .clone()
+                                .filter(|_| self.tab == 4 && !self.busy && !self.demo),
+                            |row, receipt| {
+                                row.child(button(("recheck-direct", ix), "Recheck", c).on_click(
+                                    cx.listener(move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        this.recheck_direct(receipt.clone(), cx);
+                                    }),
+                                ))
                             },
                         )
                         .when_some(

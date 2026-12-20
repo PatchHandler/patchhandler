@@ -80,7 +80,7 @@ impl VerificationIssue {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Receipt {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -369,7 +369,7 @@ pub fn recheck(dir: &Path, id: &str) -> io::Result<Observation> {
                 "No local installer receipt for this product",
             )
         })?;
-    Ok(row.observe(&crate::inventory::scan()?))
+    row.observe_latest(dir, || Ok(row.observe(&crate::inventory::scan()?)))
 }
 
 /// Snapshot evidence only. A matching copy cannot establish which installer put it there.
@@ -411,6 +411,38 @@ fn receipt_compatible(item: &Instance, artifact: &Artifact) -> Option<bool> {
 }
 
 impl Receipt {
+    /// Recheck exactly the receipt shown in History. Never silently switch to
+    /// a newer attempt for the same product or overwrite the original result.
+    pub fn recheck_latest(&self, dir: &Path) -> io::Result<Observation> {
+        let _guard = crate::schedule::guard(dir)?;
+        self.observe_latest(dir, || Ok(self.observe(&crate::inventory::scan()?)))
+    }
+
+    fn observe_latest(
+        &self,
+        dir: &Path,
+        scan: impl FnOnce() -> io::Result<Observation>,
+    ) -> io::Result<Observation> {
+        let current = || -> io::Result<()> {
+            let rows = history(dir)?;
+            if rows
+                .iter()
+                .rev()
+                .find(|r| r.artifact.id == self.artifact.id)
+                != Some(self)
+            {
+                return Err(io::Error::other(
+                    "Installation history changed. Refresh History and try again.",
+                ));
+            }
+            Ok(())
+        };
+        current()?;
+        let observation = scan()?;
+        current()?;
+        Ok(observation)
+    }
+
     pub fn observe(&self, inv: &Inventory) -> Observation {
         self.observe_with(inv, std::env::consts::OS, receipt_compatible)
     }
@@ -630,6 +662,36 @@ mod tests {
                 unreadable: 0,
             },
         )
+    }
+    #[test]
+    fn selected_receipt_recheck_rejects_a_new_attempt_during_scan() -> io::Result<()> {
+        for platform in ["windows", "macos"] {
+            let tmp = tempfile::tempdir()?;
+            let dir = tmp.path();
+            let (a, inv) = fixture(platform);
+            record_exit(dir, &a, 10, Some(0))?;
+            let receipt = history(dir)?.pop().unwrap();
+            let before = std::fs::read(dir.join(NAME))?;
+            let scan = || Ok(receipt.observe_with(&inv, platform, |_, _| Some(true)));
+            let result = receipt.observe_latest(dir, scan)?;
+            assert!(result.matches_receipt);
+            assert_eq!(result.original_state, State::Pending);
+            assert_eq!(before, std::fs::read(dir.join(NAME))?);
+            assert!(
+                receipt
+                    .observe_latest(dir, || {
+                        record_exit(dir, &a, 12, Some(0))?;
+                        scan()
+                    })
+                    .is_err()
+            );
+            assert!(
+                receipt
+                    .observe_latest(dir, || panic!("stale selection"))
+                    .is_err()
+            );
+        }
+        Ok(())
     }
     #[test]
     fn late_observation_preserves_original_result() -> io::Result<()> {

@@ -31,6 +31,7 @@ pub struct Row {
     pub recovery: Option<&'static str>,
     pub target: Option<String>,
     pub can_recheck: bool,
+    pub direct_receipt: Option<std::sync::Arc<patchhandler::updates::results::Receipt>>,
     pub installed: bool,
     pub winget_index: Option<usize>,
     pub update_artwork: Option<Listing<String>>,
@@ -54,6 +55,7 @@ impl Row {
             recovery: None,
             target: None,
             can_recheck: false,
+            direct_receipt: None,
             installed: false,
             winget_index: None,
             update_artwork: None,
@@ -1008,9 +1010,8 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
                 let mut seen = std::collections::BTreeSet::new();
                 for row in rows.iter().rev() {
                     let mut details = row.description();
-                    if seen.insert(&row.artifact.id)
-                        && row.state == patchhandler::updates::results::State::Unknown
-                    {
+                    let latest = seen.insert(&row.artifact.id);
+                    if latest && row.state == patchhandler::updates::results::State::Unknown {
                         details.push_str("\n\n");
                         details.push_str(&row.observe(&report.inventory).description());
                     }
@@ -1025,6 +1026,9 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
                         row.state.label(),
                         details,
                     );
+                    if latest && row.artifact.platform == os {
+                        receipt.direct_receipt = Some(std::sync::Arc::new(row.clone()));
+                    }
                     if row.state == patchhandler::updates::results::State::Verified
                         && row.artifact.platform == os
                         && patchhandler::numeric(&row.artifact.version).is_some()
