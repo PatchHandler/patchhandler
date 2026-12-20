@@ -208,10 +208,21 @@ impl Offer {
         Ok(args)
     }
 }
+#[derive(serde::Serialize)]
+struct Skipped {
+    id: String,
+    reason: String,
+}
+impl Skipped {
+    fn message(&self) -> String {
+        format!("{} — Skipped. {}", self.id, self.reason)
+    }
+}
+
 /// A single desktop confirmation freezes the order and exact text of every offer.
 pub struct Batch {
     reviews: Vec<Review>,
-    skipped: Vec<String>,
+    skipped: Vec<Skipped>,
     summary: String,
     ready: Instant,
 }
@@ -270,7 +281,10 @@ impl Batch {
             let review = match prepare(id) {
                 Ok(item) => item,
                 Err(error) => {
-                    skipped.push(format!("{id} — Skipped. {error}"));
+                    skipped.push(Skipped {
+                        id: id.clone(),
+                        reason: error.to_string(),
+                    });
                     continue;
                 }
             };
@@ -280,7 +294,11 @@ impl Batch {
             summaries.push(review.summary.clone());
             reviews.push(review);
         }
-        let skipped_text = skipped.join("\n\n");
+        let skipped_text = skipped
+            .iter()
+            .map(Skipped::message)
+            .collect::<Vec<_>>()
+            .join("\n\n");
         if reviews.is_empty() {
             return Err(skipped_text.into());
         }
@@ -300,6 +318,26 @@ impl Batch {
             reviews,
             summary,
             ready: Instant::now(),
+        })
+    }
+
+    /// Read-only output intentionally omits profile paths and approval material.
+    pub fn preview(&self) -> serde_json::Value {
+        let ready = self
+            .reviews
+            .iter()
+            .map(|review| {
+                let o = &review.offer;
+                serde_json::json!({
+                    "id":o.id,"version":o.version,"installer_type":o.kind,
+                    "url":o.url,"sha256":o.sha,
+                    "runtime_notice":o.preserve.as_ref().map(Preservation::notice),
+                })
+            })
+            .collect::<Vec<_>>();
+        serde_json::json!({
+            "schema":1,"action":"review-winget","read_only":true,
+            "ready":ready,"skipped":self.skipped
         })
     }
 
@@ -332,7 +370,11 @@ impl Batch {
         }
         let lock = crate::schedule::guard(cache)?;
         let count = self.reviews.len();
-        let mut results = self.skipped;
+        let mut results = self
+            .skipped
+            .iter()
+            .map(Skipped::message)
+            .collect::<Vec<_>>();
         let mut retry = Vec::new();
         let mut needs_check = false;
         let mut stopped = false;
@@ -751,6 +793,14 @@ mod workflow {
             Ok(r)
         })?;
         let summary = batch.summary().to_string();
+        let doc = batch.preview();
+        assert_eq!(doc["read_only"], true);
+        assert_eq!(doc["ready"].as_array().unwrap().len(), 4);
+        assert_eq!(doc["ready"][0]["id"], "Demo.Failed");
+        assert_eq!(doc["ready"][0]["sha256"], "e".repeat(64));
+        assert_eq!(doc["skipped"][0]["id"], "Demo.Missing");
+        assert_eq!(doc["skipped"][0]["reason"], "unsupported");
+        assert!(!doc.to_string().contains("fixture.exe"));
         assert!(summary.contains("Demo.Missing — Skipped") && summary.contains("4 of 5"));
         batch.ready -= std::time::Duration::from_secs(2);
         let report = batch.run(temp.path(), &summary, |r, _, _, n| {

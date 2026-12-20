@@ -354,3 +354,9 @@ Confirm the displayed set once. Each package is rechecked in selection order und
 Run `cargo test --locked publication::winget::handoff` on Windows for simulated batches, mixed eligibility and retry selection. No installer is launched by this test.
 
 History and `patchhandler manager-history` show WinGet exit codes or Windows launch and wait errors in decimal and hexadecimal. JSON includes the optional unsigned `manager_code`. The code belongs to WinGet or Windows and may differ from a nested installer result. Older entries have no code. If Windows cannot confirm process completion, PatchHandler skips the remaining apps in that batch. Check for an active installer before starting another review. Run `cargo test --locked publication::winget` for offline diagnostics and interrupted batch fixtures.
+
+### Preview Windows installs from the CLI
+
+Run `patchhandler review-winget 7zip.7zip Notepad++.Notepad++ Git.Git --json` on Windows for a read-only preview of one to five distinct package IDs. WinGet may contact its source for metadata. The command shares Discover's checks, never starts an installer and does not issue approval tokens.
+
+Schema 1 lists eligible offers in selection order under `ready` with their versions, installer types, URLs, SHA-256 values and optional runtime notices. Check `skipped` for IDs and reasons even on exit zero. If no review can be prepared, the command exits nonzero and reports the review error. Omit `--json` for readable output. Offline checks use `cargo test --locked --test winget_review` and `cargo test --locked batch_excludes_unavailable`.

@@ -1,4 +1,5 @@
 # Unreleased
+Preview Windows package batches in the CLI with structured offers and skip reasons.
 Record WinGet exit codes and Windows launch or wait errors. Skip remaining batch installs when process completion is unknown.
 Skip unavailable Windows offers before approval and retain failed or expired batch items for fresh review.
 Review up to five Windows package installs in Discover, track sequential progress and see combined outcomes.
