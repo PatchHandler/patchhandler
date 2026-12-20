@@ -1,4 +1,5 @@
 # Unreleased
+Check installed Windows x64 VS Code User Setup metadata before showing a verification-only update preview.
 Show installed Windows apps in Discover and withhold installation confirmation for existing WinGet packages.
 Pin the reviewed WinGet installer type and reject changes in the selected installer metadata.
 Add optional unmetered-only background checks for the Windows and Mac clients.

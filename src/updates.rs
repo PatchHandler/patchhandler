@@ -73,6 +73,9 @@ impl Review {
                         "In VS Code, open Help > Check for Updates on Windows or Code > Check for Updates on Mac."
                     }
                     "unsupported_installer" => "Use the app's own updater or its official website.",
+                    "verify_only" => {
+                        "User setup matches. Update from Help > Check for Updates in VS Code."
+                    }
                     "preview_only" => {
                         "Open Discover to review the download. Installation is manual."
                     }
@@ -127,7 +130,7 @@ impl Review {
                         "\nStaged version {staged}. Check again after the browser relaunches."
                     ));
                 }
-                if d.status == "preview_only" {
+                if matches!(d.status, "preview_only" | "verify_only") {
                     text.push_str(&format!("\n{} | {}", t.privileges, t.interaction));
                     if let Some(a) = &t.artifact {
                         text.push_str(&format!("\n{}\nSHA-256 {}", a.url, a.sha256))
@@ -269,6 +272,70 @@ pub(crate) fn pe_arch(mut file: impl std::io::Read + std::io::Seek) -> Option<&'
     }
 }
 
+#[cfg(any(windows, test))]
+fn code_user_status(
+    item: &Instance,
+    arch: &str,
+    binary: impl FnOnce() -> Option<(String, &'static str)>,
+) -> &'static str {
+    if item.scope != "user" {
+        return "scope_mismatch";
+    }
+    if item.source != "registry64"
+        || item.name != "Microsoft Visual Studio Code (User)"
+        || item.publisher.as_deref() != Some("Microsoft Corporation")
+        || arch != "x64"
+    {
+        return "variant_unverified";
+    }
+    if !item
+        .identity
+        .eq_ignore_ascii_case("{771FD6B0-FA20-440A-A002-3B3BAC16DC50}_is1")
+    {
+        return "variant_unverified";
+    }
+    let Some((version, actual)) = binary() else {
+        return "architecture_unverified";
+    };
+    if actual != arch {
+        return "architecture_mismatch";
+    }
+    if item.version.as_deref() != Some(version.as_str()) {
+        return "variant_unverified";
+    }
+    "verify_only"
+}
+
+#[cfg(windows)]
+fn installed_code(item: &Instance) -> Option<(String, &'static str)> {
+    let root = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
+    if !root.is_absolute() {
+        return None;
+    }
+    let programs = root.join("Programs");
+    let expected = programs.join("Microsoft VS Code");
+    if !item
+        .location
+        .as_deref()?
+        .trim_end_matches(['\\', '/'])
+        .eq_ignore_ascii_case(expected.to_str()?)
+    {
+        return None;
+    }
+    let exe = expected.join("Code.exe");
+    if !exe.symlink_metadata().ok()?.is_file()
+        || programs.canonicalize().ok()?.parent()? != root.canonicalize().ok()?
+        || expected.canonicalize().ok()?.parent()? != programs.canonicalize().ok()?
+        || exe.canonicalize().ok()?.parent()? != expected.canonicalize().ok()?
+    {
+        return None;
+    }
+    let version =
+        crate::runtime::windows_version::resource(&exe, "Visual Studio Code", "electron.exe")?;
+    let arch = pe_arch(std::fs::File::open(exe).ok()?)?;
+    Some((version, arch))
+}
+
 #[cfg(windows)]
 fn compatible(item: &Instance, a: &crate::installer::Artifact) -> Option<bool> {
     if a.platform != "windows" || a.architecture != "x64" {
@@ -382,6 +449,17 @@ fn status(
         return "running";
     }
     if target.id == "microsoft.visualstudiocode" {
+        #[cfg(windows)]
+        if let Some(a) = target
+            .artifact
+            .as_ref()
+            .filter(|a| a.platform == "windows" && a.format == "exe")
+        {
+            if active.is_none() {
+                return "running_state_unknown";
+            }
+            return code_user_status(item, &a.architecture, || installed_code(item));
+        }
         return "unsupported_installer";
     }
     let Some(a) = &target.artifact else {
@@ -714,7 +792,10 @@ fn update_guard(
     inv: &inventory::Inventory,
     initial: &'static str,
 ) -> &'static str {
-    if !matches!(initial, "preview_only" | "unsupported_installer") {
+    if !matches!(
+        initial,
+        "preview_only" | "verify_only" | "unsupported_installer"
+    ) {
         return initial;
     }
     match conflicting_copy(&t.id, &t.name, inv) {
@@ -939,7 +1020,7 @@ pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Revi
                 scope: item.map(|i| i.scope),
                 source: item.map(|i| i.source),
                 status: match update_guard(t, &inv, status(t, &matches, &policy, active.as_ref())) {
-                    "preview_only" | "unsupported_installer"
+                    "preview_only" | "verify_only" | "unsupported_installer"
                         if manager_warning(&managers, &t.id).is_some() =>
                     {
                         "review_install_source"
@@ -1061,6 +1142,43 @@ fn process_formats() {
         )
         .unwrap(),
         BTreeSet::from(["microsoft.edge"])
+    );
+}
+
+#[test]
+fn code_user_setup_requires_matching_copy() {
+    let mut item = Instance {
+        id: Some("microsoft.visualstudiocode"),
+        name: "Microsoft Visual Studio Code (User)".into(),
+        publisher: Some("Microsoft Corporation".into()),
+        source: "registry64",
+        scope: "user",
+        identity: "{771FD6B0-FA20-440A-A002-3B3BAC16DC50}_is1".into(),
+        version: Some("1.134.0".into()),
+        location: None,
+        staged_version: None,
+    };
+    let good = || Some(("1.134.0".into(), "x64"));
+    assert_eq!(code_user_status(&item, "x64", good), "verify_only");
+    assert_eq!(
+        code_user_status(&item, "x64", || None),
+        "architecture_unverified"
+    );
+    assert_eq!(
+        code_user_status(&item, "x64", || Some(("1.134.0".into(), "x86"))),
+        "architecture_mismatch"
+    );
+    item.version = Some("1.135.0".into());
+    assert_eq!(code_user_status(&item, "x64", good), "variant_unverified");
+    item.identity = "unknown".into();
+    assert_eq!(
+        code_user_status(&item, "x64", || panic!()),
+        "variant_unverified"
+    );
+    item.scope = "machine";
+    assert_eq!(
+        code_user_status(&item, "x64", || panic!()),
+        "scope_mismatch"
     );
 }
 

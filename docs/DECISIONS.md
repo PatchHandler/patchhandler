@@ -67,3 +67,7 @@ Use the existing windows crate with Networking_Connectivity to read the [connect
 ## WinGet selection
 
 Windows review repeats the package lookup with the same exact ID, version, source and installer type arguments used for installation. The result must match the initial ID, version, displayed type, URL and SHA-256. Archive labels such as portable (zip) use the inner type as selector and must still return the identical archive label. Unknown types fail closed. WinGet still selects the architecture and locale, resolves dependencies and verifies its download. PatchHandler cannot enforce a hash against a source change after the last check. Test with `cargo test --locked --lib handoff` on Windows and read-only `patchhandler review-winget 7zip.7zip`.
+
+## Visual Studio Code Windows preview
+
+The stable x64 per-user registration observed on Titan has the Inno key {771FD6B0-FA20-440A-A002-3B3BAC16DC50}_is1. Review checks the matching publisher, product, registry view, standard local Programs directory, Code.exe version resources, original electron.exe filename and PE architecture. Accept trailing UTF-16 null padding but reject hidden suffixes. Keep machine, custom-path and ARM copies outside this preview. This is local compatibility evidence only. It does not verify publisher trust on the installed binary or permit installation. Test with `cargo test --locked code_user_setup_requires_matching_copy`, `cargo test --locked windows_resource_padding` and `patchhandler update-plan microsoft.visualstudiocode` on Windows.

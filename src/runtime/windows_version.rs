@@ -59,7 +59,7 @@ fn metadata(exe: &Path, identity: Option<(&str, &str)>) -> Option<String> {
     let mut field = |name: &str| {
         let key = HSTRING::from(format!("\\StringFileInfo\\{lang:04x}{cp:04x}\\{name}"));
         let units = query(PCWSTR(key.as_ptr()), true)?;
-        String::from_utf16(units.strip_suffix(&[0])?).ok()
+        resource_text(&units)
     };
     if field("ProductName")? != product
         || !field("OriginalFilename")?.eq_ignore_ascii_case(filename_expected)
@@ -67,4 +67,24 @@ fn metadata(exe: &Path, identity: Option<(&str, &str)>) -> Option<String> {
         return None;
     }
     field("ProductVersion")
+}
+
+fn resource_text(units: &[u16]) -> Option<String> {
+    let end = units.iter().position(|&u| u == 0)?;
+    if end == 0 || units[end..].iter().any(|&u| u != 0) {
+        return None;
+    }
+    String::from_utf16(&units[..end]).ok()
+}
+
+#[test]
+fn windows_resource_padding() {
+    let decode = |text: &str| resource_text(&text.encode_utf16().collect::<Vec<_>>());
+    for text in ["electron.exe\0", "electron.exe\0\0"] {
+        assert_eq!(decode(text).as_deref(), Some("electron.exe"));
+    }
+    for text in ["", "\0", "electron.exe", "electron.exe\0extra\0"] {
+        assert_eq!(decode(text), None);
+    }
+    assert_eq!(resource_text(&[0xd800, 0]), None);
 }
