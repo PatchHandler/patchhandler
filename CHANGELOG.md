@@ -1,4 +1,5 @@
 # Unreleased
+Embed Inkscape, Pandoc, Luanti, Neovim and Zola artwork with dark mode backplates.
 Verify the installed executable publisher before confirming direct Windows installation receipts.
 Check for conflicting local package manager directories before reviewing and launching Windows installs.
 Skip active mapped Windows apps during package review and recheck local exclusions and inventory before launch.

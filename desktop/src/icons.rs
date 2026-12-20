@@ -29,9 +29,18 @@ impl Icons {
         None
     }
     pub fn needs_backplate(&self, icon: &Arc<Image>) -> bool {
-        ["Vivaldi.Vivaldi", "KandoMenu.Kando", "Debian.Debian"]
-            .iter()
-            .any(|id| self.0.get(id).is_some_and(|image| Arc::ptr_eq(icon, image)))
+        [
+            "Vivaldi.Vivaldi",
+            "KandoMenu.Kando",
+            "Debian.Debian",
+            "Inkscape.Inkscape",
+            "JohnMacFarlane.Pandoc",
+            "LuantiTeam.Luanti",
+            "Neovim.Neovim",
+            "getzola.zola",
+        ]
+        .iter()
+        .any(|id| self.0.get(id).is_some_and(|image| Arc::ptr_eq(icon, image)))
     }
     fn get(&self, id: &str) -> Option<Arc<Image>> {
         self.0.get(id).cloned().or_else(|| {
@@ -89,6 +98,16 @@ fn exact_icons_and_credits() {
     assert!(icons.for_row(3, Some("brave.brave"), None).is_some());
     assert!(icons.needs_backplate(&icons.get("Vivaldi.Vivaldi").unwrap()));
     assert!(!icons.needs_backplate(&icons.get("Yarn.Yarn").unwrap()));
+    for id in [
+        "Neovim.Neovim",
+        "Inkscape.Inkscape",
+        "JohnMacFarlane.Pandoc",
+        "LuantiTeam.Luanti",
+        "getzola.zola",
+    ] {
+        assert!(icons.needs_backplate(&icons.get(id).unwrap()));
+    }
+    assert!(icons.get("Neovim.Neovim.Nightly").is_none());
     assert_eq!(initial("  7-Zip"), "7");
     assert_eq!(initial(".demo"), "D");
     assert_eq!(initial(""), "?");
