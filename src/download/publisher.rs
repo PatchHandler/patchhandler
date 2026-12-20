@@ -209,6 +209,39 @@ mod tests {
         );
     }
 
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore = "requires the catalog's local Microsoft-signed native VS Code ZIP"]
+    fn signed_mac_code_zip_fixture() {
+        let file = Path::new(&std::env::var_os("PATCHHANDLER_TEST_CODE_ZIP").unwrap()).to_owned();
+        let record = match std::env::consts::ARCH {
+            "aarch64" => {
+                include_str!("../../catalog/installers/macos/arm64/microsoft.visualstudiocode.json")
+            }
+            "x86_64" => {
+                include_str!("../../catalog/installers/macos/x64/microsoft.visualstudiocode.json")
+            }
+            _ => panic!("unsupported native architecture"),
+        };
+        let a: Artifact = serde_json::from_str(record).unwrap();
+        let mut staged = std::fs::File::open(file).unwrap();
+        let mut wrong_hash = a.clone();
+        wrong_hash.sha256 = "ab".repeat(32);
+        assert_eq!(
+            super::super::inspect(&wrong_hash, &mut staged, |_, _| panic!(
+                "hash must fail first"
+            )),
+            Err(Failure::DigestMismatch)
+        );
+        assert_eq!(super::super::inspect(&a, &mut staged, check), Ok(()));
+        let mut wrong_version = a;
+        wrong_version.version = "0.0.1".into();
+        assert_eq!(
+            super::super::inspect(&wrong_version, &mut staged, check),
+            Err(Failure::PackageMismatch)
+        );
+    }
+
     #[cfg(windows)]
     #[test]
     fn inspect_synthetic_msi() {

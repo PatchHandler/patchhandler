@@ -68,8 +68,56 @@ pub struct Data {
     pub exclusions: Option<Vec<patchhandler::exclusions::Rule>>,
     pub sections: [Vec<Row>; 6],
     pub summary: String,
+    pub scan_details: Option<String>,
+    pub scan_problems: usize,
     pub coverage: Option<publication::snapshot::Coverage>,
     pub winget: Option<publication::winget::Directory>,
+}
+fn inventory_coverage(inventory: &inventory::Inventory, demo: bool) -> String {
+    let scope = if demo {
+        "Sample inventory only. No installed software was scanned."
+    } else if cfg!(target_os = "macos") {
+        "Applications: /Applications and ~/Applications, including up to four subfolder levels, 256 folders and 4096 entries per root. App bundles are not searched for nested helpers. Symbolic links are skipped. Runtime locations, known command names on PATH and explicitly added search folders are checked separately. This is not a whole-disk search."
+    } else {
+        "Applications: machine and current-user uninstall registrations in both registry views, plus current-user Microsoft Store packages. Runtime locations, known command names on PATH and explicitly added search folders are checked separately. Other-user registrations and arbitrary disk locations are outside this scan."
+    };
+    let result = if inventory.unreadable == 0 {
+        "No read or traversal problems were reported in the checked locations. This does not prove every installed app was found.".into()
+    } else {
+        format!(
+            "Partial scan: {} read or coverage problems. Some locations could not be checked or exceeded scan limits. Results may omit apps. Fresh installation requires a complete scan; existing results remain available for review.",
+            inventory.unreadable
+        )
+    };
+    format!(
+        "Scan coverage\n\n{result}\n\n{scope}\n\n{} observed installations. Unknown identities and versions stay unknown. Discovery does not verify publisher trust. No software was changed.",
+        inventory.instances.len()
+    )
+}
+
+#[test]
+fn scan_coverage_distinguishes_partial_results_without_exposing_paths() {
+    let mut inventory = inventory::Inventory::default();
+    let complete = inventory_coverage(&inventory, false);
+    assert!(complete.contains("does not prove every installed app"));
+    inventory.unreadable = 2;
+    inventory.instances.push(inventory::Instance {
+        name: "private name".into(),
+        publisher: None,
+        version: None,
+        staged_version: None,
+        id: None,
+        scope: "user",
+        source: "fixture",
+        identity: "private identity".into(),
+        location: Some("/private/example/app".into()),
+    });
+    let partial = inventory_coverage(&inventory, false);
+    assert!(partial.contains("Partial scan: 2"));
+    assert!(partial.contains("Fresh installation requires a complete scan"));
+    assert!(!partial.contains("private"));
+    assert!(!partial.contains("No read or traversal problems"));
+    assert!(inventory_coverage(&inventory, true).contains("Sample inventory only"));
 }
 impl Data {
     pub fn listing_details(&self, detail: String, index: Option<usize>) -> String {
@@ -282,6 +330,8 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     let directory = publication::winget::Directory::current(&folder, &cache).ok();
     let mac = publication::cask::Directory::current(&folder, &cache).ok();
     let mut data = Data {
+        scan_details: Some(inventory_coverage(&report.inventory, demo)),
+        scan_problems: report.inventory.unreadable,
         folders: if demo {
             None
         } else {
@@ -597,7 +647,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
         if unreadable == 0 {
             String::new()
         } else {
-            format!("  /  {unreadable} unreadable")
+            format!("  /  {unreadable} unreadable or skipped")
         },
         if saved {
             ""

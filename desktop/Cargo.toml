@@ -6,6 +6,7 @@ publish=false
 
 [features]
 firefox-pilot = ["patchhandler/firefox-pilot"]
+code-pilot = ["patchhandler/code-pilot"]
 
 [dependencies]
 tray-icon={version="=0.28.0",default-features=false}

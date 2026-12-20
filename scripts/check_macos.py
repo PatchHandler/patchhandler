@@ -39,6 +39,16 @@ def check(cli):
     with tempfile.TemporaryDirectory(prefix='PatchHandler & QA ') as temp:
         home = Path(temp).resolve()
         expected = fixtures(home)
+        apps = home / 'Applications'
+        copies = [apps / 'Code QA.app', apps / 'Developer Tools/Editors/Code QA.app']
+        helper = copies[0] / 'Contents/Helpers/Hidden QA.app'
+        for path, version in [(copies[0], '1.0.1'), (copies[1], '1.0.2'), (helper, '9.9.9')]:
+            contents = path / 'Contents'
+            contents.mkdir(parents=True)
+            (contents / 'Info.plist').write_bytes(plistlib.dumps(dict(
+                CFBundleIdentifier='com.microsoft.VSCode', CFBundleName='Code QA',
+                CFBundleShortVersionString=version)))
+        (apps / 'linked-folder').symlink_to(apps, target_is_directory=True)
         env = dict(os.environ, HOME=str(home), RUSTUP_HOME=str(home / '.rustup'))
         env.pop('LOCALAPPDATA', None)
 
@@ -57,6 +67,14 @@ def check(cli):
                   if r['scope'] == 'user' and Path(r['location']).is_relative_to(home)}
         if not expected.issubset(actual):
             raise RuntimeError(f'Missing fixture versions {expected - actual}')
+        inventory = query('scan')['inventory']
+        actual = {(r['location'], r['version'], r['id']) for r in inventory['instances']
+                  if r['scope'] == 'user' and r.get('location')
+                  and Path(r['location']).is_relative_to(apps)}
+        wanted = {(str(p), v, 'microsoft.visualstudiocode')
+                  for p, v in zip(copies, ('1.0.1', '1.0.2'))}
+        if actual != wanted:
+            raise RuntimeError('Nested app copies, bundle boundaries or link exclusion failed')
         tags = query('cask-versions', 'firefox')
         for arm in (True, False):
             if not any(v and k.startswith('arm64_') == arm for k, v in tags.items()):
@@ -72,7 +90,7 @@ def check(cli):
                 or job.get('RunAtLoad') is not False
                 or (home / 'Library/LaunchAgents').exists()):
             raise RuntimeError('Unexpected daily schedule preview')
-        print('Passed nine runtime fixtures, Intel and Apple silicon listings, daily preview')
+        print('Passed nine runtime fixtures, nested app copies, bundle/link boundaries, Intel and Apple silicon listings, daily preview')
 
 
 if __name__ == '__main__':

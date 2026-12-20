@@ -1,3 +1,5 @@
+#[cfg(any(target_os = "macos", test))]
+mod app_paths;
 mod commands;
 pub mod folders;
 pub mod receipts;
@@ -217,23 +219,7 @@ fn native_apps() -> io::Result<Inventory> {
         (PathBuf::from("/Applications"), "machine"),
         (PathBuf::from(home).join("Applications"), "user"),
     ] {
-        let files = match std::fs::read_dir(root) {
-            Ok(f) => f,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
-            Err(_) => {
-                result.unreadable += 1;
-                continue;
-            }
-        };
-        for file in files {
-            let Ok(file) = file else {
-                result.unreadable += 1;
-                continue;
-            };
-            let path = file.path();
-            if path.extension().is_none_or(|v| v != "app") || !file.file_type()?.is_dir() {
-                continue;
-            }
+        for path in app_paths::collect(&root, &mut result.unreadable) {
             let contents = path.join("Contents");
             let plist = contents.join("Info.plist");
             let get = |field: &str| -> Option<String> {
@@ -263,8 +249,12 @@ fn native_apps() -> io::Result<Inventory> {
             let id = mac_id(&identity, release);
             result.instances.push(Instance {
                 staged_version: None,
-                name: get("CFBundleName")
-                    .unwrap_or_else(|| file.file_name().to_string_lossy().into_owned()),
+                name: get("CFBundleName").unwrap_or_else(|| {
+                    path.file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned()
+                }),
                 publisher: None,
                 version: get("CFBundleShortVersionString"),
                 id,

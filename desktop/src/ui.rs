@@ -4,6 +4,46 @@ use patchhandler::download::{Review, audit};
 use patchhandler::exclusions::{Policy, Rule, Source};
 use patchhandler::preferences::{Change, Preferences};
 use std::collections::BTreeSet;
+#[cfg(all(target_os = "macos", feature = "code-pilot"))]
+fn code_review_text(summary: &str) -> String {
+    format!(
+        "Review VS Code installation\n\n{summary}\n\nChoose Install VS Code to download, verify and install. Escape cancels this review."
+    )
+}
+#[cfg(all(target_os = "macos", feature = "code-pilot"))]
+fn code_confirmation_ready(
+    displayed: Option<&str>,
+    summary: &str,
+    elapsed: std::time::Duration,
+) -> bool {
+    elapsed >= std::time::Duration::from_millis(800)
+        && displayed == Some(code_review_text(summary).as_str())
+}
+#[cfg(all(test, target_os = "macos", feature = "code-pilot"))]
+#[test]
+fn code_install_requires_current_visible_confirmation() {
+    use std::time::Duration;
+    let text = code_review_text("VS Code 1");
+    let ready = Duration::from_secs(1);
+    assert!(code_confirmation_ready(Some(&text), "VS Code 1", ready));
+    assert!(!code_confirmation_ready(None, "VS Code 1", ready));
+    assert!(!code_confirmation_ready(Some(&text), "VS Code 2", ready));
+    assert!(!code_confirmation_ready(
+        Some(&text),
+        "VS Code 1",
+        Duration::ZERO
+    ));
+    assert!(!code_confirmation_ready(
+        Some("Review downloads"),
+        "VS Code 1",
+        ready
+    ));
+    assert!(!code_confirmation_ready(
+        Some("Review installation\n\nVS Code 1\n\nChoose Install Firefox"),
+        "VS Code 1",
+        ready
+    ));
+}
 #[cfg(all(
     feature = "firefox-pilot",
     any(target_os = "macos", all(windows, target_arch = "x86_64"))
@@ -54,6 +94,8 @@ struct Pending {
         any(target_os = "macos", all(windows, target_arch = "x86_64"))
     ))]
     fresh_firefox: bool,
+    #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+    fresh_code: bool,
     request: Review,
     fingerprint: String,
 }
@@ -72,8 +114,15 @@ pub struct Desktop {
         String,
         std::time::Instant,
     )>,
+    #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+    code_install: Option<(
+        patchhandler::download::code::InstallRequest,
+        String,
+        std::time::Instant,
+    )>,
     retry: Vec<&'static str>,
     installing: bool,
+    install_progress: Option<String>,
     progress: Option<model::VerificationProgress>,
     stop_queue: patchhandler::download::QueueStop,
     viewing_progress: bool,
@@ -109,6 +158,8 @@ pub struct Desktop {
     update_target: Option<(&'static str, String)>,
     cursor: Option<usize>,
     details_scroll: gpui::ScrollHandle,
+    settings_scroll: gpui::ScrollHandle,
+    settings_controls: std::cell::RefCell<crate::controls::Registry>,
     scroll: gpui::ScrollHandle,
     offset: usize,
 }
@@ -138,8 +189,12 @@ impl Desktop {
             })
             .detach();
         }
-        let focus = cx.focus_handle();
+        let focus = cx.focus_handle().tab_index(0).tab_stop(true);
         focus.focus(window, cx);
+        cx.on_focus_lost(window, |this, window, cx| {
+            this.focus.focus(window, cx);
+        })
+        .detach();
         let demo = std::env::args().any(|s| s == "--demo");
         if !demo && daily.is_none() {
             cx.spawn(async move |this, cx| {
@@ -203,8 +258,11 @@ impl Desktop {
                 any(target_os = "macos", all(windows, target_arch = "x86_64"))
             ))]
             install: None,
+            #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+            code_install: None,
             retry: Vec::new(),
             installing: false,
+            install_progress: None,
             progress: None,
             stop_queue: Default::default(),
             viewing_progress: false,
@@ -240,6 +298,8 @@ impl Desktop {
             update_target: None,
             cursor: None,
             details_scroll: gpui::ScrollHandle::new(),
+            settings_scroll: gpui::ScrollHandle::new(),
+            settings_controls: Default::default(),
             scroll: gpui::ScrollHandle::new(),
             offset: 0,
         };
@@ -299,8 +359,7 @@ impl Desktop {
         .detach();
         cx.notify();
     }
-    fn preference(&mut self, change: Change, cx: &mut Context<Self>) {
-        self.pending = None;
+    fn clear_install_reviews(&mut self) {
         #[cfg(all(
             feature = "firefox-pilot",
             any(target_os = "macos", all(windows, target_arch = "x86_64"))
@@ -308,6 +367,14 @@ impl Desktop {
         {
             self.install = None;
         }
+        #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+        {
+            self.code_install = None;
+        }
+    }
+    fn preference(&mut self, change: Change, cx: &mut Context<Self>) {
+        self.pending = None;
+        self.clear_install_reviews();
         self.retry.clear();
         if self.demo {
             self.prefs = self.prefs.changed(change);
@@ -320,6 +387,44 @@ impl Desktop {
                     self.prefs_error = false;
                 }
                 Err(_) => self.prefs_error = true,
+            }
+        }
+        cx.notify();
+    }
+    fn settings_button(
+        &self,
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<gpui::SharedString>,
+        c: Palette,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let id = id.into();
+        let control = self.settings_controls.borrow_mut().bind(id.clone(), cx);
+        button_with_control(id, label, c, Some((control, self.settings_scroll.clone())))
+    }
+    fn retry_preferences(&mut self, cx: &mut Context<Self>) {
+        if self.demo || self.busy {
+            return;
+        }
+        self.pending = None;
+        self.preflight = false;
+        self.retry.clear();
+        self.clear_install_reviews();
+        #[cfg(windows)]
+        {
+            self.manager_review = None;
+        }
+        match model::cache().and_then(|dir| Preferences::load(&dir).map_err(|e| e.to_string())) {
+            Ok(prefs) => {
+                self.prefs = prefs;
+                self.prefs_error = false;
+                self.details = None;
+                self.data.summary =
+                    "Settings reloaded. Review downloads again before proceeding.".into();
+            }
+            Err(_) => {
+                self.prefs_error = true;
+                self.data.summary = "Settings still unavailable. Downloads remain paused.".into();
             }
         }
         cx.notify();
@@ -366,13 +471,7 @@ impl Desktop {
         self.reset_list();
         self.chosen_updates.clear();
         self.pending = None;
-        #[cfg(all(
-            feature = "firefox-pilot",
-            any(target_os = "macos", all(windows, target_arch = "x86_64"))
-        ))]
-        {
-            self.install = None;
-        }
+        self.clear_install_reviews();
         self.retry.clear();
         #[cfg(windows)]
         {
@@ -659,6 +758,9 @@ impl Desktop {
     }
 
     fn select(&mut self, tab: usize) {
+        if tab != self.tab {
+            self.settings_scroll.set_offset(Default::default());
+        }
         self.viewing_progress = false;
         self.packages = None;
         self.preflight = false;
@@ -667,13 +769,7 @@ impl Desktop {
         self.reset_list();
         self.chosen_updates.clear();
         self.pending = None;
-        #[cfg(all(
-            feature = "firefox-pilot",
-            any(target_os = "macos", all(windows, target_arch = "x86_64"))
-        ))]
-        {
-            self.install = None;
-        }
+        self.clear_install_reviews();
         self.retry.clear();
         #[cfg(windows)]
         {
@@ -837,29 +933,141 @@ impl Desktop {
         let Some((request, token, _)) = self.install.take() else {
             return;
         };
+        self.run_installation(
+            patchhandler::download::pilot::InstallStage::CheckingReview.text(),
+            move |tx| request.install_with_progress(&token, |stage| {
+                let _ = tx.try_send(stage.text());
+            }).map_err(|e| format!("Firefox installation could not be confirmed. {e} Check installed apps before retrying.")),
+            cx,
+        );
+    }
+    #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+    fn review_code(&mut self, cx: &mut Context<Self>) {
+        if self.busy
+            || self.prefs_error
+            || self.demo
+            || self.tab != 3
+            || !self.pending.as_ref().is_some_and(|p| p.fresh_code)
+        {
+            return;
+        }
+        self.clear_install_reviews();
+        self.pending = None;
         self.busy = true;
-        self.installing = true;
-        self.details=Some("Downloading and verifying Firefox before installation. Closing this view does not cancel the operation.".into());
-        let work = cx
-            .background_executor()
-            .spawn(async move { request.install(&token).map_err(|e| e.to_string()) });
-        cx.spawn(async move |this,cx|{
-            let result=work.await;
-            let _=this.update(cx,|view,cx|{
-                view.busy=false;
-                view.installing=false;
-                let message=match result{
-                    Ok(message)=>message,
-                    Err(e)=>format!("Firefox installation could not be confirmed. {e} Check installed apps before retrying."),
-                };
-                if view.tab==3 && view.details.is_some(){view.details=Some(message)}else{view.data.summary=message}
+        self.preflight = true;
+        self.details = Some("Checking whether VS Code can be installed for this user...".into());
+        let work = cx.background_executor().spawn(async move {
+            let cache = model::cache()?;
+            patchhandler::download::code::InstallRequest::prepare(&model::catalog(), &cache)
+                .map_err(|e| e.to_string())
+        });
+        cx.spawn(async move |this, cx| {
+            let result = work.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                if view.preflight && view.tab == 3 {
+                    view.preflight = false;
+                    view.details = Some(match result {
+                        Ok(request) => {
+                            let text = code_review_text(request.summary());
+                            let token = request.token().to_owned();
+                            view.code_install = Some((request, token, std::time::Instant::now()));
+                            text
+                        }
+                        Err(e) => format!("VS Code installation unavailable. {e}"),
+                    });
+                }
                 cx.notify();
             });
-        }).detach();
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(810))
+                .await;
+            let _ = this.update(cx, |_, cx| cx.notify());
+        })
+        .detach();
+        cx.notify();
+    }
+    #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+    fn install_code(&mut self, cx: &mut Context<Self>) {
+        if self.busy || self.prefs_error || self.demo || self.tab != 3 || self.pending.is_some() {
+            return;
+        }
+        let Some((request, token, shown)) = self.code_install.as_ref() else {
+            return;
+        };
+        if !code_confirmation_ready(self.details.as_deref(), request.summary(), shown.elapsed())
+            || token != request.token()
+        {
+            return;
+        }
+        let Some((request, token, _)) = self.code_install.take() else {
+            return;
+        };
+        self.run_installation(
+            patchhandler::download::code::InstallStage::CheckingReview.text(),
+            move |tx| request.install_with_progress(&token, |stage| {
+                let _ = tx.try_send(stage.text());
+            }).map_err(|e| format!("VS Code installation could not be confirmed. {e} Check installed apps before retrying.")),
+            cx,
+        );
+    }
+    #[cfg(any(
+        all(
+            feature = "firefox-pilot",
+            any(target_os = "macos", all(windows, target_arch = "x86_64"))
+        ),
+        all(target_os = "macos", feature = "code-pilot")
+    ))]
+    fn run_installation(
+        &mut self,
+        initial: String,
+        run: impl FnOnce(async_channel::Sender<String>) -> Result<String, String> + Send + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.clear_install_reviews();
+        self.busy = true;
+        self.installing = true;
+        self.viewing_progress = true;
+        self.install_progress = Some(initial.clone());
+        self.details = Some(initial);
+        self.unread_results = None;
+        // At most eight named stages; no paths or package bytes cross the UI channel.
+        let (tx, rx) = async_channel::bounded(8);
+        let work = cx.background_executor().spawn(async move { run(tx) });
+        cx.spawn(async move |this, cx| {
+            while let Ok(text) = rx.recv().await {
+                let _ = this.update(cx, |view, cx| {
+                    view.install_progress = Some(text.clone());
+                    if view.viewing_progress {
+                        view.details = Some(text);
+                    }
+                    cx.notify();
+                });
+            }
+            let result = work.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                view.installing = false;
+                view.install_progress = None;
+                let message = result.unwrap_or_else(|e| e);
+                if std::mem::take(&mut view.viewing_progress) {
+                    view.details = Some(message);
+                } else {
+                    view.unread_results = Some((message, Vec::new()));
+                }
+                model::refresh_receipts(&mut view.data, model::now());
+                cx.notify();
+            });
+        })
+        .detach();
         cx.notify();
     }
     fn show_downloads(&mut self, cx: &mut Context<Self>) {
-        if let Some(progress) = &self.progress {
+        if let Some(text) = self.install_progress.clone() {
+            self.select(3);
+            self.viewing_progress = true;
+            self.details = Some(text);
+        } else if let Some(progress) = &self.progress {
             let text = progress.text();
             self.select(3);
             self.viewing_progress = true;
@@ -954,13 +1162,7 @@ impl Desktop {
             return;
         }
         self.pending = None;
-        #[cfg(all(
-            feature = "firefox-pilot",
-            any(target_os = "macos", all(windows, target_arch = "x86_64"))
-        ))]
-        {
-            self.install = None;
-        }
+        self.clear_install_reviews();
         self.retry.clear();
         let arch = match std::env::consts::ARCH {
             "aarch64" => "arm64",
@@ -1040,6 +1242,11 @@ impl Desktop {
                         == [patchhandler::updates::InstallState::NoCopyDetected]
                         && plan.items().len() == 1
                         && plan.items()[0].id == "mozilla.firefox";
+                    #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+                    let fresh_code = states
+                        == [patchhandler::updates::InstallState::NoCopyDetected]
+                        && plan.items().len() == 1
+                        && plan.items()[0].id == "microsoft.visualstudiocode";
                     let request =
                         Review::batch(plan, self.prefs.limits(), true, audit::Source::Desktop);
                     let pending = request.and_then(|request| {
@@ -1050,6 +1257,8 @@ impl Desktop {
                                 any(target_os = "macos", all(windows, target_arch = "x86_64"))
                             ))]
                             fresh_firefox,
+                            #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+                            fresh_code,
                             fingerprint,
                             request,
                         })
@@ -1150,8 +1359,30 @@ fn button(
     label: impl Into<gpui::SharedString>,
     c: Palette,
 ) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
+    button_with_control(id, label, c, None)
+}
+fn button_with_control(
+    id: impl Into<gpui::ElementId>,
+    label: impl Into<gpui::SharedString>,
+    c: Palette,
+    control: Option<(crate::controls::Control, gpui::ScrollHandle)>,
+) -> gpui::Stateful<gpui::Div> {
+    let label = label.into();
+    let focus = control.as_ref().map(|(control, _)| control.focus.clone());
+    let base = if let Some((control, scroll)) = control {
+        div().on_children_prepainted(move |bounds, window, _| {
+            control.reveal(&bounds, &scroll, window)
+        })
+    } else {
+        div()
+    };
+    base.id(id)
+        .when_some(focus, |button, focus| button.track_focus(&focus))
+        .role(gpui::Role::Button)
+        .aria_label(label.clone())
+        .border_2()
+        .border_color(rgb(c.chosen))
+        .tab_index(0)
         .cursor_pointer()
         .px_3()
         .py_2()
@@ -1161,16 +1392,21 @@ fn button(
         .text_sm()
         .font_weight(FontWeight::SEMIBOLD)
         .hover(move |s| s.bg(rgb(c.line)))
-        .child(label.into())
+        .focus_visible(move |s| s.border_color(rgb(c.accent)))
+        .child(label)
 }
 impl Render for Desktop {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.settings_controls.borrow_mut().begin_frame();
         if self.details.is_none() {
             self.details_scroll.set_offset(Default::default());
         }
         let c = colors(self.prefs.light);
         let compact = _window.viewport_size().height < px(580.);
         let mut nav = div()
+            .id("sections")
+            .role(gpui::Role::TabList)
+            .aria_label("Sections")
             .w(px(222.))
             .flex_shrink_0()
             .h_full()
@@ -1206,6 +1442,13 @@ impl Render for Desktop {
             nav = nav.child(
                 div()
                     .id(("tab", i))
+                    .role(gpui::Role::Tab)
+                    .aria_label(name)
+                    .aria_selected(active)
+                    .border_2()
+                    .border_color(rgb(if active { c.chosen } else { c.panel }))
+                    .tab_index(0)
+                    .focus_visible(move |s| s.border_color(rgb(c.accent)))
                     .flex()
                     .justify_between()
                     .items_center()
@@ -1227,8 +1470,9 @@ impl Render for Desktop {
                     } else {
                         String::new()
                     }))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, _, window, cx| {
                         this.select(i);
+                        this.focus.focus(window, cx);
                         if i == 5 {
                             this.daily_action(crate::DailyAction::Status, cx);
                         }
@@ -1288,6 +1532,10 @@ impl Render for Desktop {
                     .items_center()
                     .child(
                         div()
+                            .id("section-heading")
+                            .role(gpui::Role::Heading)
+                            .aria_level(1)
+                            .aria_label(TABS[self.tab])
                             .text_2xl()
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(TABS[self.tab]),
@@ -1296,7 +1544,7 @@ impl Render for Desktop {
                         button(
                             "scan",
                             if self.installing {
-                                "Installing Firefox".to_string()
+                                "Installation in progress".to_string()
                             } else if let Some(progress) = &self.progress {
                                 progress.label()
                             } else if self.busy {
@@ -1307,7 +1555,7 @@ impl Render for Desktop {
                             c,
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
-                            if this.progress.is_some() {
+                            if this.progress.is_some() || this.installing {
                                 this.show_downloads(cx);
                             } else {
                                 this.rescan(true, cx)
@@ -1317,10 +1565,23 @@ impl Render for Desktop {
             )
             .child(
                 div()
+                    .id("scan-summary")
+                    .role(gpui::Role::Status)
+                    .aria_label(self.data.summary.clone())
                     .text_sm()
                     .text_color(rgb(c.muted))
                     .child(self.data.summary.clone()),
             );
+        if self.data.scan_problems > 0 {
+            content = content.child(
+                div()
+                    .id("partial-scan")
+                    .role(gpui::Role::Status)
+                    .aria_label("Partial scan. Some locations could not be checked. Results may omit apps. See Scan coverage in Installed.")
+                    .text_sm()
+                    .child("Partial scan · Some locations could not be checked. Results may omit apps. See Scan coverage in Installed."),
+            );
+        }
         #[cfg(windows)]
         if !self.busy && self.manager_results.is_some() && self.details.is_none() {
             content = content.child(
@@ -1335,12 +1596,23 @@ impl Render for Desktop {
         }
         if !self.busy && self.unread_results.is_some() && self.details.is_none() {
             content = content.child(
-                button("download-results", "View download results", c)
+                button("download-results", "View results", c)
                     .on_click(cx.listener(|this, _, _, cx| this.show_downloads(cx))),
             );
         }
         if self.prefs_error {
-            content=content.child(div().text_sm().child("Could not read or save your settings. Downloads are paused. Check your local preferences file and reopen PatchHandler."));
+            content = content.child(
+                div()
+                    .id("settings-error")
+                    .role(gpui::Role::Alert)
+                    .aria_label("Could not read or save your settings. Downloads are paused. Repair your local preferences file, then choose Retry settings.")
+                    .text_sm()
+                    .child("Could not read or save your settings. Downloads are paused. Repair your local preferences file, then choose Retry settings.")
+                    .when(!self.busy, |panel| panel.child(
+                        button("retry-settings", "Retry settings", c)
+                            .on_click(cx.listener(|this, _, _, cx| this.retry_preferences(cx)))
+                    )),
+            );
         }
         if let Some(details) = &self.details {
             content = content
@@ -1349,13 +1621,7 @@ impl Render for Desktop {
                         |this, _, _, cx| {
                             this.update_target = None;
                             this.pending = None;
-                            #[cfg(all(
-                                feature = "firefox-pilot",
-                                any(target_os = "macos", all(windows, target_arch = "x86_64"))
-                            ))]
-                            {
-                                this.install = None;
-                            }
+                            this.clear_install_reviews();
                             this.preflight = false;
                             this.retry.clear();
                             #[cfg(windows)]
@@ -1371,6 +1637,8 @@ impl Render for Desktop {
                 .child(
                     div()
                         .id("details")
+                        .role(gpui::Role::Document)
+                        .aria_label(details.clone())
                         .track_scroll(&self.details_scroll)
                         .flex_1()
                         .overflow_y_scroll()
@@ -1464,6 +1732,15 @@ impl Render for Desktop {
                 } else {
                     actions
                 };
+                #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+                let actions = if self.pending.as_ref().is_some_and(|p| p.fresh_code) {
+                    actions.child(
+                        button("review-code", "Review VS Code installation", c)
+                            .on_click(cx.listener(|this, _, _, cx| this.review_code(cx))),
+                    )
+                } else {
+                    actions
+                };
                 content = content.child(
                     actions.child(
                         button("approve-download", "Download and verify only", c)
@@ -1487,6 +1764,25 @@ impl Render for Desktop {
                     div().flex().justify_end().child(
                         button("install-firefox", "Install Firefox", c)
                             .on_click(cx.listener(|this, _, _, cx| this.install_firefox(cx))),
+                    ),
+                );
+            }
+            #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+            if self.tab == 3
+                && !self.prefs_error
+                && !self.busy
+                && !self.demo
+                && self
+                    .code_install
+                    .as_ref()
+                    .is_some_and(|(request, _, shown)| {
+                        code_confirmation_ready(Some(details), request.summary(), shown.elapsed())
+                    })
+            {
+                content = content.child(
+                    div().flex().justify_end().child(
+                        button("install-code", "Install VS Code", c)
+                            .on_click(cx.listener(|this, _, _, cx| this.install_code(cx))),
                     ),
                 );
             }
@@ -1524,8 +1820,8 @@ impl Render for Desktop {
             }
         } else if self.tab == 5 {
             let mut settings = div().flex().flex_col().gap_3();
-            settings=settings.child(button("theme",if self.prefs.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.preference(Change::Theme,cx)})))
- .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab switches sections. Type to filter. Use arrows to move, Enter for details and Space to select updates or apps. Escape goes back or clears the filter. F5 checks for updates. F6 opens downloads."));
+            settings=settings.child(self.settings_button("theme",if self.prefs.light{"Use dark theme"}else{"Use light theme"},c, cx).on_click(cx.listener(|this,_,_,cx|{this.preference(Change::Theme,cx)})))
+ .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab moves between controls. Control-Tab switches sections. Escape focuses the main view; type to filter, use arrows to move, Enter for details and Space to select updates or apps. Page Up/Down and Home/End scroll Settings. F5 checks for updates. F6 opens downloads."));
             if !self.demo {
                 if let Some(folders) = &self.data.folders {
                     let mut panel =
@@ -1555,46 +1851,48 @@ impl Render for Desktop {
                                         .text_sm()
                                         .child(folder.display().to_string()),
                                 )
-                                .child(button(("remove-folder", index), "Remove", c).on_click(
-                                    cx.listener(move |this, _, _, cx| {
-                                        this.edit_folder(path.clone(), false, cx)
-                                    }),
-                                )),
+                                .child(
+                                    self.settings_button(("remove-folder", index), "Remove", c, cx)
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.edit_folder(path.clone(), false, cx)
+                                        })),
+                                ),
                         );
                     }
                     if !self.busy && folders.len() < 12 {
-                        panel = panel.child(div().flex().child(
-                            button("add-folder", "Add folder", c).on_click(cx.listener(
-                                |this, _, _, cx| {
-                                    if this.busy || this.demo || this.tab != 5 {
-                                        return;
-                                    }
-                                    let picker = cx.prompt_for_paths(gpui::PathPromptOptions {
-                                        files: false,
-                                        directories: true,
-                                        multiple: false,
-                                        prompt: Some("Scan folder".into()),
-                                    });
-                                    cx.spawn(async move |this, cx| match picker.await {
-                                        Ok(Ok(Some(mut paths))) if paths.len() == 1 => {
-                                            let path = paths.remove(0);
-                                            let _ = this.update(cx, |view, cx| {
-                                                view.edit_folder(path, true, cx)
-                                            });
+                        panel = panel.child(
+                            div().flex().child(
+                                self.settings_button("add-folder", "Add folder", c, cx)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if this.busy || this.demo || this.tab != 5 {
+                                            return;
                                         }
-                                        Ok(Ok(_)) => (),
-                                        _ => {
-                                            let _ = this.update(cx, |view, cx| {
-                                                view.data.summary =
-                                                    "Folder picker unavailable".into();
-                                                cx.notify()
-                                            });
-                                        }
-                                    })
-                                    .detach();
-                                },
-                            )),
-                        ));
+                                        let picker = cx.prompt_for_paths(gpui::PathPromptOptions {
+                                            files: false,
+                                            directories: true,
+                                            multiple: false,
+                                            prompt: Some("Scan folder".into()),
+                                        });
+                                        cx.spawn(async move |this, cx| match picker.await {
+                                            Ok(Ok(Some(mut paths))) if paths.len() == 1 => {
+                                                let path = paths.remove(0);
+                                                let _ = this.update(cx, |view, cx| {
+                                                    view.edit_folder(path, true, cx)
+                                                });
+                                            }
+                                            Ok(Ok(_)) => (),
+                                            _ => {
+                                                let _ = this.update(cx, |view, cx| {
+                                                    view.data.summary =
+                                                        "Folder picker unavailable".into();
+                                                    cx.notify()
+                                                });
+                                            }
+                                        })
+                                        .detach();
+                                    })),
+                            ),
+                        );
                     }
                     settings = settings.child(panel);
                 }
@@ -1602,20 +1900,23 @@ impl Render for Desktop {
                     let mut actions = div().flex().flex_wrap().gap_2();
                     for (index, report) in self.reports.iter().copied().enumerate() {
                         actions = actions.child(
-                            button(("host-report", index), report.title, c).on_click(
-                                cx.listener(move |this, _, _, cx| this.open_report(report, cx)),
-                            ),
+                            self.settings_button(("host-report", index), report.title, c, cx)
+                                .on_click(
+                                    cx.listener(move |this, _, _, cx| this.open_report(report, cx)),
+                                ),
                         );
                     }
                     if let Some(action) = self.action {
-                        actions = actions.child(button("host-action", action.title, c).on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                if !this.busy && !this.demo && !this.daily_wait && this.tab == 5 {
-                                    this.details = Some(action.prompt.to_owned());
-                                    cx.notify();
-                                }
-                            }),
-                        ));
+                        actions = actions.child(
+                            self.settings_button("host-action", action.title, c, cx)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if !this.busy && !this.demo && !this.daily_wait && this.tab == 5
+                                    {
+                                        this.details = Some(action.prompt.to_owned());
+                                        cx.notify();
+                                    }
+                                })),
+                        );
                     }
                     settings = settings.child(actions);
                 }
@@ -1636,44 +1937,47 @@ impl Render for Desktop {
                             Some(Ok(Some(hour))) => {
                                 controls = controls
                                     .child(format!("Daily at {hour:02}:00 local time"))
-                                    .child(button("daily-off", "Turn off", c).on_click(
-                                        cx.listener(|this, _, _, cx| {
-                                            this.daily_action(crate::DailyAction::Disable, cx)
-                                        }),
-                                    ));
+                                    .child(
+                                        self.settings_button("daily-off", "Turn off", c, cx)
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.daily_action(crate::DailyAction::Disable, cx)
+                                            })),
+                                    );
                             }
                             Some(Ok(None)) => {
                                 controls = controls
                                     .child("Off")
-                                    .child(button("earlier", "Earlier", c).on_click(cx.listener(
-                                        |this, _, _, cx| {
-                                            this.daily_hour = (this.daily_hour + 23) % 24;
-                                            cx.notify()
-                                        },
-                                    )))
+                                    .child(
+                                        self.settings_button("earlier", "Earlier", c, cx).on_click(
+                                            cx.listener(|this, _, _, cx| {
+                                                this.daily_hour = (this.daily_hour + 23) % 24;
+                                                cx.notify()
+                                            }),
+                                        ),
+                                    )
                                     .child(format!("{:02}:00", self.daily_hour))
-                                    .child(button("later", "Later", c).on_click(cx.listener(
-                                        |this, _, _, cx| {
+                                    .child(self.settings_button("later", "Later", c, cx).on_click(
+                                        cx.listener(|this, _, _, cx| {
                                             this.daily_hour = (this.daily_hour + 1) % 24;
                                             cx.notify()
-                                        },
-                                    )))
-                                    .child(button("daily-on", "Enable daily", c).on_click(
-                                        cx.listener(|this, _, _, cx| {
-                                            this.daily_action(
-                                                crate::DailyAction::Enable(this.daily_hour),
-                                                cx,
-                                            )
                                         }),
-                                    ));
+                                    ))
+                                    .child(
+                                        self.settings_button("daily-on", "Enable daily", c, cx)
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.daily_action(
+                                                    crate::DailyAction::Enable(this.daily_hour),
+                                                    cx,
+                                                )
+                                            })),
+                                    );
                             }
                             _ => {
                                 controls = controls.child("Schedule unavailable").child(
-                                    button("schedule-retry", "Check again", c).on_click(
-                                        cx.listener(|this, _, _, cx| {
+                                    self.settings_button("schedule-retry", "Check again", c, cx)
+                                        .on_click(cx.listener(|this, _, _, cx| {
                                             this.daily_action(crate::DailyAction::Status, cx)
-                                        }),
-                                    ),
+                                        })),
                                 );
                             }
                         }
@@ -1682,7 +1986,7 @@ impl Render for Desktop {
                     settings = settings.child(panel);
                 } else {
                     settings = settings.child(
-                        button(
+                        self.settings_button(
                             "refresh-timer",
                             if self.refresh {
                                 "Four-hour checks on for this session. Turn off"
@@ -1690,6 +1994,7 @@ impl Render for Desktop {
                                 "Check online every four hours while open"
                             },
                             c,
+                            cx,
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.refresh = !this.refresh;
@@ -1732,7 +2037,7 @@ impl Render for Desktop {
                 ] {
                     let label = format!("{title}   {}", if enabled { "On" } else { "Off" });
                     alerts =
-                        alerts.child(button(key, label, c).on_click(
+                        alerts.child(self.settings_button(key, label, c, cx).on_click(
                             cx.listener(move |this, _, _, cx| this.preference(change, cx)),
                         ));
                 }
@@ -1742,10 +2047,12 @@ impl Render for Desktop {
                         ("quiet-start", "From", start, Change::QuietStart),
                         ("quiet-end", "Until", end, Change::QuietEnd),
                     ] {
-                        alerts =
-                            alerts.child(button(key, format!("{title} {hour:02}:00"), c).on_click(
-                                cx.listener(move |this, _, _, cx| this.preference(change, cx)),
-                            ));
+                        alerts = alerts.child(
+                            self.settings_button(key, format!("{title} {hour:02}:00"), c, cx)
+                                .on_click(
+                                    cx.listener(move |this, _, _, cx| this.preference(change, cx)),
+                                ),
+                        );
                     }
                 }
                 settings=settings.child(div().flex_none().flex().flex_col().gap_2().p_3().rounded_md().bg(rgb(c.panel))
@@ -1757,28 +2064,33 @@ impl Render for Desktop {
                 } else {
                     format!("{} MiB/s", self.prefs.limits().bytes_per_second / 1048576)
                 };
-                settings = settings.child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap_2()
-                        .child(
-                            button(
-                                "workers",
-                                format!("Parallel downloads: {}", self.prefs.limits().workers),
-                                c,
+                settings =
+                    settings.child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_2()
+                            .child(
+                                self.settings_button(
+                                    "workers",
+                                    format!("Parallel downloads: {}", self.prefs.limits().workers),
+                                    c,
+                                    cx,
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| this.preference(Change::Workers, cx),
+                                )),
                             )
-                            .on_click(
-                                cx.listener(|this, _, _, cx| this.preference(Change::Workers, cx)),
+                            .child(
+                                self.settings_button("rate", format!("Bandwidth: {rate}"), c, cx)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.preference(Change::Speed, cx)
+                                    })),
                             ),
-                        )
-                        .child(button("rate", format!("Bandwidth: {rate}"), c).on_click(
-                            cx.listener(|this, _, _, cx| this.preference(Change::Speed, cx)),
-                        )),
-                );
+                    );
                 if let Some(enabled) = self.data.snapshots {
                     settings = settings.child(
-                        button(
+                        self.settings_button(
                             "snapshots",
                             if enabled {
                                 "Stop recording versions (keep history)"
@@ -1786,6 +2098,7 @@ impl Render for Desktop {
                                 "Save mapped app and runtime versions locally"
                             },
                             c,
+                            cx,
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if this.busy {
@@ -1836,11 +2149,12 @@ impl Render for Desktop {
                                     .justify_between()
                                     .py_2()
                                     .child(format!("{}   /   {}", r.id, r.description()))
-                                    .child(button(("remove-rule", i), "Remove", c).on_click(
-                                        cx.listener(move |this, _, _, cx| {
-                                            this.change_rule(rule.clone(), true, cx)
-                                        }),
-                                    )),
+                                    .child(
+                                        self.settings_button(("remove-rule", i), "Remove", c, cx)
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                this.change_rule(rule.clone(), true, cx)
+                                            })),
+                                    ),
                             );
                         }
                     }
@@ -1850,6 +2164,9 @@ impl Render for Desktop {
             content = content.child(
                 div()
                     .id("settings-scroll")
+                    .role(gpui::Role::ScrollView)
+                    .aria_label("Settings. Use Page Up, Page Down, Home or End to scroll.")
+                    .track_scroll(&self.settings_scroll)
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
@@ -1937,6 +2254,19 @@ impl Render for Desktop {
                             )
                         },
                     )
+                    .when(
+                        self.tab == 0 && self.data.scan_details.is_some() && !self.busy,
+                        |el| {
+                            el.child(button("scan-coverage", "Scan coverage", c).on_click(
+                                cx.listener(|this, _, _, cx| {
+                                    let details = this.data.scan_details.clone();
+                                    this.select(0);
+                                    this.details = details;
+                                    cx.notify();
+                                }),
+                            ))
+                        },
+                    )
                     .when(self.tab == 0, |el| {
                         el.child(
                             button("copy-installed", "Copy app list", c)
@@ -1993,6 +2323,8 @@ impl Render for Desktop {
             );
             let mut list = div()
                 .id(("list", self.tab))
+                .role(gpui::Role::List)
+                .aria_label(format!("{} results", TABS[self.tab]))
                 .track_scroll(&self.scroll)
                 .flex_1()
                 .min_h_0()
@@ -2058,6 +2390,10 @@ impl Render for Desktop {
                 list = list.child(
                     div()
                         .id(("row", ix))
+                        .role(gpui::Role::ListItem)
+                        .aria_label(format!("{}. {}. {}", r.name, r.meta, r.status))
+                        .aria_selected(chosen || picked)
+                        .when(self.cursor == Some(ix), |row| row.aria_active_descendant())
                         .when(self.cursor == Some(ix), |row| {
                             row.bg(rgb(c.chosen))
                                 .border_l_4()
@@ -2154,6 +2490,11 @@ impl Render for Desktop {
                                     if chosen { "Selected" } else { "Select" },
                                     c,
                                 )
+                                .aria_label(format!(
+                                    "{} {}",
+                                    if chosen { "Deselect" } else { "Select" },
+                                    r.name
+                                ))
                                 .on_click(cx.listener(
                                     move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -2203,7 +2544,8 @@ impl Render for Desktop {
                                     r.status.clone()
                                 }),
                         )
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.focus.focus(window, cx);
                             this.cursor = Some(ix);
                             if let Some(package) = &package {
                                 this.package_history(Some(package.clone()), cx);
@@ -2256,7 +2598,12 @@ impl Render for Desktop {
                 );
             }
         }
-        div()
+        let view = div()
+            .id("desktop")
+            .role(gpui::Role::Application)
+            .aria_label("PatchHandler")
+            .aria_description("Tab moves between controls. Control-Tab changes sections. With the main view focused, type to filter and use arrows to navigate results. Escape returns to the main view.")
+            .tab_group()
             .size_full()
             .flex()
             .bg(rgb(c.bg))
@@ -2267,21 +2614,37 @@ impl Render for Desktop {
                 ".AppleSystemUIFont"
             })
             .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &crate::menu::OpenSettings, window, cx| {
+                this.select(5);
+                this.focus.focus(window, cx);
+                this.daily_action(crate::DailyAction::Status, cx);
+                cx.notify();
+            }))
             .on_action(|_: &crate::menu::CloseWindow, window, _| window.remove_window())
             .on_action(|_: &crate::menu::MinimizeWindow, window, _| window.minimize_window())
             .on_action(|_: &crate::menu::ZoomWindow, window, _| window.zoom_window())
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let k = &event.keystroke;
                 match k.key.as_str() {
-                    "tab" => {
+                    "tab" if k.modifiers.control && !k.modifiers.platform && !k.modifiers.alt => {
                         this.select((this.tab + if k.modifiers.shift { 5 } else { 1 }) % 6);
+                        this.focus.focus(window, cx);
                         if this.tab == 5 {
                             this.daily_action(crate::DailyAction::Status, cx);
                         }
                     }
+                    "tab" if !k.modifiers.platform && !k.modifiers.alt => {
+                        if k.modifiers.shift {
+                            window.focus_prev(cx);
+                        } else {
+                            window.focus_next(cx);
+                        }
+                        cx.stop_propagation();
+                    }
                     key @ ("down" | "up" | "home" | "end" | "pageup" | "pagedown" | "enter"
                     | "space")
                         if this.tab != 5
+                            && this.focus.is_focused(window)
                             && !this.busy
                             && this.details.is_none()
                             && !k.modifiers.control
@@ -2305,6 +2668,19 @@ impl Render for Desktop {
                             _ => {}
                         }
                     }
+                    key @ ("home" | "end" | "pageup" | "pagedown")
+                        if this.tab == 5 && this.details.is_none() && !k.modifiers.modified() =>
+                    {
+                        let scroll = &this.settings_scroll;
+                        let mut offset = scroll.offset();
+                        offset.y = reading_offset(
+                            key,
+                            offset.y,
+                            scroll.bounds().size.height,
+                            scroll.max_offset().y,
+                        );
+                        scroll.set_offset(offset);
+                    }
                     key @ ("down" | "up" | "home" | "end" | "pageup" | "pagedown")
                         if this.details.is_some() =>
                     {
@@ -2321,16 +2697,11 @@ impl Render for Desktop {
                     "f6" => this.show_downloads(cx),
                     "f5" => this.rescan(true, cx),
                     "escape" => {
+                        this.focus.focus(window, cx);
                         this.viewing_progress = false;
                         this.update_target = None;
                         this.pending = None;
-                        #[cfg(all(
-                            feature = "firefox-pilot",
-                            any(target_os = "macos", all(windows, target_arch = "x86_64"))
-                        ))]
-                        {
-                            this.install = None;
-                        }
+                        this.clear_install_reviews();
                         this.preflight = false;
                         this.retry.clear();
                         #[cfg(windows)]
@@ -2343,12 +2714,13 @@ impl Render for Desktop {
                             this.reset_list()
                         }
                     }
-                    "backspace" if this.tab != 5 && this.details.is_none() => {
+                    "backspace" if this.tab != 5 && this.details.is_none() && this.focus.is_focused(window) => {
                         this.chosen_updates.clear();
                         this.query.pop();
                         this.reset_list()
                     }
                     _ if this.tab != 5
+                        && this.focus.is_focused(window)
                         && this.details.is_none()
                         && !k.modifiers.control
                         && !k.modifiers.platform
@@ -2375,7 +2747,9 @@ impl Render for Desktop {
                         .text_color(rgb(c.muted))
                         .child(format!("v{}", counts.revision)),
                 )
-            }))
+            }));
+        self.settings_controls.borrow_mut().finish_frame();
+        view
     }
 }
 

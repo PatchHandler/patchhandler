@@ -93,10 +93,46 @@ pub fn interactive(
     if input.trim() != format!("{verb} FIREFOX {token}") {
         return Err("cancelled before download".into());
     }
-    eprintln!("{}", request.install(&token)?);
+    let result = request.install_with_progress(&token, |stage| eprintln!("{}", stage.label()))?;
+    eprintln!("{result}");
     Ok(())
 }
 
+#[cfg(feature = "firefox-pilot")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InstallStage {
+    CheckingReview,
+    Downloading,
+    VerifyingPackage,
+    StagingBundle,
+    VerifyingStagedBundle,
+    Installing,
+    SavingResult,
+    AwaitingScan,
+}
+#[cfg(feature = "firefox-pilot")]
+impl InstallStage {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::CheckingReview => "Rechecking the approved installation plan",
+            Self::Downloading => "Downloading Firefox",
+            Self::VerifyingPackage => "Verifying the download and publisher",
+            Self::StagingBundle => "Copying Firefox into private staging",
+            Self::VerifyingStagedBundle => "Verifying the staged Firefox app",
+            Self::Installing => "Applying the approved Firefox installation",
+            Self::SavingResult => "Saving the local installation result",
+            Self::AwaitingScan => {
+                "Installation reported success. Version verification is pending the next scan."
+            }
+        }
+    }
+    pub fn text(self) -> String {
+        format!(
+            "Firefox installation\n\n{}\n\nClosing this view does not cancel the operation. No other installation is started.",
+            self.label()
+        )
+    }
+}
 #[cfg(feature = "firefox-pilot")]
 pub struct InstallRequest {
     #[cfg(target_os = "macos")]
@@ -199,11 +235,20 @@ impl InstallRequest {
         })
     }
     pub fn install(self, approved: &str) -> Result<String, Box<dyn std::error::Error>> {
+        self.install_with_progress(approved, |_| {})
+    }
+    /// Reports named stages only. Progress cannot grant consent or authorize a retry.
+    pub fn install_with_progress(
+        self,
+        approved: &str,
+        progress: impl Fn(InstallStage),
+    ) -> Result<String, Box<dyn std::error::Error>> {
         use crate::{preferences::Preferences, updates::results};
         use std::time::{SystemTime, UNIX_EPOCH};
         if approved != self.token {
             return Err("installation approval does not match review".into());
         }
+        progress(InstallStage::CheckingReview);
         let cache = &self.cache;
         let rate = self.rate;
         let review = self.review;
@@ -222,6 +267,7 @@ impl InstallRequest {
             return Err("transfer settings changed".into());
         }
         review.recheck_locked(cache, &id)?;
+        progress(InstallStage::Downloading);
         let mut staged = super::stage(
             &a,
             rate,
@@ -230,6 +276,7 @@ impl InstallRequest {
             std::thread::sleep,
         )
         .map_err(Failure::guidance)?;
+        progress(InstallStage::VerifyingPackage);
         #[cfg(target_os = "macos")]
         {
             let mut copied = false;
@@ -242,13 +289,17 @@ impl InstallRequest {
                     || {
                         review
                             .recheck_locked(cache, &id)
-                            .map_err(|_| Failure::Expired)
+                            .map_err(|_| Failure::Expired)?;
+                        progress(InstallStage::Installing);
+                        Ok(())
                     },
+                    &progress,
                 )?;
                 copied = true;
                 Ok(())
             });
             if copied {
+                progress(InstallStage::SavingResult);
                 let at = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
                 results::record_exit(cache,&a,at,Some(0)).map_err(|_|"Firefox copied but result could not be saved. Check Applications before retrying")?;
                 eprintln!("Firefox copied. Version verification pending the next scan.");
@@ -272,9 +323,13 @@ impl InstallRequest {
                         .recheck_locked(cache, &id)
                         .map_err(|_| Failure::Expired)
                 },
-                |path| outcome = Some(command(&system, path).status()),
+                |path| {
+                    progress(InstallStage::Installing);
+                    outcome = Some(command(&system, path).status());
+                },
             );
             if let Some(exit) = outcome {
+                progress(InstallStage::SavingResult);
                 let code = exit.as_ref().ok().and_then(|status| status.code());
                 let at = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
                 results::record_exit(cache,&a,at,code).map_err(|_|format!("installer attempted, exit {code:?}, result could not be saved. Check installed apps before retrying"))?;
@@ -293,6 +348,7 @@ impl InstallRequest {
                 return Err("installer was not started".into());
             }
         };
+        progress(InstallStage::AwaitingScan);
         Ok(match restart {
             Some(r) => format!(
                 "{}. After Windows restarts, scan again to verify Firefox. Do not repeat the installation.",
@@ -303,6 +359,59 @@ impl InstallRequest {
                     .into()
             }
         })
+    }
+}
+
+#[cfg(all(test, feature = "firefox-pilot"))]
+mod progress_tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    fn fixture() -> (tempfile::TempDir, InstallRequest) {
+        let root = tempfile::tempdir().unwrap();
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("catalog");
+        let manifest: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(folder.join("publication.json")).unwrap())
+                .unwrap();
+        let plan = crate::publication::plan::preview(
+            &folder,
+            &root.path().join("plan"),
+            "windows",
+            "x64",
+            &["mozilla.firefox".into()],
+            manifest["issued"].as_u64().unwrap(),
+        )
+        .unwrap();
+        let request = InstallRequest {
+            #[cfg(target_os = "macos")]
+            previous: None,
+            review: crate::updates::InstallPreview::demo(plan),
+            cache: root.path().join("untouched"),
+            token: "fixture-approval".into(),
+            summary: "offline fixture; never installs".into(),
+            rate: 0,
+        };
+        (root, request)
+    }
+
+    #[test]
+    fn install_progress_never_promotes_missing_consent_or_review() {
+        let (root, request) = fixture();
+        let stages = RefCell::new(Vec::new());
+        let error = request
+            .install_with_progress("wrong", |stage| stages.borrow_mut().push(stage))
+            .unwrap_err();
+        assert!(error.to_string().contains("approval does not match"));
+        assert!(stages.borrow().is_empty());
+        assert!(!root.path().join("untouched").exists());
+
+        let (root, request) = fixture();
+        let error = request
+            .install_with_progress("fixture-approval", |stage| stages.borrow_mut().push(stage))
+            .unwrap_err();
+        assert!(error.to_string().contains("missing review"));
+        assert_eq!(*stages.borrow(), [InstallStage::CheckingReview]);
+        assert!(!root.path().join("untouched").exists());
     }
 }
 

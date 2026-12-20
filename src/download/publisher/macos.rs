@@ -232,6 +232,7 @@ pub(in crate::download) fn install_firefox(
     a: &Artifact,
     path: &Path,
     recheck: impl FnOnce() -> Result<(), Failure>,
+    progress: impl Fn(crate::download::pilot::InstallStage),
 ) -> Result<(), Failure> {
     use std::os::unix::fs::PermissionsExt;
     let spec = App::expected(a)?;
@@ -257,8 +258,10 @@ pub(in crate::download) fn install_firefox(
     let staged = dir.path().join(spec.folder);
     mounted(path, |mount| {
         inspect(mount, &spec, team)?;
+        progress(crate::download::pilot::InstallStage::StagingBundle);
         copy_bundle(&mount.join(spec.folder), &staged)
     })?;
+    progress(crate::download::pilot::InstallStage::VerifyingStagedBundle);
     inspect(dir.path(), &spec, team)?;
     if let Some(old) = previous {
         return update::replace(a, old, dir, recheck);

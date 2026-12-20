@@ -1,5 +1,8 @@
 //! Native macOS menus. Window actions follow the focused desktop's dispatch tree.
-gpui::actions!(patchhandler, [CloseWindow, MinimizeWindow, ZoomWindow]);
+gpui::actions!(
+    patchhandler,
+    [CloseWindow, MinimizeWindow, ZoomWindow, OpenSettings]
+);
 
 #[cfg(target_os = "macos")]
 pub(crate) fn install(cx: &mut gpui::App) {
@@ -16,9 +19,12 @@ pub(crate) fn install(cx: &mut gpui::App) {
         KeyBinding::new("cmd-alt-h", HideOthers, None),
         KeyBinding::new("cmd-w", CloseWindow, None),
         KeyBinding::new("cmd-m", MinimizeWindow, None),
+        KeyBinding::new("cmd-,", OpenSettings, None),
     ]);
     cx.set_menus([
         Menu::new("PatchHandler").items([
+            MenuItem::action("Settings…", OpenSettings),
+            MenuItem::Separator,
             MenuItem::action("Hide PatchHandler", Hide),
             MenuItem::action("Hide Others", HideOthers),
             MenuItem::action("Show All", ShowAll),

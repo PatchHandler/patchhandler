@@ -22,3 +22,69 @@ All commands passed. The root suite passed 100 tests with three existing ignored
 For a native menu smoke test, stage the built desktop executable as the CFBundleExecutable in a local development .app and launch it with `--demo`. This makes the app discoverable to macOS UI automation without scanning private inventory. The application menu displayed Hide PatchHandler, Hide Others, Show All and Quit PatchHandler. The Window menu displayed Minimize, Zoom and Close Window alongside macOS-managed window items. Selecting Zoom worked, selecting Quit terminated the process, and Command-W closed the last window and quit the app.
 
 The automation exposed window chrome and native menus but no desktop content accessibility nodes; screenshot capture was unavailable for this development bundle. Full visual review, assistive technology support, Hide/Minimize shortcut behavior, Intel execution and Windows execution remain unverified. No live installations, schedule registration, signing, notarization or publication were performed. These checks do not qualify a release.
+
+## Keyboard and accessibility follow-up
+
+The shared desktop now exposes section tabs with selection state, named buttons, result lists and rows, scan summaries, and detail documents through GPUI's AccessKit bridge. Tab/Shift-Tab traverse controls; Enter/Space use the same click handlers as pointer activation. Control-Tab/Control-Shift-Tab switch sections. Escape restores the main-view focus for filtering and list navigation. GPUI's focus-lost callback restores the main view when a focused button disappears.
+
+The Apple silicon demo build passed desktop formatting, Clippy with warnings denied, all 16 desktop tests and the feature-gated installation-consent test. Interactive macOS automation observed the accessible controls and detail text after the first redraw. Tab produced a visible focus border. Enter activated the Installed section; Down/Enter opened an app's details; Shift-Tab/Enter activated Back; Control-Tab still changed sections after Back removed the focused button. An accessibility Pick action on a result opened the corresponding details. Control-Shift-Tab reached Settings and exposed the theme button. No settings were changed and no download or installation was approved during these checks.
+
+This follow-up includes upstream commit 6761e87's shared status-icon mark and separate confirmed-CVE/update counts, and 79f02a0's queued-download cancellation. Their shared desktop tests pass on macOS. The Dock .icns artwork is unchanged by those commits. VoiceOver speech and navigation, high-contrast mode, keyboard scrolling to offscreen Settings controls, Windows execution and clean-machine checks remain unverified. These changes are separate from the already published unsigned preview.
+
+## Preferences recovery and Settings scrolling
+
+Using a separate local profile selected through HOME and LOCALAPPDATA, launch a local development .app with `preferences.json` containing malformed JSON. The desktop must show the paused-download warning and Retry settings. Retrying the invalid file must keep the warning and preserve its exact bytes. Replace only the test file with `{"schema":1,"light":false,"workers":4,"rate_mib":5}`, then retry: the warning must disappear, Settings must show four workers and 5 MiB/s, and the file bytes must remain unchanged. Retry clears pending reviews and never starts a download or installation. It is unavailable while an operation is busy. The native macOS check passed this sequence without restarting the process.
+
+Settings now tracks its own scroll position. Home shows the theme button and keyboard help; End shows the bottom update-exclusion panel. Page Up/Down scroll by a viewport. These keys do not apply when a detail document is open or a modifier is held. The Mac QA session observed Home/End movement and exercised Page Down without changing settings. Selecting a different section resets the Settings scroll position. The follow-up below validates automatic keyboard focus reveal; VoiceOver still needs verification.
+
+## Firefox pilot progress
+
+The shared runner offers `install_with_progress` and eight fixed stages. The Mac publisher verifier reports private staging and staged-bundle verification; Applying installation is reported only after the final local review recheck succeeds. The desktop forwards stage events over a bounded channel, can reopen the live view through F6 or the header button, and retains final results when the user navigates away. It does not treat a finished copy or installer exit as verified installed version evidence.
+
+Run `cargo test --locked --features firefox-pilot install_progress` for an offline signed-catalog fixture that rejects a wrong approval before any progress event and rejects a missing local review before download or profile mutation. Run the full feature-gated root/desktop suites and existing guarded-handoff fixtures for consent, publisher checks, exclusive placement and recovery. No live Firefox download, native installation or rollback was approved for this milestone. The complete live stage sequence and UI timing still require validation with explicit installation approval. The default published preview has the pilot disabled.
+
+## Live publisher package checks
+
+See [the package validation report](MACOS_PUBLISHER_VALIDATION.md) for exact versions, hashes, sizes, commands and outcomes. VS Code 1.151.1 arm64 passed live publisher and bundle verification, including the new explicitly ignored signed_mac_code_zip_fixture's positive check and negative digest/version cases. Firefox 162.0.1 and VLC 3.0.24 matched their catalog digests but their outer DMGs had no code signatures, so existing trust policy rejected them before inner app inspection. The verification CLI returned nonzero for the mixed-result batch. No signature policy was relaxed and no app was installed or launched.
+
+## Automatic Settings focus reveal
+
+Settings buttons now retain focus handles by element ID while rendered. A newly focused control scrolls into view with its padding and focus border; an already focused control does not pull the view back after manual scrolling. Registry entries disappear when their controls leave the rendered view. Geometry tests cover already visible controls, controls above and below the viewport, controls taller than the viewport, and both scroll limits.
+
+In a separate native .app with a disposable LOCALAPPDATA profile, Control-Shift-Tab twice opened Settings from Updates. Shift-Tab focused the last snapshot control and automatically revealed its full focus border near the bottom. Home then returned to the theme button without snapping back. Another Shift-Tab focused the preceding bandwidth control and revealed it. Leaving and reentering Settings preserved keyboard navigation and rebuilt controls for the current Settings view. No setting was activated, no snapshot collection was enabled and no download or install was started.
+
+The first interactive run caught a rendering issue that geometry tests alone did not cover: `Window::refresh` ignores requests during prepaint. The corrected implementation schedules the redraw on the next frame; the native smoke test then passed. VoiceOver speech/navigation, very large custom Settings lists, high contrast and Windows interactive execution remain unverified.
+
+## Guarded VS Code desktop installation pilot
+
+Build the desktop with `cargo build --locked --manifest-path desktop/Cargo.toml --features code-pilot`. For one eligible fresh Code selection in Discover, Review VS Code installation prepares a new request, and only the separate delayed Install VS Code confirmation starts it. The CLI and desktop now use the same request implementation. The default Mac desktop remains unchanged until the feature is explicitly enabled.
+
+Root `cargo test --locked --features code-pilot code_` checks exclusive placement, missing consent, missing local review, changed directory identity and changed permissions with temporary folders. Desktop `cargo test --locked --manifest-path desktop/Cargo.toml --features code-pilot` tests current visible consent and rejects changed summaries, absent text, immediate activation and download-only or Firefox prompts. Combined `firefox-pilot,code-pilot` desktop checks exercise both compilation paths together. The default root suite passed 118 tests; the Code root suite passed 121. Desktop suites passed 17 default, 18 Code-only and 19 combined tests, alongside formatting and Clippy with warnings denied.
+
+A separate native app with a disposable LOCALAPPDATA profile and bundled catalog reviewed the already installed Code copy. It displayed that the copy needs manual review and offered only Download and verify only; Review VS Code installation and Install VS Code were withheld. Escape returned to the list. No download or installation was approved. Positive live fresh installation, replacement recovery and post-install version confirmation remain unverified. No existing app or runtime was changed.
+
+## Packaged icon lookup
+
+The source Dock mark matches current main. A fresh iconset build generated all ten expected PNG dimensions from 16 through 1024 pixels; iconutil created and decoded the .icns successfully. A separate native development .app launched with that icon, and macOS NSWorkspace icon lookup rendered the PatchHandler mark rather than a placeholder. Direct live Dock UI inspection timed out and remains unconfirmed. No icon asset, Dock preference, signing or published release was changed by this check.
+
+## Native Settings entry point
+
+The macOS application menu includes Settings… with Command-comma. Its window action uses the same Settings selection path as section navigation, discards pending reviews, focuses the main view and refreshes read-only schedule status. It does not apply settings or register a schedule. In a separate demo .app with a disposable LOCALAPPDATA profile, Command-comma changed the selected section and heading to Settings. Control-Tab returned to Installed; choosing Settings… from the application menu returned to Settings. The test app was then quit. Desktop formatting, Clippy with warnings denied and all 17 default tests passed.
+
+## Nested Applications inventory
+
+`cargo test --locked inventory::app_paths` verifies separate top-level/nested app paths, no bundled helper traversal, no link cycle, missing roots, invalid roots and entry/folder/depth truncation. `python3 scripts/check_macos.py` now creates two distinct user-scoped Code plist fixtures, one nested two folders deep, plus a bundled helper and a folder link. The real native scan returned exactly the two expected user locations and versions with their existing catalog identity; it omitted the helper and link. The same run passed all nine side-by-side runtime fixtures, platform listings and read-only schedule preview. Fixtures contain metadata only; no app executable is launched or installed.
+
+Traversal is limited per Applications root to four folder levels, 256 folders and 4096 entries. A skipped deeper directory or exceeded bound marks the scan incomplete. Links remain outside the checked locations. This is bounded discovery, not a whole-disk inventory guarantee. Root formatting, Clippy and 121 default tests passed (four native/operator fixtures ignored); the desktop default suite passed all 17 tests.
+
+## Current extracted package smoke test
+
+At source revision 268676e, `PATH="$HOME/.cargo/bin:$PATH" python3 scripts/bundle.py --debug` built a local unsigned arm64 archive. The expanded packager checks the extracted application metadata, CLI and GUI executable permissions, and iconutil decoding of all ten iconset members with exact PNG dimensions. It also passed archive content comparisons, the native runtime/nested-app/daily-preview fixtures, signed catalog and directory checks, tamper rejection, cached advisory fallback, archive release-review fixtures and rejection of disposable test credentials. The final local archive SHA-256 was `285a7105b8fa5e0033cc3ebdb21017d127350e07222d1c2dee14c62afe2079b0`. Build timestamps can change this checksum.
+
+The archive was separately extracted into a temporary directory and its actual .app launched in demo mode with an isolated LOCALAPPDATA profile. Command-comma opened Settings, keyboard section navigation reached History and Discover, and Discover displayed the fifteen verified Mac pilot products plus directory listings from the bundled data. Command-Q closed the app. No catalog refresh, download, install, schedule registration, signing, notarization or publication occurred. This is an Apple silicon development-machine smoke test; clean-machine Gatekeeper behavior, Intel execution, VoiceOver and live Dock rendering remain unverified.
+
+## Visible inventory coverage
+
+Installed now offers Scan coverage after a completed scan. It describes the checked locations, Mac folder/entry/depth limits, link and app-bundle boundaries, and the distinction between discovery and publisher verification. A partial scan retains the observed list but displays a warning across sections and labels the summary count unreadable or skipped. Its coverage text explains that fresh installation requires a complete scan. Opening the view uses ordinary section navigation, so pending approvals are cleared. No scan, refresh or install starts from this view.
+
+A separate native development .app used a disposable LOCALAPPDATA profile with deliberately malformed search-folders.json. The UI showed the partial warning and count, Scan coverage opened the read-only explanation, and Escape returned to Installed. The app was then quit. No private inventory was committed. The model test verifies partial/complete/demo wording and that installation paths, names and identities do not leak into coverage details. Desktop formatting, Clippy with warnings denied and all 18 default tests passed.
