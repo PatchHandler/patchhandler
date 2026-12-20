@@ -1,4 +1,6 @@
 # Unreleased
+Verify local exclusion privacy and removal in packaged Windows and Mac import tests.
+
 Explain exact Windows and Mac listing exclusions in inventory-authorized MCP sessions. Share Mac build parsing across desktop, CLI and MCP.
 
 Flag local all-version exclusions in directory imports and skip them when grouping Windows installation reviews.

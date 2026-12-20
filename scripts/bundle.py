@@ -98,6 +98,32 @@ def check_portable(exe, work, env):
                 or plan["platform"] != target or plan["architecture"] != arch
                 or [row["id"] for row in plan["items"]] != [mapped]):
             raise RuntimeError("Unexpected cross-platform portable review")
+    # Only the receiving machine's preferences affect a local import.
+    profile = work / "portable-profile"
+    profile.mkdir()
+    env = {**env, "HOME": str(profile), "LOCALAPPDATA": str(profile)}
+    windows = sys.platform == "win32"
+    key = entries[2] if windows else entries[3]
+    platform, arch = ("windows", "x64") if windows else ("macos", "arm64")
+    original = probe("import", path)
+    if key not in original["listings"] or original.get("excluded_listings"):
+        raise RuntimeError("Unexpected local import baseline")
+    probe("exclude", key, "all")
+    local = probe("import", path)
+    target = probe("import", path, platform, arch)
+    if (local.get("excluded_listings") != [key]
+            or local["listings"] != [k for k in original["listings"] if k != key]
+            or target["listings"] != original["listings"] or target.get("excluded_listings")):
+        raise RuntimeError("Local exclusions leaked or did not filter native review")
+    shared = work / "Shared list.txt"
+    probe("export", shared, *entries)
+    if shared.read_bytes() != path.read_bytes():
+        raise RuntimeError("Export changed with private preferences")
+    probe("unexclude", key, "all")
+    restored = probe("import", path)
+    if restored.get("excluded_listings") or restored["listings"] != original["listings"]:
+        raise RuntimeError("Removing an exclusion did not restore native review")
+    print("Verified local import exclusions, removal and unchanged shared lists")
     for relative in ("winget/index.sig", "cask/directory.sig"):
         signature = exe.parent / relative
         original = signature.read_bytes()
