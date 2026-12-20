@@ -1,5 +1,7 @@
 # Unreleased
 
+Keep other apps available for review when one installer record is missing from a mixed update batch. Reject altered records.
+
 Recheck direct installation results from History and discard observations when another attempt replaces the selected receipt during a scan.
 
 Start a separate single-app review from a mixed desktop pilot batch and keep retryable skips in the session.

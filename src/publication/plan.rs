@@ -178,6 +178,31 @@ pub fn preview(
     ids: &[String],
     now: u64,
 ) -> Result<Plan> {
+    build(folder, cache, platform, arch, ids, now, false)
+}
+
+/// Only a mixed update review can retain an unavailable installer as a skip.
+/// Registration, installation and explicit download plans remain strict.
+pub(crate) fn update_preview(
+    folder: &Path,
+    cache: &Path,
+    platform: &str,
+    arch: &str,
+    ids: &[String],
+    now: u64,
+) -> Result<Plan> {
+    build(folder, cache, platform, arch, ids, now, ids.len() > 1)
+}
+
+fn build(
+    folder: &Path,
+    cache: &Path,
+    platform: &str,
+    arch: &str,
+    ids: &[String],
+    now: u64,
+    isolate_missing: bool,
+) -> Result<Plan> {
     if ids.is_empty() || ids.len() > 32 || !matches!(arch, "x64" | "arm64") {
         return Err("select 1 to 32 products and a supported architecture".into());
     }
@@ -232,6 +257,7 @@ pub fn preview(
         expires = expires.min(manifest.expires);
         let artifact_name = point.member(&format!("artifact-{platform}-{arch}-{id}.json"));
         checkpoint = Some(point);
+        let mut missing = false;
         let artifact = if let Some(relative) =
             Artifact::published_path(id, &record.version, platform, arch, &manifest.files)
         {
@@ -240,15 +266,30 @@ pub fn preview(
             } else {
                 folder.join(&relative)
             };
-            let bytes = read(&file, 4096)?;
-            if manifest.files.get(&relative) != Some(&hash(&bytes)) {
-                return Err("installer metadata failed integrity check".into());
+            match read(&file, 4096) {
+                Ok(bytes) => {
+                    if manifest.files.get(&relative) != Some(&hash(&bytes)) {
+                        return Err("installer metadata failed integrity check".into());
+                    }
+                    let actual: Artifact = serde_json::from_slice(&bytes)?;
+                    if !actual.valid()
+                        || actual.path() != relative
+                        || actual.version != record.version
+                    {
+                        return Err("unexpected installer identity".into());
+                    }
+                    Some(actual)
+                }
+                Err(e)
+                    if isolate_missing
+                        && e.downcast_ref::<std::io::Error>()
+                            .is_some_and(|e| e.kind() == std::io::ErrorKind::NotFound) =>
+                {
+                    missing = true;
+                    None
+                }
+                Err(e) => return Err(e),
             }
-            let actual: Artifact = serde_json::from_slice(&bytes)?;
-            if !actual.valid() || actual.path() != relative || actual.version != record.version {
-                return Err("unexpected installer identity".into());
-            }
-            Some(actual)
         } else {
             None
         };
@@ -257,6 +298,11 @@ pub fn preview(
             .map(|f| Security::check(f, platform, &record.version))
             .transpose()?;
         let (privileges, interaction, status) = match (&artifact, platform) {
+            (None, _) if missing => (
+                "none",
+                "Refresh the catalog and review again.",
+                "missing_installer_metadata",
+            ),
             (None, _) => ("unknown", "unknown", "unsupported"),
             (Some(_), "windows") if id == "microsoft.visualstudiocode" => (
                 "current user only",
@@ -309,6 +355,47 @@ pub fn preview(
         expires,
         items,
     })
+}
+#[test]
+fn missing_installer_isolated_only_in_update_batches() -> Result<()> {
+    let source = Path::new("catalog");
+    let manifest: super::Manifest =
+        serde_json::from_slice(&fs::read(source.join("publication.json"))?)?;
+    let ids = [
+        "microsoft.visualstudiocode".into(),
+        "mozilla.firefox".into(),
+    ];
+    for os in ["windows", "macos"] {
+        let dir = tempfile::tempdir()?;
+        let folder = dir.path();
+        let cache = folder.join("cache");
+        let omitted = format!("installers/{os}/x64/microsoft.visualstudiocode.json");
+        for name in manifest
+            .files
+            .keys()
+            .map(String::as_str)
+            .chain(["publication.json", "publication.sig"])
+        {
+            if name == omitted {
+                continue;
+            }
+            let path = folder.join(name);
+            fs::create_dir_all(path.parent().unwrap())?;
+            fs::copy(source.join(name), path)?;
+        }
+        let review = |selection: &[String]| {
+            update_preview(folder, &cache, os, "x64", selection, manifest.issued)
+        };
+        assert!(preview(folder, &cache, os, "x64", &ids, manifest.issued).is_err());
+        assert!(review(&ids[..1]).is_err());
+        let batch = review(&ids)?;
+        assert_eq!(batch.items()[0].status, "missing_installer_metadata");
+        assert!(batch.items()[0].artifact.is_none());
+        assert!(batch.items()[1].artifact.is_some());
+        fs::write(folder.join(omitted), b"{}")?;
+        assert!(review(&ids).unwrap_err().to_string().contains("integrity"));
+    }
+    Ok(())
 }
 #[test]
 fn affected_direct_offers_cannot_be_confirmed() -> Result<()> {

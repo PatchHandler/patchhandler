@@ -39,6 +39,7 @@ impl Decision {
             "update_staged" => "relaunch_and_rescan",
             "review_install_source" | "store_conflict" => "check_source",
             "unsupported_installer" => "check_publisher",
+            "missing_installer_metadata" => "refresh_catalog",
             status if RETRYABLE.contains(&status) => "retry_review",
             _ if self.can_verify() => "review_download",
             _ => "investigate",
@@ -48,6 +49,9 @@ impl Decision {
     fn guidance(&self) -> &'static str {
         match self.status {
             "current" => "Already current.",
+            "missing_installer_metadata" => {
+                "Skipped. Installer details are missing. Refresh the catalog and review again."
+            }
             "ahead_of_catalog" => "Installed version is newer than the catalog.",
             "not_installed" => "No matching installation found.",
             "store_conflict" => {
@@ -888,6 +892,9 @@ fn status(
     if target.id == "google.chrome" && item.staged_version.is_some() {
         return "update_staged";
     }
+    if target.status == "missing_installer_metadata" {
+        return "missing_installer_metadata";
+    }
     if target
         .artifact
         .as_ref()
@@ -1594,7 +1601,7 @@ pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Revi
     let targets = if ids.is_empty() {
         None
     } else {
-        Some(plan::preview(
+        Some(plan::update_preview(
             folder,
             cache,
             std::env::consts::OS,
@@ -2504,6 +2511,7 @@ fn update_verification_keeps_only_reviewed_targets() {
         ("update_excluded", "none"),
         ("current", "none"),
         ("unsupported_installer", "check_publisher"),
+        ("missing_installer_metadata", "refresh_catalog"),
         ("review_install_source", "check_source"),
         ("multiple_installations", "investigate"),
         ("blocked_affected", "investigate"),
@@ -2560,6 +2568,7 @@ fn update_verification_keeps_only_reviewed_targets() {
     };
     for status in [
         "running",
+        "missing_installer_metadata",
         "current",
         "update_excluded",
         "local_copy_unverified",
