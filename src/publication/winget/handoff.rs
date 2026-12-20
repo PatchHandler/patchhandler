@@ -285,7 +285,18 @@ impl Review {
         if recheck(&o.id)? != o {
             return Err("Package or installed runtimes changed. Review again.".into());
         }
-        let record = |state| results::record(cache, &o.id, &o.version, &o.sha, state);
+        let baseline = if o.id.starts_with("Python.Python.") {
+            Some(
+                o.preserve
+                    .as_ref()
+                    .ok_or("Missing Python review.")?
+                    .fingerprint()?,
+            )
+        } else {
+            None
+        };
+        let record =
+            |state| results::record(cache, &o.id, &o.version, &o.sha, state, baseline.as_deref());
 
         if list(&o)?.is_some() {
             record(State::ExistingCopy)?;

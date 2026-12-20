@@ -38,6 +38,8 @@ pub struct Event {
     pub version: String,
     pub sha256: String,
     pub state: State,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    python_baseline: Option<String>,
 }
 
 pub fn history(cache: &Path) -> Result<Vec<Event>> {
@@ -51,6 +53,11 @@ pub fn history(cache: &Path) -> Result<Vec<Event>> {
         let event: Event = serde_json::from_str(line)?;
         if !safe(&event.id, 160)
             || !safe(&event.version, 240)
+            || event.python_baseline.as_ref().is_some_and(|h| {
+                !event.id.starts_with("Python.Python.")
+                    || h.len() != 64
+                    || !h.bytes().all(|b| b.is_ascii_hexdigit())
+            })
             || event.sha256.len() != 64
             || !event.sha256.bytes().all(|b| b.is_ascii_hexdigit())
         {
@@ -61,7 +68,14 @@ pub fn history(cache: &Path) -> Result<Vec<Event>> {
     Ok(events)
 }
 #[cfg(any(windows, test))]
-pub(super) fn record(cache: &Path, id: &str, version: &str, sha: &str, state: State) -> Result<()> {
+pub(super) fn record(
+    cache: &Path,
+    id: &str,
+    version: &str,
+    sha: &str,
+    state: State,
+    baseline: Option<&str>,
+) -> Result<()> {
     let mut rows = history(cache)?;
     let at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
@@ -71,6 +85,7 @@ pub(super) fn record(cache: &Path, id: &str, version: &str, sha: &str, state: St
         id: id.into(),
         version: version.into(),
         sha256: sha.into(),
+        python_baseline: baseline.map(str::to_owned),
         state,
     };
     if rows.last().is_some_and(|e| {
@@ -106,6 +121,16 @@ pub(super) fn recheck(
     versions: &[String],
     list: impl FnOnce() -> Result<Option<Vec<u8>>>,
 ) -> Result<State> {
+    recheck_with_scan(cache, id, versions, list, crate::runtime::scan)
+}
+#[cfg(any(windows, test))]
+fn recheck_with_scan(
+    cache: &Path,
+    id: &str,
+    versions: &[String],
+    list: impl FnOnce() -> Result<Option<Vec<u8>>>,
+    scan: impl FnOnce() -> crate::runtime::Runtimes,
+) -> Result<State> {
     let last = history(cache)?
         .into_iter()
         .rev()
@@ -128,8 +153,20 @@ pub(super) fn recheck(
     if !detected {
         return Ok(State::Unconfirmed);
     }
-    record(cache, id, &last.version, &last.sha256, State::ObservedLater)?;
-    Ok(State::ObservedLater)
+    let baseline = last.python_baseline.as_deref();
+    let state = if id.starts_with("Python.Python.")
+        && !crate::runtime::parallel::Preservation::recover_python(
+            id,
+            &last.version,
+            baseline,
+            scan(),
+        ) {
+        State::CheckRuntimes
+    } else {
+        State::ObservedLater
+    };
+    record(cache, id, &last.version, &last.sha256, state, baseline)?;
+    Ok(state)
 }
 
 #[cfg(any(windows, test))]
@@ -258,7 +295,7 @@ fn exact_version_only() {
 fn completed_and_interrupted_actions() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let dir = tmp.path();
-    let write = |state| record(dir, "App.Id", "2.0", &"a".repeat(64), state);
+    let write = |state| record(dir, "App.Id", "2.0", &"a".repeat(64), state, None);
     write(State::Approved)?;
     write(State::Approved)?;
     write(State::VerificationPending)?;
@@ -286,7 +323,7 @@ fn recheck_preserves_original_receipt() -> Result<()> {
         State::VerificationPending,
         State::Unconfirmed,
     ] {
-        record(dir, "App.Id", "2.0", &sha, state)?;
+        record(dir, "App.Id", "2.0", &sha, state, None)?;
         let count = history(dir)?.len();
         assert!(recheck(dir, "App.Id", &[], || panic!()).is_err());
         assert!(recheck(dir, "App.Id", &versions, || Err("offline".into())).is_err());
@@ -305,8 +342,64 @@ fn recheck_preserves_original_receipt() -> Result<()> {
         assert_eq!(rows[count].state, State::ObservedLater);
         assert!(recheck(dir, "App.Id", &versions, || panic!()).is_err());
     }
-    record(dir, "App.Id", "2.0", &sha, State::Approved)?;
-    record(dir, "App.Id", "2.0", &sha, State::CheckRuntimes)?;
+    record(dir, "App.Id", "2.0", &sha, State::Approved, None)?;
+    record(dir, "App.Id", "2.0", &sha, State::CheckRuntimes, None)?;
     assert!(recheck(dir, "App.Id", &versions, || panic!()).is_err());
+    Ok(())
+}
+
+#[test]
+fn interrupted_python_receipt_retains_baseline() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let dir = tmp.path();
+    let id = "Python.Python.3.13";
+    let version = "3.13.2";
+    let sha = "a".repeat(64);
+    let registration = || crate::runtime::Runtimes {
+        unreadable: 0,
+        instances: vec![crate::runtime::Runtime {
+            family: "python",
+            version: Some(version.into()),
+            architecture: None,
+            source: "pep514-64",
+            scope: "user",
+            tag: "3.13".into(),
+            location: "fixture-local-path".into(),
+            policy: "preserve",
+        }],
+    };
+    let hash = crate::publication::hash(b"[]");
+    for (baseline, expected) in [
+        (None, State::CheckRuntimes),
+        (Some(hash.as_str()), State::ObservedLater),
+    ] {
+        for state in [
+            State::Approved,
+            State::VerificationPending,
+            State::Unconfirmed,
+        ] {
+            record(dir, id, version, &sha, state, baseline)?;
+        }
+        assert_eq!(
+            history(dir)?.last().unwrap().python_baseline.as_deref(),
+            baseline
+        );
+        let table = format!(
+            "Name   {0:<20}Version\n----------------------------------\nPython {id:<20}{version}",
+            "Id"
+        );
+        assert_eq!(
+            recheck_with_scan(
+                dir,
+                id,
+                &[version.to_string()],
+                || Ok(Some(table.into_bytes())),
+                registration
+            )?,
+            expected
+        );
+        assert_eq!(history(dir)?.last().unwrap().state, expected);
+        assert!(!std::fs::read_to_string(dir.join(FILE))?.contains("fixture-local-path"));
+    }
     Ok(())
 }
