@@ -4,7 +4,7 @@ The preferred concept is a rounded software window, a bold checkmark and a teal 
 
 ## Using the checkmark
 
-Use the same short left stroke and longer rising right stroke for successful states in the desktop app and website. Place a concise visible label beside the symbol. Expose that label to assistive technology and hide the decorative glyph. Support high contrast, light and dark themes.
+Use the same short left stroke and longer rising right stroke for successful states in the desktop app and website. Place a concise visible label beside the symbol. Expose that label to assistive technology and hide the decorative glyph. Use a single dark desktop theme on Windows and macOS, with legible text and visible keyboard focus. Do not expose a theme switch.
 
 - **Catalog verified** follows successful signature, expiry, sequence and digest checks.
 - **Version matches catalog** describes a comparison. Keep advisory findings visible independently.

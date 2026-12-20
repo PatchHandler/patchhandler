@@ -3,10 +3,14 @@ Add a full exit control in Settings and Ctrl+Q on Windows. Disable tray exit dur
 Refresh the resident desktop and tray after scheduled checks without opening a window or duplicating network checks and scan history.
 Explain active exclusion rules in desktop update details and provide a scoped read-only MCP lookup with recent matching changes.
 Check Windows archive signatures in CI and document release signing costs and remaining validation.
+Use one dark desktop theme on Windows and macOS, remove the theme switch and ignore legacy light appearance settings.
+Read the icon alias index when the build script runs so incremental builds use the current shared Mac/Windows artwork mappings.
+Keep long sidebar finding counts separate from section names by allowing a spaced second line.
+Guard dark theme text and keyboard-focus contrast with regression checks.
+Render the credited Inkscape and Luanti artwork for exact Mac Discover listings, preserving source-specific listing identities and dark-theme backplates.
 Add explicit local staging of independently signed application archives, with a second integrity, expiration and rollback check. The pilot has no release trust key.
 Check both extracted Windows executable architectures and roles before running package smoke tests on every desktop CI build.
 Close the main window to the Windows tray or Mac menu bar. Right-click the status icon to reopen or quit.
-Use the dark desktop theme throughout, remove the theme switch and test text and keyboard focus contrast.
 Remove the duplicate status line below the sidebar totals. Keep counts beside their tabs and retain the tray tooltip.
 Share the optional Windows x64 VS Code User update request across CLI and desktop with separate review and confirmation.
 Add an opt-in interactive Windows x64 VS Code User update pilot with signed package checks and immediate receipt verification.
