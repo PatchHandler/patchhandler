@@ -1,4 +1,5 @@
 # Unreleased
+Recognize .NET preview SDKs and guard installed feature bands against replacement during WinGet review.
 Retry a failed catalog transfer once after a brief network interruption.
 Support three VS Code advisories when present in a verified publication. Test the exact fixed version and exclude Insiders.
 Refresh Windows and Mac listings at one GitHub commit on F5 and reuse verified Mac data offline.

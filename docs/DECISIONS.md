@@ -38,3 +38,7 @@ Use the pinned Rust zip crate on macOS and in offline tests with default feature
 ## Catalog connection recovery
 
 The shared Windows and macOS metadata fetcher retries a transient DNS, connection, timeout or interrupted transfer failure once after two seconds. Each attempt uses a fresh output buffer and the same HTTPS URL, byte cap and 15-second timeout. The bound applies per file. HTTP errors, certificate errors and signature or content failures receive no retries. No new scheduled task or wakeup is created. See [curl exit codes](https://curl.se/docs/manpage.html#EXIT-CODES). Reproduce offline with `cargo test --locked transient_catalog_fetch`.
+
+## SDK coexistence
+
+Treat .NET SDK major, minor and hundreds digit of the patch as a protected feature band, including preview builds. [Microsoft documents in-band replacement](https://learn.microsoft.com/en-us/dotnet/core/additional-tools/dnim-net-installs). Windows package review rejects conflicting bands, uncertain versions and mismatched package branches. Separate bands still require explicit review. Detection covers scanned SDK roots only. Test with `cargo test --locked preserve_sdk_feature_bands` and `cargo test --locked preserve_parallel_installations`.

@@ -67,6 +67,25 @@ impl Preservation {
                     .into());
                 }
             }
+        } else if let Some(branch) = id.strip_prefix("Microsoft.DotNet.SDK.") {
+            let (major, minor, band) =
+                super::sdk_band(version).ok_or("Cannot establish .NET SDK feature band.")?;
+            let expected = if major == 3 && minor == 1 {
+                "3_1".to_owned()
+            } else {
+                major.to_string()
+            };
+            if branch != expected && !(branch == "Preview" && version.contains('-')) {
+                return Err("SDK version does not match the selected package.".into());
+            }
+            for item in &instances {
+                match item.version.as_deref().and_then(super::sdk_band) {
+                    None => return Err("An installed SDK feature band is unknown.".into()),
+                    Some(current) if current == (major,minor,band) =>
+                        return Err(format!("Keeping installed .NET SDK {major}.{minor}.{band}xx. This package could replace it.").into()),
+                    _ => (),
+                }
+            }
         } else if !instances.is_empty() && matches!(family, "nodejs" | "rust" | "python") {
             return Err("An existing runtime or launcher may be replaced. Use its version manager to add another copy.".into());
         } else if instances
@@ -163,6 +182,26 @@ mod tests {
         broken.unreadable = 1;
         assert!(check(broken).is_err());
         assert!(Preservation::check("python", id, "3.12.9", inventory(&[])).is_err());
+    }
+    #[test]
+    fn preserve_sdk_feature_bands() {
+        let check = |branch: &str, candidate: &str, installed: &str| {
+            let mut scan = inventory(&[installed]);
+            scan.instances[0].family = "dotnet-sdk";
+            Preservation::check(
+                "dotnet-sdk",
+                &format!("Microsoft.DotNet.SDK.{branch}"),
+                candidate,
+                scan,
+            )
+        };
+        assert!(check("8", "8.0.103", "8.0.100").is_err());
+        assert!(check("8", "8.0.100", "8.0.199").is_err());
+        assert!(check("8", "8.0.200", "8.0.199").is_ok());
+        assert!(check("8", "9.0.100", "8.0.100").is_err());
+        assert!(check("8", "8.0.200", "unidentified").is_err());
+        assert!(check("Preview", "11.0.100-preview.2", "11.0.100-preview.1").is_err());
+        assert!(check("3_1", "3.1.401", "8.0.401").is_ok());
     }
     #[test]
     fn exact_runtime_names_and_launchers() {

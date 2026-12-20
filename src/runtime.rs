@@ -32,12 +32,38 @@ pub enum Decision {
     ReviewPatch,
     Unknown,
 }
+fn sdk_band(version: &str) -> Option<(u32, u32, u32)> {
+    let (core, suffix) = version.split_once('-').unwrap_or((version, ""));
+    if core != version
+        && (suffix.is_empty()
+            || suffix.len() > 96
+            || !suffix.split('.').all(|part| {
+                !part.is_empty() && part.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+            }))
+    {
+        return None;
+    }
+    let [major, minor, patch, _] = numeric(core)?;
+    (core.split('.').count() == 3 && (100..=999).contains(&patch)).then_some((
+        major,
+        minor,
+        patch / 100,
+    ))
+}
+
 impl Runtime {
     /// A proposal never grants permission to replace an existing interpreter.
     pub fn proposal(&self, candidate: &str) -> Decision {
         let Some(current) = self.version.as_deref() else {
             return Decision::Unknown;
         };
+        if self.family == "dotnet-sdk" {
+            return match (sdk_band(current), sdk_band(candidate)) {
+                (Some(a), Some(b)) if a == b => Decision::Keep,
+                (Some(_), Some(_)) => Decision::SeparateInstall,
+                _ => Decision::Unknown,
+            };
+        }
         let (Some(a), Some(b)) = (numeric(current), numeric(candidate)) else {
             return Decision::Unknown;
         };
@@ -83,10 +109,20 @@ fn directories(root: &Path, out: &mut Runtimes) -> Vec<PathBuf> {
 }
 fn sdks(root: &Path, scope: &'static str, out: &mut Runtimes) {
     for location in directories(&root.join("sdk"), out) {
+        match location.join("dotnet.dll").metadata() {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+            Ok(meta) if meta.is_file() => (),
+            _ => {
+                out.unreadable += 1;
+                continue;
+            }
+        }
         let Some(v) = location.file_name().and_then(|s| s.to_str()) else {
+            out.unreadable += 1;
             continue;
         };
-        if numeric(v).is_none() || !location.join("dotnet.dll").is_file() {
+        if sdk_band(v).is_none() && numeric(v).is_none() {
+            out.unreadable += 1;
             continue;
         }
         out.instances.push(Runtime {
@@ -458,13 +494,21 @@ fn preserve_parallel_installations() -> io::Result<()> {
     assert_eq!(py.proposal("4.0.0"), Decision::SeparateInstall);
     assert_eq!(py.proposal("3.11.2rc1"), Decision::Unknown);
     assert_eq!(out.instances, initial);
-    for v in ["8.0.100", "8.0.200", "9.0.100"] {
+    for v in ["8.0.100", "8.0.200", "9.0.100", "11.0.100-preview.1.123"] {
         let p = dir.path().join("sdk").join(v);
         fs::create_dir_all(&p)?;
         fs::write(p.join("dotnet.dll"), "fixture")?;
     }
     sdks(dir.path(), "machine", &mut out);
-    assert_eq!(out.instances.len(), 11);
+    assert_eq!(out.instances.len(), 12);
+    let preview = out
+        .instances
+        .iter()
+        .find(|r| r.tag == "11.0.100-preview.1.123")
+        .unwrap();
+    assert_eq!(preview.proposal("11.0.101"), Decision::Keep);
+    assert_eq!(preview.proposal("11.0.200"), Decision::SeparateInstall);
+    assert_eq!(preview.proposal("11.0.100-"), Decision::Unknown);
     assert_eq!(
         out.instances.last().unwrap().proposal("10.0.100"),
         Decision::SeparateInstall
