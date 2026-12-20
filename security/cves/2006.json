@@ -1,0 +1,6 @@
+{
+ "schema": 2,
+ "cves": [
+  {"cve":"CVE-2006-0142","published":"2006-01-09","updated":"2026-06-16T22:19:58","title":"Cross-site scripting (XSS) vulnerability in andromeda.php in Andromeda 1.9.3.4 and earlier allows remote attackers to inject arbitrary web script or HTML via the s parameter. NOTE: the provenance of t","severity":null,"score":null,"vector":null,"kev_added":null,"records":{"nvd":["https://nvd.nist.gov/vuln/detail/CVE-2006-0142","2c523ea6fa2508504af3bc2e9d3eed99513c0fd15ed88c5c30317c862d2ee347"]}}
+ ]
+}

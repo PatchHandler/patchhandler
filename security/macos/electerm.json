@@ -1,0 +1,24 @@
+{
+ "schema": 2,
+ "package": "macos:electerm",
+ "platform": "macos",
+ "name": "electerm",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "6.6.6"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-45058","products":["electerm|electerm"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-49253","products":["electerm|electerm"],"sources":["cvelistV5"],"status":"U1","fixed_in":["3.11.11"]},
+  {"cve":"CVE-2026-49255","products":["electerm|electerm"],"sources":["cvelistV5"],"status":"U1","fixed_in":["3.11.11"]},
+  {"cve":"CVE-2026-73223","products":["electerm|electerm"],"sources":["cvelistV5"],"status":"U1","fixed_in":["3.15.120"]},
+  {"cve":"CVE-2026-73224","products":["electerm|electerm"],"sources":["cvelistV5"],"status":"U1","fixed_in":["3.15.120"]},
+  {"cve":"CVE-2026-73225","products":["electerm|electerm"],"sources":["cvelistV5"],"status":"U1","fixed_in":["3.15.120"]},
+  {"cve":"CVE-2026-73226","products":["electerm|electerm"],"sources":["cvelistV5"],"status":"U1","fixed_in":["3.15.186"]},
+  {"cve":"CVE-2026-73227","products":["electerm|electerm"],"sources":["cvelistV5"],"status":"U1","fixed_in":["3.15.120"]}
+ ]
+}

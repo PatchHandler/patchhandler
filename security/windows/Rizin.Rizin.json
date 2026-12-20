@@ -1,0 +1,34 @@
+{
+ "schema": 2,
+ "package": "Rizin.Rizin",
+ "platform": "windows",
+ "name": "Rizin",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.6.2",
+  "0.7.0",
+  "0.7.1",
+  "0.7.3",
+  "0.7.4",
+  "0.8.0",
+  "0.8.1",
+  "0.8.2",
+  "0.9.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2024-31668","products":["rizin|rizin"],"sources":["nvd"],"status":"A1 N8","fixed_in":["0.6.3"]},
+  {"cve":"CVE-2024-31669","products":["rizin|rizin"],"sources":["cvelistV5","nvd"],"status":"A1 N8","fixed_in":["0.6.3"]},
+  {"cve":"CVE-2024-31670","products":["rizin|rizin"],"sources":["nvd"],"status":"A1 N8","fixed_in":["0.6.3"]},
+  {"cve":"CVE-2024-53256","products":["rizinorg|rizin"],"sources":["cvelistV5"],"status":"A4 U5","fixed_in":["0.7.4"]},
+  {"cve":"CVE-2025-1786","products":["rizinorg|rizin","rizin|rizin"],"sources":["cvelistV5","nvd"],"status":"A5 N4","fixed_in":["0.8"]},
+  {"cve":"CVE-2025-1788","products":["rizinorg|rizin","rizin|rizin"],"sources":["cvelistV5","nvd"],"status":"A6 N3","fixed_in":[]},
+  {"cve":"CVE-2026-22780","products":["rizinorg|rizin","rizin|rizin"],"sources":["cvelistV5","nvd"],"status":"A7 N2","fixed_in":["0.8.2"]},
+  {"cve":"CVE-2026-31053","products":["rizin|rizin"],"sources":["nvd"],"status":"N6 A1 N2","fixed_in":[]},
+  {"cve":"CVE-2026-45324","products":["rizinorg|rizin"],"sources":["cvelistV5"],"status":"U9","fixed_in":[]},
+  {"cve":"CVE-2026-45613","products":["rizinorg|rizin"],"sources":["cvelistV5"],"status":"U9","fixed_in":[]}
+ ]
+}

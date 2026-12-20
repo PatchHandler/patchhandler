@@ -1,0 +1,40 @@
+{
+ "schema": 2,
+ "package": "axllent.mailpit",
+ "platform": "windows",
+ "name": "Mailpit",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.29.5",
+  "1.30.7",
+  "1.31.0",
+  "1.31.1",
+  "1.31.2",
+  "1.31.3",
+  "1.31.4",
+  "1.31.5",
+  "1.31.6",
+  "1.32.0",
+  "1.33.0",
+  "1.34.0",
+  "1.34.1",
+  "1.35.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-45709","products":["axllent|mailpit"],"sources":["cvelistV5","nvd"],"status":"A1 N13","fixed_in":["1.30"]},
+  {"cve":"CVE-2026-45711","products":["axllent|mailpit"],"sources":["cvelistV5","nvd"],"status":"A1 N13","fixed_in":["1.30"]},
+  {"cve":"CVE-2026-45712","products":["axllent|mailpit"],"sources":["cvelistV5","nvd"],"status":"A1 N13","fixed_in":["1.30"]},
+  {"cve":"CVE-2026-45713","products":["axllent|mailpit"],"sources":["cvelistV5","nvd"],"status":"A1 N13","fixed_in":["1.30"]},
+  {"cve":"CVE-2026-48824","products":["axllent|mailpit"],"sources":["cvelistV5","nvd"],"status":"A1 N13","fixed_in":["1.30.1"]},
+  {"cve":"CVE-2026-55187","products":["axllent|mailpit"],"sources":["cvelistV5"],"status":"A1 U13","fixed_in":["1.30.2"]},
+  {"cve":"CVE-2026-67445","products":["axllent|mailpit"],"sources":["cvelistV5"],"status":"A1 U13","fixed_in":["1.30.4"]},
+  {"cve":"CVE-2026-67446","products":["axllent|mailpit"],"sources":["cvelistV5"],"status":"A1 U13","fixed_in":["1.30.4"]},
+  {"cve":"CVE-2026-67447","products":["axllent|mailpit"],"sources":["cvelistV5"],"status":"U14","fixed_in":["1.30.5"]},
+  {"cve":"CVE-2026-67448","products":["axllent|mailpit"],"sources":["cvelistV5"],"status":"A1 U13","fixed_in":["1.30.6"]},
+  {"cve":"CVE-2026-84697","products":["axllent|mailpit"],"sources":["cvelistV5"],"status":"A3 N11","fixed_in":[]}
+ ]
+}

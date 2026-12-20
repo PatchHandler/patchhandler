@@ -1,0 +1,37 @@
+{
+ "schema": 2,
+ "package": "RealVNC.VNCServer",
+ "platform": "windows",
+ "name": "VNC Server",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "6.9.0.46599",
+  "6.11.0.47988",
+  "7.0.1.49073",
+  "7.1.0.49525",
+  "7.5.1.50075",
+  "7.6.0.50657",
+  "7.8.0",
+  "7.11.0.18",
+  "7.11.1.26",
+  "7.12.0.14",
+  "7.13.0.45",
+  "7.13.1.57",
+  "7.14.0.5",
+  "7.15.0.17",
+  "7.16.0.14",
+  "7.17.0.5",
+  "7.18.0.14",
+  "7.18.1.23",
+  "7.19.0.13",
+  "7.20.0.14"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2022-27502","products":["realvnc|vnc server"],"sources":["nvd"],"status":"A1 N19","fixed_in":["6.9.1"]},
+  {"cve":"CVE-2022-41975","products":["realvnc|vnc server"],"sources":["nvd"],"status":"A1 N19","fixed_in":["6.11"]}
+ ]
+}

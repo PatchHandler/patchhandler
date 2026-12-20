@@ -1,0 +1,25 @@
+{
+ "schema": 2,
+ "package": "Microsoft.Outlook",
+ "platform": "windows",
+ "name": "Outlook for Windows",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.2026.720.100",
+  "1.2026.812.100",
+  "1.2026.1026.100",
+  "1.2026.1201.200"
+ ],
+ "unresolved": 88,
+ "advisories": [
+  {"cve":"CVE-2026-21260","products":["microsoft|outlook"],"sources":["nvd"],"status":"U4","fixed_in":[]},
+  {"cve":"CVE-2026-62882","products":["microsoft|outlook"],"sources":["nvd"],"status":"U4","fixed_in":[]},
+  {"cve":"CVE-2026-69629","products":["microsoft|outlook"],"sources":["nvd"],"status":"U4","fixed_in":[]},
+  {"cve":"CVE-2026-70329","products":["microsoft|outlook"],"sources":["nvd"],"status":"U4","fixed_in":[]},
+  {"cve":"CVE-2026-78519","products":["microsoft|outlook"],"sources":["nvd"],"status":"U4","fixed_in":[]},
+  {"cve":"CVE-2026-80073","products":["microsoft|outlook"],"sources":["nvd"],"status":"U4","fixed_in":[]}
+ ]
+}

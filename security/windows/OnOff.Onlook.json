@@ -1,0 +1,21 @@
+{
+ "schema": 2,
+ "package": "OnOff.Onlook",
+ "platform": "windows",
+ "name": "Onlook",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.2.31",
+  "0.2.32",
+  "2.5.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2025-63783","products":["onlook|onlook"],"sources":["nvd"],"status":"N1 A1 N1","fixed_in":[]},
+  {"cve":"CVE-2025-63784","products":["onlook|onlook"],"sources":["nvd"],"status":"N1 A1 N1","fixed_in":[]},
+  {"cve":"CVE-2025-63785","products":["onlook|onlook"],"sources":["nvd"],"status":"N1 A1 N1","fixed_in":[]}
+ ]
+}

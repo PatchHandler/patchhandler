@@ -1,0 +1,27 @@
+{
+ "schema": 2,
+ "package": "Tenable.Nessus",
+ "platform": "windows",
+ "name": "Tenable Nessus",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "10.12.7.20088"
+ ],
+ "unresolved": 8,
+ "advisories": [
+  {"cve":"CVE-2026-103946","products":["Tenable, Inc.|Nessus"],"sources":["cvelistV5"],"status":"U1","fixed_in":["10.12.5"]},
+  {"cve":"CVE-2026-103947","products":["Tenable, Inc.|Nessus"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-103948","products":["Tenable, Inc.|Nessus"],"sources":["cvelistV5"],"status":"U1","fixed_in":["10.12.5"]},
+  {"cve":"CVE-2026-103950","products":["Tenable, Inc.|Nessus"],"sources":["cvelistV5"],"status":"U1","fixed_in":["10.12.5"]},
+  {"cve":"CVE-2026-103951","products":["Tenable, Inc.|Nessus"],"sources":["cvelistV5"],"status":"U1","fixed_in":["10.12.5"]},
+  {"cve":"CVE-2026-103952","products":["Tenable, Inc.|Nessus"],"sources":["cvelistV5"],"status":"U1","fixed_in":["10.12.5"]},
+  {"cve":"CVE-2026-103953","products":["Tenable, Inc.|Nessus"],"sources":["cvelistV5"],"status":"U1","fixed_in":["10.12.5"]},
+  {"cve":"CVE-2026-103954","products":["Tenable, Inc.|Nessus"],"sources":["cvelistV5"],"status":"U1","fixed_in":["10.12.5"]},
+  {"cve":"CVE-2026-103955","products":["Tenable, Inc.|Nessus"],"sources":["cvelistV5"],"status":"U1","fixed_in":["10.12.5"]},
+  {"cve":"CVE-2026-130022","products":["Tenable, Inc.|Nessus"],"sources":["cvelistV5"],"status":"U1","fixed_in":["10.12.7"]},
+  {"cve":"CVE-2026-130023","products":["Tenable, Inc.|Nessus"],"sources":["cvelistV5"],"status":"U1","fixed_in":["10.12.7"]}
+ ]
+}

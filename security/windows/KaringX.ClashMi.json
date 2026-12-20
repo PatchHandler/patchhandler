@@ -1,0 +1,41 @@
+{
+ "schema": 2,
+ "package": "KaringX.ClashMi",
+ "platform": "windows",
+ "name": "ClashMi",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.0.21.703",
+  "1.0.18+403",
+  "1.0.19+502",
+  "1.0.20+607",
+  "1.0.22+802",
+  "1.0.23+904",
+  "1.0.24+1006",
+  "1.0.25+1107",
+  "1.0.25+1108",
+  "1.0.26+1200",
+  "1.0.26+1201",
+  "1.0.26+1203",
+  "1.0.26+1204",
+  "1.0.26+1205",
+  "1.0.26+1206",
+  "1.0.27+1301",
+  "1.0.28+1404",
+  "1.0.28+1406",
+  "1.0.29+1503",
+  "1.0.30+1604",
+  "1.0.30+1605",
+  "1.0.31+1703",
+  "1.0.32+1803",
+  "1.0.33+1905",
+  "1.0.34+2003"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-118682","products":["KaringX|clashmi"],"sources":["cvelistV5"],"status":"A1 U24","fixed_in":[]}
+ ]
+}

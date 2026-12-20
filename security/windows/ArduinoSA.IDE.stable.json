@@ -1,0 +1,33 @@
+{
+ "schema": 2,
+ "package": "ArduinoSA.IDE.stable",
+ "platform": "windows",
+ "name": "Arduino IDE",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.0.0",
+  "2.0.2",
+  "2.0.3",
+  "2.1.0",
+  "2.1.1",
+  "2.2.1",
+  "2.3.2",
+  "2.3.3",
+  "2.3.4",
+  "2.3.5",
+  "2.3.6",
+  "2.3.7",
+  "2.3.8",
+  "2.3.10",
+  "2.3.11"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2025-27608","products":["arduino|arduino-ide"],"sources":["cvelistV5"],"status":"A9 U6","fixed_in":["2.3.5"]},
+  {"cve":"CVE-2025-64723","products":["arduino|arduino-ide"],"sources":["cvelistV5"],"status":"A11 U4","fixed_in":["2.3.7"]},
+  {"cve":"CVE-2025-64724","products":["arduino|arduino-ide"],"sources":["cvelistV5"],"status":"A11 U4","fixed_in":["2.3.7"]}
+ ]
+}

@@ -1,0 +1,25 @@
+{
+ "schema": 2,
+ "package": "macos:krita",
+ "platform": "macos",
+ "name": "Krita",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "5.3.5"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-134035","products":["Krita|Krita"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-134036","products":["Krita|Krita"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-134037","products":["Krita|Krita"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-134038","products":["Krita|Krita"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-134039","products":["Krita|Krita"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-134040","products":["Krita|Krita"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-134041","products":["Krita|Krita"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-134042","products":["Krita|Krita"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-134043","products":["Krita|Krita"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]}
+ ]
+}

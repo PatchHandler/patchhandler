@@ -1,0 +1,43 @@
+{
+ "schema": 2,
+ "package": "Rufus.Rufus",
+ "platform": "windows",
+ "name": "Rufus",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "3.9.1624.0",
+  "3.10",
+  "3.11",
+  "3.12",
+  "3.13.1730.0",
+  "3.19",
+  "3.20",
+  "3.21",
+  "3.22",
+  "4.0",
+  "4.1",
+  "4.2",
+  "4.3",
+  "4.4",
+  "4.5",
+  "4.6",
+  "4.7",
+  "4.8",
+  "4.9",
+  "4.10",
+  "4.11",
+  "4.12",
+  "4.13",
+  "4.14",
+  "4.15",
+  "4.16"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2025-26624","products":["pbatard|rufus"],"sources":["cvelistV5"],"status":"A16 U10","fixed_in":["4.7"]},
+  {"cve":"CVE-2026-23988","products":["pbatard|rufus"],"sources":["cvelistV5"],"status":"U26","fixed_in":[]}
+ ]
+}

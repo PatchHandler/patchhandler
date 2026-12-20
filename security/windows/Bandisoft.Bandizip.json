@@ -1,0 +1,21 @@
+{
+ "schema": 2,
+ "package": "Bandisoft.Bandizip",
+ "platform": "windows",
+ "name": "Bandizip",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "6.29",
+  "7.39",
+  "8.02"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2021-26623","products":["bandisoft|bandizip"],"sources":["nvd"],"status":"A1 N2","fixed_in":["7.19"]},
+  {"cve":"CVE-2025-33027","products":["Bandisoft|Bandizip","bandisoft|bandizip"],"sources":["cvelistV5","nvd"],"status":"A1 N2","fixed_in":[]},
+  {"cve":"CVE-2026-113609","products":["Bandisoft|Bandizip"],"sources":["cvelistV5"],"status":"A2 N1","fixed_in":["7.47"]}
+ ]
+}

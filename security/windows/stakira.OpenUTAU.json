@@ -1,0 +1,23 @@
+{
+ "schema": 2,
+ "package": "stakira.OpenUTAU",
+ "platform": "windows",
+ "name": "OpenUTAU",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.0.803",
+  "0.0.804",
+  "0.1.2",
+  "0.1.327",
+  "0.1.529",
+  "0.1.565",
+  "0.1.576"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2022-4880","products":["openutau|openutau","stakira|OpenUtau"],"sources":["cvelistV5","nvd"],"status":"A2 N5","fixed_in":["0.0.991"]}
+ ]
+}

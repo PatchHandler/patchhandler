@@ -1,0 +1,22 @@
+{
+ "schema": 2,
+ "package": "macos:freecad",
+ "platform": "macos",
+ "name": "FreeCAD",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "26.3"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-34398","products":["FreeCAD|FreeCAD"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.1.1"]},
+  {"cve":"CVE-2026-34399","products":["FreeCAD|FreeCAD"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.1.1"]},
+  {"cve":"CVE-2026-34789","products":["FreeCAD|FreeCAD"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.1.2"]},
+  {"cve":"CVE-2026-73233","products":["FreeCAD|FreeCAD"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.1.2"]},
+  {"cve":"CVE-2026-73234","products":["FreeCAD|FreeCAD"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.1.2"]},
+  {"cve":"CVE-2026-73235","products":["FreeCAD|FreeCAD"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.1.2"]}
+ ]
+}

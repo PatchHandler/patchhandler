@@ -1,0 +1,26 @@
+{
+ "schema": 2,
+ "package": "seakee.CPAManagerPlus",
+ "platform": "windows",
+ "name": "CPA Manager Plus",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.12.6",
+  "1.14.6",
+  "1.14.7",
+  "1.14.8",
+  "1.14.9",
+  "1.14.10",
+  "1.14.11",
+  "1.14.12",
+  "1.14.13",
+  "1.14.14"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-86804","products":["seakee|CPA-Manager-Plus"],"sources":["cvelistV5"],"status":"U10","fixed_in":[]}
+ ]
+}

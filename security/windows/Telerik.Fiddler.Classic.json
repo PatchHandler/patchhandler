@@ -1,0 +1,30 @@
+{
+ "schema": 2,
+ "package": "Telerik.Fiddler.Classic",
+ "platform": "windows",
+ "name": "Progress Telerik Fiddler Classic",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "5.0.20242.10753",
+  "5.0.20243.10853",
+  "5.0.20244.10953",
+  "5.0.20245.10105",
+  "5.0.20251.1171",
+  "5.0.20252.3251",
+  "5.0.20253.3311",
+  "5.0.20261.4301",
+  "5.0.20262.6151",
+  "6.0.20261.7291",
+  "6.0.20262.10021"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-77802","products":["Progress Software|Progress® Telerik® Fiddler® Classic"],"sources":["cvelistV5"],"status":"A10 N1","fixed_in":["6.0.20262.10021"]},
+  {"cve":"CVE-2026-77803","products":["Progress Software|Progress® Telerik® Fiddler® Classic"],"sources":["cvelistV5"],"status":"A10 N1","fixed_in":["6.0.20262.10021"]},
+  {"cve":"CVE-2026-77804","products":["Progress Software|Progress® Telerik® Fiddler® Classic"],"sources":["cvelistV5"],"status":"A10 N1","fixed_in":["6.0.20262.10021"]},
+  {"cve":"CVE-2026-77805","products":["Progress Software|Progress® Telerik® Fiddler® Classic"],"sources":["cvelistV5"],"status":"A10 N1","fixed_in":["6.0.20262.10021"]}
+ ]
+}

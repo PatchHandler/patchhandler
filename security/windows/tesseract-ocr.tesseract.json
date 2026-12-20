@@ -1,0 +1,31 @@
+{
+ "schema": 2,
+ "package": "tesseract-ocr.tesseract",
+ "platform": "windows",
+ "name": "Tesseract-OCR - open source OCR engine",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "5.5.0.20241111",
+  "5.5.3"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-119338","products":["tesseract-ocr|tesseract"],"sources":["cvelistV5"],"status":"A2","fixed_in":["5.5.4"]},
+  {"cve":"CVE-2026-119339","products":["tesseract-ocr|tesseract"],"sources":["cvelistV5"],"status":"A2","fixed_in":["5.5.4"]},
+  {"cve":"CVE-2026-119340","products":["tesseract-ocr|tesseract"],"sources":["cvelistV5"],"status":"A2","fixed_in":["5.5.4"]},
+  {"cve":"CVE-2026-119341","products":["tesseract-ocr|tesseract"],"sources":["cvelistV5"],"status":"A1 U1","fixed_in":["5.5.3"]},
+  {"cve":"CVE-2026-73066","products":["tesseract-ocr|tesseract"],"sources":["cvelistV5"],"status":"A1 U1","fixed_in":["5.5.3"]},
+  {"cve":"CVE-2026-73067","products":["tesseract-ocr|tesseract"],"sources":["cvelistV5"],"status":"A1 U1","fixed_in":["5.5.3"]},
+  {"cve":"CVE-2026-88047","products":["tesseract-ocr|tesseract"],"sources":["cvelistV5"],"status":"A2","fixed_in":[]},
+  {"cve":"CVE-2026-88048","products":["tesseract-ocr|tesseract"],"sources":["cvelistV5"],"status":"A2","fixed_in":[]},
+  {"cve":"CVE-2026-88049","products":["tesseract-ocr|tesseract"],"sources":["cvelistV5"],"status":"A2","fixed_in":[]},
+  {"cve":"CVE-2026-88050","products":["tesseract-ocr|tesseract"],"sources":["cvelistV5"],"status":"A2","fixed_in":[]},
+  {"cve":"CVE-2026-88051","products":["tesseract-ocr|tesseract"],"sources":["cvelistV5"],"status":"A2","fixed_in":[]},
+  {"cve":"CVE-2026-88052","products":["tesseract-ocr|tesseract"],"sources":["cvelistV5"],"status":"A2","fixed_in":[]},
+  {"cve":"CVE-2026-88053","products":["tesseract-ocr|tesseract"],"sources":["cvelistV5"],"status":"A2","fixed_in":[]},
+  {"cve":"CVE-2026-88054","products":["tesseract-ocr|tesseract"],"sources":["cvelistV5"],"status":"A2","fixed_in":[]}
+ ]
+}

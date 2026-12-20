@@ -1,0 +1,19 @@
+{
+ "schema": 2,
+ "package": "AxiomaticSystems.Bento4",
+ "platform": "windows",
+ "name": "Bento4",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.6.0-641"
+ ],
+ "unresolved": 3,
+ "advisories": [
+  {"cve":"CVE-2024-30807","products":["bento4|bento4"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2024-31002","products":["bento4|bento4"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2024-31003","products":["bento4|bento4"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]}
+ ]
+}

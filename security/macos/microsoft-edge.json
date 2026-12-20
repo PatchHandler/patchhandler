@@ -1,0 +1,23 @@
+{
+ "schema": 2,
+ "package": "macos:microsoft-edge",
+ "platform": "macos",
+ "name": "Microsoft Edge",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "159.0.4402.72"
+ ],
+ "unresolved": 696,
+ "advisories": [
+  {"cve":"CVE-2026-58616","products":["Microsoft|Microsoft Edge for MAC","Microsoft|Microsoft Edge for Windows"],"sources":["cvelistV5"],"status":"U1","fixed_in":["152.0.4191.52"]},
+  {"cve":"CVE-2026-62904","products":["Microsoft|Microsoft Edge for MAC","Microsoft|Microsoft Edge for Windows"],"sources":["cvelistV5"],"status":"U1","fixed_in":["152.0.4191.52"]},
+  {"cve":"CVE-2026-66323","products":["Microsoft|Microsoft Edge for MAC","Microsoft|Microsoft Edge for Windows"],"sources":["cvelistV5"],"status":"U1","fixed_in":["152.0.4191.52"]},
+  {"cve":"CVE-2026-66324","products":["Microsoft|Microsoft Edge for MAC","Microsoft|Microsoft Edge for Windows"],"sources":["cvelistV5"],"status":"U1","fixed_in":["152.0.4191.52"]},
+  {"cve":"CVE-2026-66798","products":["Microsoft|Microsoft Edge for MAC","Microsoft|Microsoft Edge for Windows"],"sources":["cvelistV5"],"status":"U1","fixed_in":["152.0.4191.52"]},
+  {"cve":"CVE-2026-70341","products":["Microsoft|Microsoft Edge for MAC","Microsoft|Microsoft Edge for Windows","microsoft|edge"],"sources":["cvelistV5","nvd"],"status":"U1","fixed_in":["152.0.4191.52"]},
+  {"cve":"CVE-2026-72984","products":["Microsoft|Microsoft Edge for MAC","Microsoft|Microsoft Edge for Windows"],"sources":["cvelistV5"],"status":"U1","fixed_in":["152.0.4191.52"]}
+ ]
+}

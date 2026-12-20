@@ -1,0 +1,33 @@
+{
+ "schema": 2,
+ "package": "macos:fission",
+ "platform": "macos",
+ "name": "Fission",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.9.5"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-46612","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.23"]},
+  {"cve":"CVE-2026-46614","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.23"]},
+  {"cve":"CVE-2026-46617","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.23"]},
+  {"cve":"CVE-2026-46618","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.23"]},
+  {"cve":"CVE-2026-49821","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.24"]},
+  {"cve":"CVE-2026-49822","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.24"]},
+  {"cve":"CVE-2026-49823","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.24"]},
+  {"cve":"CVE-2026-49824","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.24"]},
+  {"cve":"CVE-2026-50545","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.24"]},
+  {"cve":"CVE-2026-50563","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.24"]},
+  {"cve":"CVE-2026-50564","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.24"]},
+  {"cve":"CVE-2026-50565","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.24"]},
+  {"cve":"CVE-2026-50566","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.24"]},
+  {"cve":"CVE-2026-50567","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.25"]},
+  {"cve":"CVE-2026-50568","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.25"]},
+  {"cve":"CVE-2026-50569","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.25"]},
+  {"cve":"CVE-2026-50570","products":["fission|fission"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.25"]}
+ ]
+}

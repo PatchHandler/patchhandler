@@ -1,0 +1,23 @@
+{
+ "schema": 2,
+ "package": "macos:stirling-pdf",
+ "platform": "macos",
+ "name": "Stirling PDF",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "3.6.2"
+ ],
+ "unresolved": 1,
+ "advisories": [
+  {"cve":"CVE-2026-119342","products":["Stirling-Tools|Stirling-PDF"],"sources":["cvelistV5"],"status":"U1","fixed_in":["2.13.2"]},
+  {"cve":"CVE-2026-119343","products":["Stirling-Tools|Stirling-PDF"],"sources":["cvelistV5"],"status":"U1","fixed_in":["3.0"]},
+  {"cve":"CVE-2026-129173","products":["Stirling-Tools|Stirling-PDF"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-33437","products":["Stirling-Tools|Stirling-PDF"],"sources":["cvelistV5"],"status":"U1","fixed_in":["2.0"]},
+  {"cve":"CVE-2026-57485","products":["Stirling-Tools|Stirling-PDF"],"sources":["cvelistV5"],"status":"U1","fixed_in":["2.9"]},
+  {"cve":"CVE-2026-71270","products":["Stirling-Tools|Stirling-PDF"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2026-85714","products":["Stirling-Tools|Stirling-PDF"],"sources":["cvelistV5"],"status":"U1","fixed_in":["2.13.2"]}
+ ]
+}

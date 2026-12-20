@@ -1,0 +1,29 @@
+{
+ "schema": 2,
+ "package": "FinalWire.AIDA64.Engineer",
+ "platform": "windows",
+ "name": "AIDA64 Engineer",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "6.33",
+  "6.80",
+  "6.88",
+  "6.90",
+  "6.92",
+  "7.70",
+  "8.00",
+  "8.20",
+  "8.25",
+  "8.30",
+  "8.35",
+  "8.40",
+  "8.50"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2024-26507","products":["finalwire|aida64_engineer"],"sources":["cvelistV5"],"status":"A5 U8","fixed_in":[]}
+ ]
+}

@@ -1,0 +1,35 @@
+{
+ "schema": 2,
+ "package": "macos:affinity",
+ "platform": "macos",
+ "name": "Affinity",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "3.3.4"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2025-47873","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2025-58427","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2025-61952","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2025-61979","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2025-62403","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2025-62500","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2025-64301","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2025-64733","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2025-64735","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2025-64776","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2025-65119","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2025-66000","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2025-66042","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2025-66342","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2025-66503","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2025-66617","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2025-66633","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-20726","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-22882","products":["Canva|Affinity"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]}
+ ]
+}

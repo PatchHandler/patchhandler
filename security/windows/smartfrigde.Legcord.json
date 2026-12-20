@@ -1,0 +1,35 @@
+{
+ "schema": 2,
+ "package": "smartfrigde.Legcord",
+ "platform": "windows",
+ "name": "Legcord",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.0.5",
+  "1.0.6",
+  "1.0.7",
+  "1.0.8",
+  "1.1.0",
+  "1.1.1",
+  "1.1.2",
+  "1.1.3",
+  "1.1.4",
+  "1.1.5",
+  "1.1.6",
+  "1.2.0",
+  "1.2.1",
+  "1.2.2",
+  "1.2.3",
+  "1.2.4",
+  "1.3.0",
+  "1.3.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-105293","products":["Legcord|Legcord"],"sources":["cvelistV5"],"status":"N4 A13 N1","fixed_in":[]},
+  {"cve":"CVE-2026-105294","products":["Legcord|Legcord"],"sources":["cvelistV5"],"status":"N4 A13 N1","fixed_in":[]}
+ ]
+}

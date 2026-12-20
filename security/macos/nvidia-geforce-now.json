@@ -1,0 +1,17 @@
+{
+ "schema": 2,
+ "package": "macos:nvidia-geforce-now",
+ "platform": "macos",
+ "name": "NVIDIA GeForce NOW",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.0.91.130"
+ ],
+ "unresolved": 1,
+ "advisories": [
+  {"cve":"CVE-2020-5976","products":["NVIDIA|NVIDIA GeForce NOW Application","nvidia|geforce now"],"sources":["cvelistV5","nvd"],"status":"A1","fixed_in":["2.0.23","5.31"]}
+ ]
+}

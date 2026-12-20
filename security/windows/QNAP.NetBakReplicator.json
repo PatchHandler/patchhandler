@@ -1,0 +1,21 @@
+{
+ "schema": 2,
+ "package": "QNAP.NetBakReplicator",
+ "platform": "windows",
+ "name": "QNAP NetBak Replicator",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "4.5.12.1108",
+  "4.5.14.0618",
+  "4.5.15.0807",
+  "4.5.16.0919",
+  "4.5.17.1031"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2025-57714","products":["QNAP Systems Inc.|NetBak Replicator","qnap|netbak replicator"],"sources":["cvelistV5","nvd"],"status":"A2 N3","fixed_in":["4.5.15.807"]}
+ ]
+}

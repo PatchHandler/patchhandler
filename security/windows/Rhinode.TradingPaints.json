@@ -1,0 +1,18 @@
+{
+ "schema": 2,
+ "package": "Rhinode.TradingPaints",
+ "platform": "windows",
+ "name": "Trading Paints",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.0.35",
+  "2.0.37"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2021-40846","products":["tradingpaints|trading paints"],"sources":["nvd"],"status":"A1 N1","fixed_in":[]}
+ ]
+}

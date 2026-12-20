@@ -1,0 +1,40 @@
+{
+ "schema": 2,
+ "package": "Infracost.Infracost",
+ "platform": "windows",
+ "name": "Infracost",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.10.24",
+  "0.10.28",
+  "0.10.29",
+  "0.10.30",
+  "0.10.31",
+  "0.10.32",
+  "0.10.34",
+  "0.10.37",
+  "0.10.38",
+  "0.10.39",
+  "0.10.40",
+  "0.10.41",
+  "0.10.42",
+  "0.10.43",
+  "0.10.44",
+  "0.10.45",
+  "0.10.46",
+  "0.10.47",
+  "0.10.50",
+  "0.10.51",
+  "0.10.52",
+  "0.10.54"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-144570","products":["infracost|infracost"],"sources":["cvelistV5"],"status":"A20 N2","fixed_in":["0.10.52"]},
+  {"cve":"CVE-2026-71493","products":["infracost|infracost"],"sources":["cvelistV5"],"status":"A15 U7","fixed_in":["0.10.45"]},
+  {"cve":"CVE-2026-71494","products":["infracost|infracost"],"sources":["cvelistV5"],"status":"A15 U7","fixed_in":["0.10.45"]}
+ ]
+}

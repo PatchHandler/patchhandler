@@ -1,0 +1,20 @@
+{
+ "schema": 2,
+ "package": "NAVER.Whale",
+ "platform": "windows",
+ "name": "Naver Whale",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "5.41.429.8"
+ ],
+ "unresolved": 7,
+ "advisories": [
+  {"cve":"CVE-2024-40618","products":["NAVER|NAVER Whale browser","naver|whale_browser"],"sources":["cvelistV5"],"status":"A1","fixed_in":["3.26.244.21"]},
+  {"cve":"CVE-2025-69234","products":["NAVER|NAVER Whale browser","navercorp|whale"],"sources":["cvelistV5","nvd"],"status":"U1","fixed_in":["4.35.351.12"]},
+  {"cve":"CVE-2025-69235","products":["NAVER|NAVER Whale browser","navercorp|whale"],"sources":["cvelistV5","nvd"],"status":"U1","fixed_in":["4.35.351.12"]},
+  {"cve":"CVE-2026-120987","products":["NAVER|NAVER Whale browser"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]}
+ ]
+}

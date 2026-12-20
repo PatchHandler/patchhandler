@@ -1,0 +1,42 @@
+{
+ "schema": 2,
+ "package": "Seafile.Seafile",
+ "platform": "windows",
+ "name": "Seafile",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "8.0.2",
+  "8.0.3",
+  "8.0.4",
+  "8.0.5",
+  "8.0.7",
+  "8.0.8",
+  "8.0.9",
+  "8.0.10",
+  "9.0.2",
+  "9.0.5",
+  "9.0.6",
+  "9.0.7",
+  "9.0.9",
+  "9.0.11",
+  "9.0.12",
+  "9.0.13",
+  "9.0.14",
+  "9.0.15",
+  "9.0.16",
+  "9.0.17",
+  "9.0.18",
+  "9.0.19",
+  "9.0.20",
+  "9.0.21",
+  "9.0.22"
+ ],
+ "unresolved": 2,
+ "advisories": [
+  {"cve":"CVE-2023-28873","products":["seafile|seafile"],"sources":["nvd"],"status":"N10 A1 N14","fixed_in":[]},
+  {"cve":"CVE-2023-28874","products":["seafile|seafile"],"sources":["nvd"],"status":"N10 A1 N14","fixed_in":[]}
+ ]
+}

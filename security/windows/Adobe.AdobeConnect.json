@@ -1,0 +1,42 @@
+{
+ "schema": 2,
+ "package": "Adobe.AdobeConnect",
+ "platform": "windows",
+ "name": "Adobe Connect",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "21.11.22",
+  "26.9.61"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2025-27203","products":["Adobe|Adobe Connect"],"sources":["cvelistV5"],"status":"A1 U1","fixed_in":[]},
+  {"cve":"CVE-2026-121349","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121350","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121351","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121352","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121353","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121354","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121355","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121356","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121887","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121889","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121890","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121892","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121894","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121896","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121898","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121900","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121902","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121904","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121906","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121908","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121910","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121912","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-121913","products":["Adobe|Adobe Connect","adobe|connect"],"sources":["cvelistV5","nvd"],"status":"U2","fixed_in":[]},
+  {"cve":"CVE-2026-122102","products":["Adobe|Adobe Connect"],"sources":["cvelistV5"],"status":"U2","fixed_in":[]}
+ ]
+}

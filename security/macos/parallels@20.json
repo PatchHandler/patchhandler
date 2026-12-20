@@ -1,0 +1,20 @@
+{
+ "schema": 2,
+ "package": "macos:parallels@20",
+ "platform": "macos",
+ "name": "Parallels Desktop",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "20.4.2-55999"
+ ],
+ "unresolved": 25,
+ "advisories": [
+  {"cve":"CVE-2026-121754","products":["Parallels|Desktop"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-121755","products":["Parallels|Desktop"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-121756","products":["Parallels|Desktop"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-90894","products":["Parallels|Parallels Desktop for Mac"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]}
+ ]
+}

@@ -1,0 +1,39 @@
+{
+ "schema": 2,
+ "package": "Insecure.Nmap",
+ "platform": "windows",
+ "name": "Nmap",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "7.60",
+  "7.80"
+ ],
+ "unresolved": 1,
+ "advisories": [
+  {"cve":"CVE-2018-1000161","products":["nmap|nmap"],"sources":["nvd"],"status":"A1 U1","fixed_in":[]},
+  {"cve":"CVE-2018-15173","products":["nmap|nmap"],"sources":["nvd"],"status":"A1 N1","fixed_in":[]},
+  {"cve":"CVE-2026-137977","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-137978","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-137979","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-58058","products":["Nmap|Nmap","nmap|nmap"],"sources":["cvelistV5","nvd"],"status":"A2","fixed_in":[]},
+  {"cve":"CVE-2026-72712","products":["Nmap Project|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":[]},
+  {"cve":"CVE-2026-81405","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-81406","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-81407","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-81408","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-81409","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-81410","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-81411","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-81412","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-81413","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-81414","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-81415","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-81416","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-81417","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-81418","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]},
+  {"cve":"CVE-2026-81419","products":["Nmap|Nmap"],"sources":["cvelistV5"],"status":"A2","fixed_in":["7.992"]}
+ ]
+}

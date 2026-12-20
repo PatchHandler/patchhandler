@@ -1,0 +1,43 @@
+{
+ "schema": 2,
+ "package": "vshulcz.deja-vu",
+ "platform": "windows",
+ "name": "deja-vu",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.21.0",
+  "0.21.4",
+  "0.21.5",
+  "0.21.6",
+  "0.21.7",
+  "0.22.0",
+  "0.22.1",
+  "0.22.2",
+  "0.23.0",
+  "0.23.1",
+  "0.23.2",
+  "0.23.3",
+  "0.23.4",
+  "0.23.5",
+  "0.24.0",
+  "0.24.1",
+  "0.24.2",
+  "0.24.3",
+  "0.25.0",
+  "0.25.1",
+  "0.25.2",
+  "0.25.3",
+  "0.25.4",
+  "0.25.5",
+  "0.25.6",
+  "0.26.0",
+  "0.26.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-85991","products":["vshulcz|deja-vu"],"sources":["cvelistV5"],"status":"U27","fixed_in":["0.13"]}
+ ]
+}

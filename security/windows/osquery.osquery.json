@@ -1,0 +1,32 @@
+{
+ "schema": 2,
+ "package": "osquery.osquery",
+ "platform": "windows",
+ "name": "osquery",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "5.6.0",
+  "5.8.2",
+  "5.11.0",
+  "5.16.0",
+  "5.17.0",
+  "5.18.1",
+  "5.19.0",
+  "5.20.0",
+  "5.21.0",
+  "5.22.1",
+  "5.23.0",
+  "5.23.1",
+  "5.24.0",
+  "5.24.1"
+ ],
+ "unresolved": 2,
+ "advisories": [
+  {"cve":"CVE-2026-46388","products":["osquery|osquery"],"sources":["cvelistV5"],"status":"A11 U3","fixed_in":["5.23.1"]},
+  {"cve":"CVE-2026-54000","products":["osquery|osquery"],"sources":["cvelistV5"],"status":"A11 U3","fixed_in":["5.23.1"]},
+  {"cve":"CVE-2026-54001","products":["osquery|osquery"],"sources":["cvelistV5"],"status":"A11 U3","fixed_in":["5.23.1"]}
+ ]
+}

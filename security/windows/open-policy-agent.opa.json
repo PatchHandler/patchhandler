@@ -1,0 +1,35 @@
+{
+ "schema": 2,
+ "package": "open-policy-agent.opa",
+ "platform": "windows",
+ "name": "Open Policy Agent",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.58",
+  "1.3.0",
+  "1.7.1",
+  "1.18.2",
+  "1.19.1",
+  "1.20.1",
+  "1.20.2",
+  "1.21.0",
+  "1.21.1",
+  "1.21.2",
+  "1.21.3",
+  "1.21.4",
+  "1.22.0",
+  "1.22.2",
+  "1.22.4",
+  "1.23.0",
+  "1.23.3"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2024-8260","products":["openpolicyagent|open policy agent"],"sources":["nvd"],"status":"A1 N16","fixed_in":["0.68"]},
+  {"cve":"CVE-2025-46569","products":["open-policy-agent|opa"],"sources":["cvelistV5"],"status":"A2 U15","fixed_in":["1.4"]},
+  {"cve":"CVE-2026-137570","products":["open-policy-agent|opa"],"sources":["cvelistV5"],"status":"A5 N12","fixed_in":["1.20"]}
+ ]
+}

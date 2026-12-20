@@ -1,0 +1,36 @@
+{
+ "schema": 2,
+ "package": "macos:calibre",
+ "platform": "macos",
+ "name": "calibre",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "6.29.0",
+  "9.6.0",
+  "9.20.0",
+  "9.21.0"
+ ],
+ "unresolved": 1,
+ "advisories": [
+  {"cve":"CVE-2024-6782","products":["Calibre|Calibre","calibre|calibre"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":[]},
+  {"cve":"CVE-2024-7008","products":["Calibre|Calibre","calibre|calibre"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":[]},
+  {"cve":"CVE-2024-7009","products":["Calibre|Calibre","kovidgoyal|calibre"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":[]},
+  {"cve":"CVE-2025-64486","products":["kovidgoyal|calibre"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["8.14"]},
+  {"cve":"CVE-2026-25635","products":["kovidgoyal|calibre"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["9.2"]},
+  {"cve":"CVE-2026-25636","products":["kovidgoyal|calibre"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["9.2"]},
+  {"cve":"CVE-2026-25731","products":["kovidgoyal|calibre"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["9.2"]},
+  {"cve":"CVE-2026-26064","products":["kovidgoyal|calibre"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["9.3"]},
+  {"cve":"CVE-2026-26065","products":["kovidgoyal|calibre"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["9.3"]},
+  {"cve":"CVE-2026-27810","products":["kovidgoyal|calibre"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["9.4"]},
+  {"cve":"CVE-2026-27824","products":["kovidgoyal|calibre"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["9.4"]},
+  {"cve":"CVE-2026-30853","products":["kovidgoyal|calibre"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["9.5"]},
+  {"cve":"CVE-2026-33205","products":["kovidgoyal|calibre"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["9.6"]},
+  {"cve":"CVE-2026-33206","products":["kovidgoyal|calibre"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["9.6"]},
+  {"cve":"CVE-2026-53511","products":["kovidgoyal|calibre"],"sources":["cvelistV5"],"status":"A2 U2","fixed_in":["9.10"]},
+  {"cve":"CVE-2026-73248","products":["kovidgoyal|calibre"],"sources":["cvelistV5"],"status":"A2 U2","fixed_in":["9.12"]},
+  {"cve":"CVE-2026-73249","products":["kovidgoyal|calibre"],"sources":["cvelistV5"],"status":"A2 U2","fixed_in":["9.12"]}
+ ]
+}

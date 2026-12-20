@@ -1,0 +1,25 @@
+{
+ "schema": 2,
+ "package": "Anomaly.OpenCode",
+ "platform": "windows",
+ "name": "OpenCode CLI",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.0.28",
+  "2.0.29",
+  "2.2.6",
+  "2.2.7",
+  "2.3.2",
+  "2.4.1",
+  "2.4.3",
+  "2.5.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-22812","products":["anomalyco|opencode"],"sources":["cvelistV5"],"status":"U8","fixed_in":["1.0.216"]},
+  {"cve":"CVE-2026-22813","products":["anomalyco|opencode"],"sources":["cvelistV5"],"status":"U8","fixed_in":["1.1.10"]}
+ ]
+}

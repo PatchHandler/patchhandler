@@ -1,0 +1,25 @@
+{
+ "schema": 2,
+ "package": "PocketBase.PocketBase",
+ "platform": "windows",
+ "name": "PocketBase",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.36.8",
+  "0.39.11",
+  "0.40.1",
+  "0.40.2",
+  "0.40.3",
+  "0.40.4",
+  "0.40.5",
+  "0.40.6"
+ ],
+ "unresolved": 1,
+ "advisories": [
+  {"cve":"CVE-2026-44166","products":["pocketbase|pocketbase"],"sources":["cvelistV5"],"status":"A1 U7","fixed_in":["0.22.42","0.37.4"]},
+  {"cve":"CVE-2026-82410","products":["pocketbase|pocketbase"],"sources":["cvelistV5"],"status":"A1 U7","fixed_in":["0.22.48","0.39.7"]}
+ ]
+}

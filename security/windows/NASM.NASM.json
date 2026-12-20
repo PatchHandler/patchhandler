@@ -1,0 +1,25 @@
+{
+ "schema": 2,
+ "package": "NASM.NASM",
+ "platform": "windows",
+ "name": "NASM",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.15.05",
+  "2.16",
+  "2.16.01",
+  "2.16.03",
+  "3.00",
+  "3.01",
+  "3.02"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-6067","products":["NASM|NASM"],"sources":["cvelistV5"],"status":"U7","fixed_in":[]},
+  {"cve":"CVE-2026-6068","products":["NASM|NASM"],"sources":["cvelistV5"],"status":"U7","fixed_in":[]},
+  {"cve":"CVE-2026-6069","products":["NASM|NASM"],"sources":["cvelistV5"],"status":"U7","fixed_in":[]}
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "schema": 2,
+ "package": "Safing.Portmaster",
+ "platform": "windows",
+ "name": "Portmaster",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.8.8.1",
+  "1.0.0",
+  "1.0.13.0",
+  "1.6.5",
+  "2.0.24",
+  "2.0.25",
+  "2.1.7",
+  "2.1.18",
+  "2.1.19",
+  "2.2.1",
+  "2.2.3",
+  "2.2.8",
+  "2.2.9"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-111664","products":["safing|portmaster"],"sources":["cvelistV5"],"status":"A11 N2","fixed_in":["2.2.5"]}
+ ]
+}

@@ -1,0 +1,30 @@
+{
+ "schema": 2,
+ "package": "nodemailer.nodemailer",
+ "platform": "windows",
+ "name": "NodemailerApp",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.0.16"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2024-58379","products":["nodemailer|nodemailer"],"sources":["cvelistV5"],"status":"A1","fixed_in":["6.9.9"]},
+  {"cve":"CVE-2025-13033","products":["nodemailer|nodemailer"],"sources":["cvelistV5"],"status":"A1","fixed_in":["7.0.7"]},
+  {"cve":"CVE-2025-14874","products":["nodemailer|nodemailer"],"sources":["cvelistV5"],"status":"A1","fixed_in":["7.0.11"]},
+  {"cve":"CVE-2026-100700","products":["nodemailer|nodemailer"],"sources":["cvelistV5"],"status":"A1","fixed_in":["10.0.6"]},
+  {"cve":"CVE-2026-100702","products":["nodemailer|nodemailer"],"sources":["cvelistV5"],"status":"A1","fixed_in":["10.0.2"]},
+  {"cve":"CVE-2026-82659","products":["nodemailer|nodemailer"],"sources":["cvelistV5"],"status":"A1","fixed_in":["9.0.1"]},
+  {"cve":"CVE-2026-82660","products":["nodemailer|nodemailer"],"sources":["cvelistV5"],"status":"A1","fixed_in":["8.0.9"]},
+  {"cve":"CVE-2026-82661","products":["nodemailer|nodemailer"],"sources":["cvelistV5"],"status":"A1","fixed_in":["8.0.9"]},
+  {"cve":"CVE-2026-82662","products":["nodemailer|nodemailer"],"sources":["cvelistV5"],"status":"A1","fixed_in":["8.0.8"]},
+  {"cve":"CVE-2026-82853","products":["nodemailer|nodemailer"],"sources":["cvelistV5"],"status":"A1","fixed_in":["8.0.5"]},
+  {"cve":"CVE-2026-82854","products":["nodemailer|nodemailer"],"sources":["cvelistV5"],"status":"A1","fixed_in":["8.0.4"]},
+  {"cve":"CVE-2026-92595","products":["nodemailer|nodemailer"],"sources":["cvelistV5"],"status":"A1","fixed_in":["9.1.1"]},
+  {"cve":"CVE-2026-92596","products":["nodemailer|nodemailer"],"sources":["cvelistV5"],"status":"A1","fixed_in":["9.1"]},
+  {"cve":"CVE-2026-92598","products":["nodemailer|nodemailer"],"sources":["cvelistV5"],"status":"A1","fixed_in":["9.1"]}
+ ]
+}

@@ -6,3 +6,4 @@ winget/LICENSE.txt whitespace=cr-at-eol
 cask/* -text
 icons/*.svg -text
 icons/index.tsv text eol=lf
+security/** text eol=lf

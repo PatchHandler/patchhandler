@@ -1,0 +1,30 @@
+{
+ "schema": 2,
+ "package": "DNSCrypt.dnscrypt-proxy",
+ "platform": "windows",
+ "name": "dnscrypt-proxy",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.1.4",
+  "2.1.5",
+  "2.1.8",
+  "2.1.12",
+  "2.1.13",
+  "2.1.14",
+  "2.1.15",
+  "2.1.16",
+  "2.1.17",
+  "2.1.18",
+  "2.1.19",
+  "2.1.20",
+  "2.1.21",
+  "2.1.22"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2024-36587","products":["dnscrypt|dnscrypt-proxy"],"sources":["cvelistV5"],"status":"A2 U12","fixed_in":[]}
+ ]
+}

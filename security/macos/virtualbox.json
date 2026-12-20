@@ -1,0 +1,31 @@
+{
+ "schema": 2,
+ "package": "macos:virtualbox",
+ "platform": "macos",
+ "name": "Oracle VirtualBox",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "7.2.24"
+ ],
+ "unresolved": 3,
+ "advisories": [
+  {"cve":"CVE-2026-127411","products":["Oracle Corporation|Oracle VM VirtualBox"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-127412","products":["Oracle Corporation|Oracle VM VirtualBox"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-127413","products":["Oracle Corporation|Oracle VM VirtualBox"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-127414","products":["Oracle Corporation|Oracle VM VirtualBox"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-127420","products":["Oracle Corporation|Oracle VM VirtualBox"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-127421","products":["Oracle Corporation|Oracle VM VirtualBox"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-127422","products":["Oracle Corporation|Oracle VM VirtualBox"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-127423","products":["Oracle Corporation|Oracle VM VirtualBox"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-127425","products":["Oracle Corporation|Oracle VM VirtualBox"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-127426","products":["Oracle Corporation|Oracle VM VirtualBox"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-127427","products":["Oracle Corporation|Oracle VM VirtualBox"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-127572","products":["Oracle Corporation|Oracle VM VirtualBox"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-127573","products":["Oracle Corporation|Oracle VM VirtualBox"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-127584","products":["Oracle Corporation|Oracle VM VirtualBox"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-127585","products":["Oracle Corporation|Oracle VM VirtualBox"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]}
+ ]
+}

@@ -1,0 +1,35 @@
+{
+ "schema": 2,
+ "package": "PuTTY.PuTTY",
+ "platform": "windows",
+ "name": "PuTTY",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.74.0.0",
+  "0.75.0.0",
+  "0.76.0.0",
+  "0.77.0.0",
+  "0.78.0.0",
+  "0.79.0.0",
+  "0.80.0.0",
+  "0.81.0.0",
+  "0.82.0.0",
+  "0.83.0.0",
+  "0.84.0.0",
+  "0.85.0.0"
+ ],
+ "unresolved": 1,
+ "advisories": [
+  {"cve":"CVE-2021-33500","products":["putty|putty"],"sources":["nvd"],"status":"A1 N11","fixed_in":["0.75"]},
+  {"cve":"CVE-2021-36367","products":["putty|putty"],"sources":["cvelistV5","nvd"],"status":"A2 N10","fixed_in":[]},
+  {"cve":"CVE-2023-48795","products":["putty|putty"],"sources":["nvd"],"status":"A6 N6","fixed_in":["0.80"]},
+  {"cve":"CVE-2024-31497","products":["putty|putty"],"sources":["cvelistV5","nvd"],"status":"A7 N5","fixed_in":["0.81"]},
+  {"cve":"CVE-2026-4115","products":["putty|putty"],"sources":["nvd"],"status":"N9 A1 N2","fixed_in":[]},
+  {"cve":"CVE-2026-48850","products":["PuTTY|PuTTY","putty|putty"],"sources":["cvelistV5","nvd"],"status":"A10 N2","fixed_in":["0.84"]},
+  {"cve":"CVE-2026-48851","products":["PuTTY|PuTTY","putty|putty"],"sources":["cvelistV5","nvd"],"status":"N3 A7 N2","fixed_in":["0.84"]},
+  {"cve":"CVE-2026-48852","products":["PuTTY|PuTTY","putty|putty"],"sources":["cvelistV5","nvd"],"status":"A10 N2","fixed_in":["0.84"]}
+ ]
+}

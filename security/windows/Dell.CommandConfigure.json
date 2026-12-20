@@ -1,0 +1,31 @@
+{
+ "schema": 2,
+ "package": "Dell.CommandConfigure",
+ "platform": "windows",
+ "name": "Dell Command | Configure",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "4.6.0",
+  "4.10.0",
+  "4.10.1",
+  "4.11.0",
+  "4.11.1",
+  "4.12.0",
+  "5.0.0",
+  "5.0.1",
+  "5.2.0",
+  "5.2.1.16"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2022-34457","products":["dell|command\\|configure"],"sources":["nvd"],"status":"A1 N9","fixed_in":["4.9"]},
+  {"cve":"CVE-2023-43086","products":["dell|command\\|configure"],"sources":["nvd"],"status":"A3 N7","fixed_in":["4.11"]},
+  {"cve":"CVE-2023-44289","products":["dell|command\\|configure"],"sources":["nvd"],"status":"A3 N7","fixed_in":["4.11"]},
+  {"cve":"CVE-2026-103778","products":["dell|command\\|configure"],"sources":["nvd"],"status":"A10","fixed_in":["5.2.3.35"]},
+  {"cve":"CVE-2026-70414","products":["dell|command\\|configure"],"sources":["nvd"],"status":"A10","fixed_in":["5.2.3.35"]},
+  {"cve":"CVE-2026-82162","products":["dell|command\\|configure"],"sources":["nvd"],"status":"A10","fixed_in":["5.2.3.35"]}
+ ]
+}

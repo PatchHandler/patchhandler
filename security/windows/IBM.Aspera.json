@@ -1,0 +1,28 @@
+{
+ "schema": 2,
+ "package": "IBM.Aspera",
+ "platform": "windows",
+ "name": "IBM Aspera",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.0.12",
+  "1.0.13",
+  "1.0.14",
+  "1.0.15",
+  "1.0.16",
+  "1.0.17",
+  "1.0.18",
+  "1.0.19",
+  "1.1.0",
+  "1.1.1",
+  "1.1.2"
+ ],
+ "unresolved": 1,
+ "advisories": [
+  {"cve":"CVE-2026-11980","products":["ibm|aspera desktop"],"sources":["nvd"],"status":"A8 N3","fixed_in":[]},
+  {"cve":"CVE-2026-14973","products":["ibm|aspera desktop"],"sources":["nvd"],"status":"A8 N3","fixed_in":[]}
+ ]
+}

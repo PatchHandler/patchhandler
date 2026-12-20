@@ -1,0 +1,26 @@
+{
+ "schema": 2,
+ "package": "qBittorrent.qBittorrent.lt2",
+ "platform": "windows",
+ "name": "qBittorrent (libtorrent 2)",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "same_as": "qBittorrent.qBittorrent",
+ "note": "Status for each listed version equals the same version in the parent package file.",
+ "versions": [
+  "5.0.0",
+  "5.0.1",
+  "5.0.2",
+  "5.1.0",
+  "5.1.1",
+  "5.1.2",
+  "5.1.3",
+  "5.1.4",
+  "5.2.0",
+  "5.2.1",
+  "5.2.2",
+  "5.2.3",
+  "5.2.4"
+ ]
+}

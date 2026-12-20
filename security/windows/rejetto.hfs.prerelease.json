@@ -1,0 +1,25 @@
+{
+ "schema": 2,
+ "package": "rejetto.hfs.prerelease",
+ "platform": "windows",
+ "name": "HFS",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.56.0-alpha3",
+  "0.56.0-beta6",
+  "0.56.0-rc9",
+  "0.56.0-rc10"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-61500","products":["rejetto|hfs"],"sources":["cvelistV5"],"status":"A4","fixed_in":["3.2.1"]},
+  {"cve":"CVE-2026-61501","products":["rejetto|hfs"],"sources":["cvelistV5"],"status":"A4","fixed_in":["3.2.1"]},
+  {"cve":"CVE-2026-61502","products":["rejetto|hfs"],"sources":["cvelistV5"],"status":"A4","fixed_in":["3.2.1"]},
+  {"cve":"CVE-2026-61503","products":["rejetto|hfs"],"sources":["cvelistV5"],"status":"A4","fixed_in":["3.2.1"]},
+  {"cve":"CVE-2026-61504","products":["rejetto|hfs"],"sources":["cvelistV5"],"status":"A4","fixed_in":["3.2.1"]},
+  {"cve":"CVE-2026-61505","products":["rejetto|hfs"],"sources":["cvelistV5"],"status":"A4","fixed_in":["3.2.1"]}
+ ]
+}

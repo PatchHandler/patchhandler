@@ -1,0 +1,28 @@
+{
+ "schema": 2,
+ "package": "PostgreSQL.psqlODBC.mimalloc",
+ "platform": "windows",
+ "name": "psqlodbc (mimalloc version)",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "same_as": "PostgreSQL.psqlODBC",
+ "note": "Status for each listed version equals the same version in the parent package file.",
+ "versions": [
+  "17.00.0002",
+  "17.00.0003",
+  "17.00.0004",
+  "17.00.0005",
+  "17.00.0006",
+  "17.00.0007",
+  "17.00.0008",
+  "18.00.0000",
+  "18.00.0001",
+  "18.00.0002",
+  "18.00.0003",
+  "18.00.0004",
+  "18.00.0005",
+  "18.00.0006",
+  "18.00.0009"
+ ]
+}

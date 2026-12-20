@@ -1,0 +1,37 @@
+{
+ "schema": 2,
+ "package": "macos:mattermost",
+ "platform": "macos",
+ "name": "Mattermost",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "6.4.3"
+ ],
+ "unresolved": 10,
+ "advisories": [
+  {"cve":"CVE-2022-2406","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2022-2408","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":["6.3.8"]},
+  {"cve":"CVE-2022-4044","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":["7.4"]},
+  {"cve":"CVE-2023-1562","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":["7.5"]},
+  {"cve":"CVE-2023-2514","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2023-27263","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2023-27264","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2023-2808","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":["7.1.9","7.8.4","7.9.3"]},
+  {"cve":"CVE-2023-35075","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2023-40703","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2023-43754","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2023-45223","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2023-47168","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2023-47865","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2023-48268","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2023-48369","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2023-5967","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2023-5968","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2023-5969","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2023-6202","products":["mattermost|mattermost"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2026-8075","products":["mattermost|mattermost desktop"],"sources":["nvd"],"status":"U1","fixed_in":["5.13.6","6.2.1"]}
+ ]
+}

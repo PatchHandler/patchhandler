@@ -1,0 +1,32 @@
+{
+ "schema": 2,
+ "package": "Suwayomi.Suwayomi-Server",
+ "platform": "windows",
+ "name": "Suwayomi Server",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.6.1",
+  "0.6.2",
+  "0.6.3",
+  "0.7.0",
+  "1.0.0",
+  "v2.0.1727",
+  "v2.1.1867",
+  "v2.2.2100",
+  "v2.3.2223",
+  "v2.3.2230",
+  "v2.3.2232",
+  "v2.3.2238",
+  "v2.3.2243",
+  "v2.4.2366",
+  "v2.4.2372",
+  "v2.4.2373"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-151157","products":["Suwayomi|Suwayomi-Server"],"sources":["cvelistV5"],"status":"U14 A1 U1","fixed_in":[]}
+ ]
+}

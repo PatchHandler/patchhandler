@@ -1,0 +1,22 @@
+{
+ "schema": 2,
+ "package": "Splashtop.SplashtopPersonal",
+ "platform": "windows",
+ "name": "Splashtop Personal",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "3.5.0.3",
+  "3.5.2.3",
+  "3.5.2.4",
+  "3.5.801.0",
+  "3.6.600.0",
+  "3.7.600.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2023-3181","products":["splashtop|splashtop personal"],"sources":["nvd"],"status":"A3 N3","fixed_in":["3.5.8"]}
+ ]
+}

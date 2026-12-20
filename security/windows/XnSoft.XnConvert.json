@@ -1,0 +1,32 @@
+{
+ "schema": 2,
+ "package": "XnSoft.XnConvert",
+ "platform": "windows",
+ "name": "XnConvert",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.95.0",
+  "1.96.0",
+  "1.98.0",
+  "1.100.1.0",
+  "1.101.0.0",
+  "1.102.0.0",
+  "1.104.0.0",
+  "1.105.0.0",
+  "1.106.0.0",
+  "1.111.0.0",
+  "1.112.0.0",
+  "1.114.0.0",
+  "1.115.0.0",
+  "1.116.0.0",
+  "1.117.0.0",
+  "1.118.0.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2019-25328","products":["XnSoft|XnConvert"],"sources":["cvelistV5"],"status":"U16","fixed_in":[]}
+ ]
+}

@@ -1,0 +1,40 @@
+{
+ "schema": 2,
+ "package": "Microsoft.AppInstaller",
+ "platform": "windows",
+ "name": "App Installer",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.21.3482.0",
+  "1.22.10582.0",
+  "1.22.10661.0",
+  "1.22.10861.0",
+  "1.22.11132.0",
+  "1.22.11261.0",
+  "1.23.1791.0",
+  "1.23.1911.0",
+  "1.24.25180.0",
+  "1.24.25200.0",
+  "1.25.320.0",
+  "1.25.340.0",
+  "1.25.390.0",
+  "1.26.400.0",
+  "1.26.430.0",
+  "1.26.510.0",
+  "1.27.350.0",
+  "1.27.440.0",
+  "1.27.470.0",
+  "1.28.240.0",
+  "1.29.280.0",
+  "1.29.290",
+  "1.29.380"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2024-38177","products":["microsoft|app installer"],"sources":["nvd"],"status":"A5 N18","fixed_in":["1.22.11261"]},
+  {"cve":"CVE-2026-68821","products":["Microsoft|App Installer","microsoft|app installer"],"sources":["cvelistV5","nvd"],"status":"A20 N3","fixed_in":["1.29.279","1.29.280"]}
+ ]
+}

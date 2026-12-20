@@ -1,0 +1,32 @@
+{
+ "schema": 2,
+ "package": "Microsoft.WinDbg",
+ "platform": "windows",
+ "name": "WinDbg",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.2303.30001.0",
+  "1.2306.12001.0",
+  "1.2308.2002.0",
+  "1.2402.24001.0",
+  "1.2407.24003.0",
+  "1.2409.17001.0",
+  "1.2410.11001.0",
+  "1.2502.25002.0",
+  "1.2506.12002.0",
+  "1.2511.21001.0",
+  "1.2601.12001.0",
+  "1.2603.20001.0",
+  "1.2606.22001.0",
+  "1.2610.1001.0",
+  "1.2611.4001.0",
+  "1.2612.1001.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2025-24043","products":["Microsoft|WinDbg","microsoft|windbg"],"sources":["cvelistV5","nvd"],"status":"A7 N9","fixed_in":["1.2502.25002"]}
+ ]
+}

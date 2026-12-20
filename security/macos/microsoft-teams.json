@@ -1,0 +1,21 @@
+{
+ "schema": 2,
+ "package": "macos:microsoft-teams",
+ "platform": "macos",
+ "name": "Microsoft Teams",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "26334.2006.5488.1498"
+ ],
+ "unresolved": 7,
+ "advisories": [
+  {"cve":"CVE-2026-21535","products":["Microsoft|Microsoft Teams","microsoft|teams"],"sources":["cvelistV5","nvd"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-33823","products":["Microsoft|Microsoft Teams","microsoft|teams"],"sources":["cvelistV5","nvd"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-62896","products":["Microsoft|Microsoft Teams","microsoft|teams"],"sources":["cvelistV5","nvd"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-62918","products":["Microsoft|Microsoft Teams","microsoft|teams"],"sources":["cvelistV5","nvd"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-65667","products":["Microsoft|Microsoft Teams","microsoft|teams"],"sources":["cvelistV5","nvd"],"status":"U1","fixed_in":[]}
+ ]
+}

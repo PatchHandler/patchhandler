@@ -1,0 +1,20 @@
+{
+ "schema": 2,
+ "package": "macos:logi-options+",
+ "platform": "macos",
+ "name": "Logitech Options+",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.60.495862",
+  "1.93.755983",
+  "3.0.1033034"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2022-0916","products":["logitech|options"],"sources":["nvd"],"status":"A3","fixed_in":["9.60.87"]},
+  {"cve":"CVE-2024-8011","products":["Logitech|Options+","logitech|options\\+"],"sources":["cvelistV5","nvd"],"status":"A1 N2","fixed_in":["1.72"]}
+ ]
+}

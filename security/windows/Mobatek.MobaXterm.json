@@ -1,0 +1,42 @@
+{
+ "schema": 2,
+ "package": "Mobatek.MobaXterm",
+ "platform": "windows",
+ "name": "MobaXterm",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "23.0.0.5042",
+  "23.1.0.5058",
+  "23.2.0.5082",
+  "23.3.0.5142",
+  "23.4.0.5156",
+  "23.5.0.5182",
+  "23.6.0.5186",
+  "24.0.0.5204",
+  "24.1.0.5208",
+  "24.2.0.5220",
+  "24.3.0.5248",
+  "24.4.0.5258",
+  "25.0.0.5264",
+  "25.1.0.5288",
+  "25.2.0.5296",
+  "25.3.0.5384",
+  "25.4.0.5418",
+  "26.0.0.5436",
+  "26.1.0.5456",
+  "26.2.0.5480",
+  "26.3.0.5486",
+  "26.4.0.5512",
+  "26.5.0.5542",
+  "26.6.0.5560",
+  "26.7.0.5580"
+ ],
+ "unresolved": 1,
+ "advisories": [
+  {"cve":"CVE-2025-0714","products":["Mobatek|MobaXterm"],"sources":["cvelistV5"],"status":"A12 N13","fixed_in":["25.0"]},
+  {"cve":"CVE-2026-25866","products":["Mobatek|MobaXterm"],"sources":["cvelistV5"],"status":"A18 N7","fixed_in":["26.1"]}
+ ]
+}

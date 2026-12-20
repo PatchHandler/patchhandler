@@ -1,0 +1,22 @@
+{
+ "schema": 2,
+ "package": "LuantiTeam.Luanti",
+ "platform": "windows",
+ "name": "Luanti",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "5.13.0",
+  "5.14.0",
+  "5.15.2",
+  "5.17.0",
+  "5.18.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-40959","products":["Luanti|Luanti"],"sources":["cvelistV5"],"status":"A2 N3","fixed_in":["5.15.2"]},
+  {"cve":"CVE-2026-40960","products":["Luanti|Luanti"],"sources":["cvelistV5"],"status":"A2 N3","fixed_in":["5.15.2"]}
+ ]
+}

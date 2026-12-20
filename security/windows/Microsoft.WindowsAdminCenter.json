@@ -1,0 +1,38 @@
+{
+ "schema": 2,
+ "package": "Microsoft.WindowsAdminCenter",
+ "platform": "windows",
+ "name": "Windows Admin Center (v2)",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.3.38660.0",
+  "1.3.44065.0",
+  "1.3.53858.0",
+  "1.5.6593.0",
+  "1.5.24289.0",
+  "2.4.1.2",
+  "2.6.7.28",
+  "2.7.6.22",
+  "3.0.0.6"
+ ],
+ "unresolved": 5,
+ "advisories": [
+  {"cve":"CVE-2026-122988","products":["Microsoft|Windows Admin Center"],"sources":["cvelistV5"],"status":"U9","fixed_in":["2.1.36"]},
+  {"cve":"CVE-2026-145711","products":["Microsoft|Windows Admin Center"],"sources":["cvelistV5"],"status":"U9","fixed_in":["2.8.1.6"]},
+  {"cve":"CVE-2026-26119","products":["Microsoft|Windows Admin Center","microsoft|windows admin center"],"sources":["cvelistV5","nvd"],"status":"U9","fixed_in":["2.6.4"]},
+  {"cve":"CVE-2026-32196","products":["Microsoft|Windows Admin Center","microsoft|windows admin center"],"sources":["cvelistV5","nvd"],"status":"U9","fixed_in":["2.6.5.16"]},
+  {"cve":"CVE-2026-35438","products":["Microsoft|Windows Admin Center","microsoft|windows admin center"],"sources":["cvelistV5","nvd"],"status":"U9","fixed_in":["2.6.5.16"]},
+  {"cve":"CVE-2026-56169","products":["Microsoft|Windows Admin Center","microsoft|windows admin center"],"sources":["cvelistV5","nvd"],"status":"U9","fixed_in":["2.7.4"]},
+  {"cve":"CVE-2026-56171","products":["Microsoft|Windows Admin Center","microsoft|windows admin center"],"sources":["cvelistV5","nvd"],"status":"U9","fixed_in":["2.7.4"]},
+  {"cve":"CVE-2026-56185","products":["Microsoft|Windows Admin Center","microsoft|windows admin center"],"sources":["cvelistV5","nvd"],"status":"U9","fixed_in":["2.6.5.16"]},
+  {"cve":"CVE-2026-56196","products":["Microsoft|Windows Admin Center","microsoft|windows admin center"],"sources":["cvelistV5","nvd"],"status":"U9","fixed_in":["2.7.4"]},
+  {"cve":"CVE-2026-56197","products":["Microsoft|Windows Admin Center","microsoft|windows admin center"],"sources":["cvelistV5","nvd"],"status":"U9","fixed_in":["2.7.4"]},
+  {"cve":"CVE-2026-57107","products":["Microsoft|Windows Admin Center","microsoft|windows admin center"],"sources":["cvelistV5","nvd"],"status":"U9","fixed_in":["2.7.4"]},
+  {"cve":"CVE-2026-58631","products":["Microsoft|Windows Admin Center","microsoft|windows admin center"],"sources":["cvelistV5","nvd"],"status":"U9","fixed_in":["2.7.4"]},
+  {"cve":"CVE-2026-58643","products":["Microsoft|Windows Admin Center","microsoft|windows admin center"],"sources":["cvelistV5","nvd"],"status":"U9","fixed_in":["2.6.7"]},
+  {"cve":"CVE-2026-62873","products":["microsoft|windows admin center"],"sources":["nvd"],"status":"U9","fixed_in":[]}
+ ]
+}

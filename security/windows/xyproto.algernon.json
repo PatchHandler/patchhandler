@@ -1,0 +1,42 @@
+{
+ "schema": 2,
+ "package": "xyproto.algernon",
+ "platform": "windows",
+ "name": "Algernon",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.15.2",
+  "1.17.1",
+  "1.17.2",
+  "1.17.3",
+  "1.17.4",
+  "1.17.5",
+  "1.17.6",
+  "1.17.7",
+  "1.17.8",
+  "1.17.9",
+  "1.17.10",
+  "1.17.11",
+  "1.17.12",
+  "1.17.13",
+  "1.18.0",
+  "1.18.1",
+  "1.19.2"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-149068","products":["xyproto|algernon"],"sources":["cvelistV5"],"status":"A16 N1","fixed_in":["1.19"]},
+  {"cve":"CVE-2026-43981","products":["xyproto|algernon"],"sources":["cvelistV5"],"status":"A6 U11","fixed_in":["1.17.6"]},
+  {"cve":"CVE-2026-43982","products":["xyproto|algernon"],"sources":["cvelistV5"],"status":"A6 U11","fixed_in":["1.17.6"]},
+  {"cve":"CVE-2026-45721","products":["xyproto|algernon"],"sources":["cvelistV5"],"status":"A7 U10","fixed_in":["1.17.7"]},
+  {"cve":"CVE-2026-45728","products":["xyproto|algernon"],"sources":["cvelistV5"],"status":"A7 U10","fixed_in":["1.17.7"]},
+  {"cve":"CVE-2026-46430","products":["xyproto|algernon"],"sources":["cvelistV5"],"status":"A7 U10","fixed_in":["1.17.7"]},
+  {"cve":"CVE-2026-46431","products":["xyproto|algernon"],"sources":["cvelistV5"],"status":"A7 U10","fixed_in":["1.17.7"]},
+  {"cve":"CVE-2026-48126","products":["xyproto|algernon"],"sources":["cvelistV5"],"status":"A8 U9","fixed_in":["1.17.8"]},
+  {"cve":"CVE-2026-52792","products":["xyproto|algernon"],"sources":["cvelistV5"],"status":"A9 U8","fixed_in":["1.17.9"]},
+  {"cve":"CVE-2026-68548","products":["xyproto|algernon"],"sources":["cvelistV5"],"status":"A10 U7","fixed_in":["1.17.10"]}
+ ]
+}

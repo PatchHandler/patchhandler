@@ -1,0 +1,42 @@
+{
+ "schema": 2,
+ "package": "DominikReichl.KeePass",
+ "platform": "windows",
+ "name": "KeePass",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.44.0.0",
+  "2.45.0.0",
+  "2.46.0.0",
+  "2.47.0.0",
+  "2.48.0",
+  "2.48.1",
+  "2.49.0",
+  "2.50.0",
+  "2.51.1",
+  "2.52.0",
+  "2.53.0",
+  "2.53.1",
+  "2.54.0",
+  "2.55.0",
+  "2.56.0",
+  "2.57.0",
+  "2.57.1",
+  "2.58.0",
+  "2.59.0",
+  "2.60.0",
+  "2.61.0",
+  "2.61.1",
+  "2.62.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2022-0725","products":["keepass|keepass"],"sources":["nvd"],"status":"N4 A1 N18","fixed_in":[]},
+  {"cve":"CVE-2023-24055","products":["keepass|keepass"],"sources":["nvd"],"status":"A11 N12","fixed_in":[]},
+  {"cve":"CVE-2023-32784","products":["keepass|keepass"],"sources":["nvd"],"status":"A12 N11","fixed_in":["2.54"]},
+  {"cve":"CVE-2026-86776","products":["KeePass|KeePass"],"sources":["cvelistV5"],"status":"A22 N1","fixed_in":[]}
+ ]
+}

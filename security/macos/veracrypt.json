@@ -1,0 +1,21 @@
+{
+ "schema": 2,
+ "package": "macos:veracrypt",
+ "platform": "macos",
+ "name": "VeraCrypt",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.26.31"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-108982","products":["IDRIX|VeraCrypt"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-53762","products":["veracrypt|VeraCrypt"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.26.29"]},
+  {"cve":"CVE-2026-54073","products":["veracrypt|VeraCrypt"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.26.29"]},
+  {"cve":"CVE-2026-77372","products":["veracrypt|VeraCrypt"],"sources":["cvelistV5"],"status":"U1","fixed_in":["1.26.30"]},
+  {"cve":"CVE-2026-77572","products":["veracrypt|VeraCrypt"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]}
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "schema": 2,
+ "package": "Greenshot.Greenshot",
+ "platform": "windows",
+ "name": "Greenshot",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.2.10.6",
+  "1.3.290",
+  "1.3.292",
+  "1.3.296",
+  "1.3.300",
+  "1.3.301",
+  "1.3.304",
+  "1.3.311",
+  "1.3.312",
+  "1.3.315",
+  "1.3.323",
+  "1.3.328"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2023-34634","products":["getgreenshot|greenshot"],"sources":["nvd"],"status":"A1 N11","fixed_in":[]},
+  {"cve":"CVE-2025-59050","products":["getgreenshot|greenshot","greenshot|greenshot"],"sources":["cvelistV5","nvd"],"status":"A5 N7","fixed_in":["1.3.301"]},
+  {"cve":"CVE-2026-22035","products":["getgreenshot|greenshot","greenshot|greenshot"],"sources":["cvelistV5","nvd"],"status":"A7 N5","fixed_in":["1.3.311"]},
+  {"cve":"CVE-2026-25792","products":["getgreenshot|greenshot","greenshot|greenshot"],"sources":["cvelistV5","nvd"],"status":"A9 N3","fixed_in":[]}
+ ]
+}

@@ -1,0 +1,38 @@
+{
+ "schema": 2,
+ "package": "nzbget.nzbget",
+ "platform": "windows",
+ "name": "NZBGet",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "21.0",
+  "21.1",
+  "22.0",
+  "23.0",
+  "24.0",
+  "24.1",
+  "24.2",
+  "24.3",
+  "24.4",
+  "24.5",
+  "24.6",
+  "24.7",
+  "24.8",
+  "25.0",
+  "25.1",
+  "25.2",
+  "25.3",
+  "25.4",
+  "26.0",
+  "26.1",
+  "26.2",
+  "26.3"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2023-49102","products":["nzbget|nzbget"],"sources":["nvd"],"status":"N1 A1 N20","fixed_in":[]}
+ ]
+}

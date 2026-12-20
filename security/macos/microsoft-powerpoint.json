@@ -1,0 +1,31 @@
+{
+ "schema": 2,
+ "package": "macos:microsoft-powerpoint",
+ "platform": "macos",
+ "name": "Microsoft PowerPoint",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "16.77.23091703",
+  "16.89.24091630",
+  "16.101.25100321",
+  "16.114.26110224",
+  "16.118.26121439"
+ ],
+ "unresolved": 65,
+ "advisories": [
+  {"cve":"CVE-2026-32200","products":["microsoft|powerpoint"],"sources":["nvd"],"status":"U5","fixed_in":[]},
+  {"cve":"CVE-2026-55043","products":["microsoft|powerpoint"],"sources":["nvd"],"status":"U5","fixed_in":[]},
+  {"cve":"CVE-2026-55120","products":["microsoft|powerpoint"],"sources":["nvd"],"status":"U5","fixed_in":[]},
+  {"cve":"CVE-2026-55123","products":["microsoft|powerpoint"],"sources":["nvd"],"status":"U5","fixed_in":[]},
+  {"cve":"CVE-2026-68809","products":["microsoft|powerpoint"],"sources":["nvd"],"status":"U5","fixed_in":[]},
+  {"cve":"CVE-2026-69678","products":["microsoft|powerpoint"],"sources":["nvd"],"status":"U5","fixed_in":[]},
+  {"cve":"CVE-2026-69767","products":["microsoft|powerpoint"],"sources":["nvd"],"status":"U5","fixed_in":[]},
+  {"cve":"CVE-2026-69797","products":["microsoft|powerpoint"],"sources":["nvd"],"status":"U5","fixed_in":[]},
+  {"cve":"CVE-2026-72975","products":["microsoft|powerpoint"],"sources":["nvd"],"status":"U5","fixed_in":[]},
+  {"cve":"CVE-2026-72977","products":["microsoft|powerpoint"],"sources":["nvd"],"status":"U5","fixed_in":[]},
+  {"cve":"CVE-2026-78513","products":["microsoft|powerpoint"],"sources":["nvd"],"status":"U5","fixed_in":[]}
+ ]
+}

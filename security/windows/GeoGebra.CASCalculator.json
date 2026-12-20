@@ -1,0 +1,21 @@
+{
+ "schema": 2,
+ "package": "GeoGebra.CASCalculator",
+ "platform": "windows",
+ "name": "GeoGebra CAS Calculator",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "6.0.934",
+  "6.0.936",
+  "6.0.937",
+  "6.0.938",
+  "6.0.940"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2021-47875","products":["GeoGebra|CAS Calculator"],"sources":["cvelistV5"],"status":"U5","fixed_in":[]}
+ ]
+}

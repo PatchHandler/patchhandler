@@ -1,0 +1,37 @@
+{
+ "schema": 2,
+ "package": "Parallels.Parallels",
+ "platform": "windows",
+ "name": "Parallels Client",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "19.4.25062",
+  "19.4.25171",
+  "19.4.25221",
+  "20.0.25389",
+  "20.1.25633",
+  "20.2.25889",
+  "20.2.25892",
+  "20.2.25997",
+  "20.2.26020",
+  "21.0.26250",
+  "21.0.26296",
+  "21.1.26542",
+  "21.1.26548",
+  "21.1.26688",
+  "21.2.27178",
+  "21.2.27179",
+  "21.2.27186",
+  "21.2.27311",
+  "21.2.27429",
+  "22.0.28160"
+ ],
+ "unresolved": 17,
+ "advisories": [
+  {"cve":"CVE-2025-0413","products":["parallels|parallels"],"sources":["nvd"],"status":"N3 A2 N15","fixed_in":["19.4.3.25221","20.2.25889"]},
+  {"cve":"CVE-2025-30074","products":["Parallels|Parallels Desktop"],"sources":["cvelistV5"],"status":"N3 A2 N15","fixed_in":["19.4.2","20.2.2"]}
+ ]
+}

@@ -1,0 +1,40 @@
+{
+ "schema": 2,
+ "package": "KeePassXCTeam.KeePassXC",
+ "platform": "windows",
+ "name": "KeePassXC",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.5.4",
+  "2.6.0",
+  "2.6.1",
+  "2.6.2",
+  "2.6.3",
+  "2.6.4",
+  "2.6.5",
+  "2.6.6",
+  "2.7.0",
+  "2.7.1",
+  "2.7.3",
+  "2.7.4",
+  "2.7.5",
+  "2.7.6",
+  "2.7.7",
+  "2.7.8",
+  "2.7.9",
+  "2.7.10",
+  "2.7.11",
+  "2.7.12",
+  "2.8.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2023-35866","products":["keepassxc|keepassxc"],"sources":["nvd"],"status":"A13 N8","fixed_in":[]},
+  {"cve":"CVE-2024-33900","products":["keepassxc|keepassxc"],"sources":["cvelistV5","nvd"],"status":"U14 A1 N6","fixed_in":[]},
+  {"cve":"CVE-2024-33901","products":["keepassxc|keepassxc"],"sources":["cvelistV5","nvd"],"status":"U14 A1 N6","fixed_in":[]},
+  {"cve":"CVE-2026-4158","products":["KeePassXC|KeePassXC"],"sources":["cvelistV5"],"status":"U18 A1 U2","fixed_in":[]}
+ ]
+}

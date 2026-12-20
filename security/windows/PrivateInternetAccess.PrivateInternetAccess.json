@@ -1,0 +1,36 @@
+{
+ "schema": 2,
+ "package": "PrivateInternetAccess.PrivateInternetAccess",
+ "platform": "windows",
+ "name": "Private Internet Access",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.10.0+06571",
+  "2.3.1+05354",
+  "2.4.0+05574",
+  "2.6.1+05824",
+  "2.7.0+06158",
+  "2.7.1+06182",
+  "2.8.1+06335",
+  "2.9.0+06393",
+  "3.0.0+06692",
+  "3.0.1+06696",
+  "3.1.0+06756",
+  "3.1.1+06763",
+  "3.1.2+06767",
+  "3.2.0+06857",
+  "3.3.0+06906",
+  "3.3.1+06924",
+  "3.5.3+07926",
+  "3.5.7+08120",
+  "3.6.1+08339",
+  "3.8.0+08539"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2022-50924","products":["Private Internet Access|Private Internet Access"],"sources":["cvelistV5"],"status":"U20","fixed_in":[]}
+ ]
+}

@@ -1,0 +1,35 @@
+{
+ "schema": 2,
+ "package": "macos:zulip",
+ "platform": "macos",
+ "name": "Zulip",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "5.14.3"
+ ],
+ "unresolved": 10,
+ "advisories": [
+  {"cve":"CVE-2023-28623","products":["zulip|zulip"],"sources":["cvelistV5","nvd"],"status":"A1","fixed_in":["6.2"]},
+  {"cve":"CVE-2023-32677","products":["zulip|zulip"],"sources":["cvelistV5","nvd"],"status":"A1","fixed_in":["6.2"]},
+  {"cve":"CVE-2023-32678","products":["zulip|zulip"],"sources":["cvelistV5"],"status":"A1","fixed_in":["7.3"]},
+  {"cve":"CVE-2023-47642","products":["zulip|zulip"],"sources":["cvelistV5"],"status":"A1","fixed_in":["7.5"]},
+  {"cve":"CVE-2024-27286","products":["zulip|zulip"],"sources":["cvelistV5"],"status":"A1","fixed_in":["8.3"]},
+  {"cve":"CVE-2025-27149","products":["zulip|zulip"],"sources":["cvelistV5"],"status":"A1","fixed_in":["10.0"]},
+  {"cve":"CVE-2025-30369","products":["zulip|zulip"],"sources":["cvelistV5"],"status":"A1","fixed_in":["10.1"]},
+  {"cve":"CVE-2025-31478","products":["zulip|zulip"],"sources":["cvelistV5"],"status":"A1","fixed_in":["10.2"]},
+  {"cve":"CVE-2025-52559","products":["zulip|zulip"],"sources":["cvelistV5"],"status":"A1","fixed_in":["10.4"]},
+  {"cve":"CVE-2026-100404","products":["zulip|zulip"],"sources":["cvelistV5"],"status":"A1","fixed_in":["12.2"]},
+  {"cve":"CVE-2026-102893","products":["zulip|zulip"],"sources":["cvelistV5"],"status":"A1","fixed_in":["12.2"]},
+  {"cve":"CVE-2026-115474","products":["zulip|zulip"],"sources":["cvelistV5"],"status":"U1","fixed_in":["12.2"]},
+  {"cve":"CVE-2026-115574","products":["zulip|zulip"],"sources":["cvelistV5"],"status":"U1","fixed_in":["12.2"]},
+  {"cve":"CVE-2026-24050","products":["zulip|zulip"],"sources":["cvelistV5"],"status":"A1","fixed_in":["11.5"]},
+  {"cve":"CVE-2026-25741","products":["zulip|zulip"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-25742","products":["zulip|zulip"],"sources":["cvelistV5","nvd"],"status":"A1","fixed_in":["11.6"]},
+  {"cve":"CVE-2026-26058","products":["zulip|zulip"],"sources":["cvelistV5","nvd"],"status":"A1","fixed_in":["11.6"]},
+  {"cve":"CVE-2026-40300","products":["zulip|zulip"],"sources":["cvelistV5"],"status":"A1","fixed_in":["12.0"]},
+  {"cve":"CVE-2026-97701","products":["zulip|zulip"],"sources":["cvelistV5"],"status":"A1","fixed_in":["12.2"]}
+ ]
+}

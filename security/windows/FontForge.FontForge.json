@@ -1,0 +1,34 @@
+{
+ "schema": 2,
+ "package": "FontForge.FontForge",
+ "platform": "windows",
+ "name": "FontForge",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "20220308",
+  "20230101",
+  "20251009"
+ ],
+ "unresolved": 2,
+ "advisories": [
+  {"cve":"CVE-2024-25081","products":["fontforge|fontforge"],"sources":["cvelistV5","nvd"],"status":"A2 N1","fixed_in":[]},
+  {"cve":"CVE-2024-25082","products":["fontforge|fontforge"],"sources":["nvd"],"status":"A2 N1","fixed_in":[]},
+  {"cve":"CVE-2025-15269","products":["FontForge|FontForge","fontforge|fontforge"],"sources":["cvelistV5","nvd"],"status":"U3","fixed_in":[]},
+  {"cve":"CVE-2025-15270","products":["FontForge|FontForge","fontforge|fontforge"],"sources":["cvelistV5","nvd"],"status":"U3","fixed_in":[]},
+  {"cve":"CVE-2025-15271","products":["FontForge|FontForge","fontforge|fontforge"],"sources":["cvelistV5","nvd"],"status":"U3","fixed_in":[]},
+  {"cve":"CVE-2025-15272","products":["FontForge|FontForge","fontforge|fontforge"],"sources":["cvelistV5","nvd"],"status":"U3","fixed_in":[]},
+  {"cve":"CVE-2025-15273","products":["FontForge|FontForge","fontforge|fontforge"],"sources":["cvelistV5","nvd"],"status":"U3","fixed_in":[]},
+  {"cve":"CVE-2025-15274","products":["FontForge|FontForge","fontforge|fontforge"],"sources":["cvelistV5","nvd"],"status":"U3","fixed_in":[]},
+  {"cve":"CVE-2025-15275","products":["FontForge|FontForge","fontforge|fontforge"],"sources":["cvelistV5","nvd"],"status":"U3","fixed_in":[]},
+  {"cve":"CVE-2025-15276","products":["FontForge|FontForge","fontforge|fontforge"],"sources":["cvelistV5","nvd"],"status":"N2 A1","fixed_in":[]},
+  {"cve":"CVE-2025-15277","products":["FontForge|FontForge","fontforge|fontforge"],"sources":["cvelistV5","nvd"],"status":"N2 A1","fixed_in":[]},
+  {"cve":"CVE-2025-15278","products":["FontForge|FontForge","fontforge|fontforge"],"sources":["cvelistV5","nvd"],"status":"N2 A1","fixed_in":[]},
+  {"cve":"CVE-2025-15279","products":["FontForge|FontForge","fontforge|fontforge"],"sources":["cvelistV5","nvd"],"status":"N2 A1","fixed_in":[]},
+  {"cve":"CVE-2025-15280","products":["FontForge|FontForge","fontforge|fontforge"],"sources":["cvelistV5","nvd"],"status":"U3","fixed_in":[]},
+  {"cve":"CVE-2026-135295","products":["FontForge|FontForge"],"sources":["cvelistV5"],"status":"A3","fixed_in":[]},
+  {"cve":"CVE-2026-139880","products":["FontForge|FontForge"],"sources":["cvelistV5"],"status":"A3","fixed_in":[]}
+ ]
+}

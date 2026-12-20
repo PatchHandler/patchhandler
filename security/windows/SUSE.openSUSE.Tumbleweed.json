@@ -1,0 +1,28 @@
+{
+ "schema": 2,
+ "package": "SUSE.openSUSE.Tumbleweed",
+ "platform": "windows",
+ "name": "openSUSE Tumbleweed",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "24268.9.34.0",
+  "25075.9.581.0",
+  "25167.9.806.0",
+  "25265.9.1077.0",
+  "26003.9.1368.0",
+  "26112.10.154.0",
+  "26112.10.203.0",
+  "26204.10.358.0",
+  "26306.10.579.0"
+ ],
+ "unresolved": 10,
+ "advisories": [
+  {"cve":"CVE-2026-41051","products":["SUSE|openSUSE Tumbleweed"],"sources":["cvelistV5"],"status":"U9","fixed_in":[]},
+  {"cve":"CVE-2026-44950","products":["SUSE|openSUSE Tumbleweed"],"sources":["cvelistV5"],"status":"U9","fixed_in":[]},
+  {"cve":"CVE-2026-59674","products":["SUSE|openSUSE Tumbleweed"],"sources":["cvelistV5"],"status":"U9","fixed_in":[]},
+  {"cve":"CVE-2026-59679","products":["SUSE|openSUSE Tumbleweed"],"sources":["cvelistV5"],"status":"U9","fixed_in":[]}
+ ]
+}

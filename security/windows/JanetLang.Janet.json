@@ -1,0 +1,29 @@
+{
+ "schema": 2,
+ "package": "JanetLang.Janet",
+ "platform": "windows",
+ "name": "Janet",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.27.0",
+  "1.33.0",
+  "1.37.1",
+  "1.38.0",
+  "1.41.2",
+  "1.42.1",
+  "1.43.0",
+  "1.43.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-10267","products":["janet-lang|janet"],"sources":["cvelistV5"],"status":"A2 U1 A1 U4","fixed_in":[]},
+  {"cve":"CVE-2026-10268","products":["janet-lang|janet"],"sources":["cvelistV5"],"status":"A2 U1 A1 U4","fixed_in":[]},
+  {"cve":"CVE-2026-2240","products":["janet-lang|janet"],"sources":["cvelistV5","nvd"],"status":"A4 N4","fixed_in":[]},
+  {"cve":"CVE-2026-2241","products":["janet-lang|janet"],"sources":["cvelistV5","nvd"],"status":"A4 N4","fixed_in":[]},
+  {"cve":"CVE-2026-2242","products":["janet-lang|janet"],"sources":["cvelistV5","nvd"],"status":"A4 N4","fixed_in":[]},
+  {"cve":"CVE-2026-2869","products":["janet-lang|janet"],"sources":["cvelistV5","nvd"],"status":"A4 N4","fixed_in":[]}
+ ]
+}

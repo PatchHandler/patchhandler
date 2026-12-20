@@ -1,0 +1,36 @@
+{
+ "schema": 2,
+ "package": "LeNgocKhoa.Laragon",
+ "platform": "windows",
+ "name": "Laragon",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "4.0.15",
+  "5.0.0.210523",
+  "6.0.0",
+  "7.0.6",
+  "8.0.0",
+  "8.1.0",
+  "8.2.0",
+  "8.2.1",
+  "8.2.2",
+  "8.2.3",
+  "8.3.0",
+  "8.4.0",
+  "8.5.0",
+  "8.6.0",
+  "8.6.1",
+  "8.7.0",
+  "8.8.0",
+  "8.9.0",
+  "8.10.0",
+  "8.11.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2024-0864","products":["Leo Khoa|Laragon","laragon|laragon","leokhoa|laragon"],"sources":["cvelistV5","nvd"],"status":"A3 U17","fixed_in":["7.0"]}
+ ]
+}

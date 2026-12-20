@@ -1,0 +1,20 @@
+{
+ "schema": 2,
+ "package": "ApacheFriends.Xampp.8.1",
+ "platform": "windows",
+ "name": "XAMPP 8.1",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "8.1.10-0",
+  "8.1.12-0",
+  "8.1.25-0"
+ ],
+ "unresolved": 3,
+ "advisories": [
+  {"cve":"CVE-2022-47637","products":["apachefriends|xampp"],"sources":["nvd"],"status":"A2 N1","fixed_in":[]},
+  {"cve":"CVE-2024-0338","products":["Apachefriends|XAMPP","apachefriends|xampp"],"sources":["cvelistV5","nvd"],"status":"A3","fixed_in":[]}
+ ]
+}

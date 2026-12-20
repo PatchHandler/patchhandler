@@ -1,0 +1,1345 @@
+# CVE vendor|product	package IDs	state (auto, reviewed, blocked)	reason
+# Edit state to reviewed to pin the package list, or blocked to stop matching. Auto lines are regenerated.
+0xJacky|Nginx UI	0xJacky.nginx-ui	auto	name and publisher
+0xJacky|nginx-ui	0xJacky.nginx-ui	auto	name and publisher
+1password|1password	AgileBits.1Password,macos:1password,macos:1password@7,macos:1password@beta	auto	name and publisher
+2brightsparks|syncbackfree	2BrightSparks.SyncBackFree	auto	name and publisher
+2BrightSparks|SyncBackFree	2BrightSparks.SyncBackFree	auto	name and publisher
+3cx|3cx	3CX.MultilineTAPI,3CX.Softphone	auto	name and publisher
+5ire|5ire	macos:5ire	auto	name and publisher
+5rahim|Seanime	5rahim.Seanime	auto	name and publisher
+7-Zip|7-Zip	7zip.7zip	auto	name and publisher
+7-zip|7-zip	7zip.7zip	auto	name and publisher
+7-zip|7zip	7zip.7zip	auto	name and publisher
+9001|copyparty	9001.copyparty	auto	name and publisher
+aandrew-me|ytDownloader	aandrew-me.ytDownloader	auto	name and publisher
+aardappel|lobster	Aardappel.lobster	auto	name and publisher
+abrignoni|ALEAPP	abrignoni.ALEAPP	auto	name and publisher
+Acronis|Acronis True Image	macos:acronis-true-image	auto	name and publisher
+activitywatch|activitywatch	ActivityWatch.ActivityWatch,ActivityWatch.ActivityWatch.Beta,ActivityWatch.ActivityWatch.Beta.Tauri,ActivityWatch.ActivityWatch.Tauri,macos:activitywatch,macos:activitywatch@beta,macos:activitywatch@experimental	auto	name and publisher
+ActivityWatch|activitywatch	ActivityWatch.ActivityWatch,ActivityWatch.ActivityWatch.Beta,ActivityWatch.ActivityWatch.Beta.Tauri,ActivityWatch.ActivityWatch.Tauri,macos:activitywatch,macos:activitywatch@beta,macos:activitywatch@experimental	auto	name and publisher
+AdguardHome|AdguardHome	AdGuard.AdGuardHome,AdGuard.AdGuardHome.Beta	auto	name and publisher
+AdguardTeam|AdGuardHome	AdGuard.AdGuardHome,AdGuard.AdGuardHome.Beta	auto	name and publisher
+adguard|adguard	AdGuard.AdGuard,macos:adguard,macos:adguard@nightly	auto	name and publisher
+adguard|adguard_home	AdGuard.AdGuardHome,AdGuard.AdGuardHome.Beta	auto	name and publisher
+adguard|adguardhome	AdGuard.AdGuardHome,AdGuard.AdGuardHome.Beta	auto	name and publisher
+Adobe Systems Incorporated|Acrobat Reader	Adobe.Acrobat.Reader.32-bit,Adobe.Acrobat.Reader.64-bit,macos:adobe-acrobat-reader	reviewed	manual
+Adobe|Acrobat DC	Adobe.Acrobat.Pro,macos:adobe-acrobat-pro	reviewed	manual
+adobe|acrobat dc continuous	Adobe.Acrobat.Pro,macos:adobe-acrobat-pro	reviewed	manual
+adobe|acrobat reader	Adobe.Acrobat.Reader.32-bit,Adobe.Acrobat.Reader.64-bit,macos:adobe-acrobat-reader	reviewed	manual
+Adobe|Acrobat Reader	Adobe.Acrobat.Reader.32-bit,Adobe.Acrobat.Reader.64-bit,macos:adobe-acrobat-reader	reviewed	manual
+adobe|acrobat reader dc	Adobe.Acrobat.Reader.32-bit,Adobe.Acrobat.Reader.64-bit,macos:adobe-acrobat-reader	reviewed	manual
+Adobe|Acrobat Reader DC	Adobe.Acrobat.Reader.32-bit,Adobe.Acrobat.Reader.64-bit,macos:adobe-acrobat-reader	reviewed	manual
+adobe|acrobat reader dc continuous	Adobe.Acrobat.Reader.32-bit,Adobe.Acrobat.Reader.64-bit,macos:adobe-acrobat-reader	reviewed	manual
+adobe|acrobat_2020	Adobe.Acrobat.Pro.2020	auto	name and publisher
+adobe|acrobat_reader	Adobe.Acrobat.Reader.32-bit,Adobe.Acrobat.Reader.64-bit,macos:adobe-acrobat-reader	auto	name and publisher
+Adobe|Adobe Acrobat	Adobe.Acrobat.Pro.2020	auto	name and publisher
+Adobe|Adobe Connect	Adobe.AdobeConnect,Adobe.Connect,macos:adobe-connect	auto	name and publisher
+Adobe|Adobe Digital Editions	macos:adobe-digital-editions	auto	name and publisher
+adobe|brackets	Adobe.Brackets	auto	name and publisher
+Adobe|Brackets	Adobe.Brackets	auto	name and publisher
+adobe|connect	Adobe.AdobeConnect,Adobe.Connect,macos:adobe-connect	auto	name and publisher
+Adobe|Creative Cloud Desktop	Adobe.CreativeCloud	auto	name and publisher
+affine|affine	ToEverything.AFFiNE,macos:affine	auto	name and publisher
+airdroid|airdroid	AirDroid.AirDroid,macos:airdroid	auto	name and publisher
+ALCPU|Core Temp	ALCPU.CoreTemp	auto	name and publisher
+aleksey-hoffman|Sigma File Manager	AlekseyHoffman.SigmaFileManager	auto	name and publisher
+alexpasmantier|television	alexpasmantier.television	auto	name and publisher
+alist-org|alist	AList.AList	auto	name and publisher
+alist_project|alist	AList.AList	auto	name and publisher
+Allplayer|AllPlayer	ALLPlayer.ALLPlayer	auto	name and publisher
+Alma|Alma	macos:alma	auto	name and publisher
+almico|speedfan	Almico.SpeedFan	auto	name and publisher
+Almico|Speedfan	Almico.SpeedFan	auto	name and publisher
+altair-graphql|altair	altair-graphql.altair	auto	name and publisher
+altairgraphql|altair	altair-graphql.altair	auto	name and publisher
+Amazon|Amazon Athena ODBC driver	Amazon.AthenaODBCDriver.2	auto	name and publisher
+amazon|amazon ssm agent	Amazon.SSMAgent	auto	name and publisher
+amazon|amazon-ssm-agent	Amazon.SSMAgent	auto	name and publisher
+amazon|aws command line interface	Amazon.AWSCLI	auto	name and publisher
+amazon|cloudwatch agent	Amazon.CloudWatchAgent	auto	name and publisher
+Amazon|Workspaces	Amazon.WorkspacesClient,macos:amazon-workspaces,macos:workspaces	auto	name and publisher
+Amazon|WorkSpaces Client	Amazon.WorkspacesClient,macos:workspaces	auto	name and publisher
+amir1376|ab-download-manager	amir1376.ABDownloadManager	auto	name and publisher
+amitmerchant1990|Markdownify	amitmerchant1990.electron-markdownify	auto	name and publisher
+anaconda|anaconda3	Anaconda.Anaconda3	auto	name and publisher
+anchore|grype	Anchore.Grype	auto	name and publisher
+anchore|quill	Anchore.Quill	auto	name and publisher
+anchore|syft	Anchore.Syft	auto	name and publisher
+andromeda software|andromeda	Andromeda.Andromeda	auto	name and publisher
+anomalyco|opencode	Anomaly.OpenCode,Anomaly.OpenCode.Desktop,macos:opencode-desktop	auto	name and publisher
+anthropic|claude	Anthropic.Claude,macos:claude	auto	name and publisher
+anthropic|claude code	Anthropic.ClaudeCode,macos:claude-code,macos:claude-code@latest	auto	name and publisher
+anthropic|claude desktop	Anthropic.Claude,macos:claude	auto	name and publisher
+Anydesk|AnyDesk	AnyDesk.AnyDesk,macos:anydesk	auto	name and publisher
+Anysphere, Inc.|Cursor	Anysphere.Cursor	auto	name and publisher
+anysphere|cursor	Anysphere.Cursor	auto	name and publisher
+AOMEI|Backupper	AOMEI.Backupper.Standard	auto	name and publisher
+AOMEI|Partition Assistant	AOMEI.PartitionAssistant,AOMEI.PartitionAssistant.ARM64	auto	name and publisher
+apachefriends|xampp	ApacheFriends.Xampp.8.1,ApacheFriends.Xampp.8.2	auto	name and publisher
+Apachefriends|XAMPP	ApacheFriends.Xampp.8.1,ApacheFriends.Xampp.8.2	auto	name and publisher
+apache|groovy	Apache.Groovy.2,Apache.Groovy.3,Apache.Groovy.4,Apache.Groovy.5	auto	name and publisher
+apache|openoffice	Apache.OpenOffice	auto	name and publisher
+apple|icloud	Apple.iCloud	auto	name and publisher
+Apple|iCloud for Windows	Apple.iCloud	auto	name and publisher
+apple|itunes	Apple.iTunes	auto	name and publisher
+Apple|iTunes for Windows	Apple.iTunes	auto	name and publisher
+Apple|Safari	Apple.Safari	auto	name and publisher
+apple|safari	Apple.Safari	auto	name and publisher
+appmakes.io|typora	appmakes.Typora,macos:typora,macos:typora@dev	auto	name and publisher
+aquaproj|aqua	aquaproj.aqua	auto	name and publisher
+aquasecurity|trivy	AquaSecurity.Trivy	auto	name and publisher
+Araxis|Merge	Araxis.Merge,macos:araxis-merge	auto	name and publisher
+arduino|arduino-ide	ArduinoSA.IDE.stable,macos:arduino-ide,macos:arduino-ide@nightly	auto	name and publisher
+Arelle|Arelle	Arelle.Arelle	auto	name and publisher
+Argo Project|Argo CD	argoproj.argocd	auto	name and publisher
+argoproj|Argo CD	argoproj.argocd	auto	name and publisher
+argoproj|argo cd	argoproj.argocd	auto	name and publisher
+argoproj|argo-cd	argoproj.argocd	auto	name and publisher
+argoproj|argo_cd	argoproj.argocd	auto	name and publisher
+aria2 project|aria2	aria2.aria2	auto	name and publisher
+artha project|artha	Artha.Artha	auto	name and publisher
+Arturia|Software Center	macos:arturia-software-center	auto	name and publisher
+asc Applied Software Consultants, s.r.o.|asc Timetables	aSc.aScTimeTables	auto	name and publisher
+ASUS|Armoury Crate	Asus.ArmouryCrate	auto	name and publisher
+ASUS|GPU Tweak III	Asus.GpuTweak3.Stable	auto	name and publisher
+asus|gpu tweak iii	Asus.GpuTweak3.Stable	auto	name and publisher
+atlassian|bitbucket	Atlassian.Bitbucket	auto	name and publisher
+Atlassian|Bitbucket Server	Atlassian.Bitbucket	auto	name and publisher
+atlassian|bitbucket server	Atlassian.Bitbucket	auto	name and publisher
+Atlassian|Confluence	Atlassian.Confluence	auto	name and publisher
+atlassian|sourcetree	Atlassian.Sourcetree,macos:sourcetree	auto	name and publisher
+Atlassian|Sourcetree for Mac	Atlassian.Sourcetree	auto	name and publisher
+Atlassian|Sourcetree for macOS	Atlassian.Sourcetree	auto	name and publisher
+Atlassian|Sourcetree for Windows	Atlassian.Sourcetree	auto	name and publisher
+atlauncher|atlauncher	ATLauncher.ATLauncher	auto	name and publisher
+Autodesk|Autodesk Access	Autodesk.AutodeskAccess	auto	name and publisher
+Autodesk|Autodesk DWG TrueView	Autodesk.DWGTrueView.2027	auto	name and publisher
+autohotkey|autohotkey	AutoHotkey.AutoHotkey	auto	name and publisher
+Automattic|WordPress	Automattic.Wordpress	auto	name and publisher
+Automox|Automox Agent	Automox.AutomoxAgent	auto	name and publisher
+axllent|mailpit	axllent.mailpit	auto	name and publisher
+b3log|siyuan	B3log.SiYuan,macos:siyuan	auto	name and publisher
+baidu|baidunetdisk	Baidu.BaiduNetdisk,macos:baidunetdisk	auto	name and publisher
+bandisoft|bandizip	Bandisoft.Bandizip	auto	name and publisher
+Bandisoft|Bandizip	Bandisoft.Bandizip	auto	name and publisher
+Beekeeper Studio, Inc.|Beekeeper Studio	beekeeper-studio.beekeeper-studio,macos:beekeeper-studio	auto	name and publisher
+beekeeperstudio|beekeeper-studio	beekeeper-studio.beekeeper-studio,macos:beekeeper-studio	auto	name and publisher
+Belledonne Communications|Linphone-Desktop	BelledonneCommunications.Linphone,macos:linphone	auto	name and publisher
+bento4|bento4	AxiomaticSystems.Bento4	auto	name and publisher
+BigSweetPotatoStudio|HyperChat	BigSweetPotatoStudio.HyperChat	auto	name and publisher
+Bilibili|Bilibili Desktop	Bilibili.Bilibili,macos:bilibili	auto	name and publisher
+Binisoft|Windows Firewall Control	BiniSoft.WindowsFirewallControl	auto	name and publisher
+bitcomet|bitcomet	CometNetwork.BitComet	auto	name and publisher
+bitwarden|bitwarden	Bitwarden.Bitwarden,macos:bitwarden	auto	name and publisher
+bitwarden|bitwarden browser	Bitwarden.Bitwarden,macos:bitwarden	auto	name and publisher
+bitwarden|bitwarden desktop	Bitwarden.Bitwarden,macos:bitwarden	auto	name and publisher
+bleachbit|bleachbit	BleachBit.BleachBit	auto	name and publisher
+Blender Foundation|Blender	BlenderFoundation.Blender,BlenderFoundation.Blender.LTS.4.2,BlenderFoundation.Blender.LTS.4.5,macos:blender	auto	name and publisher
+blender|blender	BlenderFoundation.Blender,BlenderFoundation.Blender.LTS.4.2,BlenderFoundation.Blender.LTS.4.5,macos:blender	auto	name and publisher
+bluenviron|MediaMTX	bluenviron.mediamtx	auto	name and publisher
+bluestacks|bluestacks	BlueStack.BlueStacks,macos:bluestacks	auto	name and publisher
+boostnote|boostnote	boostio.boostnote	auto	name and publisher
+Brave|Brave	Brave.Brave,macos:brave-browser	auto	name and publisher
+Byron|dua-cli	Byron.dua-cli	auto	name and publisher
+bytecodealliance|wasmtime	BytecodeAlliance.Wasmtime,BytecodeAlliance.Wasmtime.Portable	auto	name and publisher
+ByteDance|Lark Desktop	ByteDance.Lark,ByteDance.Lark.MSI,macos:lark	auto	name and publisher
+bytedance|UI-TARS-desktop	ByteDance.UI-TARS	auto	name and publisher
+BYVoid|OpenCC	BYVoid.OpenCC	auto	name and publisher
+caddyserver|caddy	CaddyServer.Caddy	auto	name and publisher
+Calibre|Calibre	calibre.calibre,macos:calibre	auto	name and publisher
+calibre|calibre	calibre.calibre,macos:calibre	auto	name and publisher
+Canonical Ltd.|Juju	Canonical.Juju	auto	name and publisher
+canonical|juju	Canonical.Juju	auto	name and publisher
+canonical|multipass	Canonical.Multipass,macos:multipass	auto	name and publisher
+Canonical|Multipass	Canonical.Multipass,macos:multipass	auto	name and publisher
+Canonical|Ubuntu	Canonical.Ubuntu	auto	name and publisher
+Canva|Affinity	Canva.Affinity,macos:affinity	auto	name and publisher
+canva|affinity	Canva.Affinity,macos:affinity	auto	name and publisher
+Canva|Canva	Canva.Canva,macos:canva	auto	name and publisher
+capnproto|capnproto	capnproto.capnproto	auto	name and publisher
+CapSoftware|Cap	CapSoftware.Cap,macos:cap	auto	name and publisher
+captura project|captura	Captura.Captura	auto	name and publisher
+caret|caret	Caret.Caret	auto	name and publisher
+Cato Networks|Cato Client for Windows	CatoNetworks.CatoClient	auto	name and publisher
+Cent Studio|Cent Browser	CentStudio.CentBrowser	auto	name and publisher
+charmbracelet|soft-serve	charmbracelet.soft-serve	auto	name and publisher
+ChatGPTNextWeb|ChatGPT-Next-Web	NextChat.NextChat	auto	name and publisher
+chef|inspec	ChefSoftware.Inspec	auto	name and publisher
+cilium|hubble	Cilium.Hubble	auto	name and publisher
+Cisco|Cisco Jabber	Cisco.Jabber,macos:cisco-jabber	auto	name and publisher
+Cisco|Cisco Webex Meetings	Cisco.CiscoWebexMeetings	auto	name and publisher
+Cisco|ClamAV	Cisco.ClamAV	auto	name and publisher
+cisco|jabber	Cisco.Jabber,macos:cisco-jabber	auto	name and publisher
+cisco|webex	Cisco.Webex,Cisco.Webex.Bundle,macos:webex	auto	name and publisher
+cita-777|metapi	cita-777.Metapi	auto	name and publisher
+clamav|clamav	Cisco.ClamAV	auto	name and publisher
+clickhouse|clickhouse	macos:clickhouse	auto	name and publisher
+cline|cline	Cline.ClineDesktop,macos:cline-app	auto	name and publisher
+cloudflare|cloudflared	Cloudflare.cloudflared	auto	name and publisher
+Cloudflare|cloudflared	Cloudflare.cloudflared	auto	name and publisher
+cloudreve|cloudreve	Cloudreve.Cloudreve	auto	name and publisher
+Code::Blocks|Code::Blocks	CodeBlocks.CodeBlocks	auto	name and publisher
+coder|coder	Coder.Coder	auto	name and publisher
+codesector|direct folders	CodeSector.DirectFolders	auto	name and publisher
+codesector|teracopy	CodeSector.TeraCopy	auto	name and publisher
+codexu|NoteGen	codexu.NoteGen	auto	name and publisher
+Comfy-Org|ComfyUI	Comfy.ComfyUI-Desktop	auto	name and publisher
+comodo|dragon	Comodo.ComodoDragon	auto	name and publisher
+Comodo|Dragon	Comodo.ComodoDragon	auto	name and publisher
+compuphase|termite	Compuphase.Termite	auto	name and publisher
+Compuphase|Termite	Compuphase.Termite	auto	name and publisher
+conda-forge|miniforge	CondaForge.Miniforge3,macos:miniforge	auto	name and publisher
+Coreftp|Core FTP	CoreFTP.CoreFTP	auto	name and publisher
+coreftp|core ftp	CoreFTP.CoreFTP	auto	name and publisher
+cpuid|cpu-z	CPUID.CPU-Z	auto	name and publisher
+Cribl|Cribl Edge	Cribl.CriblEdge	auto	name and publisher
+crowdsecurity|crowdsec	CrowdSecurity.CrowdSec	auto	name and publisher
+cryptomator|cryptomator	Cryptomator.Cryptomator,macos:cryptomator	auto	name and publisher
+curl|curl	cURL.cURL	auto	name and publisher
+cursor|cursor	Anysphere.Cursor	auto	name and publisher
+CXWorld|CapFrameX	CXWorld.CapFrameX	auto	name and publisher
+CyberTimon|RapidRAW	CyberTimon.RapidRAW	auto	name and publisher
+d-link|tftp server	D-Link.TFTPServer	auto	name and publisher
+dail8859|notepad next	dail8859.NotepadNext	auto	name and publisher
+dail8859|NotepadNext	dail8859.NotepadNext	auto	name and publisher
+dalance|procs	dalance.procs	auto	name and publisher
+danielmiessler|fabric	danielmiessler.Fabric,macos:fabric-app	auto	name and publisher
+darknodebros|EleSync	darknodebros.EleSync	auto	name and publisher
+DataDog|datadog-agent	Datadog.Agent,macos:datadog-agent	auto	name and publisher
+DataDog|dd-trace-dotnet	Datadog.dd-trace-dotnet	auto	name and publisher
+Datalust|Seq	Datalust.Seq	auto	name and publisher
+datasette|datasette	macos:datasette-desktop	auto	name and publisher
+dayuanjiang|next ai draw.io	DayuanJiang.NextAIDrawio	auto	name and publisher
+DayuanJiang|next-ai-draw-io	DayuanJiang.NextAIDrawio	auto	name and publisher
+dbgate|dbgate	JanProchazka.dbgate,macos:dbgate	auto	name and publisher
+dbt-labs|dbt-core	dbtLabs.dbt-core	auto	name and publisher
+ddev|ddev	DDEVFoundation.DDEV	auto	name and publisher
+DeepSeek|DeepSeek Harness	DeepSeek.DeepSeekHarness,DeepSeek.DeepSeekHarnessDesktop,macos:deepseek-harness	auto	name and publisher
+DeepSeek|deepseek-harness	DeepSeek.DeepSeekHarness,DeepSeek.DeepSeekHarnessDesktop,macos:deepseek-harness	auto	name and publisher
+DeepSeek|Harness	DeepSeek.DeepSeekHarness,DeepSeek.DeepSeekHarnessDesktop,macos:deepseek-harness	auto	name and publisher
+dell|command \| update	Dell.CommandUpdate	auto	name and publisher
+dell|command update	Dell.CommandUpdate	auto	name and publisher
+dell|command\|configure	Dell.CommandConfigure	auto	name and publisher
+dell|command_update	Dell.CommandUpdate	auto	name and publisher
+dell|display and peripheral manager	Dell.DisplayAndPeripheralManager	auto	name and publisher
+Dell|Display and Peripheral Manager	Dell.DisplayAndPeripheralManager	auto	name and publisher
+Dell|Optimizer	Dell.Optimizer	auto	name and publisher
+dell|optimizer	Dell.Optimizer	auto	name and publisher
+dell|rvtools	Robware.RVTools	auto	name and publisher
+Dell|RVTools	Robware.RVTools	auto	name and publisher
+dell|system update	Dell.SystemUpdate	auto	name and publisher
+Dell|System Update	Dell.SystemUpdate	auto	name and publisher
+denoland|deno	DenoLand.Deno	auto	name and publisher
+deskfiler|deskfiler	deskfiler.deskfiler	auto	name and publisher
+deskflow|deskflow	Deskflow.Deskflow	auto	name and publisher
+Devin|Desktop	macos:devin-desktop	auto	name and publisher
+Devolutions|Agent	Devolutions.Agent,macos:agentiloop-agent	auto	name and publisher
+Devolutions|CLI	Devolutions.Cli	auto	name and publisher
+Devolutions|Password Manager	Devolutions.Workspace	auto	name and publisher
+Devolutions|PowerShell Universal	Devolutions.PowerShellUniversal	auto	name and publisher
+devolutions|remote desktop manager	Devolutions.RemoteDesktopManager,macos:remote-desktop-manager	auto	name and publisher
+Devolutions|Remote Desktop Manager	Devolutions.RemoteDesktopManager,macos:remote-desktop-manager	auto	name and publisher
+devolutions|remote_desktop_manager	Devolutions.RemoteDesktopManager,macos:remote-desktop-manager	auto	name and publisher
+Devolutions|UniGetUI	Devolutions.UniGetUI	auto	name and publisher
+devolutions|unigetui	Devolutions.UniGetUI	auto	name and publisher
+devolutions|workspace	Devolutions.Workspace	auto	name and publisher
+Devolutions|Workspace	Devolutions.Workspace	auto	name and publisher
+DigitalVolcano Software|Duplicate Cleaner Pro	DigitalVolcanoSoftware.DuplicateCleaner.4.Pro,DigitalVolcanoSoftware.DuplicateCleaner.5	auto	name and publisher
+DigitalVolcano Software|TaskCanvas	DigitalVolcanoSoftware.TaskCanvas	auto	name and publisher
+DigitalVolcano Software|TextCrawler Pro	DigitalVolcanoSoftware.TextCrawler.Pro	auto	name and publisher
+discord|discord	Discord.Discord,Discord.Discord.arm64,Discord.Discord.x86,macos:discord	auto	name and publisher
+Diskpulse|DiskPulse	Flexense.DiskPulse	auto	name and publisher
+dnscrypt|dnscrypt-proxy	DNSCrypt.dnscrypt-proxy	auto	name and publisher
+Docker Inc.|Docker Desktop	Docker.DockerDesktop,macos:docker-desktop	auto	name and publisher
+docker|compose	Docker.DockerCompose	auto	name and publisher
+docker|desktop	Docker.DockerDesktop,macos:docker-desktop	auto	name and publisher
+Docker|Docker Buildx	Docker.Buildx	auto	name and publisher
+Docker|Docker CLI	Docker.DockerCLI	auto	name and publisher
+Docker|Docker Compose	Docker.DockerCompose	auto	name and publisher
+docker|docker desktop	Docker.DockerDesktop,macos:docker-desktop	auto	name and publisher
+Docker|Docker Desktop	Docker.DockerDesktop,macos:docker-desktop	auto	name and publisher
+Docker|Docker Sandboxes	Docker.sbx	auto	name and publisher
+docker|docker_desktop	Docker.DockerDesktop,macos:docker-desktop	auto	name and publisher
+DoltHub|dolt	DoltHub.Dolt	auto	name and publisher
+dongdongbh|Mindwtr	dongdongbh.Mindwtr,macos:mindwtr	auto	name and publisher
+drakkan|SFTPGo	drakkan.SFTPGo	auto	name and publisher
+drakkan|sftpgo	drakkan.SFTPGo	auto	name and publisher
+dropbox|dropbox	Dropbox.Dropbox,macos:dropbox,macos:dropbox@beta	auto	name and publisher
+Dropbox|Dropbox Desktop	Dropbox.Dropbox,macos:dropbox,macos:dropbox@beta	auto	name and publisher
+dropbox|dropbox desktop	Dropbox.Dropbox,macos:dropbox,macos:dropbox@beta	auto	name and publisher
+druva|insync client	Druva.inSync,macos:insync	auto	name and publisher
+dundee|gdu	dundee.gdu	auto	name and publisher
+Duplicati|Duplicati	Duplicati.Duplicati,Duplicati.Duplicati.Beta,Duplicati.Duplicati.Canary,macos:duplicati	auto	name and publisher
+dvcrn|Markright	dvcrn.markright,macos:markright	auto	name and publisher
+EaseUS|Partition Master	EaseUS.PartitionMaster	auto	name and publisher
+eat-pray-ai|yutu	eat-pray-ai.yutu	auto	name and publisher
+Eclipse Foundation|Mosquitto	EclipseFoundation.Mosquitto	auto	name and publisher
+Eclipse Foundation|mosquitto	EclipseFoundation.Mosquitto	auto	name and publisher
+eclipse_foundation|mosquitto	EclipseFoundation.Mosquitto	auto	name and publisher
+eclipse|mosquitto	EclipseFoundation.Mosquitto	auto	name and publisher
+Eclipse|Mosquitto	EclipseFoundation.Mosquitto	auto	name and publisher
+Effekseer|Effekseer	Effekseer.Effekseer	auto	name and publisher
+eigent-ai|eigent	Eigent.Eigent,macos:eigent	auto	name and publisher
+EKKOLearnAI|ekko-studio	EKKOLearnAI.EkkoStudio	auto	name and publisher
+Elaborate Bytes AG|Virtual CloneDrive	ElaborateBytes.VirtualCloneDrive	auto	name and publisher
+Elastic|elasticsearch	Elastic.Elasticsearch	auto	name and publisher
+Elastic|Elasticsearch	Elastic.Elasticsearch	auto	name and publisher
+elastic|elasticsearch	Elastic.Elasticsearch	auto	name and publisher
+elastic|filebeat	Elastic.Filebeat	auto	name and publisher
+Elastic|Filebeat	Elastic.Filebeat	auto	name and publisher
+elastic|metricbeat	Elastic.Metricbeat	auto	name and publisher
+Elastic|Metricbeat	Elastic.Metricbeat	auto	name and publisher
+Elastic|Packetbeat	Elastic.Packetbeat	auto	name and publisher
+elastic|winlogbeat	Elastic.Winlogbeat	auto	name and publisher
+electerm|electerm	electerm.electerm,macos:electerm	auto	name and publisher
+electron|electron	OpenJS.Electron.33,OpenJS.Electron.34,OpenJS.Electron.35,OpenJS.Electron.36,OpenJS.Electron.37,OpenJS.Electron.38,OpenJS.Electron.39,OpenJS.Electron.40,OpenJS.Electron.41,OpenJS.Electron.42,OpenJS.Electron.43,OpenJS.Electron.44,OpenJS.Electron.45	auto	name and publisher
+electrum|electrum	Electrum.Electrum,macos:electrum	auto	name and publisher
+Element Labs|LM Studio	ElementLabs.LMStudio,macos:lm-studio	auto	name and publisher
+element-hq|element-desktop	Element.Element,macos:element	auto	name and publisher
+embarcadero|dev-c\+\+	Embarcadero.Dev-C++	auto	name and publisher
+emby|emby	macos:emby	auto	name and publisher
+emeditor|emeditor	Emurasoft.EmEditor	auto	name and publisher
+emqx|MQTTX	EMQ.MQTTX,macos:mqttx	auto	name and publisher
+ente|ente	ente-io.photos-desktop,macos:ente	auto	name and publisher
+Epic Games|Epic Games Launcher	EpicGames.EpicGamesLauncher,macos:epic-games	auto	name and publisher
+epicgames|launcher	EpicGames.EpicGamesLauncher,macos:epic-games	auto	name and publisher
+erlang|erlang\/otp	Erlang.ErlangOTP	auto	name and publisher
+Erlang|OTP	Erlang.ErlangOTP	auto	name and publisher
+erlang|otp	Erlang.ErlangOTP	auto	name and publisher
+esengine|reasonix	ESEngine.ReasonixDesktop	auto	name and publisher
+ESET, spol. s r.o.|ESET Endpoint Antivirus	ESET.EndpointAntivirus	auto	name and publisher
+eset|endpoint antivirus	ESET.EndpointAntivirus	auto	name and publisher
+ESET|Endpoint Antivirus for macOS	ESET.EndpointAntivirus	auto	name and publisher
+espeak-ng|espeak ng	eSpeak-NG.eSpeak-NG	auto	name and publisher
+esphome|device-builder	macos:esphome-device-builder	auto	name and publisher
+etcd-io|etcd	etcd-io.etcd	auto	name and publisher
+etcd|etcd	etcd-io.etcd	auto	name and publisher
+Eugeny|tabby	Eugeny.Tabby,macos:tabby	auto	name and publisher
+Exiv2|exiv2	Exiv2.Exiv2	auto	name and publisher
+exiv2|exiv2	Exiv2.Exiv2	auto	name and publisher
+expressvpn|expressvpn	ExpressVPN.ExpressVPN,macos:expressvpn	auto	name and publisher
+Ezbsystems|Easyboot	EZBSystems.EasyBoot	auto	name and publisher
+Famatech|Advanced IP Scanner	Famatech.AdvancedIPScanner	auto	name and publisher
+famatech|advanced_ip_scanner	Famatech.AdvancedIPScanner	auto	name and publisher
+fancydirty|mediary-scout	fancydirty.MediaryScout	auto	name and publisher
+farion1231|cc-switch	farion1231.CC-Switch,macos:cc-switch	auto	name and publisher
+faststone|image viewer	FastStone.Viewer	auto	name and publisher
+FastStone|Image Viewer	FastStone.Viewer	auto	name and publisher
+faststone|image_viewer	FastStone.Viewer	auto	name and publisher
+FastTube|FastTube	FastTube.FastTube	auto	name and publisher
+Fathom|Fathom	Fathom.Fathom,macos:fathom	auto	name and publisher
+ferdium|ferdium	Ferdium.Ferdium,macos:ferdium	auto	name and publisher
+ffuf|ffuf	ffuf.ffuf	auto	name and publisher
+finalwire|aida64_engineer	FinalWire.AIDA64.Engineer	auto	name and publisher
+fission|fission	macos:fission	auto	name and publisher
+flameshot-org|flameshot	Flameshot.Flameshot	auto	name and publisher
+flashfxp|flashfxp	OpenSight.FlashFXP	auto	name and publisher
+Flexense Ltd.|SyncBreeze	Flexense.SyncBreeze	auto	name and publisher
+flexhex|flexhex	Heaventools.FlexHex	auto	name and publisher
+Flexhex|FlexHEX	Heaventools.FlexHex	auto	name and publisher
+flock|flock	macos:flock-app	auto	name and publisher
+Flos Freeware|Notepad2	flos-freeware.Notepad2	auto	name and publisher
+flos-freeware|notepad2	flos-freeware.Notepad2	auto	name and publisher
+fontforge|fontforge	FontForge.FontForge	auto	name and publisher
+FontForge|FontForge	FontForge.FontForge	auto	name and publisher
+Foundry376|Mailspring	Foundry376.Mailspring,macos:mailspring	auto	name and publisher
+Foxit Software Inc.|Foxit PDF Editor	Foxit.PhantomPDF,Foxit.PhantomPDF.Subscription,Foxit.PhantomPDF.Subscription.MSI,macos:foxit-pdf-editor	auto	name and publisher
+Foxit Software Inc.|Foxit PDF Reader	Foxit.FoxitReader,Foxit.FoxitReader.Inno	auto	name and publisher
+foxitsoftware|foxit reader	Foxit.FoxitReader,macos:foxitreader	auto	name and publisher
+foxitsoftware|foxit_pdf_editor	Foxit.PhantomPDF,Foxit.PhantomPDF.Subscription,Foxit.PhantomPDF.Subscription.MSI,macos:foxit-pdf-editor	auto	name and publisher
+foxitsoftware|foxit_reader	Foxit.FoxitReader,macos:foxitreader	auto	name and publisher
+Foxit|Foxit Reader	Foxit.FoxitReader,macos:foxitreader	auto	name and publisher
+foxit|pdf editor	Foxit.PhantomPDF,Foxit.PhantomPDF.Subscription,Foxit.PhantomPDF.Subscription.MSI,macos:foxit-pdf-editor	auto	name and publisher
+Foxit|PDF Editor	Foxit.PhantomPDF,Foxit.PhantomPDF.Subscription,Foxit.PhantomPDF.Subscription.MSI,macos:foxit-pdf-editor	auto	name and publisher
+Foxit|PDF Reader	Foxit.FoxitReader,Foxit.FoxitReader.Inno	auto	name and publisher
+foxit|pdf reader	Foxit.FoxitReader,Foxit.FoxitReader.Inno	auto	name and publisher
+foxit|pdf_editor	Foxit.PhantomPDF,Foxit.PhantomPDF.Subscription,Foxit.PhantomPDF.Subscription.MSI,macos:foxit-pdf-editor	auto	name and publisher
+foxit|pdf_reader	Foxit.FoxitReader,Foxit.FoxitReader.Inno	auto	name and publisher
+foxit|phantompdf	Foxit.PhantomPDF	auto	name and publisher
+foxit|reader	Foxit.FoxitReader,macos:foxitreader	auto	name and publisher
+FreeCAD|FreeCAD	FreeCAD.FreeCAD,FreeCAD.FreeCAD.Weekly,macos:freecad	auto	name and publisher
+freeciv|freeciv	FreeCiv.FreeCiv	auto	name and publisher
+Freeter|Freeter	AlexKaul.Freeter	auto	name and publisher
+gajim|gajim	Gajim.Gajim	auto	name and publisher
+GDevelop|GDevelop	GDevelop.GDevelop,macos:gdevelop	auto	name and publisher
+geany|geany	Geany.Geany,macos:geany	auto	name and publisher
+Gen Digital|CCleaner	Piriform.CCleaner.Slim	auto	name and publisher
+generic-mapping-tools|gmt	GenericMappingTools.gmt	auto	name and publisher
+GenericMappingTools|gmt	GenericMappingTools.gmt	auto	name and publisher
+Genivia|ugrep	Genivia.ugrep	auto	name and publisher
+Genymobile|scrcpy	Genymobile.scrcpy	auto	name and publisher
+GeoGebra|CAS Calculator	GeoGebra.CASCalculator	auto	name and publisher
+GeoGebra|GeoGebra Classic	GeoGebra.Classic,GeoGebra.Classic.5	auto	name and publisher
+GeoGebra|GeoGebra Graphing Calculato‪r‬	GeoGebra.GraphingCalculator	auto	name and publisher
+geoserver|geoserver	OSGeo.GeoServer	auto	name and publisher
+getgreenshot|greenshot	Greenshot.Greenshot	auto	name and publisher
+getoutline|outline	macos:getoutline	auto	name and publisher
+Getoutline|Outline	macos:getoutline	auto	name and publisher
+Getpopcorntime|Popcorn Time	PopcornTime.Popcorn-Time	auto	name and publisher
+getzola|zola	getzola.zola	auto	name and publisher
+ggml-org|llama.cpp	ggml.llamacpp	auto	name and publisher
+ggml|llama.cpp	ggml.llamacpp	auto	name and publisher
+ghostty|ghostty	macos:ghostty,macos:ghostty@tip	auto	name and publisher
+gimp|gimp	GIMP.GIMP,GIMP.GIMP.2,GIMP.GIMP.3,macos:gimp	auto	name and publisher
+GIMP|GIMP	GIMP.GIMP,GIMP.GIMP.2,GIMP.GIMP.3,macos:gimp	auto	name and publisher
+git-lfs|git-lfs	GitHub.GitLFS	auto	name and publisher
+gitahead|gitahead	GitAhead.GitAhead,macos:gitahead	auto	name and publisher
+gitahead|GitAhead	GitAhead.GitAhead,macos:gitahead	auto	name and publisher
+Gitea|Gitea Runner	Gitea.Runner	auto	name and publisher
+github|cli	GitHub.cli	auto	name and publisher
+github|copilot-cli	GitHub.Copilot,GitHub.Copilot.Prerelease,macos:copilot-cli,macos:copilot-cli@prerelease	auto	name and publisher
+github|github-mcp-server	GitHub.github-mcp-server	auto	name and publisher
+GitLab|GitLab Runner	Gitlab.Runner	auto	name and publisher
+gitlab|gitlab runner	Gitlab.Runner	auto	name and publisher
+gitlab|runner	Gitlab.Runner	auto	name and publisher
+gitleaks|gitleaks	Gitleaks.Gitleaks	auto	name and publisher
+gittuf|gittuf	gittuf.gittuf	auto	name and publisher
+git|git	Git.Git	auto	name and publisher
+Git|Git	Git.Git	auto	name and publisher
+giuspen|cherrytree	Giuspen.Cherrytree	auto	name and publisher
+Glarysoft|Glary Utilities	Glarysoft.GlaryUtilities	auto	name and publisher
+GlavSoft|TightVNC	GlavSoft.TightVNC	auto	name and publisher
+Gleam|Gleam	Gleam.Gleam	auto	name and publisher
+glensawyer|mp3gain	GlenSawyer.MP3Gain	auto	name and publisher
+GNOME|Dia	gnome.Dia,macos:thebrowsercompany-dia	auto	name and publisher
+gnome|gedit	gnome.gedit	auto	name and publisher
+gnome|glade	gnome.Glade	auto	name and publisher
+GNU Emacs|GNU Emacs	GNU.Emacs	auto	name and publisher
+gnupg|gnupg	GnuPG.GnuPG	auto	name and publisher
+GnuPG|GnuPG	GnuPG.GnuPG	auto	name and publisher
+gnu|emacs	GNU.Emacs,macos:emacs-app,macos:emacs-app@nightly,macos:emacs-app@pretest	auto	name and publisher
+GNU|Emacs	GNU.Emacs,macos:emacs-app,macos:emacs-app@nightly,macos:emacs-app@pretest	auto	name and publisher
+gnu|nano	GNU.Nano	auto	name and publisher
+gnu|wget2	GNU.Wget2	auto	name and publisher
+go-acme|lego	GoACME.lego	auto	name and publisher
+go-shiori|shiori	go-shiori.shiori	auto	name and publisher
+godotengine|godot engine	GodotEngine.GodotEngine,GodotEngine.GodotEngine.Mono,macos:godot,macos:godot-mono,macos:godot@3	auto	name and publisher
+godotengine|Godot Engine	GodotEngine.GodotEngine,GodotEngine.GodotEngine.Mono,macos:godot,macos:godot-mono,macos:godot@3	auto	name and publisher
+gog|galaxy	GOG.Galaxy,macos:gog-galaxy	auto	name and publisher
+goharbor|harbor	GoHarbor.Harbor	auto	name and publisher
+golang|go	GoLang.Go	reviewed	manual
+Golang|Go	GoLang.Go	reviewed	manual
+goldendict|goldendict	GoldenDict.GoldenDict	auto	name and publisher
+GoldWave|GoldWave	GoldWave.GoldWave	auto	name and publisher
+google|brotli	Google.Brotli	auto	name and publisher
+Google|Brotli	Google.Brotli	auto	name and publisher
+Google|Chrome	Google.Chrome,Google.Chrome.EXE,macos:google-chrome	auto	name and publisher
+google|chrome	Google.Chrome,Google.Chrome.EXE,macos:google-chrome	auto	name and publisher
+google|picasa	Google.Picasa	auto	name and publisher
+google|protobuf	Google.Protobuf	auto	name and publisher
+google|quick share	Google.QuickShare	auto	name and publisher
+google|updater	Google.GoogleUpdater	auto	name and publisher
+google|web designer	Google.GoogleWebDesigner,macos:google-web-designer	auto	name and publisher
+Google|Web Designer	Google.GoogleWebDesigner,macos:google-web-designer	auto	name and publisher
+goreleaser|goreleaser	goreleaser.goreleaser	auto	name and publisher
+goshs-labs|goshs	GoshsLabs.Goshs	auto	name and publisher
+gotson|komga	gotson.Komga	auto	name and publisher
+Governikus|AusweisApp Desktop	Governikus.AusweisApp,macos:ausweisapp	auto	name and publisher
+gpac|gpac	GPAC.GPAC	auto	name and publisher
+gpg4win|gpg4win	GnuPG.Gpg4win	auto	name and publisher
+Grafana|Alloy	GrafanaLabs.Alloy	auto	name and publisher
+Grafana|Grafana Enterprise	GrafanaLabs.Grafana.Enterprise	auto	name and publisher
+grafana|grafana enterprise	GrafanaLabs.Grafana.Enterprise	auto	name and publisher
+Grafana|Grafana OSS	GrafanaLabs.Grafana.OSS	auto	name and publisher
+grafana|grafana_enterprise	GrafanaLabs.Grafana.Enterprise	auto	name and publisher
+graphviz|graphviz	Graphviz.Graphviz	auto	name and publisher
+Graphviz|Graphviz	Graphviz.Graphviz	auto	name and publisher
+gravitational|teleport	Gravitational.Teleport,macos:abyssoft-teleport,macos:teleport-suite	auto	name and publisher
+greenshot|greenshot	Greenshot.Greenshot	auto	name and publisher
+gruntwork-io|terragrunt	Gruntwork.Terragrunt	auto	name and publisher
+GStreamer|GStreamer	gstreamerproject.gstreamer	auto	name and publisher
+gstreamer|gstreamer	gstreamerproject.gstreamer	auto	name and publisher
+gurayyarar|SnipCommand	gurayyarar.SnipCommand	auto	name and publisher
+halloy|halloy	macos:halloy,squidowl.halloy	auto	name and publisher
+HashiCorp|Boundary	Hashicorp.Boundary	auto	name and publisher
+hashicorp|boundary	Hashicorp.Boundary	auto	name and publisher
+hashicorp|consul	Hashicorp.Consul,macos:consul	auto	name and publisher
+HashiCorp|Consul	Hashicorp.Consul,macos:consul	auto	name and publisher
+hashicorp|nomad	Hashicorp.Nomad	auto	name and publisher
+HashiCorp|Nomad	Hashicorp.Nomad	auto	name and publisher
+HashiCorp|Packer	Hashicorp.Packer	auto	name and publisher
+HashiCorp|Terraform	Hashicorp.Terraform	auto	name and publisher
+hashicorp|terraform	Hashicorp.Terraform	auto	name and publisher
+hashicorp|vagrant	Hashicorp.Vagrant,macos:vagrant	auto	name and publisher
+HashiCorp|Vagrant	Hashicorp.Vagrant,macos:vagrant	auto	name and publisher
+HashiCorp|Vault	Hashicorp.Vault	auto	name and publisher
+hashicorp|vault	Hashicorp.Vault	auto	name and publisher
+heaventools|pe explorer	Heaventools.PEexplorer	auto	name and publisher
+helm|helm	Helm.Helm	auto	name and publisher
+Hendrik Erz|Zettlr	Zettlr.Zettlr,macos:zettlr	auto	name and publisher
+highlight|highlight	macos:highlight-ai	auto	name and publisher
+HKUDS|DeepTutor	HKUDS.DeepTutor	auto	name and publisher
+hoppscotch|hoppscotch	hoppscotch.Hoppscotch,macos:hoppscotch	auto	name and publisher
+Hoppscotch|Hoppscotch	hoppscotch.Hoppscotch,macos:hoppscotch	auto	name and publisher
+horsicq|detect-it-easy	horsicq.DIE-engine	auto	name and publisher
+horsicq|DIE-engine	horsicq.DIE-engine	auto	name and publisher
+houseabsolute|ubi	houseabsolute.ubi	auto	name and publisher
+HP Inc.|HP Support Assistant	HP.SupportAssistant	auto	name and publisher
+HP Inc|HP Image Assistant	HP.ImageAssistant	auto	name and publisher
+HP Inc|HP ImageDiags	HP.HPImageDiags.4,HP.HPImageDiags.5	auto	name and publisher
+HP Inc|HP Support Assistant	HP.SupportAssistant	auto	name and publisher
+htacg|tidy	HTACG.tidy	auto	name and publisher
+HTACG|tidy-html5	HTACG.tidy	auto	name and publisher
+HuLaSpark|HuLa	HuLaSpark.HuLa	auto	name and publisher
+IBM|Aspera Connect	IBM.Aspera.Connect,macos:ibm-aspera-connect	auto	name and publisher
+ibm|aspera desktop	IBM.Aspera	auto	name and publisher
+ideamk|eps viewer	IdeaMK.EPSViewer	auto	name and publisher
+IDRIX|VeraCrypt	IDRIX.VeraCrypt,macos:veracrypt	auto	name and publisher
+iina|iina	macos:iina	auto	name and publisher
+imagemagick|imagemagick	ImageMagick.ImageMagick	auto	name and publisher
+ImageMagick|ImageMagick	ImageMagick.ImageMagick	auto	name and publisher
+infracost|infracost	Infracost.Infracost	auto	name and publisher
+infrarecorder|InfraRecorder	ChristianKindahl.InfraRecorder	auto	name and publisher
+Inkscape|Inkscape	Inkscape.Inkscape,macos:inkscape	auto	name and publisher
+inkscape|inkscape	Inkscape.Inkscape,macos:inkscape	auto	name and publisher
+inlook|inlook	StruisICT.InLook	auto	name and publisher
+input-leap|Input Leap	input-leap.input-leap	auto	name and publisher
+Inputdirector|Input Director	ImperativeSoftware.InputDirector	auto	name and publisher
+Internetdownloadmanager|Internet Download Manager	Tonec.InternetDownloadManager	auto	name and publisher
+invoke-ai|InvokeAI	InvokeAI,Inc.InvokeCommunityEdition	auto	name and publisher
+IObit|Advanced SystemCare	IObit.AdvancedSystemCare	auto	name and publisher
+Iobit|IObit Malware Fighter	IObit.MalwareFighter	auto	name and publisher
+Iobit|IObit Uninstaller	IObit.Uninstaller	auto	name and publisher
+IObit|Malware Fighter	IObit.MalwareFighter	auto	name and publisher
+IObit|Uninstaller	IObit.Uninstaller	auto	name and publisher
+IOBit|Uninstaller	IObit.Uninstaller	auto	name and publisher
+IObit|Unlocker	IObit.IObitUnlocker	auto	name and publisher
+iOfficeAI|OfficeCLI	iOfficeAI.OfficeCLI	auto	name and publisher
+ironmansoftware|powershell universal	IronmanSoftware.PowerShellUniversal	auto	name and publisher
+ironmansoftware|powershell_universal	IronmanSoftware.PowerShellUniversal	auto	name and publisher
+isc|bind	ISC.Bind	auto	name and publisher
+ISC|BIND	ISC.Bind	auto	name and publisher
+ISC|BIND 9	ISC.Bind	auto	name and publisher
+ISC|BIND9	ISC.Bind	auto	name and publisher
+istio|istio	Istio.Istio	auto	name and publisher
+iterate GmbH|Cyberduck	Iterate.Cyberduck,macos:cyberduck	auto	name and publisher
+iterate GmbH|Mountain Duck	Iterate.MountainDuck,macos:mountain-duck	auto	name and publisher
+iTerm2|iTerm2	macos:iterm2,macos:iterm2@beta,macos:iterm2@nightly	auto	name and publisher
+iterm2|iterm2	macos:iterm2,macos:iterm2@beta,macos:iterm2@nightly	auto	name and publisher
+JabRef|jabref	JabRef.JabRef,macos:jabref	auto	name and publisher
+Jackett|Jackett	Jackett.Jackett	auto	name and publisher
+JanDeDobbeleer|oh-my-posh	JanDeDobbeleer.OhMyPosh	auto	name and publisher
+janet-lang|janet	JanetLang.Janet	auto	name and publisher
+jdx|mise	jdx.mise	auto	name and publisher
+jellyfin|jellyfin	Jellyfin.Server,macos:jellyfin	reviewed	manual
+jellyfin|Jellyfin	macos:jellyfin	auto	name and publisher
+JetBrains|CLion	JetBrains.CLion,JetBrains.CLion.EAP,macos:clion	auto	name and publisher
+jetbrains|clion	JetBrains.CLion,JetBrains.CLion.EAP,macos:clion	auto	name and publisher
+jetbrains|datagrip	JetBrains.DataGrip,JetBrains.DataGrip.EAP,macos:datagrip	auto	name and publisher
+JetBrains|DataGrip	JetBrains.DataGrip,JetBrains.DataGrip.EAP,macos:datagrip	auto	name and publisher
+jetbrains|dataspell	JetBrains.DataSpell,JetBrains.DataSpell.EAP	auto	name and publisher
+JetBrains|DataSpell	JetBrains.DataSpell,JetBrains.DataSpell.EAP	auto	name and publisher
+jetbrains|dottrace	JetBrains.dotTrace	auto	name and publisher
+JetBrains|GoLand	JetBrains.GoLand,JetBrains.GoLand.EAP,macos:goland	auto	name and publisher
+jetbrains|goland	JetBrains.GoLand,JetBrains.GoLand.EAP,macos:goland	auto	name and publisher
+JetBrains|Hub	JetBrains.Hub	auto	name and publisher
+jetbrains|hub	JetBrains.Hub	auto	name and publisher
+jetbrains|intellij idea	JetBrains.IntelliJIDEA,JetBrains.IntelliJIDEA.EAP	auto	name and publisher
+JetBrains|IntelliJ IDEA	JetBrains.IntelliJIDEA,JetBrains.IntelliJIDEA.EAP	auto	name and publisher
+jetbrains|jetbrains gateway	JetBrains.Gateway,macos:jetbrains-gateway	auto	name and publisher
+JetBrains|JetBrains Gateway	JetBrains.Gateway,macos:jetbrains-gateway	auto	name and publisher
+JetBrains|MPS	JetBrains.MPS,JetBrains.MPS.EAP,macos:mps	auto	name and publisher
+jetbrains|mps	JetBrains.MPS,JetBrains.MPS.EAP,macos:mps	auto	name and publisher
+JetBrains|PhpStorm	JetBrains.PhpStorm,JetBrains.PhpStorm.EAP,macos:phpstorm	auto	name and publisher
+jetbrains|phpstorm	JetBrains.PhpStorm,JetBrains.PhpStorm.EAP,macos:phpstorm	auto	name and publisher
+JetBrains|PyCharm	JetBrains.PyCharm,JetBrains.PyCharm.EAP,macos:pycharm	auto	name and publisher
+jetbrains|pycharm	JetBrains.PyCharm,JetBrains.PyCharm.EAP,macos:pycharm	auto	name and publisher
+JetBrains|ReSharper	JetBrains.ReSharper,JetBrains.ReSharper.EAP	auto	name and publisher
+jetbrains|resharper	JetBrains.ReSharper,JetBrains.ReSharper.EAP	auto	name and publisher
+JetBrains|Rider	JetBrains.Rider,JetBrains.Rider.EAP,macos:rider	auto	name and publisher
+jetbrains|rider	JetBrains.Rider,JetBrains.Rider.EAP,macos:rider	auto	name and publisher
+jetbrains|rubymine	JetBrains.RubyMine,JetBrains.RubyMine.EAP,macos:rubymine	auto	name and publisher
+JetBrains|RubyMine	JetBrains.RubyMine,JetBrains.RubyMine.EAP,macos:rubymine	auto	name and publisher
+JetBrains|RustRover	JetBrains.RustRover,JetBrains.RustRover.EAP,macos:rustrover	auto	name and publisher
+jetbrains|teamcity	JetBrains.TeamCity	auto	name and publisher
+JetBrains|TeamCity	JetBrains.TeamCity	auto	name and publisher
+jetbrains|toolbox	JetBrains.Toolbox,macos:jetbrains-toolbox	auto	name and publisher
+JetBrains|Toolbox App	JetBrains.Toolbox	auto	name and publisher
+JetBrains|WebStorm	JetBrains.WebStorm,JetBrains.WebStorm.EAP,macos:webstorm	auto	name and publisher
+jetbrains|webstorm	JetBrains.WebStorm,JetBrains.WebStorm.EAP,macos:webstorm	auto	name and publisher
+jetbrains|youtrack	JetBrains.YouTrack	auto	name and publisher
+JetBrains|YouTrack	JetBrains.YouTrack	auto	name and publisher
+jfrog|jfrog-cli	JFrog.Cli	auto	name and publisher
+jgraph|draw.io	JGraph.Draw	auto	name and publisher
+jgraph|drawio	JGraph.Draw	auto	name and publisher
+jgraph|drawio-desktop	JGraph.Draw,macos:drawio	auto	name and publisher
+jhen0409|react-native-debugger	jhen0409.ReactNativeDebugger,macos:react-native-debugger	auto	name and publisher
+jitsi|jitsi	Jitsi.Jitsi,macos:jitsi	auto	name and publisher
+joplin project|joplin	Joplin.Joplin,Joplin.Joplin.Pre-release,macos:joplin	auto	name and publisher
+joplin_project|joplin	Joplin.Joplin,Joplin.Joplin.Pre-release,macos:joplin	auto	name and publisher
+JS8Call-improved|JS8Call-improved	JS8Call-improved.JS8Call-improved	auto	name and publisher
+JS8Call|JS8Call	KN4CRD.JS8Call	auto	name and publisher
+julialang|julia	Julialang.Julia,Julialang.Juliaup,macos:julia-app,macos:julia-app@lts,macos:julia-app@nightly	auto	name and publisher
+junegunn|fzf	junegunn.fzf	auto	name and publisher
+jupyterlab|jupyterlab	ProjectJupyter.JupyterLab	auto	name and publisher
+JustArchiNET|ArchiSteamFarm	JustArchiNET.ArchiSteamFarm	auto	name and publisher
+KaringX|clashmi	KaringX.ClashMi,macos:clash-mi	auto	name and publisher
+kde|amarok	KDE.Amarok	auto	name and publisher
+KDE|Dolphin	KDE.Dolphin,macos:dolphin	auto	name and publisher
+KDE|Kdenlive	KDE.Kdenlive,macos:kdenlive	auto	name and publisher
+KDE|Krita	KDE.Krita,macos:krita	auto	name and publisher
+keepassxc|keepassxc	KeePassXCTeam.KeePassXC,macos:keepassxc,macos:keepassxc@beta	auto	name and publisher
+KeePassXC|KeePassXC	KeePassXCTeam.KeePassXC,macos:keepassxc,macos:keepassxc@beta	auto	name and publisher
+keepass|keepass	DominikReichl.KeePass,DominikReichl.KeePass.Classic	reviewed	manual
+KeePass|KeePass	DominikReichl.KeePass,DominikReichl.KeePass.Classic	auto	name and publisher
+khoj|khoj	Khoj.Khoj	auto	name and publisher
+KiCad|KiCad	KiCad.KiCad,macos:kicad	auto	name and publisher
+Kingsoft|WPS Office	Kingsoft.WPSOffice,Kingsoft.WPSOffice.CN,Kingsoft.WPSOffice.x64,macos:wpsoffice,macos:wpsoffice-cn	auto	name and publisher
+kingsoft|wps office	Kingsoft.WPSOffice,Kingsoft.WPSOffice.CN,Kingsoft.WPSOffice.x64,macos:wpsoffice,macos:wpsoffice-cn	auto	name and publisher
+kingsoft|wps_office	Kingsoft.WPSOffice,Kingsoft.WPSOffice.CN,Kingsoft.WPSOffice.x64,macos:wpsoffice,macos:wpsoffice-cn	auto	name and publisher
+KnifeLemon|Filee	KnifeLemon.Filee	auto	name and publisher
+KNIME|KNIME Analytics Platform	KNIMEAG.KNIMEAnalyticsPlatform,Knime.AnalyticsPlatform.LTS,macos:knime	auto	name and publisher
+knime|knime analytics platform	KNIMEAG.KNIMEAnalyticsPlatform,Knime.AnalyticsPlatform.LTS,macos:knime	auto	name and publisher
+Kochava-Studios|witsy	KochavaStudios.Witsy,macos:witsy	auto	name and publisher
+Kong Inc.|Insomnia	Insomnia.Insomnia,macos:insomnia,macos:insomnia@alpha	auto	name and publisher
+Kong|Insomnia	Insomnia.Insomnia,macos:insomnia,macos:insomnia@alpha	auto	name and publisher
+koodo-reader|koodo-reader	AppByTroye.KoodoReader	auto	name and publisher
+kovidgoyal|calibre	calibre.calibre,macos:calibre	auto	name and publisher
+Krita|Krita	KDE.Krita,macos:krita	auto	name and publisher
+kuaifan|dootask	KuaiFan.DooTask	auto	name and publisher
+kuaifan|DooTask	KuaiFan.DooTask	auto	name and publisher
+Kubernetes|aws-iam-authenticator	Kubernetes.aws-iam-authenticator	auto	name and publisher
+Kubernetes|minikube	Kubernetes.minikube	auto	name and publisher
+kubernetes|minikube	Kubernetes.minikube	auto	name and publisher
+kubetail-org|kubetail	Kubetail.Kubetail,macos:kubetail-app	auto	name and publisher
+kyverno|kyverno	kyverno.kyverno	auto	name and publisher
+Kyverno|Kyverno	kyverno.kyverno	auto	name and publisher
+Langflow|Langflow	Langflow.Langflow	auto	name and publisher
+langflow|langflow	Langflow.Langflow	auto	name and publisher
+langflow|langflow desktop	Langflow.Langflow,macos:langflow	auto	name and publisher
+lapce|lapce	Lapce.Lapce,macos:lapce	auto	name and publisher
+Lapce|Lapce	Lapce.Lapce,macos:lapce	auto	name and publisher
+laragon|laragon	LeNgocKhoa.Laragon	auto	name and publisher
+Ledger|Ledger Live	LedgerHQ.LedgerLive	auto	name and publisher
+Legcord|Legcord	smartfrigde.Legcord	auto	name and publisher
+legeling|prompthub	legeling.PromptHub	auto	name and publisher
+legeling|PromptHub	legeling.PromptHub	auto	name and publisher
+lenovo|lecloud	Lenovo.LeCloud	auto	name and publisher
+Lenovo|LeCloud Application	Lenovo.LeCloud	auto	name and publisher
+Lenovo|LeCloud Client	Lenovo.LeCloud	auto	name and publisher
+Leo Khoa|Laragon	LeNgocKhoa.Laragon	auto	name and publisher
+leocad|leocad	LeonardoZide.LeoCAD	auto	name and publisher
+leokhoa|laragon	LeNgocKhoa.Laragon	auto	name and publisher
+lhaplus|lhaplus	Schezo.Lhaplus	auto	name and publisher
+libjxl project|libjxl	libjxl.libjxl	auto	name and publisher
+libjxl|libjxl	libjxl.libjxl	auto	name and publisher
+librecad|librecad	LibreCAD.LibreCAD	auto	name and publisher
+LibreCAD|LibreCAD	LibreCAD.LibreCAD	auto	name and publisher
+libreoffice|libreoffice	TheDocumentFoundation.LibreOffice,macos:libreoffice	auto	name and publisher
+libretro|RetroArch	Libretro.RetroArch,macos:retroarch,macos:retroarch-metal	auto	name and publisher
+libretro|retroarch	Libretro.RetroArch,macos:retroarch,macos:retroarch-metal	auto	name and publisher
+libvips|libvips	libvips.libvips	auto	name and publisher
+lilypond|lilypond	LilyPond.LilyPond,LilyPond.LilyPond.Unstable	auto	name and publisher
+lima-vm|lima	Lima.Lima	auto	name and publisher
+linuxcontainers|incus	LinuxContainers.Incus	auto	name and publisher
+Lite XL|Lite XL	LiteXLTeam.LiteXL	auto	name and publisher
+lite-xl|lite xl	LiteXLTeam.LiteXL	auto	name and publisher
+livebook|livebook	Livebook.Livebook,macos:livebook	auto	name and publisher
+LizardByte|Sunshine	LizardByte.Sunshine	auto	name and publisher
+lizardbyte|sunshine	LizardByte.Sunshine	auto	name and publisher
+LizardByte|Sunshine for Windows	LizardByte.Sunshine	auto	name and publisher
+LizardSystems|LanSend	LizardSystems.LanSend	auto	name and publisher
+llama.cpp|llama.cpp	ggml.llamacpp	auto	name and publisher
+LM Studio|LM Studio	ElementLabs.LMStudio,macos:lm-studio	auto	name and publisher
+lobehub|LobeHub	LobeHub.LobeHub,macos:lobehub	auto	name and publisher
+lobehub|lobehub	LobeHub.LobeHub,macos:lobehub	auto	name and publisher
+localsend|localsend	LocalSend.LocalSend,macos:localsend	auto	name and publisher
+Logitech|Options	Logitech.Options,macos:logi-options+	auto	name and publisher
+logitech|options	Logitech.Options,macos:logi-options+	auto	name and publisher
+Logitech|Options+	Logitech.Options,macos:logi-options+	auto	name and publisher
+logitech|options\+	Logitech.Options,macos:logi-options+	auto	name and publisher
+logseq|Logseq	Logseq.Logseq,macos:logseq	auto	name and publisher
+logseq|logseq	Logseq.Logseq,macos:logseq	auto	name and publisher
+looplj|AxonHub	looplj.AxonHub	auto	name and publisher
+Luanti|Luanti	LuantiTeam.Luanti,macos:luanti	auto	name and publisher
+lukasbach|yana	LukasBach.Yana	auto	name and publisher
+lutzroeder|netron	LutzRoeder.Netron,macos:netron	auto	name and publisher
+m2team|nanazip	M2Team.NanaZip	auto	name and publisher
+M2Team|NanaZip	M2Team.NanaZip	auto	name and publisher
+MaaAssistantArknights|MaaAssistantArknights	MaaAssistantArknights.MaaAssistantArknights	auto	name and publisher
+magic-wormhole|magic-wormhole	magic-wormhole.magic-wormhole	auto	name and publisher
+maotoumao|MusicFreeDesktop	maotoumao.MusicFree	auto	name and publisher
+mar10|wsgidav	mar10.wsgidav	auto	name and publisher
+mariadb|mariadb	MariaDB.Server	auto	name and publisher
+MariaDB|MariaDB	MariaDB.Server	auto	name and publisher
+MariaDB|server	MariaDB.Server	auto	name and publisher
+MarkText|MarkText	MarkText.MarkText	auto	name and publisher
+marktext|marktext	MarkText.MarkText	auto	name and publisher
+MartialBE|one-hub	MartialBE.OneHub	auto	name and publisher
+mattermost|focalboard	Mattermost.Focalboard	auto	name and publisher
+Mattermost|Focalboard	Mattermost.Focalboard	auto	name and publisher
+Mattermost|Mattermost		blocked	manual
+mattermost|mattermost	Mattermost.MattermostDesktop,macos:mattermost	auto	name and publisher
+mattermost|mattermost desktop	Mattermost.MattermostDesktop,macos:mattermost	auto	name and publisher
+Mattermost|Mattermost Desktop	Mattermost.MattermostDesktop,macos:mattermost	auto	name and publisher
+maximus5|conemu	Maximus5.ConEmu	auto	name and publisher
+Maxthon|Maxthon Browser	Maxthon.Maxthon	auto	name and publisher
+mchehab|zbar	mchehab.zbar	auto	name and publisher
+mcmilk|7-zip-zstd	mcmilk.7zip-zstd	auto	name and publisher
+MediaChips|MediaChips	fupdec.mediaChips	auto	name and publisher
+Mediamonkey|MediaMonkey	VentisMedia.MediaMonkey.2024,VentisMedia.MediaMonkey.4,VentisMedia.MediaMonkey.5	auto	name and publisher
+meltytech|shotcut	Meltytech.Shotcut,macos:shotcut	auto	name and publisher
+Mersenne Research, Inc|Prime95	mersenne.prime95	auto	name and publisher
+Mersenne|Prime95	mersenne.prime95	auto	name and publisher
+metacubex|mihomo	MetaCubeX.Mihomo,MetaCubeX.Mihomo.GOAMD64v1,MetaCubeX.Mihomo.GOAMD64v2	auto	name and publisher
+microdicom|dicom viewer	MicroDicom.DICOMViewer	auto	name and publisher
+MicroDicom|DICOM Viewer	MicroDicom.DICOMViewer	auto	name and publisher
+microsoft|.net framework developer pack	Microsoft.DotNet.Framework.DeveloperPack_4	auto	name and publisher
+microsoft|365 copilot	Microsoft.365Copilot	auto	name and publisher
+microsoft|apm	Microsoft.APM	auto	name and publisher
+microsoft|app installer	Microsoft.AppInstaller	auto	name and publisher
+Microsoft|App Installer	Microsoft.AppInstaller	auto	name and publisher
+microsoft|aspire cli	Microsoft.Aspire	auto	name and publisher
+Microsoft|Azure CLI	Microsoft.AzureCLI,macos:azure-cli	auto	name and publisher
+microsoft|azure connected machine agent	Microsoft.Azure.ConnectedMachineAgent	auto	name and publisher
+Microsoft|Azure Connected Machine Agent	Microsoft.Azure.ConnectedMachineAgent	auto	name and publisher
+microsoft|azure iot explorer	Microsoft.Azure.IoTExplorer	auto	name and publisher
+Microsoft|Azure IoT Explorer	Microsoft.Azure.IoTExplorer	auto	name and publisher
+microsoft|azure monitor agent	Microsoft.AzureMonitorAgent	auto	name and publisher
+microsoft|azure service fabric	Microsoft.ServiceFabricRuntime	auto	name and publisher
+Microsoft|Azure Storage Explorer	Microsoft.Azure.StorageExplorer,macos:microsoft-azure-storage-explorer	auto	name and publisher
+microsoft|azure storage explorer	Microsoft.Azure.StorageExplorer,macos:microsoft-azure-storage-explorer	auto	name and publisher
+microsoft|copilot	Microsoft.Copilot,macos:copilot-money,macos:microsoft-copilot	auto	name and publisher
+microsoft|edge	Microsoft.Edge,macos:microsoft-edge	auto	name and publisher
+microsoft|excel	macos:microsoft-excel	auto	name and publisher
+microsoft|kiota	Microsoft.OpenAPI.Kiota	auto	name and publisher
+Microsoft|Microsoft 365 Apps for Enterprise	Microsoft.Office	auto	name and publisher
+Microsoft|Microsoft 365 Copilot	Microsoft.365Copilot	auto	name and publisher
+Microsoft|Microsoft AutoUpdate for Mac	macos:microsoft-auto-update	auto	name and publisher
+Microsoft|Microsoft Azure CLI	Microsoft.AzureCLI	auto	name and publisher
+Microsoft|Microsoft Copilot	Microsoft.Copilot,macos:microsoft-copilot	auto	name and publisher
+Microsoft|Microsoft Edge for MAC	Microsoft.Edge,macos:microsoft-edge	auto	name and publisher
+Microsoft|Microsoft Edge for Windows	Microsoft.Edge,macos:microsoft-edge	auto	name and publisher
+Microsoft|Microsoft OneNote	macos:microsoft-onenote	auto	name and publisher
+Microsoft|Microsoft Outlook for Mac	macos:microsoft-outlook	auto	name and publisher
+Microsoft|Microsoft Teams	Microsoft.Teams,Microsoft.Teams.Free,macos:microsoft-teams	auto	name and publisher
+Microsoft|Nuget	Microsoft.NuGet	auto	name and publisher
+microsoft|nuget	Microsoft.NuGet	auto	name and publisher
+microsoft|office	Microsoft.Office,macos:microsoft-office	auto	name and publisher
+microsoft|office deployment tool	Microsoft.OfficeDeploymentTool	auto	name and publisher
+Microsoft|OneDrive for MacOS	Microsoft.OneDrive,macos:onedrive	auto	name and publisher
+Microsoft|OneDrive for Windows	Microsoft.OneDrive,macos:onedrive	auto	name and publisher
+microsoft|outlook	Microsoft.Outlook,macos:microsoft-outlook	auto	name and publisher
+microsoft|power automate for desktop	Microsoft.PowerAutomateDesktop	auto	name and publisher
+Microsoft|Power Automate for Desktop	Microsoft.PowerAutomateDesktop	auto	name and publisher
+microsoft|power bi report server	Microsoft.PowerBIReportServer	auto	name and publisher
+Microsoft|Power BI Report Server	Microsoft.PowerBIReportServer	auto	name and publisher
+microsoft|powerpoint	macos:microsoft-powerpoint	auto	name and publisher
+microsoft|powershell	Microsoft.PowerShell,macos:powershell@preview	auto	name and publisher
+microsoft|powertoys	Microsoft.PowerToys	auto	name and publisher
+microsoft|remote desktop	Microsoft.RemoteDesktopClient	auto	name and publisher
+microsoft|remote desktop app	Microsoft.RemoteDesktopClient	auto	name and publisher
+microsoft|remote desktop client	Microsoft.RemoteDesktopClient	auto	name and publisher
+microsoft|remote help	Microsoft.RemoteHelp,macos:microsoft-remote-help	auto	name and publisher
+microsoft|sql server management studio	Microsoft.SQLServerManagementStudio	auto	name and publisher
+Microsoft|SQL Server Management Studio 22	Microsoft.SQLServerManagementStudio.22	auto	name and publisher
+microsoft|symcrypt	Microsoft.SymCryptUnitTest	auto	name and publisher
+microsoft|SymCrypt	Microsoft.SymCryptUnitTest	auto	name and publisher
+Microsoft|Sysinternals Suite	Microsoft.Sysinternals.Suite	auto	name and publisher
+microsoft|teams	Microsoft.Teams,Microsoft.Teams.Free,macos:microsoft-teams	auto	name and publisher
+microsoft|teams desktop	Microsoft.Teams	auto	name and publisher
+Microsoft|Visual Studio 2010 Tools for Office Runtime	Microsoft.VSTOR	auto	name and publisher
+microsoft|visual studio 2010 tools for office runtime	Microsoft.VSTOR	auto	name and publisher
+Microsoft|Visual Studio Code	Microsoft.VisualStudioCode,macos:visual-studio-code	auto	name and publisher
+microsoft|visual studio code	Microsoft.VisualStudioCode,macos:visual-studio-code	auto	name and publisher
+Microsoft|WinDbg	Microsoft.WinDbg	auto	name and publisher
+microsoft|windbg	Microsoft.WinDbg	auto	name and publisher
+Microsoft|Windows Admin Center	Microsoft.WindowsAdminCenter	auto	name and publisher
+microsoft|windows admin center	Microsoft.WindowsAdminCenter	auto	name and publisher
+microsoft|windows app	Microsoft.WindowsApp,macos:windows-app	auto	name and publisher
+Microsoft|Windows App for Mac	Microsoft.WindowsApp,macos:windows-app	auto	name and publisher
+Microsoft|Windows SDK	Microsoft.WindowsSDK.10.0.17134,Microsoft.WindowsSDK.10.0.18362	auto	name and publisher
+microsoft|windows software development kit	Microsoft.WindowsSDK.10.0.19041,Microsoft.WindowsSDK.10.0.20348,Microsoft.WindowsSDK.10.0.22000	auto	name and publisher
+microsoft|windows subsystem for linux	Microsoft.WSL,Microsoft.WSL.PreRelease	auto	name and publisher
+Microsoft|Windows Terminal App	Microsoft.WindowsTerminal	auto	name and publisher
+microsoft|word	macos:microsoft-word	auto	name and publisher
+microsoft|xml notepad	Microsoft.XMLNotepad	auto	name and publisher
+microsoft|XmlNotepad	Microsoft.XMLNotepad	auto	name and publisher
+miktex|miktex	MiKTeX.MiKTeX,macos:miktex-console	auto	name and publisher
+milkytracker project|milkytracker	MilkyTracker.MilkyTracker	auto	name and publisher
+minbrowser|min	MinBrowser.Min	auto	name and publisher
+minisat|minisat	PolarGoose.minisat	auto	name and publisher
+mistralai|mistral-vibe	MistralAI.MistralVibe,MistralAI.MistralVibe.ACP,macos:mistral-vibe-app	auto	name and publisher
+mitmproxy|mitmproxy	macos:mitmproxy,mitmproxy.mitmproxy	auto	name and publisher
+Mobatek|MobaXterm	Mobatek.MobaXterm	auto	name and publisher
+mockoon|mockoon	macos:mockoon	auto	name and publisher
+moeru-ai|airi	MoeruAI.AIRI,macos:airi	auto	name and publisher
+moltis-org|moltis	Moltis.Moltis	auto	name and publisher
+moment|moment	macos:moment	auto	name and publisher
+MongoDB Inc.|MongoDB Compass	MongoDB.Compass.Full,macos:mongodb-compass,macos:mongodb-compass@beta	auto	name and publisher
+MongoDB Inc|MongoDB Compass	MongoDB.Compass.Full,macos:mongodb-compass,macos:mongodb-compass@beta	auto	name and publisher
+MongoDB|Compass	MongoDB.Compass.Full,macos:mongodb-compass,macos:mongodb-compass@beta	auto	name and publisher
+mongodb|compass	MongoDB.Compass.Full,macos:mongodb-compass,macos:mongodb-compass@beta	auto	name and publisher
+MongoDB|Database Tools	MongoDB.DatabaseTools	auto	name and publisher
+mongodb|database tools	MongoDB.DatabaseTools	auto	name and publisher
+MongoDB|MongoDB	MongoDB.Server	auto	name and publisher
+mongodb|mongodb	MongoDB.Server	auto	name and publisher
+MongoDB|MongoDB Compass	MongoDB.Compass.Full,macos:mongodb-compass,macos:mongodb-compass@beta	auto	name and publisher
+Moonchild Productions|Pale Moon	MoonchildProductions.PaleMoon,macos:pale-moon	auto	name and publisher
+Moonshot AI|Kimi Code	MoonshotAI.KimiCodeDesktop	auto	name and publisher
+Moritz Bunkus|MKVToolNix	MoritzBunkus.MKVToolNix,macos:mkvtoolnix-app	auto	name and publisher
+Mozilla|Firefox	Mozilla.Firefox,Mozilla.Firefox.MSIX,Mozilla.Firefox.ach,Mozilla.Firefox.af,Mozilla.Firefox.an,Mozilla.Firefox.ar,Mozilla.Firefox.ast,Mozilla.Firefox.az,Mozilla.Firefox.be,Mozilla.Firefox.bg,Mozilla.Firefox.bn,Mozilla.Firefox.br,Mozilla.Firefox.bs,Mozilla.Firefox.ca,Mozilla.Firefox.ca-valencia,Mozilla.Firefox.cak,Mozilla.Firefox.cs,Mozilla.Firefox.cy,Mozilla.Firefox.da,Mozilla.Firefox.de,Mozilla.Firefox.dsb,Mozilla.Firefox.el,Mozilla.Firefox.en-CA,Mozilla.Firefox.en-GB,Mozilla.Firefox.eo,Mozilla.Firefox.es-AR,Mozilla.Firefox.es-CL,Mozilla.Firefox.es-ES,Mozilla.Firefox.es-MX,Mozilla.Firefox.et,Mozilla.Firefox.eu,Mozilla.Firefox.fa,Mozilla.Firefox.ff,Mozilla.Firefox.fi,Mozilla.Firefox.fr,Mozilla.Firefox.fur,Mozilla.Firefox.fy-NL,Mozilla.Firefox.ga-IE,Mozilla.Firefox.gd,Mozilla.Firefox.gl,Mozilla.Firefox.gn,Mozilla.Firefox.gu-IN,Mozilla.Firefox.he,Mozilla.Firefox.hi-IN,Mozilla.Firefox.hr,Mozilla.Firefox.hsb,Mozilla.Firefox.hu,Mozilla.Firefox.hy-AM,Mozilla.Firefox.ia,Mozilla.Firefox.id,Mozilla.Firefox.is,Mozilla.Firefox.it,Mozilla.Firefox.ja,Mozilla.Firefox.ka,Mozilla.Firefox.kab,Mozilla.Firefox.kk,Mozilla.Firefox.km,Mozilla.Firefox.kn,Mozilla.Firefox.ko,Mozilla.Firefox.lij,Mozilla.Firefox.lt,Mozilla.Firefox.lv,Mozilla.Firefox.mk,Mozilla.Firefox.mr,Mozilla.Firefox.ms,Mozilla.Firefox.my,Mozilla.Firefox.nb-NO,Mozilla.Firefox.ne-NP,Mozilla.Firefox.nl,Mozilla.Firefox.nn-NO,Mozilla.Firefox.oc,Mozilla.Firefox.pa-IN,Mozilla.Firefox.pl,Mozilla.Firefox.pt-BR,Mozilla.Firefox.pt-PT,Mozilla.Firefox.rm,Mozilla.Firefox.ro,Mozilla.Firefox.ru,Mozilla.Firefox.sc,Mozilla.Firefox.sco,Mozilla.Firefox.si,Mozilla.Firefox.sk,Mozilla.Firefox.sl,Mozilla.Firefox.son,Mozilla.Firefox.sq,Mozilla.Firefox.sr,Mozilla.Firefox.sv-SE,Mozilla.Firefox.szl,Mozilla.Firefox.ta,Mozilla.Firefox.te,Mozilla.Firefox.tg,Mozilla.Firefox.th,Mozilla.Firefox.tl,Mozilla.Firefox.tr,Mozilla.Firefox.trs,Mozilla.Firefox.uk,Mozilla.Firefox.ur,Mozilla.Firefox.uz,Mozilla.Firefox.vi,Mozilla.Firefox.xh,Mozilla.Firefox.zh-CN,Mozilla.Firefox.zh-TW,macos:firefox	auto	name and publisher
+mozilla|firefox	Mozilla.Firefox,Mozilla.Firefox.MSIX,Mozilla.Firefox.ach,Mozilla.Firefox.af,Mozilla.Firefox.an,Mozilla.Firefox.ar,Mozilla.Firefox.ast,Mozilla.Firefox.az,Mozilla.Firefox.be,Mozilla.Firefox.bg,Mozilla.Firefox.bn,Mozilla.Firefox.br,Mozilla.Firefox.bs,Mozilla.Firefox.ca,Mozilla.Firefox.ca-valencia,Mozilla.Firefox.cak,Mozilla.Firefox.cs,Mozilla.Firefox.cy,Mozilla.Firefox.da,Mozilla.Firefox.de,Mozilla.Firefox.dsb,Mozilla.Firefox.el,Mozilla.Firefox.en-CA,Mozilla.Firefox.en-GB,Mozilla.Firefox.eo,Mozilla.Firefox.es-AR,Mozilla.Firefox.es-CL,Mozilla.Firefox.es-ES,Mozilla.Firefox.es-MX,Mozilla.Firefox.et,Mozilla.Firefox.eu,Mozilla.Firefox.fa,Mozilla.Firefox.ff,Mozilla.Firefox.fi,Mozilla.Firefox.fr,Mozilla.Firefox.fur,Mozilla.Firefox.fy-NL,Mozilla.Firefox.ga-IE,Mozilla.Firefox.gd,Mozilla.Firefox.gl,Mozilla.Firefox.gn,Mozilla.Firefox.gu-IN,Mozilla.Firefox.he,Mozilla.Firefox.hi-IN,Mozilla.Firefox.hr,Mozilla.Firefox.hsb,Mozilla.Firefox.hu,Mozilla.Firefox.hy-AM,Mozilla.Firefox.ia,Mozilla.Firefox.id,Mozilla.Firefox.is,Mozilla.Firefox.it,Mozilla.Firefox.ja,Mozilla.Firefox.ka,Mozilla.Firefox.kab,Mozilla.Firefox.kk,Mozilla.Firefox.km,Mozilla.Firefox.kn,Mozilla.Firefox.ko,Mozilla.Firefox.lij,Mozilla.Firefox.lt,Mozilla.Firefox.lv,Mozilla.Firefox.mk,Mozilla.Firefox.mr,Mozilla.Firefox.ms,Mozilla.Firefox.my,Mozilla.Firefox.nb-NO,Mozilla.Firefox.ne-NP,Mozilla.Firefox.nl,Mozilla.Firefox.nn-NO,Mozilla.Firefox.oc,Mozilla.Firefox.pa-IN,Mozilla.Firefox.pl,Mozilla.Firefox.pt-BR,Mozilla.Firefox.pt-PT,Mozilla.Firefox.rm,Mozilla.Firefox.ro,Mozilla.Firefox.ru,Mozilla.Firefox.sc,Mozilla.Firefox.sco,Mozilla.Firefox.si,Mozilla.Firefox.sk,Mozilla.Firefox.sl,Mozilla.Firefox.son,Mozilla.Firefox.sq,Mozilla.Firefox.sr,Mozilla.Firefox.sv-SE,Mozilla.Firefox.szl,Mozilla.Firefox.ta,Mozilla.Firefox.te,Mozilla.Firefox.tg,Mozilla.Firefox.th,Mozilla.Firefox.tl,Mozilla.Firefox.tr,Mozilla.Firefox.trs,Mozilla.Firefox.uk,Mozilla.Firefox.ur,Mozilla.Firefox.uz,Mozilla.Firefox.vi,Mozilla.Firefox.xh,Mozilla.Firefox.zh-CN,Mozilla.Firefox.zh-TW,macos:firefox	auto	name and publisher
+Mozilla|Firefox ESR	Mozilla.Firefox.ESR,Mozilla.Firefox.ESR.MSIX,Mozilla.Firefox.ESR.ach,Mozilla.Firefox.ESR.af,Mozilla.Firefox.ESR.an,Mozilla.Firefox.ESR.ar,Mozilla.Firefox.ESR.ast,Mozilla.Firefox.ESR.az,Mozilla.Firefox.ESR.be,Mozilla.Firefox.ESR.bg,Mozilla.Firefox.ESR.bn,Mozilla.Firefox.ESR.br,Mozilla.Firefox.ESR.bs,Mozilla.Firefox.ESR.ca,Mozilla.Firefox.ESR.ca-valencia,Mozilla.Firefox.ESR.cak,Mozilla.Firefox.ESR.cs,Mozilla.Firefox.ESR.cy,Mozilla.Firefox.ESR.da,Mozilla.Firefox.ESR.de,Mozilla.Firefox.ESR.dsb,Mozilla.Firefox.ESR.el,Mozilla.Firefox.ESR.en-CA,Mozilla.Firefox.ESR.en-GB,Mozilla.Firefox.ESR.eo,Mozilla.Firefox.ESR.es-AR,Mozilla.Firefox.ESR.es-CL,Mozilla.Firefox.ESR.es-ES,Mozilla.Firefox.ESR.es-MX,Mozilla.Firefox.ESR.et,Mozilla.Firefox.ESR.eu,Mozilla.Firefox.ESR.fa,Mozilla.Firefox.ESR.ff,Mozilla.Firefox.ESR.fi,Mozilla.Firefox.ESR.fr,Mozilla.Firefox.ESR.fur,Mozilla.Firefox.ESR.fy-NL,Mozilla.Firefox.ESR.ga-IE,Mozilla.Firefox.ESR.gd,Mozilla.Firefox.ESR.gl,Mozilla.Firefox.ESR.gn,Mozilla.Firefox.ESR.gu-IN,Mozilla.Firefox.ESR.he,Mozilla.Firefox.ESR.hi-IN,Mozilla.Firefox.ESR.hr,Mozilla.Firefox.ESR.hsb,Mozilla.Firefox.ESR.hu,Mozilla.Firefox.ESR.hy-AM,Mozilla.Firefox.ESR.ia,Mozilla.Firefox.ESR.id,Mozilla.Firefox.ESR.is,Mozilla.Firefox.ESR.it,Mozilla.Firefox.ESR.ja,Mozilla.Firefox.ESR.ka,Mozilla.Firefox.ESR.kab,Mozilla.Firefox.ESR.kk,Mozilla.Firefox.ESR.km,Mozilla.Firefox.ESR.kn,Mozilla.Firefox.ESR.ko,Mozilla.Firefox.ESR.lij,Mozilla.Firefox.ESR.lt,Mozilla.Firefox.ESR.lv,Mozilla.Firefox.ESR.mk,Mozilla.Firefox.ESR.mr,Mozilla.Firefox.ESR.ms,Mozilla.Firefox.ESR.my,Mozilla.Firefox.ESR.nb-NO,Mozilla.Firefox.ESR.ne-NP,Mozilla.Firefox.ESR.nl,Mozilla.Firefox.ESR.nn-NO,Mozilla.Firefox.ESR.oc,Mozilla.Firefox.ESR.pa-IN,Mozilla.Firefox.ESR.pl,Mozilla.Firefox.ESR.pt-BR,Mozilla.Firefox.ESR.pt-PT,Mozilla.Firefox.ESR.rm,Mozilla.Firefox.ESR.ro,Mozilla.Firefox.ESR.ru,Mozilla.Firefox.ESR.sat,Mozilla.Firefox.ESR.sc,Mozilla.Firefox.ESR.sco,Mozilla.Firefox.ESR.si,Mozilla.Firefox.ESR.sk,Mozilla.Firefox.ESR.skr,Mozilla.Firefox.ESR.sl,Mozilla.Firefox.ESR.son,Mozilla.Firefox.ESR.sq,Mozilla.Firefox.ESR.sr,Mozilla.Firefox.ESR.sv-SE,Mozilla.Firefox.ESR.szl,Mozilla.Firefox.ESR.ta,Mozilla.Firefox.ESR.te,Mozilla.Firefox.ESR.tg,Mozilla.Firefox.ESR.th,Mozilla.Firefox.ESR.tl,Mozilla.Firefox.ESR.tr,Mozilla.Firefox.ESR.trs,Mozilla.Firefox.ESR.uk,Mozilla.Firefox.ESR.ur,Mozilla.Firefox.ESR.uz,Mozilla.Firefox.ESR.vi,Mozilla.Firefox.ESR.xh,Mozilla.Firefox.ESR.zh-CN,Mozilla.Firefox.ESR.zh-TW,macos:firefox@esr	auto	name and publisher
+mozilla|firefox esr	Mozilla.Firefox.ESR,Mozilla.Firefox.ESR.MSIX,Mozilla.Firefox.ESR.ach,Mozilla.Firefox.ESR.af,Mozilla.Firefox.ESR.an,Mozilla.Firefox.ESR.ar,Mozilla.Firefox.ESR.ast,Mozilla.Firefox.ESR.az,Mozilla.Firefox.ESR.be,Mozilla.Firefox.ESR.bg,Mozilla.Firefox.ESR.bn,Mozilla.Firefox.ESR.br,Mozilla.Firefox.ESR.bs,Mozilla.Firefox.ESR.ca,Mozilla.Firefox.ESR.ca-valencia,Mozilla.Firefox.ESR.cak,Mozilla.Firefox.ESR.cs,Mozilla.Firefox.ESR.cy,Mozilla.Firefox.ESR.da,Mozilla.Firefox.ESR.de,Mozilla.Firefox.ESR.dsb,Mozilla.Firefox.ESR.el,Mozilla.Firefox.ESR.en-CA,Mozilla.Firefox.ESR.en-GB,Mozilla.Firefox.ESR.eo,Mozilla.Firefox.ESR.es-AR,Mozilla.Firefox.ESR.es-CL,Mozilla.Firefox.ESR.es-ES,Mozilla.Firefox.ESR.es-MX,Mozilla.Firefox.ESR.et,Mozilla.Firefox.ESR.eu,Mozilla.Firefox.ESR.fa,Mozilla.Firefox.ESR.ff,Mozilla.Firefox.ESR.fi,Mozilla.Firefox.ESR.fr,Mozilla.Firefox.ESR.fur,Mozilla.Firefox.ESR.fy-NL,Mozilla.Firefox.ESR.ga-IE,Mozilla.Firefox.ESR.gd,Mozilla.Firefox.ESR.gl,Mozilla.Firefox.ESR.gn,Mozilla.Firefox.ESR.gu-IN,Mozilla.Firefox.ESR.he,Mozilla.Firefox.ESR.hi-IN,Mozilla.Firefox.ESR.hr,Mozilla.Firefox.ESR.hsb,Mozilla.Firefox.ESR.hu,Mozilla.Firefox.ESR.hy-AM,Mozilla.Firefox.ESR.ia,Mozilla.Firefox.ESR.id,Mozilla.Firefox.ESR.is,Mozilla.Firefox.ESR.it,Mozilla.Firefox.ESR.ja,Mozilla.Firefox.ESR.ka,Mozilla.Firefox.ESR.kab,Mozilla.Firefox.ESR.kk,Mozilla.Firefox.ESR.km,Mozilla.Firefox.ESR.kn,Mozilla.Firefox.ESR.ko,Mozilla.Firefox.ESR.lij,Mozilla.Firefox.ESR.lt,Mozilla.Firefox.ESR.lv,Mozilla.Firefox.ESR.mk,Mozilla.Firefox.ESR.mr,Mozilla.Firefox.ESR.ms,Mozilla.Firefox.ESR.my,Mozilla.Firefox.ESR.nb-NO,Mozilla.Firefox.ESR.ne-NP,Mozilla.Firefox.ESR.nl,Mozilla.Firefox.ESR.nn-NO,Mozilla.Firefox.ESR.oc,Mozilla.Firefox.ESR.pa-IN,Mozilla.Firefox.ESR.pl,Mozilla.Firefox.ESR.pt-BR,Mozilla.Firefox.ESR.pt-PT,Mozilla.Firefox.ESR.rm,Mozilla.Firefox.ESR.ro,Mozilla.Firefox.ESR.ru,Mozilla.Firefox.ESR.sat,Mozilla.Firefox.ESR.sc,Mozilla.Firefox.ESR.sco,Mozilla.Firefox.ESR.si,Mozilla.Firefox.ESR.sk,Mozilla.Firefox.ESR.skr,Mozilla.Firefox.ESR.sl,Mozilla.Firefox.ESR.son,Mozilla.Firefox.ESR.sq,Mozilla.Firefox.ESR.sr,Mozilla.Firefox.ESR.sv-SE,Mozilla.Firefox.ESR.szl,Mozilla.Firefox.ESR.ta,Mozilla.Firefox.ESR.te,Mozilla.Firefox.ESR.tg,Mozilla.Firefox.ESR.th,Mozilla.Firefox.ESR.tl,Mozilla.Firefox.ESR.tr,Mozilla.Firefox.ESR.trs,Mozilla.Firefox.ESR.uk,Mozilla.Firefox.ESR.ur,Mozilla.Firefox.ESR.uz,Mozilla.Firefox.ESR.vi,Mozilla.Firefox.ESR.xh,Mozilla.Firefox.ESR.zh-CN,Mozilla.Firefox.ESR.zh-TW,macos:firefox@esr	auto	name and publisher
+mozilla|firefox_esr	Mozilla.Firefox.ESR,Mozilla.Firefox.ESR.MSIX,Mozilla.Firefox.ESR.ach,Mozilla.Firefox.ESR.af,Mozilla.Firefox.ESR.an,Mozilla.Firefox.ESR.ar,Mozilla.Firefox.ESR.ast,Mozilla.Firefox.ESR.az,Mozilla.Firefox.ESR.be,Mozilla.Firefox.ESR.bg,Mozilla.Firefox.ESR.bn,Mozilla.Firefox.ESR.br,Mozilla.Firefox.ESR.bs,Mozilla.Firefox.ESR.ca,Mozilla.Firefox.ESR.ca-valencia,Mozilla.Firefox.ESR.cak,Mozilla.Firefox.ESR.cs,Mozilla.Firefox.ESR.cy,Mozilla.Firefox.ESR.da,Mozilla.Firefox.ESR.de,Mozilla.Firefox.ESR.dsb,Mozilla.Firefox.ESR.el,Mozilla.Firefox.ESR.en-CA,Mozilla.Firefox.ESR.en-GB,Mozilla.Firefox.ESR.eo,Mozilla.Firefox.ESR.es-AR,Mozilla.Firefox.ESR.es-CL,Mozilla.Firefox.ESR.es-ES,Mozilla.Firefox.ESR.es-MX,Mozilla.Firefox.ESR.et,Mozilla.Firefox.ESR.eu,Mozilla.Firefox.ESR.fa,Mozilla.Firefox.ESR.ff,Mozilla.Firefox.ESR.fi,Mozilla.Firefox.ESR.fr,Mozilla.Firefox.ESR.fur,Mozilla.Firefox.ESR.fy-NL,Mozilla.Firefox.ESR.ga-IE,Mozilla.Firefox.ESR.gd,Mozilla.Firefox.ESR.gl,Mozilla.Firefox.ESR.gn,Mozilla.Firefox.ESR.gu-IN,Mozilla.Firefox.ESR.he,Mozilla.Firefox.ESR.hi-IN,Mozilla.Firefox.ESR.hr,Mozilla.Firefox.ESR.hsb,Mozilla.Firefox.ESR.hu,Mozilla.Firefox.ESR.hy-AM,Mozilla.Firefox.ESR.ia,Mozilla.Firefox.ESR.id,Mozilla.Firefox.ESR.is,Mozilla.Firefox.ESR.it,Mozilla.Firefox.ESR.ja,Mozilla.Firefox.ESR.ka,Mozilla.Firefox.ESR.kab,Mozilla.Firefox.ESR.kk,Mozilla.Firefox.ESR.km,Mozilla.Firefox.ESR.kn,Mozilla.Firefox.ESR.ko,Mozilla.Firefox.ESR.lij,Mozilla.Firefox.ESR.lt,Mozilla.Firefox.ESR.lv,Mozilla.Firefox.ESR.mk,Mozilla.Firefox.ESR.mr,Mozilla.Firefox.ESR.ms,Mozilla.Firefox.ESR.my,Mozilla.Firefox.ESR.nb-NO,Mozilla.Firefox.ESR.ne-NP,Mozilla.Firefox.ESR.nl,Mozilla.Firefox.ESR.nn-NO,Mozilla.Firefox.ESR.oc,Mozilla.Firefox.ESR.pa-IN,Mozilla.Firefox.ESR.pl,Mozilla.Firefox.ESR.pt-BR,Mozilla.Firefox.ESR.pt-PT,Mozilla.Firefox.ESR.rm,Mozilla.Firefox.ESR.ro,Mozilla.Firefox.ESR.ru,Mozilla.Firefox.ESR.sat,Mozilla.Firefox.ESR.sc,Mozilla.Firefox.ESR.sco,Mozilla.Firefox.ESR.si,Mozilla.Firefox.ESR.sk,Mozilla.Firefox.ESR.skr,Mozilla.Firefox.ESR.sl,Mozilla.Firefox.ESR.son,Mozilla.Firefox.ESR.sq,Mozilla.Firefox.ESR.sr,Mozilla.Firefox.ESR.sv-SE,Mozilla.Firefox.ESR.szl,Mozilla.Firefox.ESR.ta,Mozilla.Firefox.ESR.te,Mozilla.Firefox.ESR.tg,Mozilla.Firefox.ESR.th,Mozilla.Firefox.ESR.tl,Mozilla.Firefox.ESR.tr,Mozilla.Firefox.ESR.trs,Mozilla.Firefox.ESR.uk,Mozilla.Firefox.ESR.ur,Mozilla.Firefox.ESR.uz,Mozilla.Firefox.ESR.vi,Mozilla.Firefox.ESR.xh,Mozilla.Firefox.ESR.zh-CN,Mozilla.Firefox.ESR.zh-TW,macos:firefox@esr	auto	name and publisher
+mozilla|mozilla vpn	Mozilla.VPN,macos:mozilla-vpn	auto	name and publisher
+Mozilla|Mozilla VPN	Mozilla.VPN,macos:mozilla-vpn	auto	name and publisher
+mozilla|thunderbird	Mozilla.Thunderbird,Mozilla.Thunderbird.MSIX,Mozilla.Thunderbird.af,Mozilla.Thunderbird.ar,Mozilla.Thunderbird.ast,Mozilla.Thunderbird.be,Mozilla.Thunderbird.bg,Mozilla.Thunderbird.br,Mozilla.Thunderbird.ca,Mozilla.Thunderbird.cak,Mozilla.Thunderbird.cs,Mozilla.Thunderbird.cy,Mozilla.Thunderbird.da,Mozilla.Thunderbird.de,Mozilla.Thunderbird.dsb,Mozilla.Thunderbird.el,Mozilla.Thunderbird.en-CA,Mozilla.Thunderbird.en-GB,Mozilla.Thunderbird.es-AR,Mozilla.Thunderbird.es-ES,Mozilla.Thunderbird.es-MX,Mozilla.Thunderbird.et,Mozilla.Thunderbird.eu,Mozilla.Thunderbird.fi,Mozilla.Thunderbird.fr,Mozilla.Thunderbird.fy-NL,Mozilla.Thunderbird.ga-IE,Mozilla.Thunderbird.gd,Mozilla.Thunderbird.gl,Mozilla.Thunderbird.he,Mozilla.Thunderbird.hr,Mozilla.Thunderbird.hsb,Mozilla.Thunderbird.hu,Mozilla.Thunderbird.hy-AM,Mozilla.Thunderbird.id,Mozilla.Thunderbird.is,Mozilla.Thunderbird.it,Mozilla.Thunderbird.ja,Mozilla.Thunderbird.ka,Mozilla.Thunderbird.kab,Mozilla.Thunderbird.kk,Mozilla.Thunderbird.ko,Mozilla.Thunderbird.lt,Mozilla.Thunderbird.lv,Mozilla.Thunderbird.ms,Mozilla.Thunderbird.nb-NO,Mozilla.Thunderbird.nl,Mozilla.Thunderbird.nn-NO,Mozilla.Thunderbird.pa-IN,Mozilla.Thunderbird.pl,Mozilla.Thunderbird.pt-BR,Mozilla.Thunderbird.pt-PT,Mozilla.Thunderbird.rm,Mozilla.Thunderbird.ro,Mozilla.Thunderbird.ru,Mozilla.Thunderbird.sk,Mozilla.Thunderbird.sl,Mozilla.Thunderbird.sq,Mozilla.Thunderbird.sr,Mozilla.Thunderbird.sv-SE,Mozilla.Thunderbird.th,Mozilla.Thunderbird.tr,Mozilla.Thunderbird.uk,Mozilla.Thunderbird.uz,Mozilla.Thunderbird.vi,Mozilla.Thunderbird.zh-CN,Mozilla.Thunderbird.zh-TW,macos:thunderbird	auto	name and publisher
+Mozilla|Thunderbird	Mozilla.Thunderbird,Mozilla.Thunderbird.MSIX,Mozilla.Thunderbird.af,Mozilla.Thunderbird.ar,Mozilla.Thunderbird.ast,Mozilla.Thunderbird.be,Mozilla.Thunderbird.bg,Mozilla.Thunderbird.br,Mozilla.Thunderbird.ca,Mozilla.Thunderbird.cak,Mozilla.Thunderbird.cs,Mozilla.Thunderbird.cy,Mozilla.Thunderbird.da,Mozilla.Thunderbird.de,Mozilla.Thunderbird.dsb,Mozilla.Thunderbird.el,Mozilla.Thunderbird.en-CA,Mozilla.Thunderbird.en-GB,Mozilla.Thunderbird.es-AR,Mozilla.Thunderbird.es-ES,Mozilla.Thunderbird.es-MX,Mozilla.Thunderbird.et,Mozilla.Thunderbird.eu,Mozilla.Thunderbird.fi,Mozilla.Thunderbird.fr,Mozilla.Thunderbird.fy-NL,Mozilla.Thunderbird.ga-IE,Mozilla.Thunderbird.gd,Mozilla.Thunderbird.gl,Mozilla.Thunderbird.he,Mozilla.Thunderbird.hr,Mozilla.Thunderbird.hsb,Mozilla.Thunderbird.hu,Mozilla.Thunderbird.hy-AM,Mozilla.Thunderbird.id,Mozilla.Thunderbird.is,Mozilla.Thunderbird.it,Mozilla.Thunderbird.ja,Mozilla.Thunderbird.ka,Mozilla.Thunderbird.kab,Mozilla.Thunderbird.kk,Mozilla.Thunderbird.ko,Mozilla.Thunderbird.lt,Mozilla.Thunderbird.lv,Mozilla.Thunderbird.ms,Mozilla.Thunderbird.nb-NO,Mozilla.Thunderbird.nl,Mozilla.Thunderbird.nn-NO,Mozilla.Thunderbird.pa-IN,Mozilla.Thunderbird.pl,Mozilla.Thunderbird.pt-BR,Mozilla.Thunderbird.pt-PT,Mozilla.Thunderbird.rm,Mozilla.Thunderbird.ro,Mozilla.Thunderbird.ru,Mozilla.Thunderbird.sk,Mozilla.Thunderbird.sl,Mozilla.Thunderbird.sq,Mozilla.Thunderbird.sr,Mozilla.Thunderbird.sv-SE,Mozilla.Thunderbird.th,Mozilla.Thunderbird.tr,Mozilla.Thunderbird.uk,Mozilla.Thunderbird.uz,Mozilla.Thunderbird.vi,Mozilla.Thunderbird.zh-CN,Mozilla.Thunderbird.zh-TW,macos:thunderbird	auto	name and publisher
+mozilla|thunderbird esr	Mozilla.Thunderbird.ESR,Mozilla.Thunderbird.ESR.MSIX,Mozilla.Thunderbird.ESR.af,Mozilla.Thunderbird.ESR.ar,Mozilla.Thunderbird.ESR.ast,Mozilla.Thunderbird.ESR.be,Mozilla.Thunderbird.ESR.bg,Mozilla.Thunderbird.ESR.br,Mozilla.Thunderbird.ESR.ca,Mozilla.Thunderbird.ESR.cak,Mozilla.Thunderbird.ESR.cs,Mozilla.Thunderbird.ESR.cy,Mozilla.Thunderbird.ESR.da,Mozilla.Thunderbird.ESR.de,Mozilla.Thunderbird.ESR.dsb,Mozilla.Thunderbird.ESR.el,Mozilla.Thunderbird.ESR.en-CA,Mozilla.Thunderbird.ESR.en-GB,Mozilla.Thunderbird.ESR.es-AR,Mozilla.Thunderbird.ESR.es-ES,Mozilla.Thunderbird.ESR.es-MX,Mozilla.Thunderbird.ESR.et,Mozilla.Thunderbird.ESR.eu,Mozilla.Thunderbird.ESR.fi,Mozilla.Thunderbird.ESR.fr,Mozilla.Thunderbird.ESR.fy-NL,Mozilla.Thunderbird.ESR.ga-IE,Mozilla.Thunderbird.ESR.gd,Mozilla.Thunderbird.ESR.gl,Mozilla.Thunderbird.ESR.he,Mozilla.Thunderbird.ESR.hr,Mozilla.Thunderbird.ESR.hsb,Mozilla.Thunderbird.ESR.hu,Mozilla.Thunderbird.ESR.hy-AM,Mozilla.Thunderbird.ESR.id,Mozilla.Thunderbird.ESR.is,Mozilla.Thunderbird.ESR.it,Mozilla.Thunderbird.ESR.ja,Mozilla.Thunderbird.ESR.ka,Mozilla.Thunderbird.ESR.kab,Mozilla.Thunderbird.ESR.kk,Mozilla.Thunderbird.ESR.ko,Mozilla.Thunderbird.ESR.lt,Mozilla.Thunderbird.ESR.lv,Mozilla.Thunderbird.ESR.ms,Mozilla.Thunderbird.ESR.nb-NO,Mozilla.Thunderbird.ESR.nl,Mozilla.Thunderbird.ESR.nn-NO,Mozilla.Thunderbird.ESR.pa-IN,Mozilla.Thunderbird.ESR.pl,Mozilla.Thunderbird.ESR.pt-BR,Mozilla.Thunderbird.ESR.pt-PT,Mozilla.Thunderbird.ESR.rm,Mozilla.Thunderbird.ESR.ro,Mozilla.Thunderbird.ESR.ru,Mozilla.Thunderbird.ESR.sk,Mozilla.Thunderbird.ESR.sl,Mozilla.Thunderbird.ESR.sq,Mozilla.Thunderbird.ESR.sr,Mozilla.Thunderbird.ESR.sv-SE,Mozilla.Thunderbird.ESR.th,Mozilla.Thunderbird.ESR.tr,Mozilla.Thunderbird.ESR.uk,Mozilla.Thunderbird.ESR.uz,Mozilla.Thunderbird.ESR.vi,Mozilla.Thunderbird.ESR.zh-CN,Mozilla.Thunderbird.ESR.zh-TW,macos:thunderbird@esr	auto	name and publisher
+mozilla|vpn	Mozilla.VPN,macos:mozilla-vpn	auto	name and publisher
+mp3gain|mp3gain	GlenSawyer.MP3Gain	auto	name and publisher
+mpv-player|mpv	mpv-player.mpv-CI.MSVC	auto	name and publisher
+MRemoteNG|MRemoteNG	mRemoteNG.mRemoteNG,mRemoteNG.mRemoteNG.Nightly	auto	name and publisher
+MSI|MSI Center	MSI.MSICenter	auto	name and publisher
+msys2|msys2	MSYS2.MSYS2	auto	name and publisher
+muCommander|muCommander	macos:mucommander,muCommander.muCommander	auto	name and publisher
+Mumble|Mumble	Mumble.Mumble.Client	auto	name and publisher
+mumble|mumble	Mumble.Mumble.Client	auto	name and publisher
+Muse Group|MuseHub	Muse.MuseHub	auto	name and publisher
+MuseScore|MuseScore	Musescore.Musescore,Musescore.Musescore.3,macos:musescore	auto	name and publisher
+musescore|musescore	Musescore.Musescore,Musescore.Musescore.3,macos:musescore	auto	name and publisher
+Nanosystems|Supremo	Nanosystems.Supremo,macos:supremo	auto	name and publisher
+NASM|NASM	NASM.NASM	auto	name and publisher
+navercorp|mybox	NAVER.MYBOX	auto	name and publisher
+navercorp|whale	NAVER.Whale	auto	name and publisher
+NAVER|NAVER MYBOX Explorer	NAVER.MYBOX	auto	name and publisher
+NAVER|NAVER Whale browser	NAVER.Whale,macos:naver-whale	auto	name and publisher
+naver|whale_browser	NAVER.Whale	auto	name and publisher
+navidrome|navidrome	Navidrome.Navidrome	auto	name and publisher
+nearai|ironclaw	NearAI.IronClaw	auto	name and publisher
+nektos|act	nektos.act	auto	name and publisher
+neovim|neovim	Neovim.Neovim	auto	name and publisher
+netbirdio|netbird	Netbird.Netbird,macos:netbird-app	auto	name and publisher
+NetBird|NetBird	Netbird.Netbird,macos:netbird-app	auto	name and publisher
+netdata|netdata	Netdata.Netdata	auto	name and publisher
+netmaker|netmaker	Netmaker.Netmaker	auto	name and publisher
+Netron|Netron	LutzRoeder.Netron,macos:netron	auto	name and publisher
+Netsetman|NetSetMan	NetSetMan.NetSetMan	auto	name and publisher
+nexmoe|VidBee	Nexmoe.VidBee	auto	name and publisher
+nextchat|nextchat	NextChat.NextChat	auto	name and publisher
+NextChat|NextChat	NextChat.NextChat	auto	name and publisher
+nextcloud|desktop	Nextcloud.NextcloudDesktop	auto	name and publisher
+Nextcloud|Nextcloud	Nextcloud.NextcloudDesktop,macos:nextcloud	auto	name and publisher
+nextcloud|nextcloud	Nextcloud.NextcloudDesktop,macos:nextcloud	auto	name and publisher
+NextCloud|nextcloud/talk	Nextcloud.Talk	auto	name and publisher
+nextcloud|talk	Nextcloud.Talk	auto	name and publisher
+nginxui|nginx ui	0xJacky.nginx-ui	auto	name and publisher
+NickeManarin|ScreenToGif	NickeManarin.ScreenToGif	auto	name and publisher
+Nitro|Nitro PDF Pro	NitroSoftware.NitroPro,NitroSoftware.NitroPro.NLS,macos:nitro-pdf-pro	auto	name and publisher
+NLnet Labs|Unbound	NLnetLabs.Unbound	auto	name and publisher
+nlnetlabs|unbound	NLnetLabs.Unbound	auto	name and publisher
+Nmap Project|Nmap	Insecure.Nmap	auto	name and publisher
+Nmap|Nmap	Insecure.Nmap	auto	name and publisher
+nmap|nmap	Insecure.Nmap	auto	name and publisher
+Node.js|Node.js	OpenJS.NodeJS.12,OpenJS.NodeJS.24,OpenJS.NodeJS.18,OpenJS.NodeJS.19,OpenJS.NodeJS.14,OpenJS.NodeJS.22,OpenJS.NodeJS.7,OpenJS.NodeJS.LTS,OpenJS.NodeJS.23,OpenJS.NodeJS.6,OpenJS.NodeJS.4,OpenJS.NodeJS.10,OpenJS.NodeJS,OpenJS.NodeJS.17,OpenJS.NodeJS.21,OpenJS.NodeJS.16,OpenJS.NodeJS.8,OpenJS.NodeJS.20,OpenJS.NodeJS.15	reviewed	manual
+node.js|node.js	OpenJS.NodeJS.12,OpenJS.NodeJS.24,OpenJS.NodeJS.18,OpenJS.NodeJS.19,OpenJS.NodeJS.14,OpenJS.NodeJS.22,OpenJS.NodeJS.7,OpenJS.NodeJS.LTS,OpenJS.NodeJS.23,OpenJS.NodeJS.6,OpenJS.NodeJS.4,OpenJS.NodeJS.10,OpenJS.NodeJS,OpenJS.NodeJS.17,OpenJS.NodeJS.21,OpenJS.NodeJS.16,OpenJS.NodeJS.8,OpenJS.NodeJS.20,OpenJS.NodeJS.15	reviewed	manual
+nodejs|node.js	OpenJS.NodeJS.12,OpenJS.NodeJS.24,OpenJS.NodeJS.18,OpenJS.NodeJS.19,OpenJS.NodeJS.14,OpenJS.NodeJS.22,OpenJS.NodeJS.7,OpenJS.NodeJS.LTS,OpenJS.NodeJS.23,OpenJS.NodeJS.6,OpenJS.NodeJS.4,OpenJS.NodeJS.10,OpenJS.NodeJS,OpenJS.NodeJS.17,OpenJS.NodeJS.21,OpenJS.NodeJS.16,OpenJS.NodeJS.8,OpenJS.NodeJS.20,OpenJS.NodeJS.15	reviewed	manual
+nodejs|nodejs	OpenJS.NodeJS.12,OpenJS.NodeJS.24,OpenJS.NodeJS.18,OpenJS.NodeJS.19,OpenJS.NodeJS.14,OpenJS.NodeJS.22,OpenJS.NodeJS.7,OpenJS.NodeJS.LTS,OpenJS.NodeJS.23,OpenJS.NodeJS.6,OpenJS.NodeJS.4,OpenJS.NodeJS.10,OpenJS.NodeJS,OpenJS.NodeJS.17,OpenJS.NodeJS.21,OpenJS.NodeJS.16,OpenJS.NodeJS.8,OpenJS.NodeJS.20,OpenJS.NodeJS.15	reviewed	manual
+nodemailer|nodemailer	nodemailer.nodemailer	auto	name and publisher
+NoMachine|NoMachine	NoMachine.NoMachine,macos:nomachine	auto	name and publisher
+nomachine|nomachine	NoMachine.NoMachine,macos:nomachine	auto	name and publisher
+Nord Security|NordVPN	NordSecurity.NordVPN,macos:nordvpn	auto	name and publisher
+Nordvpn|NordVPN	NordSecurity.NordVPN,macos:nordvpn	auto	name and publisher
+nordvpn|nordvpn	NordSecurity.NordVPN,macos:nordvpn	auto	name and publisher
+NortheBridge|luminalshine	NortheBridge.LuminalShine	auto	name and publisher
+notable|notable	notable.notable	auto	name and publisher
+notegen|notegen	codexu.NoteGen	auto	name and publisher
+Notepad++ Project|Notepad++	Notepad++.Notepad++	auto	name and publisher
+Notepad++|Notepad++	Notepad++.Notepad++	auto	name and publisher
+notion|notion	Notion.Notion,macos:notion	auto	name and publisher
+nteract|nteract	macos:nteract,nteract.nteract	auto	name and publisher
+nvidia|cuda toolkit	Nvidia.CUDA	auto	name and publisher
+NVIDIA|CUDA Toolkit	Nvidia.CUDA	auto	name and publisher
+nvidia|geforce now	Nvidia.GeForceNow,macos:nvidia-geforce-now	auto	name and publisher
+NVIDIA|NVIDIA CUDA Toolkit	Nvidia.CUDA	auto	name and publisher
+NVIDIA|NVIDIA GeForce NOW Application	Nvidia.GeForceNow,macos:nvidia-geforce-now	auto	name and publisher
+NVIDIA|PhysX	Nvidia.PhysX,Nvidia.PhysXLegacy	auto	name and publisher
+nzbget|nzbget	nzbget.nzbget	auto	name and publisher
+nzxt|cam	NZXT.CAM	auto	name and publisher
+o2sh|onefetch	o2sh.onefetch	auto	name and publisher
+obot-platform|obot	obot-platform.obot	auto	name and publisher
+obsidian|obsidian	Obsidian.Obsidian,macos:obsidian	auto	name and publisher
+Obsidian|Obsidian	Obsidian.Obsidian,macos:obsidian	auto	name and publisher
+Obsidian|Obsidian Desktop	Obsidian.Obsidian,macos:obsidian	auto	name and publisher
+obsproject|OBS Studio	OBSProject.OBSStudio	auto	name and publisher
+ocaml|opam	OCaml.opam	auto	name and publisher
+OCaml|opam	OCaml.opam	auto	name and publisher
+OISF|suricata	OISF.Suricata	auto	name and publisher
+oisf|suricata	OISF.Suricata	auto	name and publisher
+OISF|Suricata	OISF.Suricata	auto	name and publisher
+Okta|Okta Verify for macOS	Okta.OktaVerify,macos:okta-verify	auto	name and publisher
+Okta|Okta Verify for Windows	Okta.OktaVerify,macos:okta-verify	auto	name and publisher
+ollama|ollama	Ollama.Ollama,Ollama.Ollama.Portable,macos:ollama-app,macos:ollama-binary	auto	name and publisher
+Ollama|Ollama	Ollama.Ollama,Ollama.Ollama.Portable,macos:ollama-app,macos:ollama-binary	auto	name and publisher
+omegat|omegat	OmegaT.OmegaT,macos:omegat	auto	name and publisher
+omnissa|workspace one tunnel	Omnissa.WorkspaceONE.Tunnel	auto	name and publisher
+onecommander|onecommander	MilosParipovic.OneCommander	auto	name and publisher
+onionshare|onionshare	OnionShare.OnionShare,macos:onionshare	auto	name and publisher
+onlook|onlook	OnOff.Onlook,macos:onlook	auto	name and publisher
+open-policy-agent|opa	open-policy-agent.opa	auto	name and publisher
+open-webui|open-webui	OpenWebUI.OpenWebUI,macos:open-webui	auto	name and publisher
+OpenAgentPlatform|Dive	OpenAgentPlatform.Dive	auto	name and publisher
+openagentplatform|dive	OpenAgentPlatform.Dive	auto	name and publisher
+openai|codex	OpenAI.Codex,macos:codex	auto	name and publisher
+OpenAI|Codex CLI	OpenAI.Codex	auto	name and publisher
+OpenAI|Codex Desktop	OpenAI.Codex,macos:codex	auto	name and publisher
+openbao|openbao	OpenBao.OpenBao	auto	name and publisher
+OpenClaw|OpenClaw	macos:openclaw	auto	name and publisher
+openclaw|openclaw	macos:openclaw	auto	name and publisher
+opengeos|GeoLibre	OpenGeos.GeoLibre	auto	name and publisher
+OpenListTeam|OpenList	OpenListTeam.OpenList,OpenListTeam.OpenList.Lite	auto	name and publisher
+openobserve|openobserve	openobserve.openobserve	auto	name and publisher
+OpenObserve|OpenObserve	openobserve.openobserve	auto	name and publisher
+openpolicyagent|open policy agent	open-policy-agent.opa	auto	name and publisher
+openpubkey|opkssh	openpubkey.opkssh	auto	name and publisher
+OpenRefine|OpenRefine	OpenRefine.OpenRefine,macos:openrefine	auto	name and publisher
+openrundev|openrun	OpenRunDev.OpenRun	auto	name and publisher
+opensc project|opensc	OpenSC.OpenSC,macos:opensc-app	auto	name and publisher
+openscad|openscad	OpenSCAD.OpenSCAD,OpenSCAD.OpenSCAD.Nightly,macos:openscad@snapshot	auto	name and publisher
+OpenSC|OpenSC	OpenSC.OpenSC,macos:opensc-app	auto	name and publisher
+OpenSight Software|FlashFXP	OpenSight.FlashFXP	auto	name and publisher
+opentofu|opentofu	OpenTofu.Tofu,OpenTofu.Tofu.Alpha,OpenTofu.Tofu.Beta,OpenTofu.Tofu.RC	auto	name and publisher
+openutau|openutau	stakira.OpenUTAU	auto	name and publisher
+OpenVPN Inc|OpenVPN Connect	OpenVPNTechnologies.OpenVPNConnect	auto	name and publisher
+openvpn|connect	OpenVPNTechnologies.OpenVPNConnect	auto	name and publisher
+OpenVPN|OpenVPN	OpenVPNTechnologies.OpenVPN	auto	name and publisher
+Openvpn|OpenVPN	OpenVPNTechnologies.OpenVPN	auto	name and publisher
+openvpn|openvpn	OpenVPNTechnologies.OpenVPN	auto	name and publisher
+OpenVPN|OpenVPN Connect	OpenVPNTechnologies.OpenVPNConnect	auto	name and publisher
+openwebui|open webui	OpenWebUI.OpenWebUI,macos:open-webui	auto	name and publisher
+openwebui|open_webui	OpenWebUI.OpenWebUI,macos:open-webui	auto	name and publisher
+Oracle Corporation|MySQL Client	Oracle.MySQL	auto	name and publisher
+Oracle Corporation|MySQL Shell	Oracle.MySQLShell,macos:mysql-shell	auto	name and publisher
+Oracle Corporation|Oracle Linux	Oracle.OracleLinux.7.9,Oracle.OracleLinux.8.10,Oracle.OracleLinux.8.7,Oracle.OracleLinux.9.1,Oracle.OracleLinux.9.5	auto	name and publisher
+Oracle Corporation|Oracle VM VirtualBox	Oracle.VirtualBox,macos:virtualbox	reviewed	manual
+Oracle Corporation|VM VirtualBox	Oracle.VirtualBox,macos:virtualbox	reviewed	manual
+oracle|cloud infrastructure cli	Oracle.OCI-CLI	auto	name and publisher
+oracle|mysql	Oracle.MySQL	auto	name and publisher
+oracle|mysql client	Oracle.MySQL	auto	name and publisher
+oracle|mysql connector\/odbc	Oracle.MySQLConnectorODBC	auto	name and publisher
+oracle|mysql shell	Oracle.MySQLShell,macos:mysql-shell	auto	name and publisher
+oracle|virtualbox	Oracle.VirtualBox,macos:virtualbox	reviewed	manual
+Oracle|VM VirtualBox	Oracle.VirtualBox,macos:virtualbox	reviewed	manual
+oracle|vm virtualbox	Oracle.VirtualBox,macos:virtualbox	reviewed	manual
+oracle|vm_virtualbox	Oracle.VirtualBox,macos:virtualbox	reviewed	manual
+Orange-OpenSource|hurl	Orange-OpenSource.Hurl	auto	name and publisher
+oras-project|oras	ORASProject.ORAS	auto	name and publisher
+OrchestratorInc|agent-orchestrator	OrchestratorInc.AgentOrchestrator,macos:agent-orchestrator	auto	name and publisher
+osgeo|geoserver	OSGeo.GeoServer	auto	name and publisher
+osquery|osquery	macos:osquery,osquery.osquery	auto	name and publisher
+outerbase|studio	Outerbase.Studio,macos:bricklink-studio	auto	name and publisher
+outline|outline	GeneralOutline.Outline,macos:getoutline,macos:outline	auto	name and publisher
+Outline|Outline	GeneralOutline.Outline,macos:getoutline,macos:outline	auto	name and publisher
+OwnCloud|OwnCloud	macos:owncloud,ownCloud.ownCloudDesktop	auto	name and publisher
+owncloud|owncloud	macos:owncloud,ownCloud.ownCloudDesktop	auto	name and publisher
+owncloud|owncloud desktop client	ownCloud.ownCloudDesktop	auto	name and publisher
+Panda3D|Panda3D	Panda3D.Panda3D	auto	name and publisher
+pandoc|pandoc	JohnMacFarlane.Pandoc	auto	name and publisher
+pangolin|pangolin	Fossorial.Pangolin,macos:pangolin	auto	name and publisher
+Pangolin|Pangolin	Fossorial.Pangolin,macos:pangolin	auto	name and publisher
+PaperCut|PaperCut NG	PaperCutSoftware.NG	auto	name and publisher
+papercut|papercut ng	PaperCutSoftware.NG	auto	name and publisher
+papercut|papercut_ng	PaperCutSoftware.NG	auto	name and publisher
+Parallels|Desktop	macos:parallels,macos:parallels@20,macos:parallels@26	auto	name and publisher
+parallels|parallels	Parallels.Parallels	auto	name and publisher
+Parallels|Parallels Desktop	Parallels.Parallels,macos:parallels,macos:parallels@20,macos:parallels@26	auto	name and publisher
+Parallels|Parallels Desktop for Mac	macos:parallels,macos:parallels@20,macos:parallels@26	auto	name and publisher
+parsec.cloud|parsec	Parsec.Parsec,macos:parsec	auto	name and publisher
+PassMark Software|OSForensics	PassMark.OSForensics	auto	name and publisher
+PassMark Software|PerformanceTest	PassMark.PerformanceTest	auto	name and publisher
+pbatard|rufus	Rufus.Rufus	auto	name and publisher
+PBH-BTN|PeerBanHelper	PBH-BTN.PeerBanHelper	auto	name and publisher
+PCSX2|pcsx2	PCSX2Team.PCSX2,macos:pcsx2	auto	name and publisher
+pdfforge|PDF Architect	Avanquestpdfforge.PDFArchitect	auto	name and publisher
+PeaZip|PeaZip	Giorgiotani.Peazip	auto	name and publisher
+peazip|peazip	Giorgiotani.Peazip	auto	name and publisher
+peel|peel	macos:peel	auto	name and publisher
+PerryTS|perry	PerryTS.Perry	auto	name and publisher
+pidgin|pidgin	Pidgin.Pidgin	auto	name and publisher
+Pidgin|Pidgin	Pidgin.Pidgin	auto	name and publisher
+planet|planet	macos:planet	auto	name and publisher
+Plane|Plane	macos:plane	auto	name and publisher
+plex|media server	Plex.PlexMediaServer,macos:plex-media-server	auto	name and publisher
+Plex|Media Server	Plex.PlexMediaServer,macos:plex-media-server	auto	name and publisher
+pnpm|pnpm	pnpm.pnpm	auto	name and publisher
+pocketbase|pocketbase	PocketBase.PocketBase	auto	name and publisher
+podman-desktop|podman-desktop	RedHat.Podman-Desktop,macos:podman-desktop	auto	name and publisher
+poppler|poppler	oschwartz10612.Poppler	auto	name and publisher
+portswigger|burp suite community	PortSwigger.BurpSuite.Community	auto	name and publisher
+portswigger|burp suite professional	PortSwigger.BurpSuite.Professional	auto	name and publisher
+PostgreSQL Global Development Group|postgresql	PostgreSQL.PostgreSQL.10,PostgreSQL.PostgreSQL.11,PostgreSQL.PostgreSQL.12,PostgreSQL.PostgreSQL.13,PostgreSQL.PostgreSQL.14,PostgreSQL.PostgreSQL.15,PostgreSQL.PostgreSQL.16,PostgreSQL.PostgreSQL.17,PostgreSQL.PostgreSQL.18,PostgreSQL.PostgreSQL.9	auto	name and publisher
+PostgreSQL Global Development Group|PostgreSQL	PostgreSQL.PostgreSQL.10,PostgreSQL.PostgreSQL.11,PostgreSQL.PostgreSQL.12,PostgreSQL.PostgreSQL.13,PostgreSQL.PostgreSQL.14,PostgreSQL.PostgreSQL.15,PostgreSQL.PostgreSQL.16,PostgreSQL.PostgreSQL.17,PostgreSQL.PostgreSQL.18,PostgreSQL.PostgreSQL.9	auto	name and publisher
+PostgreSQL Project|postgresql	PostgreSQL.PostgreSQL.10,PostgreSQL.PostgreSQL.11,PostgreSQL.PostgreSQL.12,PostgreSQL.PostgreSQL.13,PostgreSQL.PostgreSQL.14,PostgreSQL.PostgreSQL.15,PostgreSQL.PostgreSQL.16,PostgreSQL.PostgreSQL.17,PostgreSQL.PostgreSQL.18,PostgreSQL.PostgreSQL.9	auto	name and publisher
+postgresql|pgadmin	PostgreSQL.pgAdmin	auto	name and publisher
+postgresql|pgadmin_4	PostgreSQL.pgAdmin,macos:pgadmin4	auto	name and publisher
+PostgreSQL|postgresql	PostgreSQL.PostgreSQL.10,PostgreSQL.PostgreSQL.11,PostgreSQL.PostgreSQL.12,PostgreSQL.PostgreSQL.13,PostgreSQL.PostgreSQL.14,PostgreSQL.PostgreSQL.15,PostgreSQL.PostgreSQL.16,PostgreSQL.PostgreSQL.17,PostgreSQL.PostgreSQL.18,PostgreSQL.PostgreSQL.9	auto	name and publisher
+postgresql|postgresql	PostgreSQL.PostgreSQL.10,PostgreSQL.PostgreSQL.11,PostgreSQL.PostgreSQL.12,PostgreSQL.PostgreSQL.13,PostgreSQL.PostgreSQL.14,PostgreSQL.PostgreSQL.15,PostgreSQL.PostgreSQL.16,PostgreSQL.PostgreSQL.17,PostgreSQL.PostgreSQL.18,PostgreSQL.PostgreSQL.9	auto	name and publisher
+PostgreSQL|PostgreSQL	PostgreSQL.PostgreSQL.10,PostgreSQL.PostgreSQL.11,PostgreSQL.PostgreSQL.12,PostgreSQL.PostgreSQL.13,PostgreSQL.PostgreSQL.14,PostgreSQL.PostgreSQL.15,PostgreSQL.PostgreSQL.16,PostgreSQL.PostgreSQL.17,PostgreSQL.PostgreSQL.18,PostgreSQL.PostgreSQL.9	auto	name and publisher
+PostgreSQL|psqlODBC	PostgreSQL.psqlODBC,PostgreSQL.psqlODBC.mimalloc	auto	name and publisher
+posthog|posthog	PostHog.PostHogDesktop	auto	name and publisher
+PostHog|posthog	PostHog.PostHogDesktop	auto	name and publisher
+prefix-dev|pixi	prefix-dev.pixi	auto	name and publisher
+premid|premid	Timeraa.PreMiD	auto	name and publisher
+pretix|pretixSCAN Desktop	Pretix.PretixSCAN	auto	name and publisher
+Preyproject|Prey	Prey.Prey	auto	name and publisher
+prismlauncher|prism launcher	PrismLauncher.PrismLauncher,macos:prismlauncher	auto	name and publisher
+Private Internet Access|Private Internet Access	PrivateInternetAccess.PrivateInternetAccess,macos:private-internet-access	auto	name and publisher
+Progress Software|Progress® Telerik® Fiddler® Classic	Telerik.Fiddler.Classic	auto	name and publisher
+protonmail|protonmail	Proton.ProtonMail,macos:proton-mail	auto	name and publisher
+ProtonVPN|ProtonVPN	Proton.ProtonVPN,macos:protonvpn	auto	name and publisher
+prusa3d|prusaslicer	Prusa3D.PrusaSlicer,macos:prusaslicer	auto	name and publisher
+psf|black	psf.black	auto	name and publisher
+Puppet|Bolt	Puppet.puppet-bolt	auto	name and publisher
+puppet|bolt	Puppet.puppet-bolt	auto	name and publisher
+puppet|puppet agent	Puppet.puppet-agent	auto	name and publisher
+Purocean|Yank Note	purocean.YankNote	auto	name and publisher
+purocean|Yank Note	purocean.YankNote	auto	name and publisher
+putty|putty	PuTTY.PuTTY	auto	name and publisher
+PuTTY|PuTTY	PuTTY.PuTTY	auto	name and publisher
+pypy|pypy	PyPy.PyPy.2.7,PyPy.PyPy.3.11,PyPy.PyPy.3.9	auto	name and publisher
+Python Software Foundation|CPython	Python.Python.2,Python.Python.3.0,Python.Python.3.1,Python.Python.3.10,Python.Python.3.11,Python.Python.3.12,Python.Python.3.13,Python.Python.3.14,Python.Python.3.15,Python.Python.3.2,Python.Python.3.3,Python.Python.3.4,Python.Python.3.5,Python.Python.3.6,Python.Python.3.7,Python.Python.3.8,Python.Python.3.9	reviewed	manual
+python software foundation|python	Python.Python.2,Python.Python.3.0,Python.Python.3.1,Python.Python.3.10,Python.Python.3.11,Python.Python.3.12,Python.Python.3.13,Python.Python.3.14,Python.Python.3.15,Python.Python.3.2,Python.Python.3.3,Python.Python.3.4,Python.Python.3.5,Python.Python.3.6,Python.Python.3.7,Python.Python.3.8,Python.Python.3.9	reviewed	manual
+python|black	psf.black	auto	name and publisher
+python|cpython	Python.Python.2,Python.Python.3.0,Python.Python.3.1,Python.Python.3.10,Python.Python.3.11,Python.Python.3.12,Python.Python.3.13,Python.Python.3.14,Python.Python.3.15,Python.Python.3.2,Python.Python.3.3,Python.Python.3.4,Python.Python.3.5,Python.Python.3.6,Python.Python.3.7,Python.Python.3.8,Python.Python.3.9	reviewed	manual
+python|python	Python.Python.2,Python.Python.3.0,Python.Python.3.1,Python.Python.3.10,Python.Python.3.11,Python.Python.3.12,Python.Python.3.13,Python.Python.3.14,Python.Python.3.15,Python.Python.3.2,Python.Python.3.3,Python.Python.3.4,Python.Python.3.5,Python.Python.3.6,Python.Python.3.7,Python.Python.3.8,Python.Python.3.9	reviewed	manual
+Python|python	Python.Python.2,Python.Python.3.0,Python.Python.3.1,Python.Python.3.10,Python.Python.3.11,Python.Python.3.12,Python.Python.3.13,Python.Python.3.14,Python.Python.3.15,Python.Python.3.2,Python.Python.3.3,Python.Python.3.4,Python.Python.3.5,Python.Python.3.6,Python.Python.3.7,Python.Python.3.8,Python.Python.3.9	auto	name and publisher
+qbittorrent|qbittorrent	qBittorrent.qBittorrent,qBittorrent.qBittorrent.lt2	auto	name and publisher
+qBittorrent|qBittorrent	qBittorrent.qBittorrent,qBittorrent.qBittorrent.lt2	auto	name and publisher
+qBittorrent|qBittorrent client	qBittorrent.qBittorrent,qBittorrent.qBittorrent.lt2	auto	name and publisher
+qgis|QGIS	OSGeo.QGIS,OSGeo.QGIS_LTR,macos:qgis	auto	name and publisher
+QNAP Systems Inc.|NetBak Replicator	QNAP.NetBakReplicator	auto	name and publisher
+QNAP Systems Inc.|Qsirch	QNAP.Qsirch	auto	name and publisher
+QNAP Systems Inc.|Qsync for Mac	QNAP.Qsync	auto	name and publisher
+QNAP Systems Inc.|QVR Pro Client	QNAP.QVRProClient	auto	name and publisher
+qnap|netbak replicator	QNAP.NetBakReplicator	auto	name and publisher
+qnap|qvr pro client	QNAP.QVRProClient	auto	name and publisher
+qpdf|qpdf	QPDF.QPDF	auto	name and publisher
+QuantumNous|new-api	QuantumNous.NewAPI	auto	name and publisher
+quark|quark cloud drive	Alibaba.QuarkCloudDrive,macos:quarkclouddrive	auto	name and publisher
+qutebrowser|qutebrowser	qutebrowser.qutebrowser	auto	name and publisher
+racket|racket	Racket.Racket,macos:racket	auto	name and publisher
+radareorg|radare2	RadareOrg.Radare2	auto	name and publisher
+radare|radare2	RadareOrg.Radare2	auto	name and publisher
+radius-project|radius	Radius.Radius	auto	name and publisher
+Raimersoft|RarmaRadio	Raimersoft.RarmaRadio	auto	name and publisher
+rakuten|viber	Rakuten.Viber,macos:viber	auto	name and publisher
+RARLAB|WinRAR	RARLab.WinRAR	auto	name and publisher
+rarlab|winrar	RARLab.WinRAR	auto	name and publisher
+Raspberry Pi|Raspberry Pi Imager	RaspberryPiFoundation.RaspberryPiImager,macos:raspberry-pi-imager	auto	name and publisher
+RawTherapee|RawTherapee	RawTherapee.RawTherapee,RawTherapee.RawTherapee.Dev,macos:rawtherapee	auto	name and publisher
+razer|synapse 4	RazerInc.RazerInstaller.Synapse4	auto	name and publisher
+rclone|rclone	Rclone.Rclone	auto	name and publisher
+readest|readest	chrox.Readest,macos:readest	auto	name and publisher
+Readwise|Reader	Readwise.Reader,macos:reader	auto	name and publisher
+RealVNC|RealVNC Connect App	RealVNC.RealVNCConnct,macos:realvnc-connect	auto	name and publisher
+realvnc|vnc server	RealVNC.VNCServer	auto	name and publisher
+Redis Labs|redis	Redis.Redis	auto	name and publisher
+redislabs|redis	Redis.Redis	auto	name and publisher
+redis|redis	Redis.Redis	auto	name and publisher
+Redis|Redis	Redis.Redis	auto	name and publisher
+rejetto|hfs	rejetto.hfs,rejetto.hfs.prerelease	auto	name and publisher
+renderdoc|renderdoc	BaldurKarlsson.RenderDoc	auto	name and publisher
+reolink|reolink desktop	Reolink.Reolink	auto	name and publisher
+Replicator|Replicator	macos:replicator	auto	name and publisher
+RightNow-AI|OpenFang	RightNow-AI.OpenFang	auto	name and publisher
+rizinorg|rizin	Rizin.Rizin	auto	name and publisher
+rizin|rizin	Rizin.Rizin	auto	name and publisher
+rizonesoft|Notepad3	Rizonesoft.Notepad3	auto	name and publisher
+rizonesoft|notepad3	Rizonesoft.Notepad3	auto	name and publisher
+Rocket.Chat|Rocket.Chat		blocked	manual
+rocket.chat|rocket.chat	RocketChat.RocketChat,macos:rocket-chat	auto	name and publisher
+rocketchat|rocket.chat	RocketChat.RocketChat,macos:rocket-chat	auto	name and publisher
+RocketChat|Rocket.Chat		blocked	manual
+Rockstar Games|Rockstar Games Launcher	RockstarGames.Launcher	auto	name and publisher
+rotki|rotki	macos:rotki	auto	name and publisher
+rtk-ai|rtk	rtk-ai.rtk	auto	name and publisher
+rust-lang|rust	Rustlang.Rust.GNU,Rustlang.Rust.GNU.LLVM,Rustlang.Rust.MSVC	reviewed	manual
+rustdesk|rustdesk	macos:rustdesk	auto	name and publisher
+RustDesk|RustDesk	macos:rustdesk	auto	name and publisher
+sabnzbd|sabnzbd	SABnzbdTeam.SABnzbd,macos:sabnzbd	auto	name and publisher
+safing|portmaster	Safing.Portmaster	auto	name and publisher
+SagerNet|sing-box	SagerNet.sing-box	auto	name and publisher
+sagernet|sing-box	SagerNet.sing-box	auto	name and publisher
+samsung|galaxy buds manager	Samsung.GalaxyBudsManager	auto	name and publisher
+sandboxie-plus|sandboxie plus	Sandboxie.Plus	auto	name and publisher
+Sandboxie-Plus|Sandboxie Plus	Sandboxie.Plus	auto	name and publisher
+sandboxie|sandboxie	Sandboxie.Classic	auto	name and publisher
+Sandboxie|Sandboxie	Sandboxie.Classic	auto	name and publisher
+Sandboxie|Sandboxie Plus	Sandboxie.Plus	auto	name and publisher
+Santesoft|Sante DICOM Viewer Pro	Santesoft.SanteDicomViewerPro	auto	name and publisher
+santesoft|sante pacs server	Santesoft.SantePacsServer	auto	name and publisher
+Santesoft|Sante PACS Server	Santesoft.SantePacsServer	auto	name and publisher
+sbt|sbt	sbt.sbt	auto	name and publisher
+schollz|croc	schollz.croc	auto	name and publisher
+screentogif|screentogif	NickeManarin.ScreenToGif	auto	name and publisher
+Scribus|Scribus	Scribus.Scribus,macos:scribus,macos:scribus@devel	auto	name and publisher
+seafile|seafile	Seafile.Seafile	auto	name and publisher
+seakee|CPA-Manager-Plus	seakee.CPAManagerPlus	auto	name and publisher
+SERPRO|Assinador Serpro	SERPRO.AssinadorSERPRO	auto	name and publisher
+servo|servo	Servo.Servo	auto	name and publisher
+Session|Session	Session.Session,macos:session	auto	name and publisher
+shadow project|shadow	Shadow.Shadow,macos:shadow,macos:taperlabs-shadow	auto	name and publisher
+Sharemouse|ShareMouse	BartelsMedia.ShareMouse,macos:sharemouse	auto	name and publisher
+sharpemu|sharpemu	sharpemu.SharpEmu	auto	name and publisher
+SideQuestVR|SideQuest	SideQuestVR.SideQuest,SideQuestVR.SideQuestEasyInstaller,macos:sidequest	auto	name and publisher
+sidequestvr|sidequest	SideQuestVR.SideQuest,SideQuestVR.SideQuestEasyInstaller,macos:sidequest	auto	name and publisher
+signal|signal-desktop	OpenWhisperSystems.Signal,OpenWhisperSystems.Signal.Beta,macos:signal,macos:signal@beta	reviewed	manual
+sigoden|aichat	sigoden.AIChat	auto	name and publisher
+sigoden|dufs	sigoden.Dufs	auto	name and publisher
+sigstore|cosign	Sigstore.Cosign	auto	name and publisher
+sigstore|gitsign	Sigstore.Gitsign	auto	name and publisher
+Sipeed|PicoClaw	Sipeed.PicoClaw	auto	name and publisher
+SiYuan|SiYuan	B3log.SiYuan,macos:siyuan	auto	name and publisher
+siyuan|siyuan	B3log.SiYuan,macos:siyuan	auto	name and publisher
+skim-rs|skim	macos:skim,skim-rs.skim	auto	name and publisher
+skyhook-io|radar	macos:radar,skyhook-io.Radar	auto	name and publisher
+skylot|jadx	Skylot.jadx	auto	name and publisher
+smallstep|Step-CA	Smallstep.step-ca	auto	name and publisher
+SMARTBEAR|SoapUI	SmartBear.SoapUI,macos:soapui	auto	name and publisher
+smartbear|soapui	SmartBear.SoapUI,macos:soapui	auto	name and publisher
+Snowflake|Snowflake CLI	Snowflake.SnowflakeCLI	auto	name and publisher
+snowflake|snowflake cli	Snowflake.SnowflakeCLI	auto	name and publisher
+Snowflake|Snowflake ODBC Driver	Snowflake.OdbcDriver,macos:snowflake-odbc	auto	name and publisher
+Softdeluxe|Free Download Manager	SoftDeluxe.FreeDownloadManager,macos:free-download-manager	auto	name and publisher
+Softland|FBackup	Softland.FBackup.9	auto	name and publisher
+softperfect|connection quality monitor	SoftPerfect.ConnectionQualityMonitor	auto	name and publisher
+Softros Systems|LogonExpert	Softros.LogonExpert	auto	name and publisher
+solidtime|solidtime	macos:solidtime	auto	name and publisher
+Sonarr|Sonarr	TeamSonarr.Sonarr	auto	name and publisher
+sonarr|sonarr	TeamSonarr.Sonarr	auto	name and publisher
+SonicWall|Global VPN Client	SonicWall.GlobalVPNClient	auto	name and publisher
+sonicwall|global vpn client	SonicWall.GlobalVPNClient	auto	name and publisher
+SonicWall|NetExtender	SonicWall.NetExtender	auto	name and publisher
+sonicwall|netextender	SonicWall.NetExtender	auto	name and publisher
+splashtop|splashtop business	Splashtop.SplashtopBusiness,macos:splashtop-business	auto	name and publisher
+splashtop|splashtop personal	Splashtop.SplashtopPersonal,macos:splashtop-personal	auto	name and publisher
+splashtop|streamer	Splashtop.SplashtopStreamer,macos:splashtop-streamer	auto	name and publisher
+Splunk|Universal Forwarder	Splunk.UniversalForwarder	auto	name and publisher
+splunk|universal forwarder	Splunk.UniversalForwarder	auto	name and publisher
+splunk|universal_forwarder	Splunk.UniversalForwarder	auto	name and publisher
+SQLite|sqlite	SQLite.SQLite	auto	name and publisher
+SQLite|SQLite	SQLite.SQLite	auto	name and publisher
+sqlite|sqlite	SQLite.SQLite	auto	name and publisher
+squidowl|halloy	macos:halloy,squidowl.halloy	auto	name and publisher
+stacklok|minder	stacklok.minder	auto	name and publisher
+stakira|OpenUtau	stakira.OpenUTAU	auto	name and publisher
+stakpak|agent	macos:agentiloop-agent,stakpak.agent	auto	name and publisher
+staniel359|muffon	staniel359.muffon	auto	name and publisher
+starship|starship	Starship.Starship	auto	name and publisher
+stellarium|stellarium	Stellarium.Stellarium,macos:stellarium	auto	name and publisher
+stepmania|stepmania	StepMania.StepMania	auto	name and publisher
+Stirling-Tools|Stirling-PDF	StirlingTools.StirlingPDF,macos:stirling-pdf	auto	name and publisher
+stirlingpdf|stirling pdf	StirlingTools.StirlingPDF,macos:stirling-pdf	auto	name and publisher
+stirling|stirling pdf	StirlingTools.StirlingPDF,macos:stirling-pdf	auto	name and publisher
+strawberryperl|strawberryperl	StrawberryPerl.StrawberryPerl	auto	name and publisher
+streamlink|streamlink	Streamlink.Streamlink	auto	name and publisher
+streetpea|chiaki-ng	StreetPea.chiaki-ng	auto	name and publisher
+streetwriters|notesnook	Streetwriters.Notesnook,macos:notesnook	auto	name and publisher
+streetwriters|notesnook desktop	Streetwriters.Notesnook,macos:notesnook	auto	name and publisher
+stripe|stripe cli	Stripe.StripeCli	auto	name and publisher
+stripe|stripe-cli	Stripe.StripeCli	auto	name and publisher
+stripe|stripe_cli	Stripe.StripeCli	auto	name and publisher
+Sublime HQ Pty Ltd|Sublime Text 3	SublimeHQ.SublimeText.3	auto	name and publisher
+Sublime HQ Pty Ltd|Sublime Text 4	SublimeHQ.SublimeText.4,SublimeHQ.SublimeText.4.Dev	auto	name and publisher
+super-productivity|super-productivity	JohannesMillan.superProductivity,macos:super-productivity	auto	name and publisher
+superradcompany|microsandbox	SuperRadCompany.Microsandbox	auto	name and publisher
+surrealdb|surrealdb	SurrealDB.SurrealDB	auto	name and publisher
+SUSE|openSUSE Tumbleweed	SUSE.openSUSE.Tumbleweed	auto	name and publisher
+suse|rancher desktop	SUSE.RancherDesktop,SUSE.RancherDesktop.2,macos:rancher	auto	name and publisher
+Suwayomi|Suwayomi-Server	Suwayomi.Suwayomi-Server	auto	name and publisher
+svenstaro|miniserve	svenstaro.miniserve	auto	name and publisher
+sylpheed project|sylpheed	Sylpheed.Sylpheed	auto	name and publisher
+sylpheed|sylpheed	Sylpheed.Sylpheed	auto	name and publisher
+Syncplify, Inc.|Syncplify Server!	Syncplify.Server	auto	name and publisher
+syncthing|syncthing	BillStewart.SyncthingWindowsSetup,Syncthing.Syncthing,macos:syncthing-app	auto	name and publisher
+Syncthing|Syncthing	BillStewart.SyncthingWindowsSetup,Syncthing.Syncthing,macos:syncthing-app	auto	name and publisher
+synology|active backup for business agent	Synology.ActiveBackupForBusinessAgent	auto	name and publisher
+synology|active_backup_for_business_agent	Synology.ActiveBackupForBusinessAgent	auto	name and publisher
+synology|activeprotect agent	Synology.ActiveProtectAgent	auto	name and publisher
+Synology|ActiveProtect Agent	Synology.ActiveProtectAgent	auto	name and publisher
+synology|assistant	Synology.Assistant,macos:synologyassistant	auto	name and publisher
+synology|beedrive desktop	Synology.BeeDrive	auto	name and publisher
+Synology|Chat	Synology.ChatClient,macos:synology-chat	auto	name and publisher
+synology|chat	Synology.ChatClient,macos:synology-chat	auto	name and publisher
+synology|note station client	Synology.NoteStationClient,macos:synology-note-station-client	auto	name and publisher
+synology|presto client	Synology.Presto	auto	name and publisher
+Synology|Synology Active Backup for Business Agent	Synology.ActiveBackupForBusinessAgent	auto	name and publisher
+Synology|Synology Assistant	Synology.Assistant,macos:synologyassistant	auto	name and publisher
+Synology|Synology Note Station Client	Synology.NoteStationClient,macos:synology-note-station-client	auto	name and publisher
+Synology|Synology Presto Client	Synology.Presto	auto	name and publisher
+Sysgauge|SysGauge	Flexense.SysGauge	auto	name and publisher
+t8y2|dbx	macos:dbx,t8y2.DBX	auto	name and publisher
+tailcallhq|forgecode	Tailcall.ForgeCode	auto	name and publisher
+tailscale|tailscale	Tailscale.Tailscale,macos:tailscale-app	auto	name and publisher
+taurusxin|ncmdump	TaurusXin.ncmdump	auto	name and publisher
+Tautulli|Tautulli	Tautulli.Tautulli	auto	name and publisher
+tautulli|tautulli	Tautulli.Tautulli	auto	name and publisher
+tbphp|gpt-load	tbphp.GPTLoad	auto	name and publisher
+TeamViewer|Host	TeamViewer.TeamViewer.Host,macos:teamviewer-host	auto	name and publisher
+teamviewer|host	TeamViewer.TeamViewer.Host,macos:teamviewer-host	auto	name and publisher
+TeamViewer|Quick Support	TeamViewer.TeamViewer.QuickSupport,macos:teamviewer-quicksupport	auto	name and publisher
+TeamViewer|QuickSupport	TeamViewer.TeamViewer.QuickSupport,macos:teamviewer-quicksupport	auto	name and publisher
+teeworlds|teeworlds	MagnusAuvinen.Teeworlds	auto	name and publisher
+Telegram|Desktop	Telegram.TelegramDesktop,macos:telegram-desktop,macos:telegram-desktop@beta	auto	name and publisher
+telegram|telegram desktop	Telegram.TelegramDesktop,macos:telegram-desktop,macos:telegram-desktop@beta	auto	name and publisher
+Telegram|Telegram Desktop	Telegram.TelegramDesktop,macos:telegram-desktop,macos:telegram-desktop@beta	auto	name and publisher
+Temporal Technologies, Inc.|Temporal CLI	Temporal.TemporalCLI	auto	name and publisher
+Tenable, Inc.|Nessus	Tenable.Nessus	auto	name and publisher
+tencent|docs	Tencent.TencentDocs	auto	name and publisher
+tera term project|tera term	TeraTermProject.teraterm,TeraTermProject.teraterm5	auto	name and publisher
+tesseract-ocr|tesseract	tesseract-ocr.tesseract	auto	name and publisher
+tgstation13|tgstation-server	Tgstation.Server	auto	name and publisher
+tgstation|tgstation-server	Tgstation.Server	auto	name and publisher
+The Document Foundation|LibreOffice	TheDocumentFoundation.LibreOffice,macos:libreoffice	auto	name and publisher
+The Node.js Project|Node.js	OpenJS.NodeJS.12,OpenJS.NodeJS.24,OpenJS.NodeJS.18,OpenJS.NodeJS.19,OpenJS.NodeJS.14,OpenJS.NodeJS.22,OpenJS.NodeJS.7,OpenJS.NodeJS.LTS,OpenJS.NodeJS.23,OpenJS.NodeJS.6,OpenJS.NodeJS.4,OpenJS.NodeJS.10,OpenJS.NodeJS,OpenJS.NodeJS.17,OpenJS.NodeJS.21,OpenJS.NodeJS.16,OpenJS.NodeJS.8,OpenJS.NodeJS.20,OpenJS.NodeJS.15	reviewed	manual
+The PostgreSQL Global Development Group|PostgreSQL	PostgreSQL.PostgreSQL.10,PostgreSQL.PostgreSQL.11,PostgreSQL.PostgreSQL.12,PostgreSQL.PostgreSQL.13,PostgreSQL.PostgreSQL.14,PostgreSQL.PostgreSQL.15,PostgreSQL.PostgreSQL.16,PostgreSQL.PostgreSQL.17,PostgreSQL.PostgreSQL.18,PostgreSQL.PostgreSQL.9	auto	name and publisher
+The PostgreSQL Global Development Group|postgresql	PostgreSQL.PostgreSQL.10,PostgreSQL.PostgreSQL.11,PostgreSQL.PostgreSQL.12,PostgreSQL.PostgreSQL.13,PostgreSQL.PostgreSQL.14,PostgreSQL.PostgreSQL.15,PostgreSQL.PostgreSQL.16,PostgreSQL.PostgreSQL.17,PostgreSQL.PostgreSQL.18,PostgreSQL.PostgreSQL.9	auto	name and publisher
+The Wireshark Foundation|Wireshark	WiresharkFoundation.Wireshark,macos:wireshark-app	auto	name and publisher
+the_document_foundation|libreoffice	TheDocumentFoundation.LibreOffice,macos:libreoffice	auto	name and publisher
+thebrowser|arc	TheBrowserCompany.Arc	auto	name and publisher
+thedocumentfoundation|libreoffice	TheDocumentFoundation.LibreOffice,macos:libreoffice	auto	name and publisher
+ThinkInAIXYZ|deepchat	ThinkInAIXYZ.DeepChat,macos:deepchat	auto	name and publisher
+tigervnc|tigervnc	TigerVNC.TigerVNC,macos:tigervnc	auto	name and publisher
+TigerVNC|TigerVNC	TigerVNC.TigerVNC,macos:tigervnc	auto	name and publisher
+tightvnc|tightvnc	GlavSoft.TightVNC	auto	name and publisher
+tildearrow|furnace	tildearrow.Furnace	auto	name and publisher
+tiny-rdm|Tiny RDM	TinyCraft.TinyRDM	auto	name and publisher
+tinyhumansai|OpenHuman	TinyHumansAI.OpenHuman,macos:openhuman	auto	name and publisher
+tinyhumansai|openhuman	TinyHumansAI.OpenHuman,macos:openhuman	auto	name and publisher
+toeverything|AFFiNE	ToEverything.AFFiNE,macos:affine	auto	name and publisher
+Tonec|Internet Download Manager	Tonec.InternetDownloadManager	auto	name and publisher
+TortoiseGit team|TortoiseGit	TortoiseGit.TortoiseGit	auto	name and publisher
+tortoisegit|tortoisegit	TortoiseGit.TortoiseGit	auto	name and publisher
+tradingpaints|trading paints	Rhinode.TradingPaints	auto	name and publisher
+TradingView|Desktop	TradingView.TradingViewDesktop,macos:tradingview	auto	name and publisher
+transmission|transmission	Transmission.Transmission,macos:transmission,macos:transmission@beta	auto	name and publisher
+Trimble|SketchUp	Trimble.SketchUp.2023,Trimble.SketchUp.2025,Trimble.SketchUp.2026,Trimble.SketchUp.2027	auto	name and publisher
+trimble|sketchup	Trimble.SketchUp.2023,Trimble.SketchUp.2025,Trimble.SketchUp.2026,Trimble.SketchUp.2027	auto	name and publisher
+trimble|sketchup viewer	Trimble.SketchUpViewer	auto	name and publisher
+Trimble|SketchUp Viewer	Trimble.SketchUpViewer	auto	name and publisher
+trimble|sketchup_viewer	Trimble.SketchUpViewer	auto	name and publisher
+Ttyplus|MTPutty	TTYPlus.MTPuTTY	auto	name and publisher
+tuist|tuist	macos:tuist	auto	name and publisher
+Tunnelblick|Tunnelblick	macos:tunnelblick,macos:tunnelblick@beta	auto	name and publisher
+tunnelblick|tunnelblick	macos:tunnelblick,macos:tunnelblick@beta	auto	name and publisher
+TurboVNC|TurboVNC	VirtualGL.TurboVNC,macos:turbovnc-viewer	auto	name and publisher
+tutao|tutanota	Tutanota.Tutanota	auto	name and publisher
+twinkletray|twinkle tray	xanderfrangos.twinkletray	auto	name and publisher
+Typora|Typora	appmakes.Typora,macos:typora,macos:typora@dev	auto	name and publisher
+typora|typora	appmakes.Typora,macos:typora,macos:typora@dev	auto	name and publisher
+Ubiquiti Inc|UniFi Network Server	Ubiquiti.UniFiNetworkServer	auto	name and publisher
+Ubiquiti Inc|UniFi OS Server	Ubiquiti.UniFiOSServer	auto	name and publisher
+Ubiquiti Inc|WiFiman Desktop	Ubiquiti.WiFimanDesktop,macos:wifiman	auto	name and publisher
+Ubiquiti Inc|WiFiman Desktop for macOS	Ubiquiti.WiFimanDesktop,macos:wifiman	auto	name and publisher
+uderzo|spacesniffer	UderzoSoftware.SpaceSniffer	auto	name and publisher
+ultimaker|cura	Ultimaker.Cura,macos:ultimaker-cura	auto	name and publisher
+Ultimaker|Cura	Ultimaker.Cura,macos:ultimaker-cura	auto	name and publisher
+ultimaker|ultimaker cura	Ultimaker.Cura,macos:ultimaker-cura	auto	name and publisher
+UltraVNC|UltraVNC	uvncbvba.UltraVNC	auto	name and publisher
+unidata|netcdf	Unidata.NetCDF	auto	name and publisher
+Unified Intents AB|Unified Remote	UnifiedIntents.UnifiedRemote,macos:unified-remote	auto	name and publisher
+Unity3D|Unity Editor	Unity.Unity.2020,Unity.Unity.2021,Unity.Unity.2022,Unity.Unity.2023,Unity.Unity.6000,Unity.Unity.CN.2020,Unity.Unity.CN.2021,Unity.Unity.CN.2022,Unity.Unity.CN.2023,macos:unity	auto	name and publisher
+Universal Audio|UAConnect	UniversalAudio.UAConnect,macos:ua-connect	auto	name and publisher
+universal-ctags|ctags	UniversalCtags.Ctags	auto	name and publisher
+universal_audio|uaconnect	UniversalAudio.UAConnect,macos:ua-connect	auto	name and publisher
+unslothai|unsloth	UnslothAI.Unsloth	auto	name and publisher
+upx|upx	UPX.UPX	auto	name and publisher
+urbackup|urbackup server	UrBackup.UrBackup.Server	auto	name and publisher
+urbackup|urbackup_server	UrBackup.UrBackup.Server	auto	name and publisher
+usebruno|Bruno	Bruno.Bruno,macos:bruno	auto	name and publisher
+usebruno|bruno	Bruno.Bruno,macos:bruno	auto	name and publisher
+usefathom|fathom	Fathom.Fathom,macos:fathom	auto	name and publisher
+uTox|uTox	uTox.uTox	auto	name and publisher
+v2rayA|v2rayA	v2rayA.v2rayA	auto	name and publisher
+valvesoftware|steam client	Valve.Steam,macos:steam	auto	name and publisher
+vapor|vapor	macos:vapor-app	auto	name and publisher
+veeam|agent	Veeam.VeeamAgent,macos:agentiloop-agent	auto	name and publisher
+veeam|veeam agent for windows	Veeam.VeeamAgent	auto	name and publisher
+Velocidex|velociraptor	Velocidex.Velociraptor	auto	name and publisher
+ventismedia|mediamonkey	VentisMedia.MediaMonkey.2024,VentisMedia.MediaMonkey.4,VentisMedia.MediaMonkey.5	auto	name and publisher
+veracrypt|VeraCrypt	IDRIX.VeraCrypt,macos:veracrypt	auto	name and publisher
+vercel|hyper	Vercel.Hyper	auto	name and publisher
+vgmstream|vgmstream	vgmstream.vgmstream	auto	name and publisher
+videolan|VLC	VideoLAN.VLC	auto	name and publisher
+videolan|vlc	VideoLAN.VLC	auto	name and publisher
+videolan|vlc media player	VideoLAN.VLC,VideoLAN.VLC.Nightly,macos:vlc	auto	name and publisher
+VideoLAN|VLC media player	VideoLAN.VLC,VideoLAN.VLC.Nightly,macos:vlc	auto	name and publisher
+videolan|vlc_media_player	VideoLAN.VLC,VideoLAN.VLC.Nightly,macos:vlc	auto	name and publisher
+Vim|Vim	vim.vim,vim.vim.nightly	auto	name and publisher
+vim|vim	vim.vim,vim.vim.nightly	auto	name and publisher
+virustotal|yara	VirusTotal.YARA	auto	name and publisher
+Vita3K|Vita3K	Vita3K.Vita3K	auto	name and publisher
+voidtools|everything	voidtools.Everything,voidtools.Everything.Alpha,voidtools.Everything.Beta	auto	name and publisher
+vrcx-team|VRCX	VRCX.VRCX	auto	name and publisher
+vrcx-team|vrcx	VRCX.VRCX	auto	name and publisher
+vshulcz|deja-vu	vshulcz.deja-vu	auto	name and publisher
+Vxsearch|VX Search	Flexense.VXSearch	auto	name and publisher
+vxsearch|VX Search	Flexense.VXSearch	auto	name and publisher
+WasmEdge|WasmEdge	WasmEdge.WasmEdge	auto	name and publisher
+wasmerio|wasmer	Wasmer.Wasmer	auto	name and publisher
+wasmer|wasmer	Wasmer.Wasmer	auto	name and publisher
+watchguard|authentication gateway	WatchGuard.WatchGuardAuthenticationGateway	auto	name and publisher
+watchguard|authentication_gateway	WatchGuard.WatchGuardAuthenticationGateway	auto	name and publisher
+WatchGuard|Mobile VPN with SSL Client	WatchGuard.MobileVPNWithSSLClient	auto	name and publisher
+WatchGuard|WatchGuard System Manager	WatchGuard.WatchGuardSystemManager	auto	name and publisher
+Waves Audio Ltd.|Waves Central	WavesAudio.WavesCentral,macos:waves-central	auto	name and publisher
+Wazuh|Wazuh Agent	Wazuh.WazuhAgent	auto	name and publisher
+wazuh|wazuh-agent	Wazuh.WazuhAgent	auto	name and publisher
+Wazuh|wazuh-agent	Wazuh.WazuhAgent	auto	name and publisher
+Webdrive|WebDrive	SouthRiverTechnologies.WebDrive	auto	name and publisher
+Western Digital|WD Security	WesternDigital.Security,macos:wd-security	auto	name and publisher
+whiteguo233|OpenBiliClaw	whiteguo233.OpenBiliClaw	auto	name and publisher
+win.rar GmbH|WinRAR	RARLab.WinRAR	auto	name and publisher
+windscribe|windscribe	Windscribe.Windscribe,macos:windscribe	auto	name and publisher
+Windscribe|Windscribe	Windscribe.Windscribe,macos:windscribe	auto	name and publisher
+WinFSP|WinFSP	WinFsp.WinFsp	auto	name and publisher
+winfsp|winfsp	WinFsp.WinFsp	auto	name and publisher
+WinFsp|WinFsp	WinFsp.WinFsp	auto	name and publisher
+winscp|winscp	WinSCP.WinSCP	auto	name and publisher
+winsiderss|System Informer	WinsiderSS.SystemInformer,WinsiderSS.SystemInformer.Canary	auto	name and publisher
+winzip|winzip	Corel.WinZip,macos:winzip	auto	name and publisher
+WinZip|WinZip	Corel.WinZip,macos:winzip	auto	name and publisher
+wireguard|wireguard	WireGuard.WireGuard	auto	name and publisher
+Wireshark Foundation|Wireshark	WiresharkFoundation.Wireshark,macos:wireshark-app	auto	name and publisher
+wireshark|wireshark	WiresharkFoundation.Wireshark,macos:wireshark-app	auto	name and publisher
+Wisecleaner|Wise Care	WiseCleaner.WiseCare365	auto	name and publisher
+Wisecleaner|Wise Care 365	WiseCleaner.WiseCare365	auto	name and publisher
+Wisecleaner|Wise Disk Cleaner	WiseCleaner.WiseDiskCleaner	auto	name and publisher
+wisecleaner|wise force deleter	WiseCleaner.WiseForceDeleter	auto	name and publisher
+wondershare|democreator	Wondershare.DemoCreator	auto	name and publisher
+wondershare|mobiletrans	Wondershare.MobileTrans	auto	name and publisher
+Wondershare|PDFelement	Wondershare.PDFelement.10,Wondershare.PDFelement.11,Wondershare.PDFelement.12,Wondershare.PDFelement.7,Wondershare.PDFelement.8,Wondershare.PDFelement.9	auto	name and publisher
+wondershare|pdfelement	Wondershare.PDFelement.10,Wondershare.PDFelement.11,Wondershare.PDFelement.12,Wondershare.PDFelement.7,Wondershare.PDFelement.8,Wondershare.PDFelement.9	auto	name and publisher
+Wondershare|Wondershare FamiSafe	Wondershare.FamiSafe	auto	name and publisher
+Wondershare|Wondershare MirrorGo	Wondershare.MirrorGo	auto	name and publisher
+Wondershare|Wondershare MobileTrans	Wondershare.MobileTrans	auto	name and publisher
+Wondershare|Wondershare UBackit	Wondershare.UBackit	auto	name and publisher
+XMedia Recode|XMedia Recode	XMediaRecode.XMediaRecode	auto	name and publisher
+Xmind|Xmind	Xmind.Xmind,Xmind.Xmind.8,macos:xmind,macos:xmind@beta	auto	name and publisher
+XnSoft|XnConvert	XnSoft.XnConvert,macos:xnconvert	auto	name and publisher
+xpf0000|FlyEnv	macos:flyenv,xpf0000.FlyEnv	auto	name and publisher
+xyproto|algernon	xyproto.algernon	auto	name and publisher
+Yandex|Browser	Yandex.Browser,macos:yandex	auto	name and publisher
+yandex|yandex browser	Yandex.Browser,macos:yandex	auto	name and publisher
+yandex|yandex_browser	Yandex.Browser,macos:yandex	auto	name and publisher
+yt-dlp project|yt-dlp	yt-dlp.yt-dlp	auto	name and publisher
+yt-dlp_project|yt-dlp	yt-dlp.yt-dlp	auto	name and publisher
+yt-dlp|yt-dlp	yt-dlp.yt-dlp	auto	name and publisher
+Yubico|yubikey-manager	Yubico.YubikeyManager	auto	name and publisher
+Z.ai|Zcode	ZhipuAI.ZCode,macos:zcode	auto	name and publisher
+zed-industries|zed	ZedIndustries.Zed,macos:zed	auto	name and publisher
+zellij-org|zellij	Zellij.Zellij	auto	name and publisher
+zeroclaw-labs|zeroclaw	ZeroClawLabs.ZeroClaw	auto	name and publisher
+zeroclaw-labs|ZeroClaw	ZeroClawLabs.ZeroClaw	auto	name and publisher
+zerotier|zerotierone	ZeroTier.ZeroTierOne,macos:zerotier-one	auto	name and publisher
+zettlr|zettlr	Zettlr.Zettlr,macos:zettlr	auto	name and publisher
+Zettlr|Zettlr	Zettlr.Zettlr,macos:zettlr	auto	name and publisher
+zhanglun|lettura	zhanglun.Lettura	auto	name and publisher
+zoom|remote control	Zoom.ZoomRemoteControl	auto	name and publisher
+zoom|rooms	Zoom.ZoomRooms	auto	name and publisher
+zoom|zoom	Zoom.Zoom,macos:zoom	auto	name and publisher
+Zuler Technology|DeskIn	ZulerTechnology.DeskIn	auto	name and publisher
+zulip|zulip	Zulip.Zulip,macos:zulip	auto	name and publisher

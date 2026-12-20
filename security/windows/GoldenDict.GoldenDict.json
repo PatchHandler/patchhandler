@@ -1,0 +1,19 @@
+{
+ "schema": 2,
+ "package": "GoldenDict.GoldenDict",
+ "platform": "windows",
+ "name": "GoldenDict",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.0.1-1",
+  "1.5.0",
+  "1.5.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2025-53964","products":["goldendict|goldendict"],"sources":["nvd"],"status":"N1 A2","fixed_in":[]}
+ ]
+}

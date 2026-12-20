@@ -1,0 +1,43 @@
+{
+ "schema": 2,
+ "package": "appmakes.Typora",
+ "platform": "windows",
+ "name": "Typora",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.2.5",
+  "1.10.8",
+  "1.11.4",
+  "1.11.5",
+  "1.11.6",
+  "1.12.1",
+  "1.12.2",
+  "1.12.3",
+  "1.12.4",
+  "1.13.2",
+  "1.13.4",
+  "1.13.6",
+  "1.13.7",
+  "1.14.7",
+  "1.14.8",
+  "1.14.18"
+ ],
+ "unresolved": 1,
+ "advisories": [
+  {"cve":"CVE-2022-40011","products":["typora|typora"],"sources":["nvd"],"status":"A1 N15","fixed_in":[]},
+  {"cve":"CVE-2022-43668","products":["Typora|Typora","typora|typora"],"sources":["cvelistV5","nvd"],"status":"A1 N15","fixed_in":["1.4.4"]},
+  {"cve":"CVE-2023-1003","products":["typora|typora"],"sources":["nvd"],"status":"A1 N15","fixed_in":[]},
+  {"cve":"CVE-2023-2316","products":["Typora|Typora","typora|typora"],"sources":["cvelistV5","nvd"],"status":"A1 N15","fixed_in":["1.6.7"]},
+  {"cve":"CVE-2023-2317","products":["Typora|Typora","typora|typora"],"sources":["cvelistV5","nvd"],"status":"A1 N15","fixed_in":["1.6.7"]},
+  {"cve":"CVE-2023-2971","products":["Typora|Typora","typora|typora"],"sources":["cvelistV5","nvd"],"status":"A1 N15","fixed_in":[]},
+  {"cve":"CVE-2023-39703","products":["typora|typora"],"sources":["nvd"],"status":"A1 N15","fixed_in":["1.6.7"]},
+  {"cve":"CVE-2024-31783","products":["typora|typora"],"sources":["nvd"],"status":"A1 N15","fixed_in":[]},
+  {"cve":"CVE-2024-31784","products":["appmakes.io|typora","typora|typora"],"sources":["cvelistV5","nvd"],"status":"A1 N15","fixed_in":["1.8.10"]},
+  {"cve":"CVE-2024-33300","products":["typora|typora"],"sources":["cvelistV5","nvd"],"status":"A1 N15","fixed_in":[]},
+  {"cve":"CVE-2024-41481","products":["typora|typora"],"sources":["nvd"],"status":"A1 N15","fixed_in":["1.9.3"]},
+  {"cve":"CVE-2024-41482","products":["typora|typora"],"sources":["nvd"],"status":"A1 N15","fixed_in":["1.9.3"]}
+ ]
+}

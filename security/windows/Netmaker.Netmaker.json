@@ -1,0 +1,30 @@
+{
+ "schema": 2,
+ "package": "Netmaker.Netmaker",
+ "platform": "windows",
+ "name": "Netmaker",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.24.0",
+  "0.30.0",
+  "0.90.0",
+  "0.99.0",
+  "1.0.0",
+  "1.1.0",
+  "1.2.0",
+  "1.4.0",
+  "1.5.0",
+  "1.5.1",
+  "1.6.0",
+  "1.7.0",
+  "1.8.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-29771","products":["netmaker|netmaker"],"sources":["nvd"],"status":"A6 N7","fixed_in":["1.2"]},
+  {"cve":"CVE-2026-38651","products":["netmaker|netmaker"],"sources":["nvd"],"status":"A8 N5","fixed_in":["1.5"]}
+ ]
+}

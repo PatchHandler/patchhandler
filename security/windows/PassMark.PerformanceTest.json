@@ -1,0 +1,24 @@
+{
+ "schema": 2,
+ "package": "PassMark.PerformanceTest",
+ "platform": "windows",
+ "name": "PerformanceTest 11",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "11.1.1014.0"
+ ],
+ "unresolved": 1,
+ "advisories": [
+  {"cve":"CVE-2026-80112","products":["PassMark Software|PerformanceTest"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-80113","products":["PassMark Software|PerformanceTest"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-80114","products":["PassMark Software|PerformanceTest"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-80115","products":["PassMark Software|PerformanceTest"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-80116","products":["PassMark Software|PerformanceTest"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-80117","products":["PassMark Software|PerformanceTest"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-80118","products":["PassMark Software|PerformanceTest"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-80119","products":["PassMark Software|PerformanceTest"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]}
+ ]
+}

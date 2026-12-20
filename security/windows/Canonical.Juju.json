@@ -1,0 +1,42 @@
+{
+ "schema": 2,
+ "package": "Canonical.Juju",
+ "platform": "windows",
+ "name": "Juju",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.8.9",
+  "2.9.0",
+  "2.9.5",
+  "2.9.7",
+  "2.9.8",
+  "2.9.9",
+  "2.9.10",
+  "2.9.12",
+  "2.9.25",
+  "2.9.26",
+  "2.9.27",
+  "2.9.29",
+  "3.1.2"
+ ],
+ "unresolved": 1,
+ "advisories": [
+  {"cve":"CVE-2024-6984","products":["Canonical Ltd.|Juju","canonical|juju"],"sources":["cvelistV5","nvd"],"status":"N1 A12","fixed_in":["2.9.50","3.1.9","3.3.5","3.3.6","3.4.5","3.5.3"]},
+  {"cve":"CVE-2024-7558","products":["canonical|juju"],"sources":["nvd"],"status":"A13","fixed_in":["2.9.51","3.1.10","3.2.4","3.3.7","3.4.6","3.5.4"]},
+  {"cve":"CVE-2024-8037","products":["canonical|juju"],"sources":["nvd"],"status":"A13","fixed_in":["2.9.51","3.1.10","3.3.7","3.4.6","3.5.4"]},
+  {"cve":"CVE-2024-8038","products":["canonical|juju"],"sources":["nvd"],"status":"A13","fixed_in":["2.9.51","3.1.10","3.3.7","3.4.6","3.5.4"]},
+  {"cve":"CVE-2025-0928","products":["canonical|juju"],"sources":["nvd"],"status":"A13","fixed_in":["2.9.52","3.6.8"]},
+  {"cve":"CVE-2025-53512","products":["canonical|juju"],"sources":["nvd"],"status":"A13","fixed_in":["2.9.52","3.6.8"]},
+  {"cve":"CVE-2025-53513","products":["canonical|juju"],"sources":["nvd"],"status":"A13","fixed_in":["2.9.52","3.6.8"]},
+  {"cve":"CVE-2025-68152","products":["canonical|juju"],"sources":["nvd"],"status":"N1 A11 N1","fixed_in":[]},
+  {"cve":"CVE-2025-68153","products":["canonical|juju"],"sources":["nvd"],"status":"N1 A11 N1","fixed_in":[]},
+  {"cve":"CVE-2026-32691","products":["canonical|juju"],"sources":["nvd"],"status":"N12 A1","fixed_in":["3.6.19"]},
+  {"cve":"CVE-2026-32693","products":["canonical|juju"],"sources":["nvd"],"status":"N12 A1","fixed_in":["3.6.19"]},
+  {"cve":"CVE-2026-32694","products":["canonical|juju"],"sources":["nvd"],"status":"N12 A1","fixed_in":["3.6.19"]},
+  {"cve":"CVE-2026-5412","products":["canonical|juju"],"sources":["nvd"],"status":"A12 N1","fixed_in":["2.9.57","3.6.21"]},
+  {"cve":"CVE-2026-5774","products":["canonical|juju"],"sources":["nvd"],"status":"A13","fixed_in":["2.9.57","3.6.21","4.0.6"]}
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "schema": 2,
+ "package": "macos:iterm2@beta",
+ "platform": "macos",
+ "name": "iTerm2",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "3.7.11beta1"
+ ],
+ "unresolved": 3,
+ "advisories": [
+  {"cve":"CVE-2026-123014","products":["iTerm2|iTerm2"],"sources":["cvelistV5"],"status":"U1","fixed_in":["3.7.7-pre2"]}
+ ]
+}

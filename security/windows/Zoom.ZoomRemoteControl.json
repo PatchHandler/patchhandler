@@ -1,0 +1,26 @@
+{
+ "schema": 2,
+ "package": "Zoom.ZoomRemoteControl",
+ "platform": "windows",
+ "name": "ZoomRemoteControl",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "6.0.281",
+  "6.1.320",
+  "6.1.351",
+  "6.3.386",
+  "6.3.392",
+  "6.4.416",
+  "6.5.427",
+  "7.0.449",
+  "7.1.463",
+  "7.1.465"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-53406","products":["zoom|remote control"],"sources":["nvd"],"status":"A7 N3","fixed_in":["7.0"]}
+ ]
+}

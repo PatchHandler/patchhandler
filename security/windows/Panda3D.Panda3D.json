@@ -1,0 +1,20 @@
+{
+ "schema": 2,
+ "package": "Panda3D.Panda3D",
+ "platform": "windows",
+ "name": "Panda3D SDK",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.10.14",
+  "1.10.15"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-22188","products":["Panda3D|Panda3D"],"sources":["cvelistV5"],"status":"A2","fixed_in":[]},
+  {"cve":"CVE-2026-22189","products":["Panda3D|Panda3D"],"sources":["cvelistV5"],"status":"A2","fixed_in":[]},
+  {"cve":"CVE-2026-22190","products":["Panda3D|Panda3D"],"sources":["cvelistV5"],"status":"A2","fixed_in":[]}
+ ]
+}

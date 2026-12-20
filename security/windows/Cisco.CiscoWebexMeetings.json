@@ -1,0 +1,25 @@
+{
+ "schema": 2,
+ "package": "Cisco.CiscoWebexMeetings",
+ "platform": "windows",
+ "name": "Cisco Webex Meetings",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "42.2.2.33",
+  "42.4.1.12",
+  "43.8.2.6",
+  "44.4.0.159",
+  "45.6.3.12",
+  "45.6.4.8"
+ ],
+ "unresolved": 42,
+ "advisories": [
+  {"cve":"CVE-2020-3182","products":["Cisco|Cisco Webex Meetings"],"sources":["cvelistV5"],"status":"A6","fixed_in":[]},
+  {"cve":"CVE-2026-20149","products":["Cisco|Cisco Webex Meetings"],"sources":["cvelistV5"],"status":"U6","fixed_in":[]},
+  {"cve":"CVE-2026-20184","products":["Cisco|Cisco Webex Meetings"],"sources":["cvelistV5"],"status":"U6","fixed_in":[]},
+  {"cve":"CVE-2026-20219","products":["Cisco|Cisco Webex Meetings"],"sources":["cvelistV5"],"status":"U6","fixed_in":[]}
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "schema": 2,
+ "package": "Microsoft.OfficeDeploymentTool",
+ "platform": "windows",
+ "name": "Office Deployment Tool",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "16.0.16731.20398",
+  "16.0.17830.20162",
+  "16.0.19029.20136",
+  "16.0.19029.20278",
+  "16.0.19231.20072",
+  "16.0.19231.20156",
+  "16.0.19426.20170",
+  "16.0.19725.20126",
+  "16.0.19822.20114",
+  "16.0.19929.20062",
+  "16.0.19929.20090",
+  "16.0.20026.20112",
+  "16.0.20131.20090",
+  "16.0.20228.20124",
+  "16.0.20326.20112",
+  "16.0.20430.20146",
+  "16.0.20527.20150"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-20943","products":["microsoft|office deployment tool"],"sources":["nvd"],"status":"A6 N11","fixed_in":["16.0.19426.20170"]}
+ ]
+}

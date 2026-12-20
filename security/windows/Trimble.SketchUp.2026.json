@@ -1,0 +1,23 @@
+{
+ "schema": 2,
+ "package": "Trimble.SketchUp.2026",
+ "platform": "windows",
+ "name": "SketchUp 2026",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "26.1.189",
+  "26.1.251",
+  "26.1.252",
+  "26.1.256",
+  "26.2.243"
+ ],
+ "unresolved": 2,
+ "advisories": [
+  {"cve":"CVE-2025-15062","products":["Trimble|SketchUp"],"sources":["cvelistV5"],"status":"U5","fixed_in":[]},
+  {"cve":"CVE-2026-121741","products":["Trimble|SketchUp"],"sources":["cvelistV5"],"status":"U2 A1 U2","fixed_in":[]},
+  {"cve":"CVE-2026-9264","products":["Trimble|SketchUp"],"sources":["cvelistV5"],"status":"U5","fixed_in":[]}
+ ]
+}

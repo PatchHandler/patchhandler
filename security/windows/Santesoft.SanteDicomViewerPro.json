@@ -1,0 +1,30 @@
+{
+ "schema": 2,
+ "package": "Santesoft.SanteDicomViewerPro",
+ "platform": "windows",
+ "name": "Sante DICOM Viewer Pro",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "14.0.13",
+  "14.0.14",
+  "14.0.15",
+  "14.1.1",
+  "14.1.2",
+  "14.2.0",
+  "14.2.1",
+  "14.2.2",
+  "14.2.3",
+  "14.2.4",
+  "14.2.5",
+  "14.2.6",
+  "14.2.7"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2025-2480","products":["Santesoft|Sante DICOM Viewer Pro"],"sources":["cvelistV5"],"status":"A5 N8","fixed_in":[]},
+  {"cve":"CVE-2025-5307","products":["Santesoft|Sante DICOM Viewer Pro"],"sources":["cvelistV5"],"status":"A7 N6","fixed_in":[]}
+ ]
+}

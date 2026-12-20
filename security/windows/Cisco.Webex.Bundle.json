@@ -1,0 +1,14 @@
+{
+ "schema": 2,
+ "package": "Cisco.Webex.Bundle",
+ "platform": "windows",
+ "name": "Webex",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "same_as": "Cisco.Webex",
+ "note": "Status for each listed version equals the same version in the parent package file.",
+ "versions": [
+  "46.8.0.35631"
+ ]
+}

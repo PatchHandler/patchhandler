@@ -1,0 +1,21 @@
+{
+ "schema": 2,
+ "package": "QNAP.Qsirch",
+ "platform": "windows",
+ "name": "Qsirch PC Edition",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.0.2.0",
+  "1.0.7.0",
+  "1.0.10.0",
+  "1.0.12.0d7ee4f",
+  "1.0.13.3a90ad3"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-50619","products":["QNAP Systems Inc.|Qsirch"],"sources":["cvelistV5"],"status":"U5","fixed_in":[]}
+ ]
+}

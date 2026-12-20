@@ -1,0 +1,31 @@
+{
+ "schema": 2,
+ "package": "mcmilk.7zip-zstd",
+ "platform": "windows",
+ "name": "7-Zip ZS",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "19.00 ZS v1.4.5 R2",
+  "21.02 ZS v1.5.0 R1",
+  "21.03 ZS v1.5.0 R1",
+  "21.03 ZS v1.5.0 R2",
+  "22.01 ZS v1.5.2 R1",
+  "22.01 ZS v1.5.4 R2",
+  "22.01 ZS v1.5.4 R3",
+  "22.01 ZS v1.5.4 R4",
+  "22.01 ZS v1.5.5 R2",
+  "22.01 ZS v1.5.5 R3",
+  "24.09 ZS v1.5.6 R1",
+  "24.09 ZS v1.5.7 R1",
+  "25.01 ZS v1.5.7 R2",
+  "25.01 ZS v1.5.7 R4",
+  "26.02-v1.5.7-R2"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-111497","products":["mcmilk|7-zip-zstd"],"sources":["nvd"],"status":"U15","fixed_in":[]}
+ ]
+}

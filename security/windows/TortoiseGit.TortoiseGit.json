@@ -1,0 +1,30 @@
+{
+ "schema": 2,
+ "package": "TortoiseGit.TortoiseGit",
+ "platform": "windows",
+ "name": "TortoiseGit",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.11.0.0",
+  "2.12.0.0",
+  "2.13.0.1",
+  "2.14.0.0",
+  "2.14.0.1",
+  "2.15.0.0",
+  "2.16.0.0",
+  "2.17.0.0",
+  "2.17.0.2",
+  "2.18.0.0",
+  "2.18.0.1",
+  "2.19.0",
+  "2.19.1.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2024-31497","products":["tortoisegit|tortoisegit"],"sources":["nvd"],"status":"A6 N7","fixed_in":["2.15.0.1"]},
+  {"cve":"CVE-2026-11968","products":["TortoiseGit team|TortoiseGit"],"sources":["cvelistV5"],"status":"A11 N2","fixed_in":["2.19"]}
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "schema": 2,
+ "package": "Asus.ArmouryCrate",
+ "platform": "windows",
+ "name": "ArmouryCrate",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "6.5.7.0"
+ ],
+ "unresolved": 8,
+ "advisories": [
+  {"cve":"CVE-2026-102438","products":["ASUS|Armoury Crate"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-110464","products":["ASUS|Armoury Crate"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2026-112115","products":["ASUS|Armoury Crate"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-12962","products":["ASUS|Armoury Crate"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-16003","products":["ASUS|Armoury Crate"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-16004","products":["ASUS|Armoury Crate"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-16005","products":["ASUS|Armoury Crate"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-16006","products":["ASUS|Armoury Crate"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-18023","products":["ASUS|Armoury Crate"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-75808","products":["ASUS|Armoury Crate"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-75809","products":["ASUS|Armoury Crate"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-75810","products":["ASUS|Armoury Crate"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-75811","products":["ASUS|Armoury Crate"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-8070","products":["ASUS|Armoury Crate"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-8918","products":["ASUS|Armoury Crate"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]}
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "schema": 2,
+ "package": "Google.Chrome",
+ "platform": "windows",
+ "name": "Google Chrome",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "159.0.8154.108",
+  "159.0.8154.113"
+ ],
+ "unresolved": 245,
+ "advisories": [
+  {"cve":"CVE-2026-155242","products":["Google|Chrome"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["159.0.8154.112"]},
+  {"cve":"CVE-2026-155243","products":["Google|Chrome"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["159.0.8154.112"]},
+  {"cve":"CVE-2026-155244","products":["Google|Chrome"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["159.0.8154.112"]},
+  {"cve":"CVE-2026-155245","products":["Google|Chrome"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["159.0.8154.112"]},
+  {"cve":"CVE-2026-155246","products":["Google|Chrome"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["159.0.8154.112"]},
+  {"cve":"CVE-2026-155247","products":["Google|Chrome"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["159.0.8154.112"]},
+  {"cve":"CVE-2026-155248","products":["Google|Chrome"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["159.0.8154.112"]},
+  {"cve":"CVE-2026-155249","products":["Google|Chrome"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["159.0.8154.112"]},
+  {"cve":"CVE-2026-155250","products":["Google|Chrome"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["159.0.8154.112"]},
+  {"cve":"CVE-2026-155251","products":["Google|Chrome"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["159.0.8154.112"]},
+  {"cve":"CVE-2026-155252","products":["Google|Chrome"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["159.0.8154.112"]},
+  {"cve":"CVE-2026-155253","products":["Google|Chrome"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["159.0.8154.112"]},
+  {"cve":"CVE-2026-155254","products":["Google|Chrome"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["159.0.8154.112"]},
+  {"cve":"CVE-2026-155255","products":["Google|Chrome"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["159.0.8154.112"]},
+  {"cve":"CVE-2026-155256","products":["Google|Chrome"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["159.0.8154.112"]},
+  {"cve":"CVE-2026-155257","products":["Google|Chrome"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["159.0.8154.112"]}
+ ]
+}

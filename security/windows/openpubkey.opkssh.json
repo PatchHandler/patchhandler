@@ -1,0 +1,36 @@
+{
+ "schema": 2,
+ "package": "openpubkey.opkssh",
+ "platform": "windows",
+ "name": "OpenPubkey SSH",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.3.0",
+  "0.4.0",
+  "0.5.1",
+  "0.6.0",
+  "0.6.1",
+  "0.7.0",
+  "0.8.0",
+  "0.9.0",
+  "0.10.0",
+  "0.11.0",
+  "0.12.0",
+  "0.13.0",
+  "0.14.0",
+  "0.15.0",
+  "0.16.0",
+  "0.17.0",
+  "0.19.0",
+  "0.19.1",
+  "0.19.2",
+  "0.20.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2025-4658","products":["openpubkey|opkssh"],"sources":["nvd"],"status":"A2 N18","fixed_in":["0.5"]}
+ ]
+}

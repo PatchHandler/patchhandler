@@ -1,0 +1,23 @@
+{
+ "schema": 2,
+ "package": "Microsoft.RemoteHelp",
+ "platform": "windows",
+ "name": "Remote help",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "5.1.1419.0",
+  "5.1.1998.0",
+  "5.2.1037.0",
+  "5.2.1040.0",
+  "5.2.1210.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-55013","products":["microsoft|remote help"],"sources":["nvd"],"status":"A3 N2","fixed_in":["5.2.1040"]},
+  {"cve":"CVE-2026-55014","products":["microsoft|remote help"],"sources":["nvd"],"status":"A2 N3","fixed_in":["5.2.1037"]},
+  {"cve":"CVE-2026-55015","products":["microsoft|remote help"],"sources":["nvd"],"status":"A3 N2","fixed_in":["5.2.1040"]}
+ ]
+}

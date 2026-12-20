@@ -1,0 +1,27 @@
+{
+ "schema": 2,
+ "package": "Python.Python.3.15",
+ "platform": "windows",
+ "name": "Python 3.15",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "3.15.2",
+  "3.15.3"
+ ],
+ "unresolved": 33,
+ "advisories": [
+  {"cve":"CVE-2026-103995","products":["Python Software Foundation|CPython"],"sources":["cvelistV5"],"status":"A2","fixed_in":["3.16"]},
+  {"cve":"CVE-2026-107784","products":["Python Software Foundation|CPython"],"sources":["cvelistV5"],"status":"A2","fixed_in":["3.16"]},
+  {"cve":"CVE-2026-115559","products":["Python Software Foundation|CPython"],"sources":["cvelistV5"],"status":"A2","fixed_in":["3.16"]},
+  {"cve":"CVE-2026-115791","products":["Python Software Foundation|CPython"],"sources":["cvelistV5"],"status":"A2","fixed_in":["3.16"]},
+  {"cve":"CVE-2026-116566","products":["Python Software Foundation|CPython"],"sources":["cvelistV5"],"status":"A2","fixed_in":["3.16"]},
+  {"cve":"CVE-2026-124249","products":["Python Software Foundation|CPython"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":["3.14.11","3.15.3","3.16-pre2"]},
+  {"cve":"CVE-2026-147483","products":["Python Software Foundation|CPython"],"sources":["cvelistV5"],"status":"A2","fixed_in":["3.16-pre3"]},
+  {"cve":"CVE-2026-16052","products":["Python Software Foundation|CPython"],"sources":["cvelistV5"],"status":"A2","fixed_in":["3.16"]},
+  {"cve":"CVE-2026-19552","products":["Python Software Foundation|CPython"],"sources":["cvelistV5"],"status":"A2","fixed_in":["3.16-pre2"]},
+  {"cve":"CVE-2026-19672","products":["Python Software Foundation|CPython"],"sources":["cvelistV5"],"status":"A2","fixed_in":["3.16"]}
+ ]
+}

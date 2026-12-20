@@ -1,0 +1,43 @@
+{
+ "schema": 2,
+ "package": "xanderfrangos.twinkletray",
+ "platform": "windows",
+ "name": "Twinkle Tray",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.12.2",
+  "1.13.1",
+  "1.13.9",
+  "1.13.10",
+  "1.13.11",
+  "1.14.0",
+  "1.14.1",
+  "1.14.2",
+  "1.14.3",
+  "1.14.7",
+  "1.14.8",
+  "1.15.1",
+  "1.15.2",
+  "1.15.3",
+  "1.15.4",
+  "1.15.5",
+  "1.16.0",
+  "1.16.1",
+  "1.16.2",
+  "1.16.3",
+  "1.16.4",
+  "1.16.5",
+  "1.16.6",
+  "1.16.7",
+  "1.17.0",
+  "1.17.1",
+  "1.17.2"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2021-28119","products":["twinkletray|twinkle tray"],"sources":["nvd"],"status":"A2 N25","fixed_in":[]}
+ ]
+}

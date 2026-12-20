@@ -1,0 +1,35 @@
+{
+ "schema": 2,
+ "package": "NitroSoftware.NitroPro",
+ "platform": "windows",
+ "name": "Nitro PDF Pro",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "13.70.8.82",
+  "14.22.1.0",
+  "14.24.1.0",
+  "14.26.1.0",
+  "14.27.2.0",
+  "14.28.4.2",
+  "14.28.5.0",
+  "14.32.0.15",
+  "14.34.1.0",
+  "14.34.2.0",
+  "14.35.1.0",
+  "14.36.1.0",
+  "14.37.2.0",
+  "14.39.0.18",
+  "14.41.1.4",
+  "14.42.0.34",
+  "14.43.5.0",
+  "14.43.6.0",
+  "14.43.7.0"
+ ],
+ "unresolved": 3,
+ "advisories": [
+  {"cve":"CVE-2026-126675","products":["Nitro|Nitro PDF Pro"],"sources":["cvelistV5"],"status":"A19","fixed_in":["26.4"]}
+ ]
+}

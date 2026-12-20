@@ -1,0 +1,36 @@
+{
+ "schema": 2,
+ "package": "Microsoft.AzureMonitorAgent",
+ "platform": "windows",
+ "name": "Azure Monitor Agent",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.26.0.0",
+  "1.29.0.0",
+  "1.31.0.0",
+  "1.36.0.0",
+  "1.37.1.0",
+  "1.38.1.0",
+  "1.39.0.0",
+  "1.41.0.0",
+  "1.43.0.0",
+  "1.44.0.0",
+  "1.46.1.0",
+  "1.47.1.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2024-38097","products":["microsoft|azure monitor agent"],"sources":["nvd"],"status":"A2 N10","fixed_in":["1.30"]},
+  {"cve":"CVE-2025-47988","products":["microsoft|azure monitor agent"],"sources":["nvd"],"status":"A3 N9","fixed_in":["1.35.1"]},
+  {"cve":"CVE-2025-59285","products":["microsoft|azure monitor agent"],"sources":["nvd"],"status":"A4 N8","fixed_in":["1.36.3"]},
+  {"cve":"CVE-2025-59494","products":["microsoft|azure monitor agent"],"sources":["nvd"],"status":"A5 N7","fixed_in":["1.38.1"]},
+  {"cve":"CVE-2025-59504","products":["microsoft|azure monitor agent"],"sources":["nvd"],"status":"A4 N8","fixed_in":["1.37.1"]},
+  {"cve":"CVE-2025-62550","products":["microsoft|azure monitor agent"],"sources":["nvd"],"status":"A3 N9","fixed_in":["1.35.9"]},
+  {"cve":"CVE-2026-32168","products":["microsoft|azure monitor agent"],"sources":["nvd"],"status":"A3 N9","fixed_in":["1.35.9"]},
+  {"cve":"CVE-2026-32192","products":["microsoft|azure monitor agent"],"sources":["nvd"],"status":"A7 N5","fixed_in":["1.41"]},
+  {"cve":"CVE-2026-42830","products":["microsoft|azure monitor agent"],"sources":["nvd"],"status":"A8 N4","fixed_in":["1.42"]}
+ ]
+}

@@ -1,0 +1,26 @@
+{
+ "schema": 2,
+ "package": "macos:mistral-vibe-app",
+ "platform": "macos",
+ "name": "Mistral Vibe",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.13.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-109428","products":["mistralai|mistral-vibe"],"sources":["cvelistV5"],"status":"A1","fixed_in":["2.25.5"]},
+  {"cve":"CVE-2026-109429","products":["mistralai|mistral-vibe"],"sources":["cvelistV5"],"status":"A1","fixed_in":["2.25.4"]},
+  {"cve":"CVE-2026-116843","products":["mistralai|mistral-vibe"],"sources":["cvelistV5"],"status":"A1","fixed_in":["3.0.3"]},
+  {"cve":"CVE-2026-122133","products":["mistralai|mistral-vibe"],"sources":["cvelistV5"],"status":"A1","fixed_in":["2.25.5"]},
+  {"cve":"CVE-2026-122134","products":["mistralai|mistral-vibe"],"sources":["cvelistV5"],"status":"A1","fixed_in":["2.25.7"]},
+  {"cve":"CVE-2026-122135","products":["mistralai|mistral-vibe"],"sources":["cvelistV5"],"status":"A1","fixed_in":["3.0.3"]},
+  {"cve":"CVE-2026-67623","products":["mistralai|mistral-vibe"],"sources":["cvelistV5"],"status":"A1","fixed_in":["2.23.3"]},
+  {"cve":"CVE-2026-87984","products":["mistralai|mistral-vibe"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2026-87986","products":["mistralai|mistral-vibe"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2026-93993","products":["mistralai|mistral-vibe"],"sources":["cvelistV5"],"status":"A1","fixed_in":["2.25.5"]}
+ ]
+}

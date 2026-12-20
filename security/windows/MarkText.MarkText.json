@@ -1,0 +1,34 @@
+{
+ "schema": 2,
+ "package": "MarkText.MarkText",
+ "platform": "windows",
+ "name": "MarkText",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.16.2",
+  "0.16.3",
+  "0.17.0",
+  "0.17.1",
+  "0.19.0",
+  "0.19.1",
+  "0.20.0",
+  "0.21.1",
+  "0.21.2",
+  "0.22.0",
+  "0.23.0",
+  "0.24.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2020-27176","products":["marktext|marktext"],"sources":["nvd"],"status":"A1 N11","fixed_in":[]},
+  {"cve":"CVE-2021-29996","products":["marktext|marktext"],"sources":["nvd"],"status":"A2 N10","fixed_in":[]},
+  {"cve":"CVE-2022-21158","products":["MarkText|MarkText","marktext|marktext"],"sources":["cvelistV5","nvd"],"status":"A2 N10","fixed_in":["0.17"]},
+  {"cve":"CVE-2022-24123","products":["marktext|marktext"],"sources":["nvd"],"status":"A2 N10","fixed_in":[]},
+  {"cve":"CVE-2022-25069","products":["marktext|marktext"],"sources":["nvd"],"status":"N1 A1 N10","fixed_in":[]},
+  {"cve":"CVE-2023-1004","products":["marktext|marktext"],"sources":["nvd"],"status":"A4 N8","fixed_in":[]},
+  {"cve":"CVE-2023-2318","products":["MarkText|MarkText","marktext|marktext"],"sources":["cvelistV5","nvd"],"status":"A4 N8","fixed_in":[]}
+ ]
+}

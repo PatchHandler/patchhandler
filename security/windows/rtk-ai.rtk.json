@@ -1,0 +1,43 @@
+{
+ "schema": 2,
+ "package": "rtk-ai.rtk",
+ "platform": "windows",
+ "name": "rtk",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.36.0",
+  "0.37.2",
+  "0.39.0",
+  "0.40.0",
+  "0.42.0",
+  "0.42.1",
+  "0.42.3",
+  "0.42.4",
+  "0.43.0",
+  "0.44.0",
+  "0.44.2",
+  "0.45.0",
+  "0.46.0",
+  "v0.47.0",
+  "v0.48.0",
+  "v0.50.0",
+  "0.51.0",
+  "0.52.0",
+  "1.0.0",
+  "1.0.1",
+  "1.1.0",
+  "1.2.0",
+  "1.2.1",
+  "1.3.0",
+  "1.4.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-45792","products":["rtk-ai|rtk"],"sources":["cvelistV5"],"status":"U25","fixed_in":["0.32"]},
+  {"cve":"CVE-2026-54555","products":["rtk-ai|rtk"],"sources":["cvelistV5"],"status":"A6 U19","fixed_in":["0.42.2"]},
+  {"cve":"CVE-2026-55249","products":["rtk-ai|rtk"],"sources":["cvelistV5"],"status":"U18 A1 U6","fixed_in":[]}
+ ]
+}

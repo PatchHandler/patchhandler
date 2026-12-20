@@ -1,0 +1,21 @@
+{
+ "schema": 2,
+ "package": "macos:dbgate",
+ "platform": "macos",
+ "name": "DbGate",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "7.4.0"
+ ],
+ "unresolved": 2,
+ "advisories": [
+  {"cve":"CVE-2026-34725","products":["dbgate|dbgate"],"sources":["cvelistV5"],"status":"U1","fixed_in":["7.1.5"]},
+  {"cve":"CVE-2026-47668","products":["dbgate|dbgate"],"sources":["cvelistV5"],"status":"U1","fixed_in":["7.1.9"]},
+  {"cve":"CVE-2026-47669","products":["dbgate|dbgate"],"sources":["cvelistV5"],"status":"U1","fixed_in":["7.1.9"]},
+  {"cve":"CVE-2026-47670","products":["dbgate|dbgate"],"sources":["cvelistV5"],"status":"U1","fixed_in":["7.1.9"]},
+  {"cve":"CVE-2026-48017","products":["dbgate|dbgate"],"sources":["cvelistV5"],"status":"U1","fixed_in":["7.1.9"]}
+ ]
+}

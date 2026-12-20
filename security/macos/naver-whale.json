@@ -1,0 +1,23 @@
+{
+ "schema": 2,
+ "package": "macos:naver-whale",
+ "platform": "macos",
+ "name": "NAVER Whale",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "5.41.429.7"
+ ],
+ "unresolved": 7,
+ "advisories": [
+  {"cve":"CVE-2024-40618","products":["NAVER|NAVER Whale browser"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2025-53600","products":["NAVER|NAVER Whale browser"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2025-62583","products":["NAVER|NAVER Whale browser"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2025-62584","products":["NAVER|NAVER Whale browser"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2025-62585","products":["NAVER|NAVER Whale browser"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2025-69235","products":["NAVER|NAVER Whale browser"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2026-120987","products":["NAVER|NAVER Whale browser"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]}
+ ]
+}

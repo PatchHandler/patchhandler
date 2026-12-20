@@ -1,0 +1,32 @@
+{
+ "schema": 2,
+ "package": "Autodesk.DWGTrueView.2027",
+ "platform": "windows",
+ "name": "Autodesk DWG TrueView 2027",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.0.0.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-104868","products":["Autodesk|Autodesk DWG TrueView"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-16780","products":["Autodesk|Autodesk DWG TrueView"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-18826","products":["Autodesk|Autodesk DWG TrueView"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-18827","products":["Autodesk|Autodesk DWG TrueView"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-77940","products":["Autodesk|Autodesk DWG TrueView"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-77941","products":["Autodesk|Autodesk DWG TrueView"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-77942","products":["Autodesk|Autodesk DWG TrueView"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-77943","products":["Autodesk|Autodesk DWG TrueView"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-77944","products":["Autodesk|Autodesk DWG TrueView"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-84855","products":["Autodesk|Autodesk DWG TrueView"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-85646","products":["Autodesk|Autodesk DWG TrueView"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-85647","products":["Autodesk|Autodesk DWG TrueView"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-85648","products":["Autodesk|Autodesk DWG TrueView"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-93297","products":["Autodesk|Autodesk DWG TrueView"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-93298","products":["Autodesk|Autodesk DWG TrueView"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-93299","products":["Autodesk|Autodesk DWG TrueView"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]}
+ ]
+}

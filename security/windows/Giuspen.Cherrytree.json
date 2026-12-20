@@ -1,0 +1,29 @@
+{
+ "schema": 2,
+ "package": "Giuspen.Cherrytree",
+ "platform": "windows",
+ "name": "CherryTree",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.2.0",
+  "1.3.0",
+  "1.6.0",
+  "1.6.2",
+  "1.6.3",
+  "1.7.0",
+  "1.7.1",
+  "1.7.2",
+  "1.7.3",
+  "1.7.4"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-118692","products":["giuspen|cherrytree"],"sources":["cvelistV5"],"status":"A8 N2","fixed_in":[]},
+  {"cve":"CVE-2026-118693","products":["giuspen|cherrytree"],"sources":["cvelistV5"],"status":"A8 N2","fixed_in":[]},
+  {"cve":"CVE-2026-138299","products":["giuspen|cherrytree"],"sources":["cvelistV5"],"status":"A9 N1","fixed_in":[]},
+  {"cve":"CVE-2026-138300","products":["giuspen|cherrytree"],"sources":["cvelistV5"],"status":"A9 N1","fixed_in":[]}
+ ]
+}

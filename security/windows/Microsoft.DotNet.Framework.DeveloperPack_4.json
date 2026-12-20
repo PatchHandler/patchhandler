@@ -1,0 +1,22 @@
+{
+ "schema": 2,
+ "package": "Microsoft.DotNet.Framework.DeveloperPack_4",
+ "platform": "windows",
+ "name": "Microsoft .NET Framework Developer Pack",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "4.6.2",
+  "4.7",
+  "4.7.1",
+  "4.7.2",
+  "4.8",
+  "4.8.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2018-8356","products":["microsoft|.net framework developer pack"],"sources":["nvd"],"status":"N3 A1 N2","fixed_in":[]}
+ ]
+}

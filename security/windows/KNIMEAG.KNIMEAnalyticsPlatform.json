@@ -1,0 +1,35 @@
+{
+ "schema": 2,
+ "package": "KNIMEAG.KNIMEAnalyticsPlatform",
+ "platform": "windows",
+ "name": "KNIME Analytics Platform",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "4.7.3",
+  "4.7.4",
+  "5.2.0",
+  "5.2.2",
+  "5.2.3",
+  "5.2.4",
+  "5.2.5",
+  "5.3.0",
+  "5.3.1",
+  "5.4.2",
+  "5.4.3",
+  "5.4.4",
+  "5.5.0",
+  "5.5.1",
+  "5.6.0",
+  "5.7.0",
+  "5.9.0",
+  "5.12.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2023-5562","products":["KNIME|KNIME Analytics Platform","knime|knime analytics platform"],"sources":["cvelistV5","nvd"],"status":"A2 N16","fixed_in":["5.2"]},
+  {"cve":"CVE-2026-115657","products":["KNIME|KNIME Analytics Platform"],"sources":["cvelistV5"],"status":"A17 N1","fixed_in":[]}
+ ]
+}

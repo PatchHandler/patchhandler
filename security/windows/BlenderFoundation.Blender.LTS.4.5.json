@@ -1,0 +1,24 @@
+{
+ "schema": 2,
+ "package": "BlenderFoundation.Blender.LTS.4.5",
+ "platform": "windows",
+ "name": "blender",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "4.5.5",
+  "4.5.10"
+ ],
+ "unresolved": 25,
+ "advisories": [
+  {"cve":"CVE-2026-119718","products":["Blender Foundation|Blender","blender|blender"],"sources":["cvelistV5","nvd"],"status":"A2","fixed_in":["4.5.15","5.2.3"]},
+  {"cve":"CVE-2026-119719","products":["Blender Foundation|Blender","blender|blender"],"sources":["cvelistV5","nvd"],"status":"A2","fixed_in":["4.5.15","5.2.3"]},
+  {"cve":"CVE-2026-119720","products":["Blender Foundation|Blender","blender|blender"],"sources":["cvelistV5","nvd"],"status":"A2","fixed_in":["4.5.15","5.2.3"]},
+  {"cve":"CVE-2026-119721","products":["Blender Foundation|Blender","blender|blender"],"sources":["cvelistV5","nvd"],"status":"A2","fixed_in":["4.5.15","5.2.3"]},
+  {"cve":"CVE-2026-119722","products":["Blender Foundation|Blender","blender|blender"],"sources":["cvelistV5","nvd"],"status":"A2","fixed_in":["4.5.15","5.2.3"]},
+  {"cve":"CVE-2026-144472","products":["Blender Foundation|Blender"],"sources":["cvelistV5"],"status":"A2","fixed_in":["5.2.1"]},
+  {"cve":"CVE-2026-60103","products":["blender|blender"],"sources":["cvelistV5"],"status":"A2","fixed_in":[]}
+ ]
+}

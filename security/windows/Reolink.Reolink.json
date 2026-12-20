@@ -1,0 +1,25 @@
+{
+ "schema": 2,
+ "package": "Reolink.Reolink",
+ "platform": "windows",
+ "name": "Reolink",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "8.3.1",
+  "8.5.2",
+  "8.7.3",
+  "8.17.6",
+  "8.18.10",
+  "8.18.12"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2025-56799","products":["reolink|reolink desktop"],"sources":["nvd"],"status":"N5 A1","fixed_in":[]},
+  {"cve":"CVE-2025-56800","products":["reolink|reolink desktop"],"sources":["nvd"],"status":"N5 A1","fixed_in":[]},
+  {"cve":"CVE-2025-56801","products":["reolink|reolink desktop"],"sources":["nvd"],"status":"N5 A1","fixed_in":[]},
+  {"cve":"CVE-2025-56802","products":["reolink|reolink desktop"],"sources":["nvd"],"status":"N5 A1","fixed_in":[]}
+ ]
+}

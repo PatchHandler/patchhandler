@@ -1,0 +1,37 @@
+{
+ "schema": 2,
+ "package": "Amazon.CloudWatchAgent",
+ "platform": "windows",
+ "name": "Amazon CloudWatch Agent",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.4.37908",
+  "1.4.37909",
+  "1.4.37910",
+  "1.4.37911",
+  "1.4.37912",
+  "1.4.37913",
+  "1.4.37915",
+  "1.4.37916",
+  "1.4.37917",
+  "1.4.37918",
+  "1.4.37919",
+  "1.4.37920",
+  "1.4.37922",
+  "1.4.37923",
+  "1.4.37924",
+  "1.4.37925",
+  "1.4.37927",
+  "1.4.37928",
+  "1.4.37929",
+  "1.4.37930",
+  "1.4.37931"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2022-23511","products":["amazon|cloudwatch agent"],"sources":["nvd"],"status":"A21","fixed_in":["1.247355"]}
+ ]
+}

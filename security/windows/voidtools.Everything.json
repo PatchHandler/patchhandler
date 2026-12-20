@@ -1,0 +1,27 @@
+{
+ "schema": 2,
+ "package": "voidtools.Everything",
+ "platform": "windows",
+ "name": "Everything",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.4.1.1018",
+  "1.4.1.1020",
+  "1.4.1.1021",
+  "1.4.1.1022",
+  "1.4.1.1023",
+  "1.4.1.1024",
+  "1.4.1.1026",
+  "1.4.1.1029",
+  "1.4.1.1030",
+  "1.4.1.1031",
+  "1.4.1.1032"
+ ],
+ "unresolved": 1,
+ "advisories": [
+  {"cve":"CVE-2023-27704","products":["voidtools|everything"],"sources":["nvd"],"status":"A3 N8","fixed_in":["1.4.1.1022"]}
+ ]
+}

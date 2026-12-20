@@ -1,0 +1,40 @@
+{
+ "schema": 2,
+ "package": "EclipseFoundation.Mosquitto",
+ "platform": "windows",
+ "name": "Eclipse Mosquitto MQTT broker",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.0.9a",
+  "2.0.11",
+  "2.0.12",
+  "2.0.14",
+  "2.0.15",
+  "2.0.16",
+  "2.0.17",
+  "2.0.18",
+  "2.0.20",
+  "2.0.21",
+  "2.0.22",
+  "2.1.0",
+  "2.1.1",
+  "2.1.2",
+  "2.1.4"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2021-28166","products":["eclipse|mosquitto"],"sources":["nvd"],"status":"A1 N14","fixed_in":[]},
+  {"cve":"CVE-2021-34431","products":["eclipse|mosquitto"],"sources":["nvd"],"status":"A1 N14","fixed_in":[]},
+  {"cve":"CVE-2021-34434","products":["eclipse|mosquitto"],"sources":["nvd"],"status":"A2 N13","fixed_in":[]},
+  {"cve":"CVE-2021-41039","products":["eclipse|mosquitto"],"sources":["nvd"],"status":"A2 N13","fixed_in":[]},
+  {"cve":"CVE-2023-0809","products":["Eclipse|Mosquitto","eclipse|mosquitto"],"sources":["cvelistV5","nvd"],"status":"A5 N10","fixed_in":["2.0.16"]},
+  {"cve":"CVE-2023-28366","products":["eclipse|mosquitto"],"sources":["nvd"],"status":"A5 N10","fixed_in":["2.0.16"]},
+  {"cve":"CVE-2023-3592","products":["Eclipse|Mosquitto","eclipse|mosquitto"],"sources":["cvelistV5","nvd"],"status":"A5 N10","fixed_in":["2.0.16"]},
+  {"cve":"CVE-2024-10525","products":["Eclipse Foundation|mosquitto","eclipse_foundation|mosquitto","eclipse|mosquitto"],"sources":["cvelistV5","nvd"],"status":"A8 N7","fixed_in":["2.0.19"]},
+  {"cve":"CVE-2024-3935","products":["Eclipse Foundation|mosquitto","eclipse_foundation|mosquitto","eclipse|mosquitto"],"sources":["cvelistV5","nvd"],"status":"A8 N7","fixed_in":["2.0.18","2.0.19"]},
+  {"cve":"CVE-2024-8376","products":["Eclipse Foundation|Mosquitto","eclipse|mosquitto"],"sources":["cvelistV5","nvd"],"status":"U7 A1 N7","fixed_in":["2.0.19"]}
+ ]
+}

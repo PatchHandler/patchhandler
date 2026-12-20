@@ -1,0 +1,28 @@
+{
+ "schema": 2,
+ "package": "OpenTofu.Tofu.Beta",
+ "platform": "windows",
+ "name": "OpenTofu",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.6.0-beta1",
+  "1.6.0-beta2",
+  "1.6.0-beta3",
+  "1.6.0-beta4",
+  "1.6.0-beta5",
+  "1.7.0-beta1",
+  "1.8.0-beta1",
+  "1.8.0-beta2",
+  "1.10.0-beta2"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2024-58375","products":["opentofu|opentofu"],"sources":["cvelistV5"],"status":"A8 N1","fixed_in":["1.8.3"]},
+  {"cve":"CVE-2026-156109","products":["opentofu|opentofu"],"sources":["cvelistV5"],"status":"A9","fixed_in":["1.12.13","1.13.11"]},
+  {"cve":"CVE-2026-74796","products":["opentofu|opentofu"],"sources":["cvelistV5"],"status":"A9","fixed_in":["1.11.7"]},
+  {"cve":"CVE-2026-74797","products":["opentofu|opentofu"],"sources":["cvelistV5"],"status":"A9","fixed_in":["1.11.4"]}
+ ]
+}

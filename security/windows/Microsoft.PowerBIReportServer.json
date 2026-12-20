@@ -1,0 +1,24 @@
+{
+ "schema": 2,
+ "package": "Microsoft.PowerBIReportServer",
+ "platform": "windows",
+ "name": "Microsoft Power BI Report Server",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.25.9558.32914",
+  "1.26.9682.1442",
+  "1.27.9818.31285"
+ ],
+ "unresolved": 3,
+ "advisories": [
+  {"cve":"CVE-2023-21806","products":["microsoft|power bi report server"],"sources":["nvd"],"status":"A3","fixed_in":["15.0.1111.115"]},
+  {"cve":"CVE-2024-43481","products":["microsoft|power bi report server"],"sources":["nvd"],"status":"A3","fixed_in":["15.0.1116.121"]},
+  {"cve":"CVE-2024-43612","products":["microsoft|power bi report server"],"sources":["nvd"],"status":"A3","fixed_in":["15.0.1116.121"]},
+  {"cve":"CVE-2026-21229","products":["Microsoft|Power BI Report Server","microsoft|power bi report server"],"sources":["cvelistV5","nvd"],"status":"A3","fixed_in":["1.25.9508.3237","15.0.1120.113"]},
+  {"cve":"CVE-2026-58647","products":["Microsoft|Power BI Report Server","microsoft|power bi report server"],"sources":["cvelistV5","nvd"],"status":"A3","fixed_in":["1.26.9682.1442","15.0.1121.120"]},
+  {"cve":"CVE-2026-65811","products":["Microsoft|Power BI Report Server","microsoft|power bi report server"],"sources":["cvelistV5","nvd"],"status":"A3","fixed_in":["1.26.9682.1442","15.0.1121.120"]}
+ ]
+}

@@ -1,0 +1,37 @@
+{
+ "schema": 2,
+ "package": "Synology.ActiveBackupForBusinessAgent",
+ "platform": "windows",
+ "name": "Synology Active Backup for Business Agent",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.2.2070",
+  "2.6.3052",
+  "2.7.3234",
+  "2.7.3235",
+  "3.0.4631",
+  "3.0.4638",
+  "3.1.4948",
+  "3.1.4957",
+  "3.1.4960",
+  "3.1.4967",
+  "3.2.5053",
+  "3.2.5059",
+  "3.2.5554",
+  "3.2.5557"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2023-52947","products":["Synology|Synology Active Backup for Business Agent","synology|active backup for business agent"],"sources":["cvelistV5","nvd"],"status":"A1 U1 N12","fixed_in":["2.6.0.3101","2.7.0.3221"]},
+  {"cve":"CVE-2023-52948","products":["Synology|Synology Active Backup for Business Agent","synology|active backup for business agent","synology|active_backup_for_business_agent"],"sources":["cvelistV5","nvd"],"status":"A2 N12","fixed_in":["2.7.0.3221"]},
+  {"cve":"CVE-2023-52949","products":["Synology|Synology Active Backup for Business Agent","synology|active backup for business agent","synology|active_backup_for_business_agent"],"sources":["cvelistV5","nvd"],"status":"A2 N12","fixed_in":["2.7.0.3221"]},
+  {"cve":"CVE-2023-52950","products":["Synology|Synology Active Backup for Business Agent","synology|active backup for business agent","synology|active_backup_for_business_agent"],"sources":["cvelistV5","nvd"],"status":"A2 N12","fixed_in":["2.7.0.3221"]},
+  {"cve":"CVE-2024-47264","products":["synology|active backup for business agent"],"sources":["nvd"],"status":"A2 N12","fixed_in":["2.7.1.3234","2.7.1.13234","2.7.1.23234"]},
+  {"cve":"CVE-2024-47265","products":["synology|active backup for business agent"],"sources":["nvd"],"status":"A2 N12","fixed_in":["2.7.1.3234","2.7.1.13234","2.7.1.23234"]},
+  {"cve":"CVE-2024-47266","products":["synology|active backup for business agent"],"sources":["nvd"],"status":"A2 N12","fixed_in":["2.7.1.3234","2.7.1.13234","2.7.1.23234"]},
+  {"cve":"CVE-2025-66592","products":["Synology|Synology Active Backup for Business Agent","synology|active backup for business agent"],"sources":["cvelistV5","nvd"],"status":"A6 N8","fixed_in":["3.1.0.4967"]}
+ ]
+}

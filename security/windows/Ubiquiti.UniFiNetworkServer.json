@@ -1,0 +1,39 @@
+{
+ "schema": 2,
+ "package": "Ubiquiti.UniFiNetworkServer",
+ "platform": "windows",
+ "name": "Ubiquiti UniFi Network Server",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "8.0.28",
+  "8.2.93",
+  "8.3.32",
+  "9.0.118",
+  "9.1.120",
+  "9.2.87",
+  "9.3.43",
+  "9.3.45",
+  "9.4.19",
+  "9.5.21",
+  "10.0.160",
+  "10.0.162",
+  "10.1.84",
+  "10.1.85",
+  "10.1.89",
+  "10.2.105",
+  "10.3.55",
+  "10.3.58",
+  "10.4.57",
+  "10.5.67",
+  "10.6.101",
+  "10.6.106",
+  "10.6.109"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-22559","products":["Ubiquiti Inc|UniFi Network Server"],"sources":["cvelistV5"],"status":"A14 N9","fixed_in":["10.1.89"]}
+ ]
+}

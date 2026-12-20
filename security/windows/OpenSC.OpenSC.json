@@ -1,0 +1,37 @@
+{
+ "schema": 2,
+ "package": "OpenSC.OpenSC",
+ "platform": "windows",
+ "name": "OpenSC smartcard framework",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.23.0.0",
+  "0.26.1",
+  "0.27.1"
+ ],
+ "unresolved": 7,
+ "advisories": [
+  {"cve":"CVE-2023-2977","products":["opensc project|opensc"],"sources":["nvd"],"status":"A1 N2","fixed_in":[]},
+  {"cve":"CVE-2023-40660","products":["opensc project|opensc"],"sources":["nvd"],"status":"A1 N2","fixed_in":[]},
+  {"cve":"CVE-2023-40661","products":["opensc project|opensc"],"sources":["nvd"],"status":"A1 N2","fixed_in":[]},
+  {"cve":"CVE-2023-4535","products":["opensc project|opensc"],"sources":["nvd"],"status":"A1 U2","fixed_in":[]},
+  {"cve":"CVE-2023-5992","products":["opensc project|opensc"],"sources":["nvd"],"status":"A1 N2","fixed_in":["0.25"]},
+  {"cve":"CVE-2024-1454","products":["opensc project|opensc"],"sources":["nvd"],"status":"A1 N2","fixed_in":["0.25"]},
+  {"cve":"CVE-2024-45615","products":["opensc project|opensc"],"sources":["nvd"],"status":"A1 N2","fixed_in":["0.26"]},
+  {"cve":"CVE-2024-45616","products":["opensc project|opensc"],"sources":["nvd"],"status":"A1 N2","fixed_in":["0.26"]},
+  {"cve":"CVE-2024-45617","products":["opensc project|opensc"],"sources":["nvd"],"status":"A1 N2","fixed_in":["0.26"]},
+  {"cve":"CVE-2024-45618","products":["opensc project|opensc"],"sources":["nvd"],"status":"A1 N2","fixed_in":["0.26"]},
+  {"cve":"CVE-2024-45619","products":["opensc project|opensc"],"sources":["nvd"],"status":"A1 N2","fixed_in":["0.26"]},
+  {"cve":"CVE-2024-45620","products":["opensc project|opensc"],"sources":["nvd"],"status":"A1 N2","fixed_in":["0.26"]},
+  {"cve":"CVE-2025-13763","products":["OpenSC|OpenSC"],"sources":["cvelistV5"],"status":"A2 N1","fixed_in":["0.27"]},
+  {"cve":"CVE-2025-49010","products":["OpenSC|OpenSC","opensc project|opensc"],"sources":["cvelistV5","nvd"],"status":"A2 N1","fixed_in":["0.27"]},
+  {"cve":"CVE-2025-66037","products":["OpenSC|OpenSC","opensc project|opensc"],"sources":["cvelistV5","nvd"],"status":"A2 N1","fixed_in":["0.27"]},
+  {"cve":"CVE-2025-66038","products":["OpenSC|OpenSC","opensc project|opensc"],"sources":["cvelistV5","nvd"],"status":"A2 N1","fixed_in":["0.27"]},
+  {"cve":"CVE-2025-66215","products":["OpenSC|OpenSC","opensc project|opensc"],"sources":["cvelistV5","nvd"],"status":"A2 N1","fixed_in":["0.27"]},
+  {"cve":"CVE-2026-40510","products":["OpenSC|OpenSC","opensc project|opensc"],"sources":["cvelistV5","nvd"],"status":"A2 N1","fixed_in":["0.27","0.27-pre1"]},
+  {"cve":"CVE-2026-40528","products":["OpenSC|OpenSC","opensc project|opensc"],"sources":["cvelistV5","nvd"],"status":"A2 N1","fixed_in":["0.27"]}
+ ]
+}

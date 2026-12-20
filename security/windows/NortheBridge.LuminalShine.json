@@ -1,0 +1,31 @@
+{
+ "schema": 2,
+ "package": "NortheBridge.LuminalShine",
+ "platform": "windows",
+ "name": "LuminalShine",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "26.05.0",
+  "26.05.0.17",
+  "26.05.0.18",
+  "26.05.0.19",
+  "26.06.0",
+  "26.06.4",
+  "26.07.0",
+  "26.08.1",
+  "26.08.3",
+  "26.08.4",
+  "26.09.0",
+  "26.09.1",
+  "26.10.0",
+  "26.10.1",
+  "26.11.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-50544","products":["NortheBridge|luminalshine"],"sources":["cvelistV5"],"status":"U15","fixed_in":["26.5-pre4"]}
+ ]
+}

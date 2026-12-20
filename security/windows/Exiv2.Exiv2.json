@@ -1,0 +1,21 @@
+{
+ "schema": 2,
+ "package": "Exiv2.Exiv2",
+ "platform": "windows",
+ "name": "Exiv2",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.28.7",
+  "0.28.8",
+  "0.28.9"
+ ],
+ "unresolved": 7,
+ "advisories": [
+  {"cve":"CVE-2026-25884","products":["Exiv2|exiv2","exiv2|exiv2"],"sources":["cvelistV5","nvd"],"status":"A1 N2","fixed_in":["0.28.8"]},
+  {"cve":"CVE-2026-27596","products":["Exiv2|exiv2","exiv2|exiv2"],"sources":["cvelistV5","nvd"],"status":"A1 N2","fixed_in":["0.28.8"]},
+  {"cve":"CVE-2026-27631","products":["Exiv2|exiv2","exiv2|exiv2"],"sources":["cvelistV5","nvd"],"status":"A2 N1","fixed_in":["0.28.8"]}
+ ]
+}

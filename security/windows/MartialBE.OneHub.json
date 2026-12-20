@@ -1,0 +1,22 @@
+{
+ "schema": 2,
+ "package": "MartialBE.OneHub",
+ "platform": "windows",
+ "name": "MartialBE.OneHub",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.14.23",
+  "0.14.24",
+  "0.14.25",
+  "0.14.26",
+  "0.14.27"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2025-14651","products":["MartialBE|one-hub"],"sources":["cvelistV5"],"status":"A5","fixed_in":[]},
+  {"cve":"CVE-2026-133875","products":["MartialBE|one-hub"],"sources":["cvelistV5"],"status":"A5","fixed_in":[]}
+ ]
+}

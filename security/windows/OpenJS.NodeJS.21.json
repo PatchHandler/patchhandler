@@ -1,0 +1,37 @@
+{
+ "schema": 2,
+ "package": "OpenJS.NodeJS.21",
+ "platform": "windows",
+ "name": "Node.js 21",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "21.1.0",
+  "21.2.0",
+  "21.3.0",
+  "21.4.0",
+  "21.6.0",
+  "21.6.1",
+  "21.6.2",
+  "21.7.0",
+  "21.7.1",
+  "21.7.2",
+  "21.7.3"
+ ],
+ "unresolved": 10,
+ "advisories": [
+  {"cve":"CVE-2023-46809","products":["nodejs|nodejs"],"sources":["cvelistV5"],"status":"A5 N6","fixed_in":[]},
+  {"cve":"CVE-2024-21890","products":["nodejs|node.js"],"sources":["nvd"],"status":"A6 N5","fixed_in":["20.11.1","21.6.2"]},
+  {"cve":"CVE-2024-21891","products":["nodejs|node.js","nodejs|nodejs"],"sources":["cvelistV5","nvd"],"status":"A6 N5","fixed_in":["20.11.1","21.6.2"]},
+  {"cve":"CVE-2024-21892","products":["nodejs|node.js"],"sources":["cvelistV5"],"status":"A5 N6","fixed_in":[]},
+  {"cve":"CVE-2024-21896","products":["nodejs|node.js","nodejs|nodejs"],"sources":["cvelistV5","nvd"],"status":"A6 N5","fixed_in":["20.11.1","21.6.2"]},
+  {"cve":"CVE-2024-22017","products":["nodejs|nodejs"],"sources":["cvelistV5"],"status":"A5 U6","fixed_in":["18.18","20.4","21.6.1"]},
+  {"cve":"CVE-2024-22019","products":["node.js|node.js","nodejs|node.js"],"sources":["cvelistV5","nvd"],"status":"A6 N5","fixed_in":["20.11.1","21.6.2"]},
+  {"cve":"CVE-2024-22020","products":["nodejs|nodejs"],"sources":["cvelistV5"],"status":"U5 A1 U5","fixed_in":[]},
+  {"cve":"CVE-2024-27983","products":["nodejs|nodejs"],"sources":["cvelistV5"],"status":"A9 U2","fixed_in":[]},
+  {"cve":"CVE-2024-3566","products":["Node.js|Node.js","nodejs|node.js","nodejs|nodejs"],"sources":["cvelistV5","nvd"],"status":"A10 N1","fixed_in":["18.20.2","20.12.2","21.7.3"]},
+  {"cve":"CVE-2026-111497","products":["nodejs|node.js"],"sources":["nvd"],"status":"A11","fixed_in":["22.23.4","24.22.1","26.12.1"]}
+ ]
+}

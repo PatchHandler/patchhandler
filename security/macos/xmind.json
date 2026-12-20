@@ -1,0 +1,18 @@
+{
+ "schema": 2,
+ "package": "macos:xmind",
+ "platform": "macos",
+ "name": "XMind",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "27.01.05089-202611160640"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2021-47844","products":["Xmind|Xmind"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-0777","products":["Xmind|Xmind"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]}
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "schema": 2,
+ "package": "Rizonesoft.Notepad3",
+ "platform": "windows",
+ "name": "Notepad3",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "5.21.1129.1",
+  "6.23.203.2",
+  "6.25.714.1",
+  "6.25.822.1",
+  "7.26.426.1",
+  "7.26.602.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-38972","products":["rizonesoft|notepad3"],"sources":["nvd"],"status":"A4 N2","fixed_in":[]},
+  {"cve":"CVE-2026-4744","products":["rizonesoft|Notepad3"],"sources":["cvelistV5"],"status":"U6","fixed_in":[]}
+ ]
+}

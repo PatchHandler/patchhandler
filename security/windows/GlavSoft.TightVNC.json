@@ -1,0 +1,35 @@
+{
+ "schema": 2,
+ "package": "GlavSoft.TightVNC",
+ "platform": "windows",
+ "name": "TightVNC",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.8.59.0",
+  "2.8.63.0",
+  "2.8.78",
+  "2.8.79",
+  "2.8.81",
+  "2.8.84",
+  "2.8.85",
+  "2.8.87",
+  "2.8.88",
+  "2.8.89",
+  "2.8.90",
+  "2.8.91"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2021-42785","products":["tightvnc|tightvnc"],"sources":["nvd"],"status":"A1 N11","fixed_in":[]},
+  {"cve":"CVE-2023-27830","products":["tightvnc|tightvnc"],"sources":["nvd"],"status":"A2 N10","fixed_in":["2.8.75"]},
+  {"cve":"CVE-2024-42049","products":["tightvnc|tightvnc"],"sources":["cvelistV5"],"status":"A5 U7","fixed_in":["2.8.84"]},
+  {"cve":"CVE-2026-107611","products":["GlavSoft|TightVNC"],"sources":["cvelistV5"],"status":"A8 N4","fixed_in":["2.8.88"]},
+  {"cve":"CVE-2026-107612","products":["GlavSoft|TightVNC"],"sources":["cvelistV5"],"status":"A8 N4","fixed_in":["2.8.88"]},
+  {"cve":"CVE-2026-107613","products":["GlavSoft|TightVNC"],"sources":["cvelistV5"],"status":"A8 N4","fixed_in":["2.8.88"]},
+  {"cve":"CVE-2026-107614","products":["GlavSoft|TightVNC"],"sources":["cvelistV5"],"status":"A8 N4","fixed_in":["2.8.88"]},
+  {"cve":"CVE-2026-107615","products":["GlavSoft|TightVNC"],"sources":["cvelistV5"],"status":"A8 N4","fixed_in":["2.8.88"]}
+ ]
+}

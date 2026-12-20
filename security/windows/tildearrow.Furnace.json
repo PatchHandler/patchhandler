@@ -1,0 +1,28 @@
+{
+ "schema": 2,
+ "package": "tildearrow.Furnace",
+ "platform": "windows",
+ "name": "Furnace",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.6pre4",
+  "0.6pre5",
+  "0.6",
+  "0.6.1",
+  "0.6.5",
+  "0.6.7",
+  "0.6.8",
+  "0.6.8.2",
+  "0.6.8.3"
+ ],
+ "unresolved": 2,
+ "advisories": [
+  {"cve":"CVE-2026-116730","products":["tildearrow|furnace"],"sources":["cvelistV5"],"status":"A9","fixed_in":[]},
+  {"cve":"CVE-2026-116731","products":["tildearrow|furnace"],"sources":["cvelistV5"],"status":"A9","fixed_in":[]},
+  {"cve":"CVE-2026-24800","products":["tildearrow|furnace"],"sources":["cvelistV5"],"status":"U9","fixed_in":[]},
+  {"cve":"CVE-2026-4732","products":["tildearrow|furnace"],"sources":["cvelistV5"],"status":"U9","fixed_in":[]}
+ ]
+}

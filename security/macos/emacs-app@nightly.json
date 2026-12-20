@@ -1,0 +1,21 @@
+{
+ "schema": 2,
+ "package": "macos:emacs-app@nightly",
+ "platform": "macos",
+ "name": "Emacs",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2026-12-14_00-09-17"
+ ],
+ "unresolved": 34,
+ "advisories": [
+  {"cve":"CVE-2026-108976","products":["GNU|Emacs"],"sources":["cvelistV5"],"status":"U1","fixed_in":["31.2"]},
+  {"cve":"CVE-2026-131959","products":["GNU|Emacs"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-6861","products":["gnu|emacs"],"sources":["nvd"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-77219","products":["GNU|Emacs"],"sources":["cvelistV5"],"status":"U1","fixed_in":["31.0.91"]},
+  {"cve":"CVE-2026-96269","products":["GNU|Emacs"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]}
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "schema": 2,
+ "package": "Microsoft.OpenAPI.Kiota",
+ "platform": "windows",
+ "name": "Kiota",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.30.0",
+  "1.35.0",
+  "1.36.1",
+  "1.39.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-105795","products":["microsoft|kiota"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["1.35"]},
+  {"cve":"CVE-2026-105796","products":["microsoft|kiota"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["1.35"]},
+  {"cve":"CVE-2026-41134","products":["microsoft|kiota"],"sources":["cvelistV5","nvd"],"status":"A1 N3","fixed_in":["1.29.1","1.31.1"]},
+  {"cve":"CVE-2026-59859","products":["microsoft|kiota"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["1.29.1","1.31.1"]},
+  {"cve":"CVE-2026-59860","products":["microsoft|kiota"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["1.29.1","1.31.1"]},
+  {"cve":"CVE-2026-59861","products":["microsoft|kiota"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["1.29.1","1.31.1"]},
+  {"cve":"CVE-2026-59862","products":["microsoft|kiota"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["1.29.1","1.31.1"]},
+  {"cve":"CVE-2026-59863","products":["microsoft|kiota"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["1.29.1","1.31.1"]},
+  {"cve":"CVE-2026-59864","products":["microsoft|kiota"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["1.29.1","1.31.1"]},
+  {"cve":"CVE-2026-59865","products":["microsoft|kiota"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["1.29.1","1.31.1"]},
+  {"cve":"CVE-2026-59866","products":["microsoft|kiota"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["1.29.1","1.31.1"]},
+  {"cve":"CVE-2026-59867","products":["microsoft|kiota"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["1.29.1","1.31.1"]},
+  {"cve":"CVE-2026-73851","products":["microsoft|kiota"],"sources":["cvelistV5"],"status":"A1 U3","fixed_in":["1.29.1","1.34"]}
+ ]
+}

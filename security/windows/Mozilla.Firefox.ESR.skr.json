@@ -1,0 +1,15 @@
+{
+ "schema": 2,
+ "package": "Mozilla.Firefox.ESR.skr",
+ "platform": "windows",
+ "name": "Mozilla Firefox ESR (skr)",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "same_as": "Mozilla.Firefox.ESR",
+ "note": "Status for each listed version equals the same version in the parent package file.",
+ "versions": [
+  "153.1.0",
+  "153.8.0"
+ ]
+}

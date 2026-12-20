@@ -1,0 +1,41 @@
+{
+ "schema": 2,
+ "package": "Microsoft.Azure.IoTExplorer",
+ "platform": "windows",
+ "name": "Azure IoT Explorer Preview",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.10.16.0",
+  "0.12.0.0",
+  "0.13.0.0",
+  "0.14.0.0",
+  "0.14.1.0",
+  "0.14.3.0",
+  "0.14.4.0",
+  "0.14.5.0",
+  "0.14.8.0",
+  "0.14.10.0",
+  "0.14.13.0",
+  "0.14.14.0",
+  "0.15.0.0",
+  "0.15.1.0",
+  "0.15.2.0",
+  "0.15.5.0",
+  "0.15.6.0",
+  "0.15.8",
+  "0.15.11",
+  "0.15.12",
+  "0.15.18"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-21528","products":["Microsoft|Azure IoT Explorer","microsoft|azure iot explorer"],"sources":["cvelistV5","nvd"],"status":"A20 N1","fixed_in":["0.15.13"]},
+  {"cve":"CVE-2026-23661","products":["Microsoft|Azure IoT Explorer","microsoft|azure iot explorer"],"sources":["cvelistV5","nvd"],"status":"A20 N1","fixed_in":["0.15.13"]},
+  {"cve":"CVE-2026-23662","products":["Microsoft|Azure IoT Explorer","microsoft|azure iot explorer"],"sources":["cvelistV5","nvd"],"status":"A20 N1","fixed_in":["0.15.13"]},
+  {"cve":"CVE-2026-23664","products":["Microsoft|Azure IoT Explorer","microsoft|azure iot explorer"],"sources":["cvelistV5","nvd"],"status":"A20 N1","fixed_in":["0.15.13"]},
+  {"cve":"CVE-2026-26121","products":["Microsoft|Azure IoT Explorer","microsoft|azure iot explorer"],"sources":["cvelistV5","nvd"],"status":"A20 N1","fixed_in":["0.15.14"]}
+ ]
+}

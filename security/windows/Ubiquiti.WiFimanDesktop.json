@@ -1,0 +1,24 @@
+{
+ "schema": 2,
+ "package": "Ubiquiti.WiFimanDesktop",
+ "platform": "windows",
+ "name": "WiFiman Desktop",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.3.1",
+  "1.1.0",
+  "1.1.3",
+  "1.2.8",
+  "1.3.0",
+  "1.3.3"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-119249","products":["Ubiquiti Inc|WiFiman Desktop"],"sources":["cvelistV5"],"status":"A4 N2","fixed_in":["1.3"]},
+  {"cve":"CVE-2026-119250","products":["Ubiquiti Inc|WiFiman Desktop"],"sources":["cvelistV5"],"status":"A4 N2","fixed_in":["1.3"]},
+  {"cve":"CVE-2026-119251","products":["Ubiquiti Inc|WiFiman Desktop for macOS"],"sources":["cvelistV5"],"status":"A4 N2","fixed_in":["1.3"]}
+ ]
+}

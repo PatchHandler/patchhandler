@@ -1,0 +1,23 @@
+{
+ "schema": 2,
+ "package": "TeamViewer.TeamViewer.Host",
+ "platform": "windows",
+ "name": "TeamViewer Host",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "15.85.3"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-111583","products":["TeamViewer|Host"],"sources":["cvelistV5"],"status":"U1","fixed_in":["15.82"]},
+  {"cve":"CVE-2026-125687","products":["TeamViewer|Host"],"sources":["cvelistV5"],"status":"U1","fixed_in":["13.2.36232","14.7.48879","15.84"]},
+  {"cve":"CVE-2026-19743","products":["TeamViewer|Host"],"sources":["cvelistV5"],"status":"U1","fixed_in":["15.82"]},
+  {"cve":"CVE-2026-92369","products":["TeamViewer|Host"],"sources":["cvelistV5"],"status":"U1","fixed_in":["13.2.36230","14.7.48855","15.82"]},
+  {"cve":"CVE-2026-92370","products":["TeamViewer|Host"],"sources":["cvelistV5"],"status":"U1","fixed_in":["15.82"]},
+  {"cve":"CVE-2026-92375","products":["TeamViewer|Host"],"sources":["cvelistV5"],"status":"U1","fixed_in":["15.83"]},
+  {"cve":"CVE-2026-92377","products":["TeamViewer|Host"],"sources":["cvelistV5"],"status":"U1","fixed_in":["13.2.36231","14.7.48868","15.82"]}
+ ]
+}

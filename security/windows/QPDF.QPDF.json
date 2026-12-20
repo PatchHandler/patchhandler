@@ -1,0 +1,28 @@
+{
+ "schema": 2,
+ "package": "QPDF.QPDF",
+ "platform": "windows",
+ "name": "QPDF",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "11.6.3",
+  "11.9.1",
+  "11.10.0",
+  "11.10.1",
+  "12.0.0",
+  "12.1.0",
+  "12.2.0",
+  "12.3.2",
+  "12.4.0",
+  "12.4.1",
+  "12.4.2",
+  "12.4.3"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-147285","products":["qpdf|qpdf"],"sources":["cvelistV5"],"status":"A11 N1","fixed_in":["12.4.3"]}
+ ]
+}

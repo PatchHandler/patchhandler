@@ -1,0 +1,40 @@
+{
+ "schema": 2,
+ "package": "tbphp.GPTLoad",
+ "platform": "windows",
+ "name": "tbphp.GPTLoad",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "v2.0.0-rc.4",
+  "2.0.0-rc.49",
+  "2.0.0-rc.50",
+  "2.0.0-rc.51",
+  "2.0.0-rc.52",
+  "2.0.0-rc.53",
+  "2.0.0-rc.54",
+  "2.0.0-rc.55",
+  "2.0.0-rc.56",
+  "2.0.0-rc.57",
+  "2.0.0-rc.58",
+  "2.0.0-rc.59",
+  "2.0.0-rc.60",
+  "2.0.0-rc.61",
+  "2.0.0-rc.62",
+  "2.0.0-rc.63",
+  "2.0.0-rc.64",
+  "2.0.0-rc.65",
+  "2.0.0-rc.66",
+  "2.0.0-rc.67",
+  "2.0.0-rc.68",
+  "2.0.0-rc.69",
+  "2.0.0-rc.70",
+  "2.0.0-rc.71"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-149964","products":["tbphp|gpt-load"],"sources":["cvelistV5"],"status":"A16 N8","fixed_in":["2.0-pre64"]}
+ ]
+}

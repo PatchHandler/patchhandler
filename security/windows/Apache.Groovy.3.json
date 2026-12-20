@@ -1,0 +1,34 @@
+{
+ "schema": 2,
+ "package": "Apache.Groovy.3",
+ "platform": "windows",
+ "name": "Groovy 3",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "3.0.0",
+  "3.0.1",
+  "3.0.2",
+  "3.0.3",
+  "3.0.4",
+  "3.0.5",
+  "3.0.6",
+  "3.0.7",
+  "3.0.8",
+  "3.0.9",
+  "3.0.10",
+  "3.0.11",
+  "3.0.12",
+  "3.0.21",
+  "3.0.22",
+  "3.0.23",
+  "3.0.24",
+  "3.0.25"
+ ],
+ "unresolved": 1,
+ "advisories": [
+  {"cve":"CVE-2020-17521","products":["apache|groovy"],"sources":["nvd"],"status":"A7 U11","fixed_in":[]}
+ ]
+}

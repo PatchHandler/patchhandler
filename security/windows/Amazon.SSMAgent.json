@@ -1,0 +1,41 @@
+{
+ "schema": 2,
+ "package": "Amazon.SSMAgent",
+ "platform": "windows",
+ "name": "Amazon SSM Agent",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "3.3.1345.0",
+  "3.3.2299.0",
+  "3.3.2958.0",
+  "3.3.3050.0",
+  "3.3.3185.0",
+  "3.3.3270.0",
+  "3.3.3572.0",
+  "3.3.3598.0",
+  "3.3.3797.0",
+  "3.3.4108.0",
+  "3.3.4121.0",
+  "3.3.4177.0",
+  "3.3.4268.0",
+  "3.3.4515.0",
+  "3.3.4624.0",
+  "3.3.4793.0",
+  "3.3.4851.0",
+  "3.3.5226.0",
+  "3.3.5390.0",
+  "3.3.5538.0",
+  "3.3.5678.0",
+  "3.3.5700.0",
+  "3.3.5708.0",
+  "3.3.5828.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-134069","products":["amazon|amazon ssm agent"],"sources":["nvd"],"status":"A17 N7","fixed_in":["3.3.5226"]},
+  {"cve":"CVE-2026-81849","products":["amazon|amazon-ssm-agent"],"sources":["cvelistV5"],"status":"A13 N11","fixed_in":["3.3.4515"]}
+ ]
+}

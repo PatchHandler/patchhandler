@@ -1,0 +1,34 @@
+{
+ "schema": 2,
+ "package": "Inkscape.Inkscape",
+ "platform": "windows",
+ "name": "Inkscape",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.92.5.0",
+  "1.0.0",
+  "1.0.1",
+  "1.0.2",
+  "1.0.2.2",
+  "1.1.0",
+  "1.1.1",
+  "1.1.2",
+  "1.2.0",
+  "1.2.1",
+  "1.2.2",
+  "1.3",
+  "1.3.1",
+  "1.3.2",
+  "1.4",
+  "1.4.2",
+  "1.4.3",
+  "1.4.4"
+ ],
+ "unresolved": 1,
+ "advisories": [
+  {"cve":"CVE-2026-4980","products":["Inkscape|Inkscape","inkscape|inkscape"],"sources":["cvelistV5","nvd"],"status":"N5 A6 N7","fixed_in":["1.3"]}
+ ]
+}

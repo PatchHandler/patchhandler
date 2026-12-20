@@ -1,0 +1,37 @@
+{
+ "schema": 2,
+ "package": "SonicWall.NetExtender",
+ "platform": "windows",
+ "name": "SonicWall NetExtender",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "10.2.315",
+  "10.2.322",
+  "10.2.324",
+  "10.2.331",
+  "10.2.337",
+  "10.2.338",
+  "10.2.339",
+  "10.2.341",
+  "10.3.0",
+  "10.3.1",
+  "10.3.2",
+  "10.3.3",
+  "10.3.4",
+  "10.3.5",
+  "10.3.6"
+ ],
+ "unresolved": 3,
+ "advisories": [
+  {"cve":"CVE-2022-22281","products":["sonicwall|netextender"],"sources":["nvd"],"status":"A2 N13","fixed_in":[]},
+  {"cve":"CVE-2023-44217","products":["SonicWall|NetExtender","sonicwall|netextender"],"sources":["cvelistV5","nvd"],"status":"A4 N11","fixed_in":[]},
+  {"cve":"CVE-2023-44218","products":["SonicWall|NetExtender","sonicwall|netextender"],"sources":["cvelistV5","nvd"],"status":"A4 N11","fixed_in":[]},
+  {"cve":"CVE-2023-44220","products":["SonicWall|NetExtender","sonicwall|netextender"],"sources":["cvelistV5","nvd"],"status":"A4 N11","fixed_in":["10.2.336"]},
+  {"cve":"CVE-2023-6340","products":["SonicWall|NetExtender","sonicwall|netextender"],"sources":["cvelistV5","nvd"],"status":"A5 N10","fixed_in":[]},
+  {"cve":"CVE-2024-29014","products":["SonicWall|NetExtender","sonicwall|netextender"],"sources":["cvelistV5","nvd"],"status":"A7 N8","fixed_in":["10.2.341"]},
+  {"cve":"CVE-2025-23007","products":["SonicWall|NetExtender"],"sources":["cvelistV5"],"status":"U8 A1 U6","fixed_in":[]}
+ ]
+}

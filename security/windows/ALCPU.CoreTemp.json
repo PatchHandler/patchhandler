@@ -1,0 +1,22 @@
+{
+ "schema": 2,
+ "package": "ALCPU.CoreTemp",
+ "platform": "windows",
+ "name": "Core Temp",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.18",
+  "1.18.1.0",
+  "1.19.5",
+  "1.20.0",
+  "1.20.1",
+  "1.21.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-109836","products":["ALCPU|Core Temp"],"sources":["cvelistV5"],"status":"A5 N1","fixed_in":["1.21"]}
+ ]
+}

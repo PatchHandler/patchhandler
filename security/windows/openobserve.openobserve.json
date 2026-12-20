@@ -1,0 +1,29 @@
+{
+ "schema": 2,
+ "package": "openobserve.openobserve",
+ "platform": "windows",
+ "name": "OpenObserve",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.4.7",
+  "0.14.4",
+  "0.14.5"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2024-24830","products":["openobserve|openobserve"],"sources":["cvelistV5","nvd"],"status":"A1 N2","fixed_in":["0.8"]},
+  {"cve":"CVE-2024-25106","products":["openobserve|openobserve"],"sources":["cvelistV5","nvd"],"status":"A1 N2","fixed_in":["0.8"]},
+  {"cve":"CVE-2024-41808","products":["openobserve|openobserve"],"sources":["cvelistV5","nvd"],"status":"A1 N2","fixed_in":[]},
+  {"cve":"CVE-2024-41809","products":["openobserve|openobserve"],"sources":["cvelistV5","nvd"],"status":"A1 N2","fixed_in":["0.10"]},
+  {"cve":"CVE-2024-55954","products":["openobserve|openobserve"],"sources":["cvelistV5"],"status":"A1 U2","fixed_in":["0.14.1"]},
+  {"cve":"CVE-2025-64744","products":["openobserve|openobserve"],"sources":["cvelistV5"],"status":"A3","fixed_in":[]},
+  {"cve":"CVE-2025-66223","products":["openobserve|openobserve"],"sources":["cvelistV5"],"status":"A3","fixed_in":["0.16"]},
+  {"cve":"CVE-2026-126065","products":["openobserve|openobserve"],"sources":["cvelistV5"],"status":"A3","fixed_in":["1.1"]},
+  {"cve":"CVE-2026-145557","products":["OpenObserve|OpenObserve"],"sources":["cvelistV5"],"status":"A3","fixed_in":[]},
+  {"cve":"CVE-2026-39361","products":["openobserve|openobserve"],"sources":["cvelistV5","nvd"],"status":"A3","fixed_in":[]},
+  {"cve":"CVE-2026-63645","products":["openobserve|openobserve"],"sources":["cvelistV5"],"status":"A3","fixed_in":["0.90.3"]}
+ ]
+}

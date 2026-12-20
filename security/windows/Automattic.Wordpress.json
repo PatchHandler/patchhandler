@@ -1,0 +1,35 @@
+{
+ "schema": 2,
+ "package": "Automattic.Wordpress",
+ "platform": "windows",
+ "name": "WordPress.com",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "5.2.0",
+  "6.0.0",
+  "6.0.1",
+  "6.11.0",
+  "6.13.0",
+  "6.14.0",
+  "6.15.0",
+  "7.0.6",
+  "7.1.0",
+  "7.2.0",
+  "8.0.1",
+  "8.0.2",
+  "8.0.3",
+  "8.0.4",
+  "8.2.4",
+  "8.2.5",
+  "8.2.6",
+  "8.2.7"
+ ],
+ "unresolved": 2,
+ "advisories": [
+  {"cve":"CVE-2026-66666","products":["Automattic|WordPress"],"sources":["cvelistV5"],"status":"U18","fixed_in":[]},
+  {"cve":"CVE-2026-93485","products":["Automattic|WordPress"],"sources":["cvelistV5"],"status":"U8 A1 U9","fixed_in":[]}
+ ]
+}

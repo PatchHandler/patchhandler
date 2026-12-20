@@ -1,0 +1,43 @@
+{
+ "schema": 2,
+ "package": "Microsoft.WSL",
+ "platform": "windows",
+ "name": "Windows Subsystem for Linux",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.1.5.0",
+  "2.2.4.0",
+  "2.3.26.0",
+  "2.4.10",
+  "2.4.11",
+  "2.4.12",
+  "2.4.13",
+  "2.5.7",
+  "2.5.9",
+  "2.5.10",
+  "2.6.1",
+  "2.6.2",
+  "2.6.3",
+  "2.7.3",
+  "2.7.8",
+  "2.7.10",
+  "2.7.11",
+  "2.7.12",
+  "2.7.13",
+  "2.7.14",
+  "3.0.3",
+  "3.0.5"
+ ],
+ "unresolved": 6,
+ "advisories": [
+  {"cve":"CVE-2025-53788","products":["microsoft|windows subsystem for linux"],"sources":["nvd"],"status":"A9 N13","fixed_in":["2.5.10"]},
+  {"cve":"CVE-2025-62220","products":["microsoft|windows subsystem for linux"],"sources":["nvd"],"status":"A11 N11","fixed_in":["2.6.2"]},
+  {"cve":"CVE-2026-57968","products":["microsoft|windows subsystem for linux"],"sources":["nvd"],"status":"A14 N8","fixed_in":["2.7.8"]},
+  {"cve":"CVE-2026-57973","products":["microsoft|windows subsystem for linux"],"sources":["nvd"],"status":"A15 N7","fixed_in":["2.7.10"]},
+  {"cve":"CVE-2026-85879","products":["microsoft|windows subsystem for linux"],"sources":["nvd"],"status":"A15 N7","fixed_in":["2.7.10"]},
+  {"cve":"CVE-2026-96206","products":["microsoft|windows subsystem for linux"],"sources":["nvd"],"status":"A20 N2","fixed_in":["3.0.1"]}
+ ]
+}

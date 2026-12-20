@@ -1,0 +1,20 @@
+{
+ "schema": 2,
+ "package": "3CX.MultilineTAPI",
+ "platform": "windows",
+ "name": "3CX",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.0.126"
+ ],
+ "unresolved": 2,
+ "advisories": [
+  {"cve":"CVE-2022-28005","products":["3cx|3cx"],"sources":["nvd"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2022-48482","products":["3cx|3cx"],"sources":["nvd"],"status":"A1","fixed_in":["18.0.2.315"]},
+  {"cve":"CVE-2022-48483","products":["3cx|3cx"],"sources":["nvd"],"status":"A1","fixed_in":["18.0.3.461"]},
+  {"cve":"CVE-2023-49954","products":["3cx|3cx"],"sources":["nvd"],"status":"A1","fixed_in":["18.0.9.23","20.0.0.1494"]}
+ ]
+}

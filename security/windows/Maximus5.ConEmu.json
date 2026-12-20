@@ -1,0 +1,30 @@
+{
+ "schema": 2,
+ "package": "Maximus5.ConEmu",
+ "platform": "windows",
+ "name": "ConEmu",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "11.210.6200",
+  "11.210.6240",
+  "11.210.6270",
+  "11.210.7180",
+  "11.210.8160",
+  "11.210.8220",
+  "11.210.9050",
+  "11.210.9120",
+  "11.220.3080",
+  "11.220.4180",
+  "11.220.8070",
+  "11.221.2180",
+  "11.230.7240"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2022-46387","products":["maximus5|conemu"],"sources":["nvd"],"status":"A13","fixed_in":[]},
+  {"cve":"CVE-2023-39150","products":["maximus5|conemu"],"sources":["nvd"],"status":"A13","fixed_in":["23.7.24"]}
+ ]
+}

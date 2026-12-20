@@ -1,0 +1,25 @@
+{
+ "schema": 2,
+ "package": "Oracle.MySQLShell",
+ "platform": "windows",
+ "name": "MySQL Shell",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "8.4.0",
+  "8.4.5",
+  "8.4.10"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-34317","products":["Oracle Corporation|MySQL Shell"],"sources":["cvelistV5"],"status":"A2 U1","fixed_in":[]},
+  {"cve":"CVE-2026-34318","products":["Oracle Corporation|MySQL Shell"],"sources":["cvelistV5"],"status":"A2 U1","fixed_in":[]},
+  {"cve":"CVE-2026-34319","products":["Oracle Corporation|MySQL Shell"],"sources":["cvelistV5"],"status":"A2 U1","fixed_in":[]},
+  {"cve":"CVE-2026-46850","products":["Oracle Corporation|MySQL Shell"],"sources":["cvelistV5"],"status":"U3","fixed_in":[]},
+  {"cve":"CVE-2026-46869","products":["Oracle Corporation|MySQL Shell","oracle|mysql shell"],"sources":["cvelistV5","nvd"],"status":"A2 N1","fixed_in":[]},
+  {"cve":"CVE-2026-46870","products":["Oracle Corporation|MySQL Shell"],"sources":["cvelistV5"],"status":"U3","fixed_in":[]},
+  {"cve":"CVE-2026-46871","products":["Oracle Corporation|MySQL Shell"],"sources":["cvelistV5"],"status":"U3","fixed_in":[]}
+ ]
+}

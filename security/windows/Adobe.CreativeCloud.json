@@ -1,0 +1,19 @@
+{
+ "schema": 2,
+ "package": "Adobe.CreativeCloud",
+ "platform": "windows",
+ "name": "Adobe Creative Cloud",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "6.8.1.865",
+  "6.11.1.1.9"
+ ],
+ "unresolved": 3,
+ "advisories": [
+  {"cve":"CVE-2026-48272","products":["Adobe|Creative Cloud Desktop"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":[]},
+  {"cve":"CVE-2026-48344","products":["Adobe|Creative Cloud Desktop"],"sources":["cvelistV5"],"status":"A1 N1","fixed_in":[]}
+ ]
+}

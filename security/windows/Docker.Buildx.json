@@ -1,0 +1,29 @@
+{
+ "schema": 2,
+ "package": "Docker.Buildx",
+ "platform": "windows",
+ "name": "Docker Buildx",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.29.1",
+  "0.32.1",
+  "0.36.1",
+  "0.37.0",
+  "0.37.1",
+  "0.37.2",
+  "0.38.0",
+  "0.38.1",
+  "0.38.2",
+  "0.39.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-103433","products":["Docker|Docker Buildx"],"sources":["cvelistV5"],"status":"A5 N5","fixed_in":["0.37.2"]},
+  {"cve":"CVE-2026-121541","products":["Docker|Docker Buildx"],"sources":["cvelistV5"],"status":"A7 N3","fixed_in":["0.38.1"]},
+  {"cve":"CVE-2026-121542","products":["Docker|Docker Buildx"],"sources":["cvelistV5"],"status":"A7 N3","fixed_in":["0.38.1"]},
+  {"cve":"CVE-2026-93325","products":["Docker|Docker Buildx"],"sources":["cvelistV5"],"status":"A5 N5","fixed_in":["0.37.2"]}
+ ]
+}

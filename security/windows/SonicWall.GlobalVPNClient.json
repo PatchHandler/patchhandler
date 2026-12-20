@@ -1,0 +1,24 @@
+{
+ "schema": 2,
+ "package": "SonicWall.GlobalVPNClient",
+ "platform": "windows",
+ "name": "Global VPN Client",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "4.9.0",
+  "4.10.8",
+  "5.0.0.2008"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2020-5144","products":["sonicwall|global vpn client"],"sources":["nvd"],"status":"A1 N2","fixed_in":[]},
+  {"cve":"CVE-2020-5145","products":["sonicwall|global vpn client"],"sources":["nvd"],"status":"A1 N2","fixed_in":[]},
+  {"cve":"CVE-2021-20037","products":["sonicwall|global vpn client"],"sources":["nvd"],"status":"A1 N2","fixed_in":[]},
+  {"cve":"CVE-2021-20047","products":["sonicwall|global vpn client"],"sources":["nvd"],"status":"A1 N2","fixed_in":[]},
+  {"cve":"CVE-2021-20051","products":["sonicwall|global vpn client"],"sources":["nvd"],"status":"A1 N2","fixed_in":[]},
+  {"cve":"CVE-2026-66151","products":["SonicWall|Global VPN Client"],"sources":["cvelistV5"],"status":"U3","fixed_in":[]}
+ ]
+}

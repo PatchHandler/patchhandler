@@ -1,0 +1,17 @@
+{
+ "schema": 2,
+ "package": "macos:ghostty@tip",
+ "platform": "macos",
+ "name": "Ghostty",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "19184"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-26982","products":["ghostty|ghostty"],"sources":["nvd"],"status":"U1","fixed_in":[]}
+ ]
+}

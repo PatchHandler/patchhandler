@@ -1,0 +1,37 @@
+{
+ "schema": 2,
+ "package": "Deskflow.Deskflow",
+ "platform": "windows",
+ "name": "Deskflow",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.17.0",
+  "1.17.1",
+  "1.17.2",
+  "1.18.0",
+  "1.19.0",
+  "1.20.0",
+  "1.20.1",
+  "1.21.0",
+  "1.21.1",
+  "1.21.2",
+  "1.22.0",
+  "1.23.0",
+  "1.24.0",
+  "1.25.0",
+  "1.26.0",
+  "1.27.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-41476","products":["deskflow|deskflow"],"sources":["cvelistV5","nvd"],"status":"A15 N1","fixed_in":["1.26.0.138"]},
+  {"cve":"CVE-2026-41477","products":["deskflow|deskflow"],"sources":["cvelistV5","nvd"],"status":"U5 A10 N1","fixed_in":[]},
+  {"cve":"CVE-2026-44296","products":["deskflow|deskflow"],"sources":["cvelistV5"],"status":"A15 U1","fixed_in":["1.26.0.167"]},
+  {"cve":"CVE-2026-63409","products":["deskflow|deskflow"],"sources":["cvelistV5"],"status":"A15 U1","fixed_in":["1.26.0.296"]},
+  {"cve":"CVE-2026-65832","products":["deskflow|deskflow"],"sources":["cvelistV5"],"status":"A15 U1","fixed_in":["1.26.0.299"]},
+  {"cve":"CVE-2026-65976","products":["deskflow|deskflow"],"sources":["cvelistV5"],"status":"A15 U1","fixed_in":["1.26.0.300"]}
+ ]
+}

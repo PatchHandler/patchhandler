@@ -1,0 +1,19 @@
+{
+ "schema": 2,
+ "package": "MilkyTracker.MilkyTracker",
+ "platform": "windows",
+ "name": "MilkyTracker",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.03.00",
+  "1.04.00",
+  "1.05.01"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2022-34927","products":["milkytracker project|milkytracker"],"sources":["nvd"],"status":"A1 N2","fixed_in":[]}
+ ]
+}

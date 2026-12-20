@@ -1,0 +1,41 @@
+{
+ "schema": 2,
+ "package": "Sipeed.PicoClaw",
+ "platform": "windows",
+ "name": "PicoClaw",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.1.2",
+  "0.2.0",
+  "0.2.1",
+  "0.2.2",
+  "0.2.3",
+  "0.2.4",
+  "0.2.5",
+  "0.2.6",
+  "0.2.7",
+  "0.2.8",
+  "0.2.9",
+  "0.3.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-138106","products":["Sipeed|PicoClaw"],"sources":["cvelistV5"],"status":"U12","fixed_in":[]},
+  {"cve":"CVE-2026-15317","products":["Sipeed|PicoClaw"],"sources":["cvelistV5"],"status":"U1 A10 U1","fixed_in":[]},
+  {"cve":"CVE-2026-15318","products":["Sipeed|PicoClaw"],"sources":["cvelistV5"],"status":"U1 A10 U1","fixed_in":[]},
+  {"cve":"CVE-2026-15319","products":["Sipeed|PicoClaw"],"sources":["cvelistV5"],"status":"U1 A10 U1","fixed_in":[]},
+  {"cve":"CVE-2026-15320","products":["Sipeed|PicoClaw"],"sources":["cvelistV5"],"status":"U1 A10 U1","fixed_in":[]},
+  {"cve":"CVE-2026-16081","products":["Sipeed|PicoClaw"],"sources":["cvelistV5"],"status":"U1 A10 U1","fixed_in":[]},
+  {"cve":"CVE-2026-16082","products":["Sipeed|PicoClaw"],"sources":["cvelistV5"],"status":"U1 A10 U1","fixed_in":[]},
+  {"cve":"CVE-2026-16083","products":["Sipeed|PicoClaw"],"sources":["cvelistV5"],"status":"U1 A10 U1","fixed_in":[]},
+  {"cve":"CVE-2026-16084","products":["Sipeed|PicoClaw"],"sources":["cvelistV5"],"status":"U1 A10 U1","fixed_in":[]},
+  {"cve":"CVE-2026-16085","products":["Sipeed|PicoClaw"],"sources":["cvelistV5"],"status":"U1 A10 U1","fixed_in":[]},
+  {"cve":"CVE-2026-16195","products":["Sipeed|PicoClaw"],"sources":["cvelistV5"],"status":"U1 A10 U1","fixed_in":[]},
+  {"cve":"CVE-2026-16196","products":["Sipeed|PicoClaw"],"sources":["cvelistV5"],"status":"U1 A10 U1","fixed_in":[]},
+  {"cve":"CVE-2026-16197","products":["Sipeed|PicoClaw"],"sources":["cvelistV5"],"status":"U1 A10 U1","fixed_in":[]},
+  {"cve":"CVE-2026-16198","products":["Sipeed|PicoClaw"],"sources":["cvelistV5"],"status":"U1 A10 U1","fixed_in":[]}
+ ]
+}

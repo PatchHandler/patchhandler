@@ -1,0 +1,19 @@
+{
+ "schema": 2,
+ "package": "Oracle.OracleLinux.7.9",
+ "platform": "windows",
+ "name": "Oracle Linux 7.9",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "7.9.2.0"
+ ],
+ "unresolved": 7,
+ "advisories": [
+  {"cve":"CVE-2026-21991","products":["Oracle Corporation|Oracle Linux"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-21996","products":["Oracle Corporation|Oracle Linux"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]},
+  {"cve":"CVE-2026-35233","products":["Oracle Corporation|Oracle Linux"],"sources":["cvelistV5"],"status":"U1","fixed_in":[]}
+ ]
+}

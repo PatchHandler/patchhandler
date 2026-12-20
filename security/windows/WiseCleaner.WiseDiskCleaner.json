@@ -1,0 +1,28 @@
+{
+ "schema": 2,
+ "package": "WiseCleaner.WiseDiskCleaner",
+ "platform": "windows",
+ "name": "Wise Disk Cleaner",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "11.0.4",
+  "11.0.5",
+  "11.0.7",
+  "11.0.8",
+  "11.0.9",
+  "11.2.4",
+  "11.2.5",
+  "11.2.6",
+  "11.2.7",
+  "11.4.0",
+  "12.0.0",
+  "12.0.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2016-20093","products":["Wisecleaner|Wise Disk Cleaner"],"sources":["cvelistV5"],"status":"U12","fixed_in":[]}
+ ]
+}

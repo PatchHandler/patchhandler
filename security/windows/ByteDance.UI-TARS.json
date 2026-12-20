@@ -1,0 +1,29 @@
+{
+ "schema": 2,
+ "package": "ByteDance.UI-TARS",
+ "platform": "windows",
+ "name": "UI TARS",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.0.6",
+  "0.0.7",
+  "0.0.8",
+  "0.0.9",
+  "0.1.0",
+  "0.1.1",
+  "0.1.2",
+  "0.1.3",
+  "0.2.0",
+  "0.2.1",
+  "0.2.2",
+  "0.2.3",
+  "0.2.4"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-81735","products":["bytedance|UI-TARS-desktop"],"sources":["cvelistV5"],"status":"U13","fixed_in":[]}
+ ]
+}

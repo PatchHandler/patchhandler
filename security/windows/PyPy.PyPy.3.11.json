@@ -1,0 +1,18 @@
+{
+ "schema": 2,
+ "package": "PyPy.PyPy.3.11",
+ "platform": "windows",
+ "name": "PyPy3.11",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "7.3.20",
+  "8.0.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2022-37454","products":["pypy|pypy"],"sources":["nvd"],"status":"A2","fixed_in":[]}
+ ]
+}

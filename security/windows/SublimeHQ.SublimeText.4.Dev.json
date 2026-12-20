@@ -1,0 +1,19 @@
+{
+ "schema": 2,
+ "package": "SublimeHQ.SublimeText.4.Dev",
+ "platform": "windows",
+ "name": "Sublime Text 4 (Dev)",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "4.0.0.417300",
+  "4.0.0.421200",
+  "4.0.0.421400"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-7006","products":["Sublime HQ Pty Ltd|Sublime Text 4"],"sources":["cvelistV5"],"status":"U3","fixed_in":[]}
+ ]
+}

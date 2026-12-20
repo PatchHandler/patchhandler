@@ -1,0 +1,38 @@
+{
+ "schema": 2,
+ "package": "Genymobile.scrcpy",
+ "platform": "windows",
+ "name": "scrcpy",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.25",
+  "2.0",
+  "2.1",
+  "2.1.1",
+  "2.3",
+  "2.3.1",
+  "2.4",
+  "2.7",
+  "3.0",
+  "3.0.1",
+  "3.0.2",
+  "3.1",
+  "3.2",
+  "3.3",
+  "3.3.1",
+  "3.3.2",
+  "3.3.3",
+  "3.3.4",
+  "4.0",
+  "4.1",
+  "5.0",
+  "5.0.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2025-34449","products":["Genymobile|scrcpy"],"sources":["cvelistV5"],"status":"A17 U5","fixed_in":[]}
+ ]
+}

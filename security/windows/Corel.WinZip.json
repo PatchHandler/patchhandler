@@ -1,0 +1,21 @@
+{
+ "schema": 2,
+ "package": "Corel.WinZip",
+ "platform": "windows",
+ "name": "WinZip",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "25.0.14273",
+  "26.0.15195",
+  "27.0.16370",
+  "29.0.16416"
+ ],
+ "unresolved": 4,
+ "advisories": [
+  {"cve":"CVE-2024-8811","products":["winzip|winzip"],"sources":["cvelistV5","nvd"],"status":"A4","fixed_in":["76.8"]},
+  {"cve":"CVE-2025-33028","products":["WinZip|WinZip"],"sources":["cvelistV5"],"status":"A3 U1","fixed_in":[]}
+ ]
+}

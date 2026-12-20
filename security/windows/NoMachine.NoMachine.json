@@ -1,0 +1,38 @@
+{
+ "schema": 2,
+ "package": "NoMachine.NoMachine",
+ "platform": "windows",
+ "name": "NoMachine",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "9.2.18",
+  "9.3.7",
+  "9.4.14",
+  "9.5.7",
+  "9.6.3",
+  "9.7.3",
+  "9.8.2",
+  "10.0.57",
+  "10.0.59",
+  "10.0.60",
+  "10.1.7",
+  "10.2.3",
+  "10.3.10"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-111184","products":["NoMachine|NoMachine"],"sources":["cvelistV5"],"status":"U5 A1 U7","fixed_in":[]},
+  {"cve":"CVE-2026-114549","products":["NoMachine|NoMachine"],"sources":["cvelistV5"],"status":"U5 A1 U7","fixed_in":[]},
+  {"cve":"CVE-2026-18264","products":["NoMachine|NoMachine"],"sources":["cvelistV5"],"status":"U5 A1 U7","fixed_in":[]},
+  {"cve":"CVE-2026-5053","products":["NoMachine|NoMachine","nomachine|nomachine"],"sources":["cvelistV5","nvd"],"status":"A2 N11","fixed_in":["9.4.14"]},
+  {"cve":"CVE-2026-5054","products":["NoMachine|NoMachine","nomachine|nomachine"],"sources":["cvelistV5","nvd"],"status":"A2 N11","fixed_in":["9.4.14"]},
+  {"cve":"CVE-2026-5055","products":["NoMachine|NoMachine","nomachine|nomachine"],"sources":["cvelistV5","nvd"],"status":"A2 N11","fixed_in":["9.4.14"]},
+  {"cve":"CVE-2026-53694","products":["NoMachine|NoMachine"],"sources":["cvelistV5"],"status":"A3 N10","fixed_in":["8.23.2","9.5.7"]},
+  {"cve":"CVE-2026-92208","products":["NoMachine|NoMachine"],"sources":["cvelistV5"],"status":"U13","fixed_in":[]},
+  {"cve":"CVE-2026-92209","products":["NoMachine|NoMachine"],"sources":["cvelistV5"],"status":"U5 A1 U7","fixed_in":[]},
+  {"cve":"CVE-2026-92210","products":["NoMachine|NoMachine"],"sources":["cvelistV5"],"status":"U13","fixed_in":[]}
+ ]
+}

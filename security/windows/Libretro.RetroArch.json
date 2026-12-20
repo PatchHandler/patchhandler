@@ -1,0 +1,32 @@
+{
+ "schema": 2,
+ "package": "Libretro.RetroArch",
+ "platform": "windows",
+ "name": "RetroArch",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.10.3.0",
+  "1.11.0.0",
+  "1.11.1.0",
+  "1.12.0.0",
+  "1.13.0.0",
+  "1.14.0.0",
+  "1.15.0.0",
+  "1.16.0.0",
+  "1.17.0.0",
+  "1.19.0.0",
+  "1.19.1.0",
+  "1.20.0.0",
+  "1.21.0",
+  "1.22.1.0",
+  "1.22.2"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2025-0459","products":["libretro|RetroArch"],"sources":["cvelistV5"],"status":"U9 A2 U4","fixed_in":[]},
+  {"cve":"CVE-2025-9136","products":["libretro|RetroArch","libretro|retroarch"],"sources":["cvelistV5","nvd"],"status":"N9 A1 N1 A1 N3","fixed_in":[]}
+ ]
+}

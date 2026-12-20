@@ -1,5 +1,9 @@
 # Unreleased
 
+Add `security/`: CVE records from the CVE List and NVD linked to every listed WinGet and Homebrew version, with per-version affected, not affected or unknown status, shared CVE facts by year and a reviewed `products.tsv` for identity. All links are unreviewed. See `security/README.md`.
+
+Add 266 app icons from Simple Icons whose name is unique on its platform and whose publisher or installer host matches the brand.
+
 Check both extracted desktop packages for non-interactive download refusal and recovery of interrupted and cross-platform installer receipts.
 
 Bind the interactive Windows VS Code pilot to fixed setup options requesting no restart, app closure or PATH addition.

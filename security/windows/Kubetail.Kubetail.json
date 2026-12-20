@@ -1,0 +1,42 @@
+{
+ "schema": 2,
+ "package": "Kubetail.Kubetail",
+ "platform": "windows",
+ "name": "Kubetail CLI",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.5.1",
+  "0.6.0",
+  "0.7.0",
+  "0.7.3",
+  "0.7.4",
+  "0.7.5",
+  "0.8.0",
+  "0.8.2",
+  "0.9.0",
+  "0.10.0",
+  "0.10.1",
+  "0.11.0",
+  "0.11.1",
+  "0.12.0",
+  "0.12.1",
+  "0.12.2",
+  "0.13.0",
+  "0.14.0",
+  "0.14.1",
+  "0.15.0",
+  "0.15.1-rc2",
+  "0.16.0",
+  "0.17.0",
+  "0.18.0",
+  "0.18.1",
+  "0.18.3"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-44514","products":["kubetail-org|kubetail"],"sources":["cvelistV5"],"status":"A17 U9","fixed_in":["0.14"]}
+ ]
+}

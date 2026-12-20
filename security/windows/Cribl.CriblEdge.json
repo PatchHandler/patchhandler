@@ -1,0 +1,33 @@
+{
+ "schema": 2,
+ "package": "Cribl.CriblEdge",
+ "platform": "windows",
+ "name": "Cribl Edge",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "4.17.0",
+  "4.17.1",
+  "4.18.0",
+  "4.18.1",
+  "4.18.2",
+  "4.19.0",
+  "4.19.1",
+  "4.19.2",
+  "4.20.0",
+  "4.20.1",
+  "4.20.2",
+  "4.20.3",
+  "4.20.4",
+  "4.21.0",
+  "4.21.1",
+  "4.21.2"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-115903","products":["Cribl|Cribl Edge"],"sources":["cvelistV5"],"status":"A13 U3","fixed_in":[]},
+  {"cve":"CVE-2026-45393","products":["Cribl|Cribl Edge"],"sources":["cvelistV5"],"status":"A1 N15","fixed_in":["4.17.1"]}
+ ]
+}

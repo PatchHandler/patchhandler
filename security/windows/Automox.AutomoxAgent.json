@@ -1,0 +1,18 @@
+{
+ "schema": 2,
+ "package": "Automox.AutomoxAgent",
+ "platform": "windows",
+ "name": "Automox Agent",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.7.29"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2021-26908","products":["Automox|Automox Agent"],"sources":["cvelistV5"],"status":"A1","fixed_in":["30.0"]},
+  {"cve":"CVE-2021-26909","products":["Automox|Automox Agent"],"sources":["cvelistV5"],"status":"A1","fixed_in":["30.0"]}
+ ]
+}

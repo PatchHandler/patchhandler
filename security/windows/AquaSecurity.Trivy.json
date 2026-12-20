@@ -1,0 +1,33 @@
+{
+ "schema": 2,
+ "package": "AquaSecurity.Trivy",
+ "platform": "windows",
+ "name": "Trivy",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.69.2",
+  "0.69.3",
+  "0.70.0",
+  "0.71.0",
+  "0.71.1",
+  "0.71.2",
+  "0.72.0",
+  "0.73.0",
+  "0.74.0",
+  "0.75.0",
+  "0.76.0",
+  "0.76.1",
+  "0.76.2",
+  "0.77.0"
+ ],
+ "unresolved": 1,
+ "advisories": [
+  {"cve":"CVE-2026-33634","products":["aquasecurity|trivy"],"sources":["cvelistV5"],"status":"U14","fixed_in":[]},
+  {"cve":"CVE-2026-54448","products":["aquasecurity|trivy"],"sources":["cvelistV5"],"status":"A3 U11","fixed_in":["0.71"]},
+  {"cve":"CVE-2026-55092","products":["aquasecurity|trivy"],"sources":["cvelistV5"],"status":"A4 U10","fixed_in":["0.71.1"]},
+  {"cve":"CVE-2026-63328","products":["aquasecurity|trivy"],"sources":["cvelistV5"],"status":"A6 U8","fixed_in":["0.72"]}
+ ]
+}

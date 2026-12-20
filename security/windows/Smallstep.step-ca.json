@@ -1,0 +1,36 @@
+{
+ "schema": 2,
+ "package": "Smallstep.step-ca",
+ "platform": "windows",
+ "name": "step-ca",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.23.2",
+  "0.24.1",
+  "0.25.0",
+  "0.25.2",
+  "0.26.0",
+  "0.26.1",
+  "0.26.2",
+  "0.27.0",
+  "0.27.1",
+  "0.27.2",
+  "0.27.4",
+  "0.27.5",
+  "0.28.0",
+  "0.28.1",
+  "0.28.2",
+  "0.28.3",
+  "0.28.4",
+  "0.30.1",
+  "0.30.2",
+  "0.31.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2025-44005","products":["smallstep|Step-CA"],"sources":["cvelistV5"],"status":"U15 A2 U3","fixed_in":[]}
+ ]
+}

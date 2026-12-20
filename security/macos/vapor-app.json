@@ -1,0 +1,22 @@
+{
+ "schema": 2,
+ "package": "macos:vapor-app",
+ "platform": "macos",
+ "name": "VAPOR",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "3.10.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2020-15230","products":["vapor|vapor"],"sources":["cvelistV5"],"status":"A1","fixed_in":["4.29.4"]},
+  {"cve":"CVE-2021-21328","products":["vapor|vapor"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2021-32742","products":["vapor|vapor"],"sources":["cvelistV5"],"status":"A1","fixed_in":[]},
+  {"cve":"CVE-2022-31005","products":["vapor|vapor"],"sources":["cvelistV5","nvd"],"status":"A1","fixed_in":["4.60.3"]},
+  {"cve":"CVE-2022-31019","products":["vapor|vapor"],"sources":["cvelistV5","nvd"],"status":"A1","fixed_in":["4.61.1"]},
+  {"cve":"CVE-2024-21631","products":["vapor|vapor"],"sources":["cvelistV5","nvd"],"status":"A1","fixed_in":["4.90"]}
+ ]
+}

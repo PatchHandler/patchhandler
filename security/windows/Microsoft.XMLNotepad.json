@@ -1,0 +1,26 @@
+{
+ "schema": 2,
+ "package": "Microsoft.XMLNotepad",
+ "platform": "windows",
+ "name": "XmlNotepad",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.9.0.18",
+  "2.9.0.19",
+  "2.9.0.20",
+  "2.9.0.21",
+  "2.9.0.22",
+  "2.9.0.23",
+  "2.9.0.24",
+  "2.9.0.25",
+  "2.9.0.26",
+  "2.9.0.27"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-34401","products":["microsoft|XmlNotepad","microsoft|xml notepad"],"sources":["cvelistV5","nvd"],"status":"A3 N7","fixed_in":["2.9.0.21"]}
+ ]
+}

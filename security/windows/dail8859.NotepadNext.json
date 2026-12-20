@@ -1,0 +1,37 @@
+{
+ "schema": 2,
+ "package": "dail8859.NotepadNext",
+ "platform": "windows",
+ "name": "Notepad Next",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.4.9",
+  "0.5",
+  "0.5.1",
+  "0.5.2",
+  "0.5.3",
+  "0.5.4",
+  "0.5.5",
+  "0.5.6",
+  "0.6",
+  "0.6.1",
+  "0.6.3",
+  "0.6.4",
+  "0.7",
+  "0.8",
+  "0.9",
+  "0.10",
+  "0.11",
+  "0.12",
+  "0.13",
+  "0.14",
+  "0.15"
+ ],
+ "unresolved": 2,
+ "advisories": [
+  {"cve":"CVE-2026-42214","products":["dail8859|NotepadNext","dail8859|notepad next"],"sources":["cvelistV5","nvd"],"status":"A19 N2","fixed_in":["0.14"]}
+ ]
+}

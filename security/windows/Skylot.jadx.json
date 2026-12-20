@@ -1,0 +1,24 @@
+{
+ "schema": 2,
+ "package": "Skylot.jadx",
+ "platform": "windows",
+ "name": "jadx",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "1.5.1",
+  "1.5.3",
+  "1.5.4",
+  "1.5.5",
+  "1.5.6",
+  "1.5.7"
+ ],
+ "unresolved": 2,
+ "advisories": [
+  {"cve":"CVE-2026-42049","products":["skylot|jadx"],"sources":["cvelistV5"],"status":"A4 U2","fixed_in":["1.5.6"]},
+  {"cve":"CVE-2026-42447","products":["skylot|jadx"],"sources":["cvelistV5"],"status":"A4 U2","fixed_in":["1.5.6"]},
+  {"cve":"CVE-2026-54684","products":["skylot|jadx"],"sources":["cvelistV5"],"status":"U1 A3 U2","fixed_in":["1.5.6"]}
+ ]
+}

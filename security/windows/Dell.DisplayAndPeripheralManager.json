@@ -1,0 +1,33 @@
+{
+ "schema": 2,
+ "package": "Dell.DisplayAndPeripheralManager",
+ "platform": "windows",
+ "name": "Dell Display and Peripheral Manager",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "2.1.0.20",
+  "2.1.0.23",
+  "2.1.0.24",
+  "2.1.1.12",
+  "2.1.2.12",
+  "2.1.2.13",
+  "2.2.0.19",
+  "2.2.1.16",
+  "2.2.2.8"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2025-46430","products":["Dell|Display and Peripheral Manager","dell|display and peripheral manager"],"sources":["cvelistV5","nvd"],"status":"A4 N5","fixed_in":["2.1.2.12"]},
+  {"cve":"CVE-2026-46731","products":["dell|display and peripheral manager"],"sources":["nvd"],"status":"A9","fixed_in":["2.3.0.17"]},
+  {"cve":"CVE-2026-46732","products":["Dell|Display and Peripheral Manager"],"sources":["cvelistV5"],"status":"U9","fixed_in":[]},
+  {"cve":"CVE-2026-46733","products":["Dell|Display and Peripheral Manager","dell|display and peripheral manager"],"sources":["cvelistV5","nvd"],"status":"A9","fixed_in":["2.3"]},
+  {"cve":"CVE-2026-46734","products":["Dell|Display and Peripheral Manager"],"sources":["cvelistV5"],"status":"U9","fixed_in":[]},
+  {"cve":"CVE-2026-46735","products":["Dell|Display and Peripheral Manager"],"sources":["cvelistV5"],"status":"U9","fixed_in":[]},
+  {"cve":"CVE-2026-59914","products":["dell|display and peripheral manager"],"sources":["nvd"],"status":"A9","fixed_in":["2.3.0.17"]},
+  {"cve":"CVE-2026-59916","products":["dell|display and peripheral manager"],"sources":["nvd"],"status":"A9","fixed_in":["2.3.0.17"]},
+  {"cve":"CVE-2026-59917","products":["dell|display and peripheral manager"],"sources":["nvd"],"status":"A9","fixed_in":["2.3.0.17"]}
+ ]
+}

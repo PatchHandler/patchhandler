@@ -1,0 +1,32 @@
+{
+ "schema": 2,
+ "package": "ByteDance.Lark.MSI",
+ "platform": "windows",
+ "name": "Lark",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "7.63.0.0",
+  "7.64.0.0",
+  "7.65.0.0",
+  "7.66.0.0",
+  "7.67.0.0",
+  "7.68.0.0",
+  "7.69.0.0",
+  "7.71.0.0",
+  "7.72.0.0",
+  "7.73.0.0",
+  "7.74.0.0",
+  "7.75.0.0",
+  "8.0.0.0",
+  "8.1.0.0",
+  "8.5.0.0",
+  "8.7.0.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2026-133484","products":["ByteDance|Lark Desktop"],"sources":["cvelistV5"],"status":"U16","fixed_in":[]}
+ ]
+}

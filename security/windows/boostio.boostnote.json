@@ -1,0 +1,27 @@
+{
+ "schema": 2,
+ "package": "boostio.boostnote",
+ "platform": "windows",
+ "name": "Boost Note",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "0.12.4",
+  "0.16.1",
+  "0.17.1",
+  "0.18.0",
+  "0.20.2",
+  "0.21.0",
+  "0.21.1",
+  "0.21.2",
+  "0.22.0",
+  "0.23.0",
+  "0.23.1"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2021-41392","products":["boostnote|boostnote"],"sources":["nvd"],"status":"A9 N2","fixed_in":[]}
+ ]
+}

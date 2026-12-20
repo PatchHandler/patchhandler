@@ -1,0 +1,43 @@
+{
+ "schema": 2,
+ "package": "PrismLauncher.PrismLauncher",
+ "platform": "windows",
+ "name": "Prism Launcher",
+ "review": "unreviewed",
+ "scheme": "generic",
+ "source": "cvelistV5 cve_2026-12-20_1200Z + NVD fkie-cad v2026.12.20-010015",
+ "legend": "status is run-length coded over versions, oldest first: 'A3 N2' means the first three listed versions are affected and the next two are not. A affected, N not affected, U unknown.",
+ "versions": [
+  "5.0",
+  "5.1",
+  "5.2",
+  "6.0",
+  "6.1",
+  "6.3",
+  "7.0",
+  "7.1",
+  "7.2",
+  "8.0",
+  "8.2",
+  "8.3",
+  "8.4",
+  "9.0",
+  "9.1",
+  "9.2",
+  "9.4",
+  "10.0.0",
+  "10.0.1",
+  "10.0.2",
+  "10.0.5",
+  "11.0.1",
+  "11.0.2",
+  "11.0.3",
+  "11.1.0",
+  "11.1.1",
+  "12.0.0"
+ ],
+ "unresolved": 0,
+ "advisories": [
+  {"cve":"CVE-2023-25304","products":["prismlauncher|prism launcher"],"sources":["nvd"],"status":"A5 N22","fixed_in":[]}
+ ]
+}
