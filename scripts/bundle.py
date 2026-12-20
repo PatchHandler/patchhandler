@@ -95,7 +95,7 @@ def check_windows_scheduled(exe, work):
                 or result["notification"] != "disabled"
                 or len(events) != len(previous) + 1 or events[:-1] != previous
                 or any(events[-1][key] != result[key] for key in
-                       ("operation", "updates", "affected", "unavailable", "unreadable", "notification"))):
+                       ("operation", "updates", "affected", "unavailable", "unreadable", "notification", "advisory_summary"))):
             raise RuntimeError("Scheduled check did not append exactly one matching event")
         if (activation.exists() != resident or (resident and any(activation.iterdir()))
                 or (cache / "last-alert.json").exists()):

@@ -395,7 +395,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if json {
                 println!(
                     "{}",
-                    serde_json::json!({"operation":event.operation,"refresh_deferred":event.refresh_deferred,"updates":event.updates,"affected":event.affected,"unavailable":event.unavailable,"unreadable":event.unreadable,"notification":notification})
+                    serde_json::json!({"operation":event.operation,"refresh_deferred":event.refresh_deferred,"updates":event.updates,"affected":event.affected,"advisory_summary":event.advisory_summary,"unavailable":event.unavailable,"unreadable":event.unreadable,"notification":notification})
                 )
             }
             drop(_activity);
@@ -859,7 +859,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             } else {
                 for e in events {
                     println!(
-                        "{} {} | {} instances | {} mapped | {} unreadable | {} unavailable | {} affected{}{}",
+                        "{} {} | {} instances | {} mapped | {} unreadable | {} unavailable | {} affected installations{}{}{}",
                         e.timestamp,
                         e.operation,
                         e.instances,
@@ -867,6 +867,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         e.unreadable,
                         e.unavailable,
                         e.affected,
+                        e.advisory_summary
+                            .map(|s| format!(" | {}", s.label()))
+                            .unwrap_or_default(),
                         e.refresh_deferred
                             .map(|r| format!(" | {}", r.label()))
                             .unwrap_or_default(),

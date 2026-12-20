@@ -287,6 +287,7 @@ fn notification_outcome_belongs_to_one_scheduled_event() {
     assert!(report::record_notification(dir, &second, Outcome::Requested).is_err());
     let history = report::history(dir).unwrap();
     assert_eq!(history.len(), 3);
+    assert_eq!(history[0].advisory_summary, None);
     assert_eq!(history[0].notification, None);
     assert_eq!(history[1].notification, None);
     assert_eq!(history[2].notification, Some(Outcome::QuietHours));
@@ -344,6 +345,23 @@ fn advisory_counts_distinguish_copies_and_unknown_coverage() {
             },
         ],
     };
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    let event = report::record(dir, "scheduled-check", 10, &result).unwrap();
+    assert_eq!(event.affected, 2);
+    assert_eq!(event.advisory_summary, Some(result.advisory_summary()));
+    let stored = fs::read_to_string(dir.join("history.json")).unwrap();
+    assert!(!stored.contains("mozilla.firefox") && !stored.contains("2026-01-01"));
+    let mut rows: serde_json::Value = serde_json::from_str(&stored).unwrap();
+    rows[0]["advisory_summary"]["confirmed_kev_cves"] = 3.into();
+    fs::write(dir.join("history.json"), rows.to_string()).unwrap();
+    assert!(report::history(dir).is_err());
+    rows[0].as_object_mut().unwrap().remove("advisory_summary");
+    fs::write(dir.join("history.json"), rows.to_string()).unwrap();
+    report::record(dir, "check", 11, &result).unwrap();
+    let history = report::history(dir).unwrap();
+    assert_eq!(history[0].advisory_summary, None);
+    assert_eq!(history[1].advisory_summary, Some(result.advisory_summary()));
     assert_eq!(
         result.advisory_summary(),
         report::AdvisorySummary {

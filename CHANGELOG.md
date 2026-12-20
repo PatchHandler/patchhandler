@@ -1,4 +1,6 @@
 # Unreleased
+Keep distinct CVE, CISA KEV and advisory coverage counts in local check history.
+
 Surface CISA KEV counts in vulnerability reviews and detect new listings during the alert repeat window.
 
 Apply scheduled alert preferences and record refresh outcomes for the standalone desktop timer.

@@ -222,7 +222,8 @@ pub struct Report {
     pub inventory: Inventory,
     pub assessments: Vec<Assessment>,
 }
-#[derive(Default, Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AdvisorySummary {
     pub installations: usize,
     pub with_advisories: usize,
@@ -310,6 +311,8 @@ pub fn check(
 #[derive(Serialize, Deserialize, PartialEq, Eq)]
 pub struct Event {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advisory_summary: Option<AdvisorySummary>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refresh_deferred: Option<crate::schedule::power::Deferral>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notification: Option<crate::schedule::alerts::Outcome>,
@@ -335,6 +338,12 @@ pub fn history(dir: &Path) -> Result<Vec<Event>> {
     let events: Vec<Event> = serde_json::from_slice(&fs::read(path)?)?;
     if events.iter().any(|e| {
         e.schema != 1
+            || e.advisory_summary.is_some_and(|s| {
+                e.operation == "scan"
+                    || s.installations != e.instances
+                    || s.with_advisories > e.mapped
+                    || s.confirmed_kev_cves > s.confirmed_cves
+            })
             || (e.refresh_deferred.is_some() && e.operation != "scheduled-refresh-deferred")
             || !matches!(
                 e.operation.as_str(),
@@ -411,6 +420,7 @@ fn record_event(
     let _guard = crate::ProfileLock(lock);
     let mut events = history(dir)?;
     events.push(Event {
+        advisory_summary: (operation != "scan").then(|| report.advisory_summary()),
         refresh_deferred,
         notification: None,
         schema: 1,
@@ -439,7 +449,10 @@ fn record_event(
         affected: report
             .assessments
             .iter()
-            .filter(|a| a.findings.iter().any(|f| f.status == "affected"))
+            .zip(&report.inventory.instances)
+            .filter(|(a, item)| {
+                item.id.is_some() && a.findings.iter().any(|f| f.status == "affected")
+            })
             .count(),
     });
     save_events(dir, &events)?;
