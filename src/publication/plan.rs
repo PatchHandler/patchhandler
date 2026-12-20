@@ -15,6 +15,27 @@ pub struct Security {
 }
 
 impl Security {
+    #[cfg(any(windows, target_os = "macos", test))]
+    pub(crate) fn mapped(
+        folder: &Path,
+        cache: &Path,
+        platform: &str,
+        product: &str,
+        version: &str,
+        now: u64,
+    ) -> Result<Option<Self>> {
+        if !matches!(
+            product,
+            "mozilla.firefox" | "google.chrome" | "microsoft.visualstudiocode"
+        ) {
+            return Ok(None);
+        }
+        let (_, _, feed) = super::lookup(folder, cache, platform, product, now).map_err(
+            |_| "Unable to verify security data. Refresh the catalog before continuing.",
+        )?;
+        feed.map(|f| Self::check(&f, platform, version)).transpose()
+    }
+
     pub(crate) fn check(
         feed: &crate::advisory::Feed,
         platform: &str,

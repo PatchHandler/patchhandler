@@ -1699,6 +1699,15 @@ fn additional_rows(
         let mut text = format!("Skipped apps ({count})");
         for (n, reason) in [
             (
+                report.reasons.affected,
+                "The proposed release matches a published affected range.",
+            ),
+            (
+                report.reasons.security_unavailable,
+                "Security data could not be verified.",
+            ),
+            (report.reasons.excluded, "Hidden by your exclusions."),
+            (
                 report.reasons.missing_history,
                 "The signed directory lacks one or both versions.",
             ),

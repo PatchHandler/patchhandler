@@ -24,10 +24,14 @@ pub enum SkipReason {
     BothMissing,
     UnsupportedVersion,
     ProtectedBranch,
+    AffectedRelease,
+    SecurityUnavailable,
 }
 impl SkipReason {
     pub fn label(self) -> &'static str {
         match self {
+            Self::AffectedRelease => "Target matches a published affected range",
+            Self::SecurityUnavailable => "Could not verify security data",
             Self::InstalledMissing => "Installed version missing from history",
             Self::AvailableMissing => "New version missing from history",
             Self::BothMissing => "Both versions missing from history",
@@ -52,6 +56,9 @@ impl SkippedItem {
 
 #[derive(Serialize, Debug, Default)]
 pub struct Skipped {
+    pub excluded: usize,
+    pub affected: usize,
+    pub security_unavailable: usize,
     pub explicit_only: usize,
     pub ambiguous: usize,
     pub missing_history: usize,
@@ -59,15 +66,56 @@ pub struct Skipped {
     pub protected_branch: usize,
 }
 
+impl Report {
+    pub(super) fn filter_mapped(
+        &mut self,
+        excluded: impl Fn(&str, &str) -> bool,
+        security: impl Fn(&str, &str) -> Result<Option<crate::publication::plan::Security>>,
+    ) {
+        self.skipped_items.retain(|item| !item.hidden_by(&excluded));
+        self.items.retain(|item| {
+            let Some((id, _, _, _)) = crate::known_products().find(|p| p.1 == item.id) else {
+                return true;
+            };
+            if excluded(id, &item.available) {
+                self.reasons.excluded += 1;
+                self.skipped += 1;
+                return false;
+            }
+            let reason = match security(id, &item.available) {
+                Ok(Some(check)) if !check.affected.is_empty() => {
+                    self.reasons.affected += 1;
+                    SkipReason::AffectedRelease
+                }
+                Err(_) => {
+                    self.reasons.security_unavailable += 1;
+                    SkipReason::SecurityUnavailable
+                }
+                _ => return true,
+            };
+            self.skipped += 1;
+            self.skipped_items.push(SkippedItem {
+                id: item.id.clone(),
+                target: item.available.clone(),
+                reason,
+            });
+            false
+        });
+        self.skipped_items.sort_by(|a, b| a.id.cmp(&b.id));
+    }
+}
 impl Skipped {
     pub fn summary(&self) -> String {
         format!(
-            "{} missing history, {} unsupported versions, {} ambiguous rows, {} explicit only, {} protected runtime branches",
+            "{} missing history, {} unsupported versions, {} ambiguous rows, {} explicit only, {} protected runtime branches, {} excluded, {} affected releases, {} security checks unavailable",
             self.missing_history,
             self.unsupported_version,
             self.ambiguous,
             self.explicit_only,
-            self.protected_branch
+            self.protected_branch,
+            self.excluded,
+            self.affected,
+            self.security_unavailable
         )
     }
 }
@@ -389,6 +437,59 @@ pub fn protected_runtime(id: &str) -> bool {
     crate::runtime::parallel::family(id).is_some()
 }
 
+#[test]
+fn mapped_windows_hints_enforce_exclusions_and_security() -> Result<()> {
+    use crate::publication::plan::Security;
+    let folder = std::path::Path::new("catalog");
+    let cache = tempfile::tempdir()?;
+    let manifest: serde_json::Value =
+        serde_json::from_str(include_str!("../../../catalog/publication.json"))?;
+    let now = manifest["issued"].as_u64().unwrap();
+    let mut report = Report {
+        items: [
+            "Mozilla.Firefox",
+            "Google.Chrome",
+            "Microsoft.VisualStudioCode",
+            "Git.Git",
+        ]
+        .into_iter()
+        .map(|id| Candidate {
+            id: id.into(),
+            installed: "130.0".into(),
+            available: "131.0.1".into(),
+        })
+        .collect(),
+        skipped: 0,
+        reasons: Skipped::default(),
+        skipped_items: vec![],
+    };
+    report.filter_mapped(
+        |id, _| id == "google.chrome",
+        |id, v| {
+            assert_ne!(id, "google.chrome");
+            let time = if id == "microsoft.visualstudiocode" {
+                manifest["expires"].as_u64().unwrap()
+            } else {
+                now
+            };
+            Security::mapped(folder, cache.path(), "windows", id, v, time)
+        },
+    );
+    assert_eq!(report.items.len(), 1);
+    assert_eq!(report.items[0].id, "Git.Git");
+    assert_eq!(
+        (
+            report.skipped,
+            report.reasons.excluded,
+            report.reasons.affected,
+            report.reasons.security_unavailable
+        ),
+        (3, 1, 1, 1)
+    );
+    assert_eq!(report.skipped_items.len(), 2);
+    assert!(!serde_json::to_string(&report)?.contains("Google.Chrome"));
+    Ok(())
+}
 #[test]
 fn signed_runtime_updates_require_one_branch() -> Result<()> {
     let directory = Directory::open(std::path::Path::new("catalog"))?;

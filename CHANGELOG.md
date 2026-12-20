@@ -1,4 +1,6 @@
 # Unreleased
+Apply exclusions and signed advisory checks to additional Windows and Mac update suggestions before displaying them.
+
 Compare pending Windows Chrome builds against each CVE without clearing findings for the installed copy. Expose blocked release CVEs in MCP update checks.
 
 Keep blocked, excluded and staged releases visible without counting them as available updates. Separate target CVEs from installed findings.

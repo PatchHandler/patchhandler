@@ -103,7 +103,16 @@ pub fn available_updates(folder: &Path, cache: &Path) -> Result<super::updates::
         "--upgrade-available",
         "--disable-interactivity",
     ]))?;
-    super::updates::review(&directory, &text)
+    let mut report = super::updates::review(&directory, &text)?;
+    let policy = crate::exclusions::Policy::load(cache)?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_secs();
+    report.filter_mapped(
+        |id, v| policy.excluded(id, v),
+        |id, v| Security::mapped(folder, cache, "windows", id, v, now),
+    );
+    Ok(report)
 }
 fn field<'a>(text: &'a str, key: &str) -> Result<&'a str> {
     let mut values = text
@@ -162,26 +171,13 @@ impl Security {
         let Some((product, _, _, _)) = crate::known_products().find(|p| p.1 == id) else {
             return Ok(None);
         };
-        if !matches!(
-            product,
-            "mozilla.firefox" | "google.chrome" | "microsoft.visualstudiocode"
-        ) {
-            return Ok(None);
+        let security = Self::mapped(folder, cache, "windows", product, version, now)?;
+        if let Some(check) = &security
+            && !check.affected.is_empty()
+        {
+            return Err(check.notice().into());
         }
-        let (_, _, feed) = crate::publication::lookup(folder, cache, "windows", product, now)
-            .map_err(
-                |_| "Unable to verify security data. Refresh the catalog before installing.",
-            )?;
-        feed.map(|feed| {
-            Self::check(&feed, "windows", version).and_then(|security| {
-                if security.affected.is_empty() {
-                    Ok(security)
-                } else {
-                    Err(security.notice().into())
-                }
-            })
-        })
-        .transpose()
+        Ok(security)
     }
 }
 fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {

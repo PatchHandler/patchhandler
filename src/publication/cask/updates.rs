@@ -18,6 +18,8 @@ pub struct Report {
     pub unreadable: usize,
     pub ambiguous: usize,
     pub unsupported: usize,
+    pub affected: usize,
+    pub security_unavailable: usize,
     pub excluded: usize,
     pub protected_branch: usize,
     pub unconfirmed_receipts: usize,
@@ -56,10 +58,34 @@ impl Report {
         self.unconfirmed_receipts += removed;
         self.checked -= removed;
     }
+    fn filter_mapped(
+        &mut self,
+        security: impl Fn(&str, &str) -> Result<Option<crate::publication::plan::Security>>,
+    ) {
+        self.items.retain(|item| {
+            let Some(id) = item.app_id() else {
+                return true;
+            };
+            let Some((_, version)) = release_pair(&item.recorded, &item.available) else {
+                self.unsupported += 1;
+                self.checked -= 1;
+                return false;
+            };
+            match security(id, version) {
+                Ok(Some(check)) if !check.affected.is_empty() => self.affected += 1,
+                Err(_) => self.security_unavailable += 1,
+                _ => return true,
+            }
+            self.checked -= 1;
+            false
+        });
+    }
     pub fn skipped(&self) -> usize {
         self.unreadable
             + self.ambiguous
             + self.unsupported
+            + self.affected
+            + self.security_unavailable
             + self.excluded
             + self.protected_branch
             + self.unconfirmed_receipts
@@ -74,11 +100,13 @@ impl Report {
     }
     pub fn reasons(&self) -> String {
         format!(
-            "{} unavailable entries, {} duplicate tokens, {} unsupported listings or versions, {} excluded, {} protected runtime branches, {} receipts without a single matching installed version. Check Installed for apps that updated themselves.",
+            "{} unavailable entries, {} duplicate tokens, {} unsupported listings or versions, {} excluded, {} affected releases, {} security checks unavailable, {} protected runtime branches, {} receipts without a single matching installed version. Check Installed for apps that updated themselves.",
             self.unreadable,
             self.ambiguous,
             self.unsupported,
             self.excluded,
+            self.affected,
+            self.security_unavailable,
             self.protected_branch,
             self.unconfirmed_receipts
         )
@@ -303,7 +331,53 @@ pub fn available_updates(folder: &Path, cache: &Path) -> Result<Report> {
         |id, v| policy.excluded(id, v),
     )?;
     report.reconcile(crate::inventory::native_apps);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_secs();
+    report.filter_mapped(|id, v| {
+        crate::publication::plan::Security::mapped(folder, cache, "macos", id, v, now)
+    });
     Ok(report)
+}
+
+#[test]
+fn mapped_mac_hints_compare_release_without_build_suffix() -> Result<()> {
+    use crate::publication::plan::Security;
+    let folder = Path::new("catalog");
+    let cache = tempfile::tempdir()?;
+    let now =
+        serde_json::from_str::<Value>(include_str!("../../../catalog/publication.json"))?["issued"]
+            .as_u64()
+            .unwrap();
+    let mut report = Report::default();
+    for token in ["firefox", "google-chrome", "unrelated"] {
+        report.items.push(Candidate {
+            token: token.into(),
+            bundle_matched: true,
+            name: token.into(),
+            recorded: "130.0,21".into(),
+            available: "131.0.1,22".into(),
+        });
+        report.checked += 1;
+    }
+    report.filter_mapped(|id, v| {
+        assert_eq!(v, "131.0.1");
+        if id == "google.chrome" {
+            return Err("unavailable".into());
+        }
+        Security::mapped(folder, cache.path(), "macos", id, v, now)
+    });
+    assert_eq!(
+        (
+            report.affected,
+            report.security_unavailable,
+            report.checked,
+            report.skipped()
+        ),
+        (1, 1, 1, 2)
+    );
+    assert_eq!(report.items[0].token, "unrelated");
+    Ok(())
 }
 
 #[test]
