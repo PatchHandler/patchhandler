@@ -1,4 +1,5 @@
 # Unreleased
+Hold the Windows staging directory and package against renames during publisher checks and installer handoff.
 Share reviewed artwork with 14 exact Mac cask tokens while keeping platform identities separate.
 Embed Inkscape, Pandoc, Luanti, Neovim and Zola artwork with dark mode backplates.
 Verify the installed executable publisher before confirming direct Windows installation receipts.
