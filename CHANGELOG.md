@@ -1,5 +1,7 @@
 # Unreleased
 
+Invalidate stale WinGet confirmations when the selected package has a newer local result.
+
 Prevent repeat direct installations while verification is pending and invalidate approvals after a new attempt for the same product.
 
 Retry an active schedule from Settings without changing the next trigger. Recheck the native registration before using online or local mode.

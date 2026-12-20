@@ -25,8 +25,23 @@ struct Offer {
 }
 pub struct Review {
     offer: Offer,
+    prior_receipt: Option<String>,
     shown: Instant,
     summary: String,
+}
+
+// Scope the check to this package. Earlier items in the same approved
+// batch will write their own receipts before this item is reached.
+fn prior_receipt(cache: &Path, id: &str) -> Result<Option<String>> {
+    let rows = results::history(cache)?;
+    let Some(last) = rows
+        .iter()
+        .rev()
+        .find(|row| row.id.eq_ignore_ascii_case(id))
+    else {
+        return Ok(None);
+    };
+    Ok(Some(crate::publication::hash(&serde_json::to_vec(last)?)))
 }
 const QUERY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(45);
 const QUERY_LIMIT: usize = 1024 * 1024;
@@ -667,10 +682,11 @@ impl Review {
         Self::prepare_locked(folder, cache, id)
     }
     fn prepare_locked(folder: &Path, cache: &Path, id: &str) -> Result<Self> {
-        let review = Self::from_offer(offer(folder, cache, id)?, |item| {
+        let mut review = Self::from_offer(offer(folder, cache, id)?, |item| {
             installed(&item.exe, &item.id, None)
         })?;
         crate::updates::check_manager_install(cache, &review.offer.id, &review.offer.version)?;
+        review.prior_receipt = prior_receipt(cache, &review.offer.id)?;
         Ok(review)
     }
     fn from_offer(o: Offer, list: impl FnOnce(&Offer) -> Result<Option<Vec<u8>>>) -> Result<Self> {
@@ -704,6 +720,7 @@ impl Review {
         );
         Ok(Self {
             offer: o,
+            prior_receipt: None,
             summary,
             shown: Instant::now(),
         })
@@ -793,6 +810,11 @@ impl Review {
             return Err("Review the package again before installing.".into());
         }
         let o = self.offer;
+        if prior_receipt(cache, &o.id)? != self.prior_receipt {
+            return Err(
+                "Installation history changed. Check the latest result and review again.".into(),
+            );
+        }
         if recheck(&o.id).map_err(LookupFailed)? != o {
             return Err(
                 "Package, security data or installed runtimes changed. Review again.".into(),
@@ -1180,6 +1202,7 @@ mod workflow {
     fn review(seconds: u64) -> Review {
         Review {
             offer: sample(),
+            prior_receipt: None,
             summary: "review".into(),
             shown: Instant::now() - std::time::Duration::from_secs(seconds),
         }
@@ -1558,6 +1581,44 @@ mod workflow {
         Ok(())
     }
     #[test]
+    fn receipt_change_invalidates_only_the_selected_package() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let cache = tmp.path();
+        let request = review(2);
+        let write = |id: &str| {
+            results::record(
+                cache,
+                id,
+                "1.2",
+                &"e".repeat(64),
+                State::Approved,
+                None,
+                None,
+            )
+        };
+        write("Demo.Other")?;
+        assert_eq!(prior_receipt(cache, "Demo.App")?, None);
+        write("demo.app")?;
+        let prior = prior_receipt(cache, "Demo.App")?;
+        assert!(prior.is_some());
+        assert!(
+            request
+                .execute(
+                    cache,
+                    "review",
+                    |_| panic!("stale lookup"),
+                    |_| panic!(),
+                    |_| panic!()
+                )
+                .unwrap_err()
+                .to_string()
+                .contains("history changed")
+        );
+        write("Demo.Last")?;
+        assert_eq!(prior_receipt(cache, "Demo.App")?, prior);
+        Ok(())
+    }
+    #[test]
     fn launch_and_wait_failures_have_distinct_diagnostics() -> Result<()> {
         let tmp = tempfile::tempdir()?;
         let cache = tmp.path();
@@ -1565,8 +1626,10 @@ mod workflow {
             (ProcessResult::LaunchFailed(Some(5)), State::LaunchFailed, 5),
             (ProcessResult::WaitFailed(Some(6)), State::WaitFailed, 6),
         ] {
+            let mut request = review(2);
+            request.prior_receipt = prior_receipt(cache, &request.offer.id)?;
             let result =
-                review(2).execute(cache, "review", |_| Ok(sample()), |_| Ok(None), |_| process)?;
+                request.execute(cache, "review", |_| Ok(sample()), |_| Ok(None), |_| process)?;
             assert_eq!(result, state);
             let rows = results::history(cache)?;
             let row = rows.last().unwrap();
@@ -1665,7 +1728,9 @@ mod workflow {
             (true, Some("1.2"), State::VersionObserved),
         ] {
             let mut calls = 0;
-            let result=review(2).execute(cache,"review",|id|{assert_eq!(id,"Demo.App");Ok(sample())},|_|{
+            let mut request = review(2);
+            request.prior_receipt = prior_receipt(cache, &request.offer.id)?;
+            let result=request.execute(cache,"review",|id|{assert_eq!(id,"Demo.App");Ok(sample())},|_|{
             calls+=1;
             if calls==1{return Ok(None)}
             assert_eq!(results::history(cache)?.last().unwrap().state,State::VerificationPending);
