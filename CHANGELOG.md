@@ -1,4 +1,5 @@
 # Unreleased
+Offer a separately confirmed fresh user-scoped VS Code installation in the opt-in Mac desktop; bind consent to destination directory identities and share progress handling with Firefox.
 Reveal newly focused Settings controls automatically while preserving manual scrolling and stable keyboard focus.
 Validate the live Mac arm64 VS Code ZIP with negative digest/version cases; record current Firefox and VLC DMG signature rejection as release blockers.
 Report named Firefox pilot installation stages in the desktop and CLI; retain results when navigating away without repeating an installation.

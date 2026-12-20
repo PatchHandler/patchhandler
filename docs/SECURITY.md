@@ -59,3 +59,9 @@ After successful offline archive verification, a configured client atomically re
 Windows VS Code receipt checks require a single matching x64 User Setup registration and matching local executable metadata. This checks the observed version only. Setup execution remains disabled. Run `cargo test --locked windows_code_receipt` with offline fixtures.
 
 Windows Firefox compatibility and receipt verification require matching machine-wide x64 en-US registry evidence and Firefox executable product metadata at the expected path. A mismatch leaves the result unverified. Product metadata alone cannot establish signature trust or release channel. Existing Windows Firefox updates remain preview-only. Run `cargo test --locked firefox_registration_requires_matching_binary_version` with offline fixtures.
+
+## VS Code Mac desktop consent
+
+The opt-in `code-pilot` desktop feature uses the same consuming request as the CLI. Only a single VS Code selection with NoCopyDetected can offer the separate installation review. The request binds the unprivileged current user, existing user-owned home/Applications directories (including device and inode), exact destination, local plan and transfer settings. Directory replacement, shared-write permissions, changed identity, changed local review or expired approval stop the request. The staged app still must pass catalog digest, Microsoft team, bundle identity, architecture and Gatekeeper checks before exclusive placement.
+
+Only Install VS Code on the current complete review screen, after its consent delay, starts the worker. Back, Escape, section changes, rescans, preference changes and preference recovery clear both Code and Firefox reviews. A download-only review is insufficient, and the request is consumed once. Navigation after approval does not cancel an active operation. Completion records remain separate from installed-version verification. No live install or rollback was approved in this validation.
