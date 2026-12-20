@@ -1,4 +1,6 @@
 # Unreleased
+Withhold the green status check when a requested catalog refresh fails or is deferred. Keep confirmed vulnerability and update counts visible.
+
 Show Conda environment names in Installed while keeping setup exports limited to Python series.
 
 Detect and preserve separate Conda Python environments on Windows and macOS without executing interpreters.

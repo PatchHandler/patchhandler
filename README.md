@@ -438,6 +438,8 @@ The Vulnerabilities sidebar shows the distinct confirmed count first, a possible
 
 The tray icon uses the PatchHandler window frame with a green check for current mapped apps, a red count of distinct confirmed CVEs taking priority over a yellow count of apps with updates, and a gray question mark for incomplete checks. Run `cargo test --locked --manifest-path desktop/Cargo.toml badge` to check status selection and rendering.
 
+When a requested refresh fails or is deferred, the Windows tray and Mac menu bar withhold the green check for that scan. Confirmed alerts from saved data remain visible. A scheduled result uses the latest local history entry without repeating the network request. Missing or unrelated history also withholds the check. An intentional local check can still report current against a valid saved catalog. Test with `cargo test --locked --manifest-path desktop/Cargo.toml incomplete_refresh` and `cargo test --locked --manifest-path desktop/Cargo.toml scheduled_notice`.
+
 In Downloads, choose **Stop downloads** to interrupt active verification transfers and skip waiting downloads. Completed transfers can finish their hash and publisher checks. This control does not stop installers. Stopped items appear in History and require a new review to start again. Run `cargo test --locked stop_` and `cargo test --locked --manifest-path desktop/Cargo.toml stopped_download` for offline checks.
 
 The desktop embeds [reviewed application artwork](icons/) locally. Run `cargo test --locked icon_index_matches_packages` to check package IDs and digests and `cargo test --locked --manifest-path desktop/Cargo.toml exact_icons` for desktop mappings.

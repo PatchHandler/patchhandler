@@ -14,6 +14,13 @@ pub enum Badge {
 }
 
 impl Badge {
+    pub fn incomplete_refresh(self) -> Self {
+        match self {
+            Self::Current => Self::Unknown,
+            other => other,
+        }
+    }
+
     pub fn from_report(report: &Report) -> Self {
         let ids = report.available_updates();
         let mut complete = report.inventory.unreadable == 0
@@ -300,6 +307,16 @@ mod tests {
             kev_added: None,
         }
     }
+    #[test]
+    fn incomplete_refresh_only_withholds_the_check() {
+        assert_eq!(Badge::Current.incomplete_refresh(), Badge::Unknown);
+        assert_eq!(Badge::Unknown.incomplete_refresh(), Badge::Unknown);
+        for security in [true, false] {
+            let badge = Badge::Attention { count: 3, security };
+            assert_eq!(badge.incomplete_refresh(), badge);
+        }
+    }
+
     #[test]
     fn check_only_for_successful_comparison() {
         let mut r = sample();

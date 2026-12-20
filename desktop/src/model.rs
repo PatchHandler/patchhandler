@@ -543,6 +543,34 @@ fn release_security(
     text
 }
 
+fn scheduled_notice(operation: Option<&str>) -> Option<&'static str> {
+    match operation {
+        Some("scheduled-refreshed" | "scheduled-check" | "scheduled-no-matches") => None,
+        Some("scheduled-refresh-failed") => Some("Scheduled refresh failed. Using saved data."),
+        Some("scheduled-refresh-deferred") => Some("Scheduled refresh deferred. Using saved data."),
+        _ => Some("Scheduled result unavailable. Using saved data."),
+    }
+}
+
+#[test]
+fn scheduled_notice_requires_a_known_check_result() {
+    for operation in [
+        "scheduled-check",
+        "scheduled-refreshed",
+        "scheduled-no-matches",
+    ] {
+        assert!(scheduled_notice(Some(operation)).is_none());
+    }
+    for operation in [
+        Some("scheduled-refresh-failed"),
+        Some("scheduled-refresh-deferred"),
+        Some("check"),
+        None,
+    ] {
+        assert!(scheduled_notice(operation).is_some());
+    }
+}
+
 pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String> {
     let cache = cache()?;
     let _activity = if demo {
@@ -941,7 +969,20 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
         }
         refresh_receipts(&mut data, time);
     }
-    if !demo && let Ok(events) = report::history(&cache) {
+    let events = (!demo).then(|| report::history(&cache).ok()).flatten();
+    // A scheduled signal triggers a local rescan. Keep the refresh outcome
+    // from the scheduler without performing a second network request.
+    let status = if !demo && !record {
+        scheduled_notice(
+            events
+                .as_ref()
+                .and_then(|rows| rows.last())
+                .map(|event| event.operation.as_str()),
+        )
+    } else {
+        status
+    };
+    if let Some(events) = events {
         for e in events.into_iter().rev() {
             data.sections[4].push(Row::new(
                 &format!("{}  ·  {} entries", match e.operation.as_str(){
@@ -998,6 +1039,7 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
         }
     );
     if let Some(message) = status {
+        data.badge = data.badge.incomplete_refresh();
         data.summary = format!("{message}   |   {}", data.summary);
     }
     Ok(data)
