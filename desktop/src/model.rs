@@ -284,7 +284,7 @@ pub fn sync_catalog(manual: bool) -> Option<String> {
         .err()
         .map(|_| "Could not refresh. Using saved data.".into())
 }
-pub fn scan(demo: bool) -> Result<Data, String> {
+pub fn scan(demo: bool, record: bool) -> Result<Data, String> {
     let cache = cache()?;
     let _activity = if demo {
         None
@@ -533,7 +533,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
         }
     }
     data.sections[3].sort_by_cached_key(|r| (r.id.is_none(), r.name.to_lowercase()));
-    let saved = demo || report::record(&cache, "check", time, &report).is_ok();
+    let saved = demo || !record || report::record(&cache, "check", time, &report).is_ok();
     if !demo {
         match publication::winget::results::history(&cache) {
             Ok(events) => {

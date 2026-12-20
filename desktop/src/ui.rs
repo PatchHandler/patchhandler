@@ -196,6 +196,31 @@ struct Pending {
     fingerprint: String,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ScanMode {
+    Local,
+    Online { manual: bool },
+    ScheduledResult,
+}
+impl ScanMode {
+    fn sync(self, demo: bool) -> Option<bool> {
+        match self {
+            Self::Online { manual } if !demo => Some(manual),
+            _ => None,
+        }
+    }
+    fn record(self) -> bool {
+        self != Self::ScheduledResult
+    }
+}
+#[test]
+fn scheduled_refresh_stays_offline_without_duplicate_history() {
+    assert_eq!(ScanMode::ScheduledResult.sync(false), None);
+    assert!(!ScanMode::ScheduledResult.record());
+    assert!(ScanMode::Local.record());
+    assert_eq!(ScanMode::Online { manual: true }.sync(false), Some(true));
+    assert_eq!(ScanMode::Online { manual: false }.sync(true), None);
+}
 pub struct Desktop {
     icons: crate::icons::Icons,
     dark_brand: std::sync::Arc<gpui::Image>,
@@ -340,6 +365,37 @@ impl Desktop {
             });
         }
         if let Some(owner) = primary {
+            let checks = owner.checks.clone();
+            cx.spawn(async move |this, cx| {
+                while checks.recv().await.is_ok() {
+                    // Merge create/remove notifications. Leave active reviews undisturbed.
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_millis(500))
+                        .await;
+                    while checks.try_recv().is_ok() {}
+                    loop {
+                        let Ok(done) = this.update(cx, |view, cx| {
+                            if view.busy || view.details.is_some() {
+                                return false;
+                            }
+                            view.scan_mode(ScanMode::ScheduledResult, cx);
+                            true
+                        }) else {
+                            return;
+                        };
+                        if done {
+                            break;
+                        }
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_secs(10))
+                            .await;
+                    }
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_secs(60))
+                        .await;
+                }
+            })
+            .detach();
             cx.spawn_in(window, async move |this, cx| {
                 while owner.requests.recv().await.is_ok() {
                     if this
@@ -633,22 +689,24 @@ impl Desktop {
         cx.notify();
     }
     fn reload(&mut self, cx: &mut Context<Self>) {
-        self.scan_mode(false, false, cx);
+        self.scan_mode(ScanMode::Local, cx);
     }
     fn rescan(&mut self, manual: bool, cx: &mut Context<Self>) {
-        self.scan_mode(true, manual, cx)
+        self.scan_mode(ScanMode::Online { manual }, cx)
     }
-    fn scan_mode(&mut self, online: bool, manual: bool, cx: &mut Context<Self>) {
+    fn scan_mode(&mut self, mode: ScanMode, cx: &mut Context<Self>) {
         if self.busy {
             return;
         }
-        self.packages = None;
-        self.extra = None;
+        if mode.record() {
+            self.packages = None;
+            self.extra = None;
+            self.chosen_updates.clear();
+        }
         self.data.badge = crate::badge::Badge::Unknown;
         self.tray.show(self.data.badge);
         self.busy = true;
         self.reset_list();
-        self.chosen_updates.clear();
         self.pending = None;
         self.clear_install_reviews();
         self.retry.clear();
@@ -659,13 +717,13 @@ impl Desktop {
         self.details = None;
         self.update_target = None;
         let demo = self.demo;
-        let online = online && !demo;
-        if online {
+        let sync = mode.sync(demo);
+        if sync.is_some() {
             self.data.summary = "Checking for updates...".into();
         }
         let work = cx.background_executor().spawn(async move {
-            let status = online.then(|| model::sync_catalog(manual)).flatten();
-            let mut data = model::scan(demo)?;
+            let status = sync.and_then(model::sync_catalog);
+            let mut data = model::scan(demo, mode.record())?;
             if let Some(message) = status {
                 data.summary = format!("{message}   |   {}", data.summary);
             }
@@ -968,7 +1026,7 @@ impl Desktop {
                 view.busy = false;
                 let active = view.tab == 3 && view.details.as_deref() == Some(current.as_str());
                 if active && approval_was_given {
-                    view.scan_mode(false, false, cx);
+                    view.scan_mode(ScanMode::Local, cx);
                 }
                 let message = match result {
                     Ok(Outcome::Review(review)) if active => {
@@ -1020,7 +1078,7 @@ impl Desktop {
             let _ = this.update(cx, |view, cx| {
                 view.busy = false;
                 if view.tab == 4 && view.details.as_deref() == Some(&title) {
-                    view.scan_mode(false, false, cx);
+                    view.scan_mode(ScanMode::Local, cx);
                     view.details = Some(message);
                 } else {
                     view.data.summary = message;

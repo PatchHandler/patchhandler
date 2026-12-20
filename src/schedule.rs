@@ -16,6 +16,20 @@ pub fn guard(dir: &Path) -> io::Result<crate::ProfileLock> {
     Ok(crate::ProfileLock(file))
 }
 
+/// Best-effort wakeup for an existing desktop. No UI launch or inventory payload.
+pub fn notify_desktop(root: &Path) -> io::Result<()> {
+    let dir = root.join("desktop-activation");
+    match dir.symlink_metadata() {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Ok(meta) if meta.is_dir() => {}
+        _ => return Err(io::Error::other("unexpected desktop activation directory")),
+    }
+    let _signal = tempfile::Builder::new()
+        .prefix("checked-")
+        .tempfile_in(dir)?;
+    Ok(())
+}
+
 #[derive(Debug)]
 pub struct Calendar {
     hour: u8,

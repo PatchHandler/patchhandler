@@ -365,6 +365,8 @@ Settings > Background checks and notifications > Skip metered networks is off by
 
 Windows Discover labels mapped installed apps and keeps them out of fresh installation selections. Possible matches based on name, publisher and version remain hints. WinGet review requires an exact package query indicating no existing copy before showing confirmation, then checks again immediately before handoff. The CLI preview can also return Already installed. Test with `cargo test --locked existing_copy_cannot_get_an_install_confirmation` on Windows.
 
+When a scheduled check finishes, the paired desktop refreshes its local view and status icon once idle. The notification does not launch the app, repeat the online check or add a second history record. Both executables need this feature.
+
 Closing the main desktop window hides it while its status icon is available. Click the icon or launch PatchHandler again to reopen. Right-click the Windows notification icon or Mac menu-bar icon for Open and Exit or Quit. The menu disables quitting during active work. On Mac, Cmd+W hides the window and Cmd+Q quits. Closing a demo or companion window still exits that window.
 
 The tray icon uses the PatchHandler window frame with a green check for current mapped apps, a red count of distinct confirmed CVEs taking priority over a yellow count of apps with updates, and a gray question mark for incomplete checks. Run `cargo test --locked --manifest-path desktop/Cargo.toml badge` to check status selection and rendering.

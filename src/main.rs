@@ -383,6 +383,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let Err(e) = patchhandler::schedule::alerts::notify(&cache, &result, checked) {
                 eprintln!("Scheduled check saved. Notification unavailable. {e}");
             }
+            drop(_activity);
+            if patchhandler::schedule::notify_desktop(&cache).is_err() {
+                eprintln!("Check saved. Desktop refresh unavailable.");
+            }
             if mode == "scheduled-refresh-failed" {
                 return Err("refresh failed, checked available local metadata".into());
             }
