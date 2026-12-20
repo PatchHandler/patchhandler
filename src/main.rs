@@ -923,7 +923,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("{}", serde_json::to_string(&events)?)
             } else {
                 for e in events.iter().rev() {
-                    println!("{} {} | {}", e.id, e.version, e.description());
+                    println!("{} {} | {}", e.id, e.version_label(), e.description());
                 }
             }
         }

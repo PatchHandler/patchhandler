@@ -1048,12 +1048,16 @@ pub fn scan(
                 for e in events.into_iter().rev() {
                     let mut row = Row::new(
                         &e.id,
-                        format!("{} · {} min ago", e.version, time.saturating_sub(e.at) / 60),
+                        format!(
+                            "{} · {} min ago",
+                            e.version_label(),
+                            time.saturating_sub(e.at) / 60
+                        ),
                         e.state.label(),
                         format!(
                             "{} {}\n{}{}\nReviewed SHA-256 {}",
                             e.id,
-                            e.version,
+                            e.version_label(),
                             e.description(),
                             e.state
                                 .guidance()

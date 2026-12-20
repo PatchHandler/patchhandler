@@ -1,5 +1,7 @@
 # Unreleased
 
+Show the previous and requested versions on Windows update attempts in desktop History, CLI and authorized MCP results. Keep the original version on recheck. Older builds cannot read journals containing the new field.
+
 Windows desktop now offers individual and filtered batch review in Check more apps. Update confirmations, expiry and retries stay separate from Discover installs.
 
 Add Windows CLI review and explicit interactive update approval for nine WinGet IDs. Recheck installed version, scope and installer selection before launch. Fresh installs retain --no-upgrade.

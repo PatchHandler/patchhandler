@@ -113,6 +113,10 @@ pub struct Event {
     pub requested: Option<Filters>,
     pub at: u64,
     pub id: String,
+    /// Installed version checked immediately before an approved update attempt.
+    /// Absence also covers legacy receipts whose intent is unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous: Option<String>,
     pub version: String,
     pub sha256: String,
     pub state: State,
@@ -130,6 +134,13 @@ impl Event {
             _ => "winget",
         })
     }
+    pub fn version_label(&self) -> String {
+        match &self.previous {
+            Some(old) => format!("{old} \u{2192} {}", self.version),
+            None => self.version.clone(),
+        }
+    }
+
     pub fn description(&self) -> String {
         let mut label = self.state.label().to_owned();
         if let Some(filters) = &self.requested {
@@ -156,7 +167,18 @@ impl Event {
         };
         format!("{label} · {kind} {code} (0x{code:08X})")
     }
-    fn valid_code(&self) -> bool {
+    fn valid_receipt(&self) -> bool {
+        if let Some(old) = &self.previous
+            && (!matches!((crate::numeric(old),crate::numeric(&self.version)),(Some(a),Some(b)) if a<b)
+                || super::updates::protected_runtime(&self.id)
+                || matches!(self.state, State::ExistingCopy | State::CheckRuntimes)
+                || !self
+                    .requested
+                    .as_ref()
+                    .is_some_and(|f| f.architecture.is_some() && f.scope.is_some()))
+        {
+            return false;
+        }
         if self.requested.as_ref().is_some_and(|f| !f.valid()) {
             return false;
         }
@@ -182,7 +204,7 @@ pub fn history(cache: &Path) -> Result<Vec<Event>> {
     let mut events = Vec::new();
     for line in std::str::from_utf8(&raw)?.lines() {
         let event: Event = serde_json::from_str(line)?;
-        if !event.valid_code()
+        if !event.valid_receipt()
             || !safe(&event.id, 160)
             || !safe(&event.version, 240)
             || event.runtime_baseline.as_ref().is_some_and(|h| {
@@ -212,6 +234,7 @@ pub(super) fn record(
     record_selection(
         cache,
         (id, version, sha),
+        None,
         state,
         baseline,
         manager_code,
@@ -222,6 +245,7 @@ pub(super) fn record(
 pub(super) fn record_selection(
     cache: &Path,
     (id, version, sha): (&str, &str, &str),
+    previous: Option<&str>,
     state: State,
     baseline: Option<&str>,
     manager_code: Option<u32>,
@@ -232,6 +256,7 @@ pub(super) fn record_selection(
         .duration_since(std::time::UNIX_EPOCH)?
         .as_secs();
     let next = Event {
+        previous: previous.map(str::to_owned),
         requested,
         at,
         id: id.into(),
@@ -241,11 +266,12 @@ pub(super) fn record_selection(
         state,
         manager_code,
     };
-    if !next.valid_code() {
+    if !next.valid_receipt() {
         return Err("Inconsistent manager result".into());
     }
     if rows.last().is_some_and(|e| {
         e.id == id
+            && e.previous == next.previous
             && e.version == version
             && e.sha256 == sha
             && e.requested == next.requested
@@ -325,6 +351,7 @@ fn recheck_with_scan(
     record_selection(
         cache,
         (id, &last.version, &last.sha256),
+        last.previous.as_deref(),
         state,
         baseline,
         None,
@@ -669,6 +696,59 @@ fn interrupted_python_receipt_retains_baseline() -> Result<()> {
 }
 
 #[test]
+fn update_receipts_keep_previous_through_failure_and_recheck() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let cache = dir.path();
+    let write = |previous: &str, state| {
+        record_selection(
+            cache,
+            ("Git.Git", "2.0", &"a".repeat(64)),
+            Some(previous),
+            state,
+            None,
+            None,
+            Some(Filters {
+                architecture: Some("x64".into()),
+                scope: Some("machine".into()),
+            }),
+        )
+    };
+    for bad in ["", "1.0\n", "2.0.0", "2.1", "1.0-beta"] {
+        assert!(write(bad, State::Approved).is_err());
+    }
+    assert!(write("1.0", State::ExistingCopy).is_err());
+    write("1.0", State::Approved)?;
+    write("1.0", State::Failed)?;
+    write("1.1", State::Approved)?;
+    write("1.1", State::VerificationPending)?;
+    write("1.1", State::Unconfirmed)?;
+    let rows = history(cache)?;
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].state, State::Failed);
+    assert_eq!(rows[0].previous.as_deref(), Some("1.0"));
+    assert_eq!(rows[1].state, State::Unconfirmed);
+    assert_eq!(rows[1].version_label(), "1.1 \u{2192} 2.0");
+    assert_eq!(
+        recheck(cache, "Git.Git", &["2.0".into()], |scope| {
+            assert_eq!(scope, Some("machine"));
+            Ok(Some(
+                b"Name Id      Version\n--------------------\nGit  Git.Git 2.0".to_vec(),
+            ))
+        })?,
+        State::ObservedLater
+    );
+    let rows = history(cache)?;
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[2].previous.as_deref(), Some("1.1"));
+    assert_eq!(rows[2].state, State::ObservedLater);
+    let path = cache.join(FILE);
+    let raw = std::fs::read_to_string(&path)?;
+    std::fs::write(path, raw.replace("Git.Git", "Python.Python.3.12"))?;
+    assert!(history(cache).is_err());
+    Ok(())
+}
+
+#[test]
 fn manager_code_consistency_and_legacy_receipts() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let write = |state, code| {
@@ -684,6 +764,7 @@ fn manager_code_consistency_and_legacy_receipts() -> Result<()> {
     };
     write(State::Failed, None)?;
     assert!(!std::fs::read_to_string(dir.path().join(FILE))?.contains("manager_code"));
+    assert!(!std::fs::read_to_string(dir.path().join(FILE))?.contains("previous"));
     write(State::Failed, Some(0x8A150001))?;
     assert!(write(State::Failed, Some(0)).is_err());
     assert!(write(State::Approved, Some(0)).is_err());

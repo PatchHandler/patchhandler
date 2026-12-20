@@ -960,6 +960,7 @@ impl Review {
             results::record_selection(
                 cache,
                 (&o.id, &o.version, &o.sha),
+                o.previous.as_deref(),
                 state,
                 baseline.as_deref(),
                 code,
@@ -1176,6 +1177,54 @@ mod workflow {
             )
             .unwrap_err();
         assert!(error.to_string().contains("scope changed"));
+        Ok(())
+    }
+    #[test]
+    fn simulated_update_tracks_attempt_and_observation() -> Result<()> {
+        let fixture = || {
+            let mut o = sample();
+            o.previous = Some("1.0".into());
+            o.architecture = Some("x64");
+            o.scope = Some("user");
+            o
+        };
+        for (exit, observed, expected) in [
+            (1, "1.0", State::Failed),
+            (0, "1.0", State::Unconfirmed),
+            (0, "1.2", State::VersionObserved),
+        ] {
+            let tmp = tempfile::tempdir()?;
+            let cache = tmp.path();
+            let listing = |v: &str| {
+                format!("Name Id       Version\n---------------------\nDemo Demo.App {v}")
+                    .into_bytes()
+            };
+            let review = Review::from_offer(fixture(), |_| Ok(Some(listing("1.0"))))?;
+            let summary = review.summary.clone();
+            let mut calls = 0;
+            let state = review.execute_at(
+                (cache, &crate::schedule::guard(cache)?),
+                &summary,
+                |_| Ok(fixture()),
+                |(_, scope)| {
+                    calls += 1;
+                    assert_eq!(scope, (calls > 1).then_some("user"));
+                    Ok(Some(listing(if calls <= 2 { "1.0" } else { observed })))
+                },
+                |_| {
+                    let rows = results::history(cache).unwrap();
+                    assert_eq!(rows[0].state, State::Approved);
+                    assert_eq!(rows[0].previous.as_deref(), Some("1.0"));
+                    ProcessResult::Exit(exit)
+                },
+                || 2,
+            )?;
+            assert_eq!(state, expected);
+            let rows = results::history(cache)?;
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0].state, expected);
+            assert_eq!(rows[0].version_label(), "1.0 \u{2192} 1.2");
+        }
         Ok(())
     }
     #[test]
