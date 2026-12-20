@@ -1,5 +1,7 @@
 # Unreleased
 
+Protect detected Node installations when reviewing six Windows version managers. Skip manager-based Node branch suggestions on Windows and Mac.
+
 Test packaged CLI and MCP portable plans across four targets, including denied inventory access and tampered directory signatures.
 
 Export Python series and stable .NET SDK bands together from Installed or inventory-enabled MCP. Runtime entries remain manual reminders.

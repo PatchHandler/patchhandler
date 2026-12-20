@@ -2613,6 +2613,8 @@ fn manager_runtime_handoffs_skip_shared_tools() -> Result<()> {
         assert!(!versioned_python_image(other));
     }
     for (package, exe) in [
+        ("CoreyButler.NVMforWindows", "node.exe"),
+        ("Volta.Volta", "node.exe"),
         ("Python.Python.3.14", "PythonW.exe"),
         ("Python.Python.3.14", "Python3.11.exe"),
         ("Python.Python.3.14", "Python3.13t.exe"),

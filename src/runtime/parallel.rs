@@ -8,7 +8,20 @@ pub(crate) struct Preservation {
     family: &'static str,
     instances: Vec<Runtime>,
 }
+// Manager releases do not identify a Node runtime branch.
+const NODE_MANAGERS: &[&str] = &[
+    "AuthorSoftware.NVMWindows",
+    "CoreyButler.NVMforWindows",
+    "Nodist.Nodist",
+    "Schniz.fnm",
+    "Volta.Volta",
+    "jasongin.nvs",
+];
+
 pub(crate) fn family(id: &str) -> Option<&'static str> {
+    if NODE_MANAGERS.contains(&id) {
+        return Some("nodejs");
+    }
     if PYTHON_DISTRIBUTIONS.contains(&id) {
         return Some("python");
     }
@@ -118,6 +131,7 @@ fn php_series(version: &str) -> Option<(u32, u32)> {
 /// Both versions still require strict ordering and signed directory history.
 pub(crate) fn same_branch(id: &str, old: &str, new: &str) -> bool {
     match family(id) {
+        Some("nodejs") if NODE_MANAGERS.contains(&id) => false,
         Some("python") if PYTHON_DISTRIBUTIONS.contains(&id) => false,
         Some("python") if id.starts_with("Python.Python.") => {
             super::python_package_matches(id, old)
@@ -506,6 +520,27 @@ mod tests {
                 .collect(),
         }
     }
+    #[test]
+    fn node_manager_versions_do_not_identify_runtime_branches() -> Result<()> {
+        let packages: Vec<(String, String, String, u64, u64)> =
+            serde_json::from_str(include_str!("../../winget/packages.json"))?;
+        for &id in NODE_MANAGERS {
+            assert!(packages.iter().any(|p| p.0 == id), "{id}");
+            let kind = family(id).unwrap();
+            assert_eq!(kind, "nodejs");
+            assert!(!same_branch(id, "1.2.3", "1.2.4"));
+            let mut scan = inventory(&["20.12.0", "22.1.0"]);
+            for item in &mut scan.instances {
+                item.family = "nodejs";
+            }
+            assert!(Preservation::check(kind, id, "1.2.4", scan).is_err());
+            Preservation::check(kind, id, "1.2.4", inventory(&[]))?;
+            assert!(family(&format!("{id}.Helper")).is_none());
+        }
+        assert!(same_branch("OpenJS.NodeJS", "22.1.0", "22.2.0"));
+        Ok(())
+    }
+
     #[test]
     fn distribution_versions_do_not_identify_python_series() -> Result<()> {
         let packages: Vec<(String, String, String, u64, u64)> =

@@ -211,6 +211,7 @@ fn runtime_family(token: &str) -> Option<&str> {
             | "anaconda"
             | "miniconda"
             | "miniforge"
+            | "nvs"
             | "python"
             | "oracle-jdk"
             | "corretto"
@@ -268,8 +269,8 @@ fn compatible(token: &str, old: &str, new: &str) -> bool {
     let (Some(a), Some(b)) = (crate::numeric(old), crate::numeric(new)) else {
         return false;
     };
-    // Distribution releases do not establish the Python version in an environment.
-    if matches!(family, "anaconda" | "miniconda" | "miniforge") {
+    // Manager and distribution releases do not establish the installed runtime version.
+    if matches!(family, "anaconda" | "miniconda" | "miniforge" | "nvs") {
         return false;
     }
     if family == "python" {
@@ -608,6 +609,8 @@ fn cask_sdk_hints_stay_in_series_on_both_architectures() -> Result<()> {
 
 #[test]
 fn cask_versions_preserve_branches_and_build_labels() -> Result<()> {
+    assert!(!compatible("nvs", "1.2.3", "1.2.4"));
+    assert!(compatible("nvs-helper", "1.2.3", "1.2.4"));
     for (token, old, new, ok) in [
         ("python@3.13", "3.13.1", "3.13.2", true),
         ("python@3.13", "3.12.1", "3.12.2", false),
