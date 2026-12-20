@@ -60,6 +60,11 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
     );
     if local {
         add(
+            "import_local_software_list",
+            "Compare a portable list with local inventory. Skip mapped installed copies and report requested runtime reminders. No installation.",
+            json!({"text":{"type":"string","minLength":1,"maxLength":32768}}),
+        );
+        add(
             "explain_update_exclusion",
             "Check local exclusions by product ID or exact listing (windows:Git.Git or macos:inkscape). Use a numeric product version or an exact listing version including any build. History may be incomplete. This does not determine installation eligibility.",
             json!({"id":{"type":"string","maxLength":246},"version":{"type":"string","maxLength":128}}),
@@ -324,6 +329,9 @@ fn call(
                 json!({"text":patchhandler::portable::installed_with(&inv,name=="export_installed_with_python",name=="export_installed_with_sdks")?}),
             )
         }
+        "import_local_software_list" => Ok(serde_json::to_value(
+            patchhandler::portable::review_local(arg("text"), folder, cache, now)?,
+        )?),
         "import_software_list" => Ok(serde_json::to_value(patchhandler::portable::review(
             arg("text"),
             folder,

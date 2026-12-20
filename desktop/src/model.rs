@@ -1231,6 +1231,15 @@ impl ImportedList {
                 .push_str(&format!("\n{key}  |  Excluded on this computer"));
         }
         for key in &review.listings {
+            if let Some(id) = patchhandler::portable::listing_product(key)
+                && (installed.iter().any(|r| r.id == Some(id))
+                    || discover.iter().any(|r| r.installed && r.id == Some(id)))
+            {
+                result
+                    .text
+                    .push_str(&format!("\n{key}  |  Already installed"));
+                continue;
+            }
             #[cfg(windows)]
             if let Some(id) = key.strip_prefix("windows:") {
                 result.windows.push(id.to_owned());
@@ -2539,6 +2548,17 @@ fn imported_windows_reviews_are_separate_and_bounded() {
     assert_eq!(list.windows.len(), 5);
     assert_eq!(list.windows[0], "App.0");
     assert!(list.ids.is_empty());
+    let mut installed = Row::new("Firefox", String::new(), "Installed", String::new());
+    installed.id = Some("mozilla.firefox");
+    review.listings.push("windows:Mozilla.Firefox".into());
+    let filtered = ImportedList::preview(&review, &[installed], &[]);
+    assert_eq!(filtered.windows, list.windows);
+    assert!(
+        filtered
+            .text
+            .contains("windows:Mozilla.Firefox  |  Already installed")
+    );
+    review.listings.pop();
     review.listings.push("windows:App.5".into());
     let oversized = ImportedList::preview(&review, &[], &[]);
     assert!(oversized.ids.is_empty());

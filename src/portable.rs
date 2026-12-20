@@ -188,6 +188,94 @@ pub struct Review {
     pub manual_python_series: Vec<String>,
     pub plan: Option<plan::Plan>,
 }
+/// Only reviewed aliases can match an installed product. No display-name guesses.
+pub fn listing_product(key: &str) -> Option<&'static str> {
+    let (os, token) = listing(key)?;
+    let mut products = known_products().filter(|p| {
+        if os == "windows" {
+            p.1 == token
+        } else {
+            p.2 == token
+        }
+    });
+    let product = products.next()?;
+    products.next().is_none().then_some(product.0)
+}
+
+#[derive(serde::Serialize)]
+pub struct LocalReview {
+    #[serde(flatten)]
+    pub review: Review,
+    pub already_installed: BTreeSet<String>,
+    pub detected_reminders: BTreeSet<String>,
+    pub unreadable: usize,
+}
+impl LocalReview {
+    fn compare(mut review: Review, inventory: &crate::inventory::Inventory) -> Self {
+        let installed: BTreeSet<_> = inventory.instances.iter().filter_map(|i| i.id).collect();
+        let mut already_installed = BTreeSet::new();
+        review.listings.retain(|key| {
+            if listing_product(key).is_some_and(|id| installed.contains(id)) {
+                already_installed.insert(key.clone());
+                return false;
+            }
+            true
+        });
+        if let Some(plan) = &mut review.plan {
+            plan.retain_for_verification(|item| {
+                if installed.contains(item.id.as_str()) {
+                    already_installed.insert(item.id.clone());
+                    return false;
+                }
+                true
+            });
+            if plan.items().is_empty() {
+                review.plan = None;
+            }
+        }
+        let detected_reminders = inventory
+            .instances
+            .iter()
+            .flat_map(|i| [python_id(i), sdk_id(i)])
+            .flatten()
+            .filter(|id| {
+                series(id).is_some_and(|v| review.manual_python_series.iter().any(|s| s == v))
+                    || band(id).is_some_and(|v| review.manual_sdk_bands.iter().any(|s| s == v))
+            })
+            .collect();
+        Self {
+            review,
+            already_installed,
+            detected_reminders,
+            unreadable: inventory.unreadable,
+        }
+    }
+    pub fn summary(&self) -> String {
+        let mut text = self.review.summary();
+        for key in &self.already_installed {
+            text.push_str(&format!("\n{key} | already installed"));
+        }
+        for key in &self.detected_reminders {
+            text.push_str(&format!("\n{key} | detected, keep existing copies"));
+        }
+        if self.unreadable > 0 {
+            text.push_str("\nIncomplete inventory. Some copies may be missing from this preview.");
+        }
+        text
+    }
+}
+pub fn review_local(text: &str, folder: &Path, cache: &Path, now: u64) -> Result<LocalReview> {
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        _ => return Err("unsupported architecture".into()),
+    };
+    let _guard = crate::schedule::guard(cache)?;
+    let mut review = review(text, folder, cache, std::env::consts::OS, arch, now)?;
+    review.apply_listing_exclusions(cache)?;
+    Ok(LocalReview::compare(review, &crate::inventory::scan()?))
+}
+
 impl Review {
     // Directory imports do not select an installer version until separate review.
     pub fn apply_listing_exclusions(&mut self, cache: &Path) -> Result<()> {
@@ -483,6 +571,68 @@ fn portable_python_series_are_manual_and_private() {
     ] {
         assert!(export([bad]).is_err());
     }
+}
+
+#[test]
+fn local_import_matches_only_requested_products_and_runtime_series() -> Result<()> {
+    let folder = Path::new("catalog");
+    let issued = serde_json::from_str::<serde_json::Value>(include_str!(
+        "../catalog/publication.json"
+    ))?["issued"]
+        .as_u64()
+        .unwrap();
+    let cache = tempfile::tempdir()?;
+    let mut inventory = crate::inventory::Inventory {
+        instances: vec![],
+        unreadable: 1,
+    };
+    for (id, source, version) in [
+        (Some("mozilla.firefox"), "fixture", "100.0"),
+        (Some("mozilla.firefox"), "fixture", "101.0"),
+        (Some("google.chrome"), "fixture", "1.2"),
+        (Some("zoom.zoom"), "fixture", "1.2"),
+        (None, "pyenv-header", "3.11.1"),
+        (None, "pep514-64", "3.12.1"),
+        (None, "sdk-directory", "8.0.105"),
+    ] {
+        inventory.instances.push(crate::inventory::Instance {
+            name: "private".into(),
+            publisher: None,
+            version: Some(version.into()),
+            staged_version: None,
+            id,
+            scope: "user",
+            source,
+            identity: "private".into(),
+            location: Some("private".into()),
+        });
+    }
+    for (os, key, unmapped) in [
+        ("windows", "windows:Mozilla.Firefox", "windows:Git.Git"),
+        ("macos", "macos:firefox", "macos:godot@3"),
+    ] {
+        let text = format!(
+            "{HEADER}\n{key}\n{unmapped}\nmozilla.firefox\ngoogle.chrome\npython.series.3.11\ndotnet.sdk.8.0.1xx\n"
+        );
+        let preview = review(&text, folder, cache.path(), os, "x64", issued)?;
+        let local = LocalReview::compare(preview, &inventory);
+        assert_eq!(
+            local.already_installed,
+            BTreeSet::from([key.into(), "google.chrome".into()])
+        );
+        assert_eq!(
+            local.detected_reminders,
+            BTreeSet::from(["python.series.3.11".into(), "dotnet.sdk.8.0.1xx".into()])
+        );
+        assert_eq!(local.review.listings, [unmapped]);
+        assert!(local.review.plan.is_none());
+        assert!(local.summary().contains("Incomplete inventory"));
+        let output = serde_json::to_string(&local)?;
+        for omitted in ["private", "zoom.zoom", "3.12.1", "3.11.1"] {
+            assert!(!output.contains(omitted));
+        }
+    }
+    Ok(())
 }
 
 #[test]

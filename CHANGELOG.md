@@ -1,5 +1,7 @@
 # Unreleased
 
+Skip exact installed aliases in desktop import groups and add local inventory comparison for CLI and inventory-authorized MCP imports.
+
 Reject unexpected files beside packaged Windows and Mac executables, linked data directories and unsupported file types in packaged catalog trees before release signature checks.
 
 Check Mac app signatures and bundle identity when verifying direct installer results and rechecking existing receipts.
