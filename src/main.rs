@@ -1,19 +1,6 @@
 mod mcp;
 #[cfg(windows)]
 mod windows_install;
-fn search(products: &[patchhandler::Product], query: &str) -> Vec<serde_json::Value> {
-    let q = query.to_lowercase();
-    let matches: Vec<_> = products
-        .iter()
-        .filter(|(id, w, m, name)| {
-            [id, w, m, name]
-                .iter()
-                .any(|s| s.to_lowercase().contains(&q))
-        })
-        .map(|(id, _, _, name)| serde_json::json!({"id":id,"name":name}))
-        .collect();
-    matches
-}
 use patchhandler::{
     inventory,
     report::{self, Assessment, Report},
@@ -661,24 +648,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 std::env::consts::OS,
                 now,
             );
-            let mut matches = search(&products, query);
-            if let Ok(d) = patchhandler::publication::cask::Directory::current(folder, &cache) {
-                matches.extend(
-                    d.search(query, usize::MAX)
-                        .into_iter()
-                        .filter(|row| !products.iter().any(|p| row["id"] == p.2)),
-                );
-            }
-            if let Ok(directory) =
-                patchhandler::publication::winget::Directory::current(folder, &cache)
-            {
-                matches.extend(
-                    directory
-                        .search(query, usize::MAX)
-                        .into_iter()
-                        .filter(|row| !products.iter().any(|p| row["id"] == p.1)),
-                );
-            }
+            let result = patchhandler::publication::catalog::search(
+                folder,
+                &cache,
+                &products,
+                query,
+                usize::MAX,
+            );
+            let mut matches = result.matches;
+            matches.extend(result.homebrew_listings.unwrap_or_default());
+            matches.extend(result.winget_listings.unwrap_or_default());
             if json {
                 println!("{}", serde_json::to_string(&matches)?)
             } else {

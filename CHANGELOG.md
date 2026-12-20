@@ -1,4 +1,5 @@
 # Unreleased
+Keep publisher matches in CLI and MCP search and group exact Windows and Mac aliases under reviewed apps.
 Read paginated signed Windows versions and Mac platform variants through local MCP.
 Add interactive Windows batch installation to the CLI with typed approval and per-package JSON results.
 Preview Windows package batches in the CLI with structured offers and skip reasons.

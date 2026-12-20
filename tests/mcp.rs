@@ -53,6 +53,7 @@ fn run(local: bool) -> Vec<Value> {
  ("tools/call",json!({"name":"get_package_versions","arguments":{"platform":"windows","id":"Microsoft.VisualStudioCode","offset":-1}})),
  ("tools/call",json!({"name":"get_package_versions","arguments":{"platform":"windows","id":"Microsoft.VisualStudioCode","offset":"0"}})),
  ("tools/call",json!({"name":"get_package_versions","arguments":{"platform":"windows","id":"microsoft.visualstudiocode","offset":0}})),
+ ("tools/call",json!({"name":"search_catalog","arguments":{"query":" Microsoft Corporation "}})),
  ].into_iter().enumerate(){
  let mut request=json!({"jsonrpc":"2.0","method":method,"params":params});
  if i!=3{request["id"]=json!(i)}
@@ -71,7 +72,7 @@ fn run(local: bool) -> Vec<Value> {
 fn stdio_boundaries() {
     for local in [false, true] {
         let r = run(local);
-        assert_eq!(r.len(), 25);
+        assert_eq!(r.len(), 26);
         assert_eq!(r[0]["error"]["code"], -32700);
         assert_eq!(r[1]["error"]["code"], -32002);
         assert_eq!(r[2]["result"]["protocolVersion"], "2025-11-25");
@@ -171,6 +172,22 @@ fn stdio_boundaries() {
             assert_eq!(r[i]["error"]["code"], -32602);
         }
         assert_eq!(r[24]["result"]["isError"], true);
+        let search = &r[25]["result"]["structuredContent"];
+        let code = search["matches"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["id"] == "microsoft.visualstudiocode")
+            .unwrap();
+        assert_eq!(code["listings"][0]["id"], "Microsoft.VisualStudioCode");
+        assert_eq!(code["listings"][1]["id"], "visual-studio-code");
+        let extra = search["winget_listings"].as_array().unwrap();
+        assert!(
+            extra.len() <= 50
+                && extra
+                    .iter()
+                    .all(|p| p["id"] != "Microsoft.VisualStudioCode")
+        );
         let edge = r[15]["result"]["structuredContent"]["matches"]
             .as_array()
             .unwrap();
