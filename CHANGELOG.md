@@ -1,4 +1,6 @@
 # Unreleased
+Limit Windows package lookups to 45 seconds and 1 MiB each. Installer execution stays independent.
+
 Include failed final Windows package and inventory lookups in Review again when the installer never started.
 
 Check Windows ZIP and Mac tarball members against staging before extracting development packages.

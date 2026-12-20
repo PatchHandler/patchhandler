@@ -26,19 +26,63 @@ pub struct Review {
     shown: Instant,
     summary: String,
 }
+const QUERY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(45);
+const QUERY_LIMIT: usize = 1024 * 1024;
+
+// Only for read-only queries. An approved installer must never be killed on this timer.
+fn query(
+    cmd: &mut Command,
+    timeout: std::time::Duration,
+) -> Result<(std::process::ExitStatus, Vec<u8>)> {
+    use std::{
+        io::Read, os::windows::process::CommandExt, process::Stdio, sync::mpsc, time::Duration,
+    };
+    let mut child = cmd
+        .creation_flags(0x08000000)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let start = Instant::now();
+    let result = (|| -> Result<_> {
+        let stdout = child.stdout.take().ok_or("Missing query output")?;
+        let (tx, rx) = mpsc::channel();
+        std::thread::Builder::new().spawn(move || {
+            let mut bytes = Vec::new();
+            let read = stdout.take(QUERY_LIMIT as u64 + 1).read_to_end(&mut bytes);
+            let _ = tx.send(read.map(|_| bytes));
+        })?;
+        let timed_out = "Windows package lookup timed out. Review again.";
+        let bytes = rx.recv_timeout(timeout).map_err(|_| timed_out)??;
+        if bytes.len() > QUERY_LIMIT {
+            return Err("Windows package response too large.".into());
+        }
+        loop {
+            if start.elapsed() >= timeout {
+                return Err(timed_out.into());
+            }
+            if let Some(status) = child.try_wait()? {
+                return Ok((status, bytes));
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    })();
+    if result.is_err() && child.kill().is_ok() {
+        let _ = child.wait();
+    }
+    result
+}
+
 fn run(cmd: &mut Command) -> Result<String> {
-    use std::os::windows::process::CommandExt;
-    let out = cmd.creation_flags(0x08000000).output()?;
-    if !out.status.success() || out.stdout.len() > 1024 * 1024 {
+    let (status, bytes) = query(cmd, QUERY_TIMEOUT)?;
+    if !status.success() {
         return Err("Windows Package Manager unavailable or package needs manual review.".into());
     }
-    Ok(String::from_utf8(out.stdout)?.trim().into())
+    Ok(String::from_utf8(bytes)?.trim().into())
 }
 fn installed(exe: &Path, id: &str) -> Result<Option<Vec<u8>>> {
-    use std::os::windows::process::CommandExt;
-
-    let p = Command::new(exe)
-        .args([
+    let (status, bytes) = query(
+        Command::new(exe).args([
             "list",
             "--id",
             id,
@@ -46,15 +90,15 @@ fn installed(exe: &Path, id: &str) -> Result<Option<Vec<u8>>> {
             "--source",
             "winget",
             "--disable-interactivity",
-        ])
-        .creation_flags(0x08000000)
-        .output()?;
+        ]),
+        QUERY_TIMEOUT,
+    )?;
 
-    if p.status.success() {
-        return Ok(Some(p.stdout));
+    if status.success() {
+        return Ok(Some(bytes));
     }
     // APPINSTALLER_CLI_ERROR_NO_APPLICATIONS_FOUND
-    if p.status.code() == Some(0x8a150014_u32 as i32) {
+    if status.code() == Some(0x8a150014_u32 as i32) {
         return Ok(None);
     }
     Err("Unable to check for an existing installation.".into())
@@ -776,6 +820,39 @@ impl Review {
         Ok(outcome)
     }
 }
+#[test]
+fn bounded_manager_query() -> Result<()> {
+    use std::time::Duration;
+    let root = PathBuf::from(std::env::var_os("SystemRoot").unwrap());
+    let probe = |script: &str, timeout| {
+        query(
+            Command::new(root.join("System32/WindowsPowerShell/v1.0/powershell.exe")).args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                script,
+            ]),
+            timeout,
+        )
+    };
+    let (status, out) = probe("[Console]::Write('fixture'); exit 7", QUERY_TIMEOUT)?;
+    assert_eq!(status.code(), Some(7));
+    assert_eq!(out, b"fixture");
+    assert!(
+        probe("[Console]::Write(('x' * 1048577))", QUERY_TIMEOUT)
+            .unwrap_err()
+            .to_string()
+            .contains("too large")
+    );
+    assert!(
+        probe("Start-Sleep -Seconds 30", Duration::from_millis(150))
+            .unwrap_err()
+            .to_string()
+            .contains("timed out")
+    );
+    Ok(())
+}
+
 #[test]
 fn exact_install_arguments() {
     let o = Offer {
