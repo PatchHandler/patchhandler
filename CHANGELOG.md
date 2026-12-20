@@ -6,6 +6,10 @@ Embed Inkscape, Pandoc, Luanti, Neovim and Zola artwork with dark mode backplate
 Verify the installed executable publisher before confirming direct Windows installation receipts.
 Check for conflicting local package manager directories before reviewing and launching Windows installs.
 Skip active mapped Windows apps during package review and recheck local exclusions and inventory before launch.
+Check actual CLI and desktop Mach-O architectures against native archive labels, and document the remaining Mac Phase 1 release gates.
+Add native Intel Mac core and desktop CI jobs with an architecture assertion, pilot checks and extracted-package validation.
+Run extracted Mac package validation on every CI push and pull request, retaining manual package checks on Windows.
+Require an exact generated Mac LaunchAgent definition for the current executable and working directory before CLI schedule removal; bound the definition read.
 Explain checked inventory locations and bounded scan limits in Installed, and keep partial-scan warnings visible without exposing local paths.
 Validate extracted Mac application metadata, executable permissions and all ten decoded icon sizes during native packaging.
 Find separate macOS app copies in nested Applications folders with bounded traversal; keep bundle helpers and links outside inventory and flag truncated scans as incomplete.

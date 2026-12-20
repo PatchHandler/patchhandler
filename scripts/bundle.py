@@ -25,7 +25,7 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def check_macos_bundle(binaries, gui, cli, v, work):
+def check_macos_bundle(binaries, gui, cli, v, work, host):
     contents = binaries.parent
     info = plistlib.loads((contents / "Info.plist").read_bytes())
     expected = dict(CFBundleExecutable=gui, CFBundleIdentifier="com.patchhandler.desktop",
@@ -34,10 +34,16 @@ def check_macos_bundle(binaries, gui, cli, v, work):
                     CFBundleVersion=v, NSHighResolutionCapable=True)
     if any(info.get(key) != value for key, value in expected.items()):
         raise RuntimeError("Unexpected macOS application metadata")
+    architecture = {"aarch64-apple-darwin": "arm64", "x86_64-apple-darwin": "x86_64"}.get(host)
+    if architecture is None:
+        raise RuntimeError("Unsupported native Mac architecture")
     for name in (gui, cli):
         binary = binaries / name
         if binary.is_symlink() or not binary.is_file() or not os.access(binary, os.X_OK):
             raise RuntimeError("Packaged Mac executable is missing or not executable")
+        slices = subprocess.check_output(["/usr/bin/lipo", "-archs", binary], text=True).split()
+        if slices != [architecture]:
+            raise RuntimeError(f"Packaged Mac executable architecture differs from host: {name}")
     decoded = work / "decoded.iconset"
     subprocess.run(["/usr/bin/iconutil", "-c", "iconset",
                     contents / "Resources/PatchHandler.icns", "-o", decoded], check=True)
@@ -55,7 +61,7 @@ def check_macos_bundle(binaries, gui, cli, v, work):
                 raise RuntimeError(f"Unexpected packaged icon dimensions: {name}")
     if {p.name for p in decoded.iterdir()} != expected_files:
         raise RuntimeError("Unexpected packaged Mac icon members")
-    print("Verified extracted Mac app metadata, executable permissions and ten icon sizes")
+    print(f"Verified extracted {architecture} Mac app metadata, executable permissions and ten icon sizes")
 
 
 def check_release_review(archive, checksum, work, host, version, mac, exe, env):
@@ -170,7 +176,7 @@ def build(profile):
                 raise ValueError("Archive content mismatch")
         if mac:
             subprocess.run(["plutil", "-lint", extracted.parent / "Info.plist"], check=True)
-            check_macos_bundle(extracted, gui, cli, v, work)
+            check_macos_bundle(extracted, gui, cli, v, work, host)
             from check_macos import check
             check(extracted / cli)
         env = {**os.environ, "LOCALAPPDATA": temp, "HOME": temp}

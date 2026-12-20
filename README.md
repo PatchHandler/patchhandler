@@ -26,6 +26,8 @@ Installed > Scan coverage explains the last scan’s scope and limitations. Part
 
 macOS inventory checks /Applications and ~/Applications, including up to four folder levels beneath each root. It keeps separate app copies, stops at .app bundles and skips symbolic links. Each root is limited to 256 folders and 4096 entries; read errors and exceeded bounds mark the scan incomplete, preventing a fresh-install recommendation. This does not search the whole disk or resolve linked apps. Run `python3 scripts/check_macos.py` for native temporary fixtures.
 
+CI checks the core and desktop on Apple silicon and the `macos-15-intel` runner, including extracted Mac package validation. The Intel job verifies its native architecture before building. A completed job establishes its automated checks; interactive UI, Gatekeeper and real installation validation remain separate.
+
 The Mac desktop provides native application and Window menus, including Command-comma to open Settings, Command-Q to quit, Command-H to hide, Option-Command-H to hide other apps, Command-M to minimize and Command-W to close. Opening Settings clears pending reviews without changing preferences. Closing the last window quits the desktop. See [macOS validation](docs/MACOS_VALIDATION.md) for source-build checks and observed limitations.
 
 On Windows or macOS with stable Rust and Python 3.11+, run `python scripts/bundle.py --debug` from the repository root. Omit `--debug` for optimized builds. Use a native toolchain with default target settings. The script stages a Windows ZIP or macOS app in a tar.gz under target/bundles with a SHA-256 sidecar. Only a current signed catalog passes. A manual run of the check workflow exercises debug staging on both platforms without uploading the archives.
@@ -238,6 +240,8 @@ Enable Updates or Security independently in Settings. Both default to off. Only 
 Only the last requested findings digest and timestamp are saved in last-alert.json. An unchanged digest suppresses repeat requests for 24 hours. The OS may mute or discard requests. No delivery receipt is available. Run `cargo test --locked schedule::alerts` for mock delivery tests.
 
 ### Optional scheduled metadata refresh
+
+On macOS, schedule removal accepts only an exact PatchHandler-generated LaunchAgent definition for the current CLI path and working directory. Edited definitions and jobs from another app location require manual review. It checks the stored definition; it does not attest that launchd’s loaded configuration still matches it. `cargo test --locked mac_agent_removal` validates calendar and rejection fixtures without registering or removing a job.
 
 Preview with `patchhandler schedule preview 09:30 6 --refresh`. Use the same flag when enabling to request signed comparison metadata for mapped apps before each scheduled scan. GitHub can infer products from requested paths. The client never sends installed versions or unmapped inventory. The default remains offline. For one run use `patchhandler scheduled-check --refresh --json`. For explicit IDs use `patchhandler refresh-many windows mozilla.firefox videolan.vlc`.
 
