@@ -1,4 +1,6 @@
 # Unreleased
+Stop downloads now interrupts network retry waits during verification. Installer retries are unchanged.
+
 Check more apps now counts releases already offered in Updates separately on Windows and Mac. Windows also explains unconfirmed installations in Why skipped?
 
 Windows explains skipped update suggestions when a reviewed app has multiple copies, a pending update or conflicting installation evidence.

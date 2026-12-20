@@ -202,7 +202,10 @@ impl InstallRequest {
             rate,
             deadline,
             &|a, r, file| super::transfer(a, r, file, deadline, None),
-            std::thread::sleep,
+            |delay| {
+                std::thread::sleep(delay);
+                Ok(())
+            },
         )
         .map_err(Failure::guidance)?;
         progress(InstallStage::Verifying);

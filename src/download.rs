@@ -262,7 +262,7 @@ fn stage(
     rate: u64,
     expires: u64,
     fetch: &impl Fn(&Artifact, u64, &mut File) -> Result<(), Failure>,
-    sleep: impl Fn(Duration),
+    wait: impl Fn(Duration) -> Result<(), Failure>,
 ) -> Result<Staged, Failure> {
     if !a.valid() {
         return Err(Failure::InvalidSource);
@@ -281,7 +281,7 @@ fn stage(
                 drop(file);
                 let delay = Duration::from_secs(1 << attempt);
                 remaining(expires, delay)?;
-                sleep(delay);
+                wait(delay)?;
                 continue;
             }
             Err(e) => return Err(e),
@@ -415,7 +415,22 @@ pub enum Progress {
 /// A one-way stop request scoped to a single verification batch.
 #[derive(Default, Clone)]
 pub struct QueueStop(std::sync::Arc<std::sync::atomic::AtomicBool>);
+
 impl QueueStop {
+    fn wait_for_retry(&self, mut delay: Duration, sleep: impl Fn(Duration)) -> Result<(), Failure> {
+        loop {
+            if self.requested() {
+                return Err(Failure::Stopped);
+            }
+            if delay.is_zero() {
+                return Ok(());
+            }
+            let slice = delay.min(Duration::from_millis(75));
+            sleep(slice);
+            delay -= slice;
+        }
+    }
+
     pub fn request(&self) {
         self.0.store(true, std::sync::atomic::Ordering::Release);
     }
@@ -715,7 +730,7 @@ impl Review {
                                 current()?;
                                 transfer(a, rate, file, approval.expires(), Some(stop))
                             },
-                            thread::sleep,
+                            |delay| stop.wait_for_retry(delay, thread::sleep),
                         )
                     },
                     |a, staged| finish_stage(a, staged, signatures, current, publisher::check),
@@ -937,6 +952,44 @@ mod tests {
         }
     }
     #[test]
+    fn stop_during_backoff_prevents_another_transfer() {
+        let stop = QueueStop::default();
+        let attempts = Cell::new(0);
+        let elapsed = Cell::new(Duration::ZERO);
+        let result = stage(
+            &sample(),
+            0,
+            u64::MAX,
+            &|_, _, _| {
+                attempts.set(attempts.get() + 1);
+                Err(Failure::Transport)
+            },
+            |delay| {
+                stop.wait_for_retry(delay, |slice| {
+                    elapsed.set(elapsed.get() + slice);
+                    stop.request();
+                })
+            },
+        );
+        assert_eq!(result.map(|s| s.bytes), Err(Failure::Stopped));
+        assert_eq!(attempts.get(), 1);
+        assert_eq!(elapsed.get(), Duration::from_millis(75));
+        assert_eq!(
+            stop.wait_for_retry(Duration::from_secs(2), |_| panic!()),
+            Err(Failure::Stopped)
+        );
+        let uninterrupted = QueueStop::default();
+        for seconds in [1, 2] {
+            elapsed.set(Duration::ZERO);
+            let delay = Duration::from_secs(seconds);
+            uninterrupted
+                .wait_for_retry(delay, |slice| elapsed.set(elapsed.get() + slice))
+                .unwrap();
+            assert_eq!(elapsed.get(), delay);
+        }
+    }
+
+    #[test]
     fn isolated_retries() {
         let a = sample();
         let attempts = Cell::new(0);
@@ -950,11 +1003,11 @@ mod tests {
             Ok(())
         };
         assert_eq!(
-            stage(&a, 0, 0, &fetch, |_| {}).map(|s| s.bytes),
+            stage(&a, 0, 0, &fetch, |_| Ok(())).map(|s| s.bytes),
             Err(Failure::Expired)
         );
         assert_eq!(
-            stage(&a, 0, u64::MAX, &fetch, |_| {}).map(|s| s.bytes),
+            stage(&a, 0, u64::MAX, &fetch, |_| Ok(())).map(|s| s.bytes),
             Ok(3)
         );
         assert_eq!(attempts.get(), 3);
