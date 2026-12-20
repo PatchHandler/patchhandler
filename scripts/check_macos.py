@@ -62,7 +62,10 @@ def check(cli):
             if not any(v and k.startswith('arm64_') == arm for k, v in tags.items()):
                 raise RuntimeError('Missing Firefox architecture coverage')
         preview = run('schedule', 'preview', '09:00', '24', '--refresh')
-        job = plistlib.loads(preview.stderr)
+        description, marker, xml = preview.stderr.partition(b'<?xml')
+        if not description.strip() or not marker:
+            raise RuntimeError('Missing schedule description or LaunchAgent XML')
+        job = plistlib.loads(marker + xml)
         if (job.get('Label') != 'com.patchhandler.check'
                 or job.get('ProgramArguments') != [str(cli), 'scheduled-check', '--refresh']
                 or job.get('StartCalendarInterval') != [{'Hour': 9, 'Minute': 0}]
