@@ -4,7 +4,7 @@ The preferred concept is a rounded software window, a bold checkmark and a teal 
 
 ## Using the checkmark
 
-Use the same short left stroke and longer rising right stroke for successful states in the desktop app and website. Place a concise visible label beside the symbol. Expose that label to assistive technology and hide the decorative glyph. Support high contrast, light and dark themes.
+Use the same short left stroke and longer rising right stroke for successful states in the desktop app and website. Place a concise visible label beside the symbol. Expose that label to assistive technology and hide the decorative glyph. Use a single dark desktop theme on Windows and macOS, with legible text and visible keyboard focus. Do not expose a theme switch.
 
 - **Catalog verified** follows successful signature, expiry, sequence and digest checks.
 - **Version matches catalog** describes a comparison. Keep advisory findings visible independently.
@@ -19,4 +19,4 @@ Show the last completed scan while the desktop is open. A green check means all 
 
 ## Palette checks
 
-The normal light/dark palettes are checked for at least 4.5:1 text contrast on page, panel, selected and hover surfaces, and at least 3:1 for the accent keyboard-focus border against those surfaces. The check uses linearized sRGB relative luminance without rounding ratios. See [W3C contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html). Run `cargo test --locked --manifest-path desktop/Cargo.toml theme_text_and_keyboard_focus`. This checks palette values, not every rendered pixel or accessibility conformance. OS high-contrast behavior and VoiceOver remain separate validation gates.
+The dark palette is checked for at least 4.5:1 text contrast on page, panel, selected and hover surfaces, and at least 3:1 for the accent keyboard-focus border against those surfaces. The check uses linearized sRGB relative luminance without rounding ratios. See [W3C contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html). Run `cargo test --locked --manifest-path desktop/Cargo.toml theme_text_and_keyboard_focus`. This checks palette values, not every rendered pixel or accessibility conformance. OS high-contrast behavior and VoiceOver remain separate validation gates.

@@ -1,4 +1,6 @@
 # Unreleased
+Use one dark desktop theme on Windows and macOS, remove the theme switch and ignore legacy light appearance settings.
+Read the icon alias index when the build script runs so incremental builds use the current shared Mac/Windows artwork mappings.
 Keep long sidebar finding counts separate from section names by allowing a spaced second line.
 Guard normal light/dark palette text and keyboard-focus contrast with regression checks.
 Render the credited Inkscape and Luanti artwork for exact Mac Discover listings, preserving source-specific listing identities and dark-theme backplates.

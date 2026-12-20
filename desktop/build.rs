@@ -1,7 +1,11 @@
 fn application_icons() {
     println!("cargo:rerun-if-changed=../icons");
+    println!("cargo:rerun-if-changed=../icons/index.tsv");
+    let icons =
+        std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap()).join("../icons");
+    let index = std::fs::read_to_string(icons.join("index.tsv")).unwrap();
     let mut entries = String::from("&[");
-    for line in include_str!("../icons/index.tsv").lines() {
+    for line in index.lines() {
         let fields: Vec<_> = line.split('\t').collect();
         let [file, _, ids] = fields[..] else {
             panic!("invalid icon index")
@@ -12,9 +16,7 @@ fn application_icons() {
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b".-_".contains(&b))
         );
-        let path = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap())
-            .join("../icons")
-            .join(file);
+        let path = icons.join(file);
         let data = std::fs::read(&path).unwrap();
         let tree = resvg::usvg::Tree::from_data(&data, &Default::default())
             .expect("invalid application icon");

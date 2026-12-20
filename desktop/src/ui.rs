@@ -197,7 +197,6 @@ struct Pending {
 }
 
 pub struct Desktop {
-    brand: std::sync::Arc<gpui::Image>,
     icons: crate::icons::Icons,
     dark_brand: std::sync::Arc<gpui::Image>,
     pending: Option<Pending>,
@@ -343,10 +342,6 @@ impl Desktop {
             dark_brand: std::sync::Arc::new(gpui::Image::from_bytes(
                 gpui::ImageFormat::Svg,
                 dark_mark().into_bytes(),
-            )),
-            brand: std::sync::Arc::new(gpui::Image::from_bytes(
-                gpui::ImageFormat::Svg,
-                include_bytes!("../mark.svg").to_vec(),
             )),
             pending: None,
             #[cfg(all(
@@ -1570,34 +1565,21 @@ struct Palette {
     chosen: u32,
     warn: u32,
 }
-fn colors(light: bool) -> Palette {
-    if light {
-        Palette {
-            bg: 0xf6f8fb,
-            panel: 0xffffff,
-            text: 0x102744,
-            muted: 0x455868,
-            line: 0xd6e1eb,
-            accent: 0x00665b,
-            chosen: 0xdcf4ef,
-            warn: 0xab3f10,
-        }
-    } else {
-        Palette {
-            bg: 0x0c121c,
-            panel: 0x111c2a,
-            text: 0xf2f5f8,
-            muted: 0xa9b8c9,
-            line: 0x263546,
-            accent: 0x52dfc7,
-            chosen: 0x183935,
-            warn: 0xffbc72,
-        }
+fn colors() -> Palette {
+    Palette {
+        bg: 0x0c121c,
+        panel: 0x111c2a,
+        text: 0xf2f5f8,
+        muted: 0xa9b8c9,
+        line: 0x263546,
+        accent: 0x52dfc7,
+        chosen: 0x183935,
+        warn: 0xffbc72,
     }
 }
 
 #[test]
-fn theme_text_and_keyboard_focus_have_sufficient_contrast() {
+fn dark_theme_text_and_keyboard_focus_have_sufficient_contrast() {
     fn luminance(color: u32) -> f64 {
         let channel = |shift: u32| {
             let value = f64::from((color >> shift) & 255u32) / 255.0;
@@ -1615,32 +1597,24 @@ fn theme_text_and_keyboard_focus_have_sufficient_contrast() {
     };
     assert_eq!(contrast(0, 0), 1.0);
     assert_eq!(contrast(0, 0xffffff), 21.0);
-    for light in [false, true] {
-        let c = colors(light);
-        for (foreground, ink) in [
-            ("text", c.text),
-            ("muted", c.muted),
-            ("accent", c.accent),
-            ("warning", c.warn),
+    let c = colors();
+    for (foreground, ink) in [
+        ("text", c.text),
+        ("muted", c.muted),
+        ("accent", c.accent),
+        ("warning", c.warn),
+    ] {
+        for (background, paper) in [
+            ("page", c.bg),
+            ("panel", c.panel),
+            ("selected", c.chosen),
+            ("hover", c.line),
         ] {
-            for (background, paper) in [
-                ("page", c.bg),
-                ("panel", c.panel),
-                ("selected", c.chosen),
-                ("hover", c.line),
-            ] {
-                assert!(
-                    contrast(ink, paper) >= 4.5,
-                    "light={light}: {foreground} on {background}"
-                );
-            }
+            assert!(contrast(ink, paper) >= 4.5, "{foreground} on {background}");
         }
-        for surface in [c.bg, c.panel, c.chosen, c.line] {
-            assert!(
-                contrast(c.accent, surface) >= 3.0,
-                "light={light}: focus border"
-            );
-        }
+    }
+    for surface in [c.bg, c.panel, c.chosen, c.line] {
+        assert!(contrast(c.accent, surface) >= 3.0, "focus border");
     }
 }
 fn button(
@@ -1690,7 +1664,7 @@ impl Render for Desktop {
         if self.details.is_none() {
             self.details_scroll.set_offset(Default::default());
         }
-        let c = colors(self.prefs.light);
+        let c = colors();
         let compact = _window.viewport_size().height < px(580.);
         let mut nav = div()
             .id("sections")
@@ -1715,13 +1689,9 @@ impl Render for Desktop {
                     .items_center()
                     .mb(if compact { px(0.) } else { px(20.) })
                     .child(
-                        gpui::img(if self.prefs.light {
-                            self.brand.clone()
-                        } else {
-                            self.dark_brand.clone()
-                        })
-                        .size(px(36.))
-                        .flex_shrink_0(),
+                        gpui::img(self.dark_brand.clone())
+                            .size(px(36.))
+                            .flex_shrink_0(),
                     )
                     .child("PatchHandler"),
             );
@@ -2140,8 +2110,7 @@ impl Render for Desktop {
             }
         } else if self.tab == 5 {
             let mut settings = div().flex().flex_col().gap_3();
-            settings=settings.child(self.settings_button("theme",if self.prefs.light{"Use dark theme"}else{"Use light theme"},c, cx).on_click(cx.listener(|this,_,_,cx|{this.preference(Change::Theme,cx)})))
- .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab moves between controls. Control-Tab switches sections. Escape focuses the main view; type to filter, use arrows to move, Enter for details and Space to select updates or apps. Page Up/Down and Home/End scroll Settings. F5 checks for updates. F6 opens downloads."));
+            settings=settings.child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab moves between controls. Control-Tab switches sections. Escape focuses the main view; type to filter, use arrows to move, Enter for details and Space to select updates or apps. Page Up/Down and Home/End scroll Settings. F5 checks for updates. F6 opens downloads."));
             if !self.demo {
                 if let Some(folders) = &self.data.folders {
                     let mut panel =

@@ -10,6 +10,7 @@ use std::{
 #[serde(deny_unknown_fields)]
 pub struct Preferences {
     schema: u8,
+    // Legacy profile field; the public desktop always uses its dark palette.
     pub light: bool,
     pub workers: usize,
     pub rate_mib: u8,
