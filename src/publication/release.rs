@@ -169,6 +169,21 @@ fn verify(
     let raw = read(&file("release.json")?, 4096)?;
     let sig = read(&file("release.sig")?, 64)?;
     let m = authenticate(key, &sig, &raw)?;
+    let review = eligible(&m, &raw, os, arch, current, now)?;
+    let path = file(archive_name(os)?)?;
+    stream(fs::File::open(path)?, &m, std::io::sink())?;
+    remember(cache, key, &m, &sig, &raw)?;
+    Ok(review)
+}
+
+fn eligible(
+    m: &Manifest,
+    raw: &[u8],
+    os: &str,
+    arch: &str,
+    current: &str,
+    now: u64,
+) -> Result<Review> {
     if m.schema != 1
         || m.product != "PatchHandler"
         || m.channel != "stable"
@@ -189,17 +204,66 @@ fn verify(
         return Err("ineligible application release".into());
     }
     let revision = Revision::from_manifest(m.issued, m.update, Some(m.update))?.to_string();
-    let path = file(archive_name(os)?)?;
-    stream(fs::File::open(path)?, &m, std::io::sink())?;
-    remember(cache, key, &m, &sig, &raw)?;
     Ok(Review {
-        version: m.version,
+        version: m.version.clone(),
         revision,
-        sha256: m.sha256,
+        sha256: m.sha256.clone(),
         size: m.size,
-        manifest_sha256: super::hash(&raw),
+        manifest_sha256: super::hash(raw),
         action: "review_only",
     })
+}
+
+/// Reauthenticate the latest staged offer without opening the original folder.
+pub fn verify_staged(cache: &Path) -> Result<Review> {
+    let key = RELEASE_KEY.ok_or("Application release trust is not configured in this build.")?;
+    staged_review(
+        cache,
+        &key,
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        env!("CARGO_PKG_VERSION"),
+        || Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs()),
+    )
+}
+
+fn staged_review(
+    cache: &Path,
+    key: &[u8; 32],
+    os: &str,
+    arch: &str,
+    current: &str,
+    clock: impl Fn() -> Result<u64>,
+) -> Result<Review> {
+    if key == &super::PILOT {
+        return Err("Catalog key cannot authorize application releases".into());
+    }
+    archive_name(os)?;
+    let dir = cache.join("application-releases");
+    let _guard = crate::schedule::guard(&dir)?;
+    let path = dir.join(format!("stable-{os}-{arch}"));
+    let checkpoint = || -> Result<Vec<u8>> {
+        if !path.symlink_metadata()?.is_file() {
+            return Err("Invalid release checkpoint".into());
+        }
+        read(&path, 4160)
+    };
+    let bytes = checkpoint()?;
+    let (signature, raw) = bytes
+        .split_at_checked(64)
+        .ok_or("Truncated release checkpoint")?;
+    let m = authenticate(key, signature, raw)?;
+    let mut review = eligible(&m, raw, os, arch, current, clock()?)?;
+    let archive = dir.join(format!("{}.archive", review.manifest_sha256));
+    if !archive.symlink_metadata()?.is_file() {
+        return Err("Expected regular staged archive".into());
+    }
+    stream(fs::File::open(archive)?, &m, std::io::sink())?;
+    if bytes != checkpoint()? || !(m.issued..m.expires).contains(&clock()?) {
+        return Err("Release expired or superseded".into());
+    }
+    review.action = "staged_verified";
+    Ok(review)
 }
 
 fn archive_name(os: &str) -> Result<&'static str> {
@@ -323,7 +387,7 @@ fn stage_verified(
         Ok(())
     };
     current()?;
-    let dest = dir.join(format!("{}.archive", m.sha256));
+    let dest = dir.join(format!("{}.archive", review.manifest_sha256));
     if dest.try_exists()? {
         stream(regular(&dest)?, &m, std::io::sink())?;
         return current();
@@ -384,9 +448,19 @@ mod tests {
             cache
                 .path()
                 .join("application-releases")
-                .join(format!("{}.archive", review.sha256))
+                .join(format!("{}.archive", review.manifest_sha256))
                 .is_file()
         );
+        let staged = staged_review(
+            cache.path(),
+            &key,
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            "0.0.0",
+            || Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs()),
+        )?;
+        assert_eq!(staged.manifest_sha256, review.manifest_sha256);
+        assert_eq!(staged.sha256, review.sha256);
         fs::File::create_new(fixture.join("reviewed"))?.write_all(review.sha256.as_bytes())?;
         Ok(())
     }
@@ -426,7 +500,7 @@ mod tests {
             let copy = |answer: &str, t| stage(&result, root, &state, &key, answer, || Ok(t));
             let staged = state
                 .join("application-releases")
-                .join(format!("{}.archive", result.sha256));
+                .join(format!("{}.archive", result.manifest_sha256));
             assert!(copy("STAGE invalid\n", now).is_err());
             assert!(copy(&answer, now + 3600).is_err());
             fs::write(&path, vec![8; bytes.len()])?;
@@ -463,7 +537,20 @@ mod tests {
             assert!(!staged.exists());
             desktop()?.save_with(&summary, &key, || Ok(now))?;
             assert_eq!(fs::read(&staged)?, bytes);
+            let recheck = || staged_review(&state, &key, os, arch, "0.1.0", || Ok(now));
+            assert_eq!(recheck()?.action, "staged_verified");
+            assert!(staged_review(&state, &key, os, arch, "0.2.0", || Ok(now)).is_err());
+            ticks.set(now);
+            assert!(
+                staged_review(&state, &key, os, arch, "0.1.0", || Ok(
+                    ticks.replace(now + 3600)
+                ))
+                .is_err()
+            );
+            fs::write(&staged, vec![4; bytes.len()])?;
+            assert!(recheck().is_err());
             fs::remove_file(&staged)?;
+            assert!(recheck().is_err());
             copy(&answer, now)?;
             copy(&answer, now)?;
             assert_eq!(fs::read(&staged)?, bytes);
@@ -517,8 +604,15 @@ mod tests {
             fs::write(&path, &bytes)?;
             write(&original, DOMAIN)?;
             check()?; // Failed archive did not advance the checkpoint.
+            copy(&answer, now)?;
+            recheck()?;
             write(&next, DOMAIN)?;
             check()?;
+            assert!(
+                recheck().is_err(),
+                "identical bytes do not stage a new offer"
+            );
+            fs::remove_file(&staged)?;
             write(&original, DOMAIN)?;
             assert!(copy(&answer, now).is_err(), "superseded approval");
             assert!(!staged.exists());

@@ -1,4 +1,6 @@
 # Unreleased
+Bind saved application archives to the exact reviewed offer and recheck them offline with verify-staged-release.
+
 Verify local exclusion privacy and removal in packaged Windows and Mac import tests.
 
 Explain exact Windows and Mac listing exclusions in inventory-authorized MCP sessions. Share Mac build parsing across desktop, CLI and MCP.
