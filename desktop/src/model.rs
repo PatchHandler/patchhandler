@@ -36,6 +36,8 @@ pub struct Row {
     pub winget_index: Option<usize>,
     #[cfg(windows)]
     pub update_package: Option<String>,
+    // Only rows retained from an explicit additional check. This grants no approval.
+    pub additional_id: Option<String>,
     pub update_artwork: Option<Listing<String>>,
     pub cask_token: Option<String>,
     pub sdk_id: Option<String>,
@@ -62,6 +64,7 @@ impl Row {
             winget_index: None,
             #[cfg(windows)]
             update_package: None,
+            additional_id: None,
             update_artwork: None,
             cask_token: None,
             sdk_id: None,
@@ -159,6 +162,33 @@ fn scan_coverage_distinguishes_partial_results_without_exposing_paths() {
     assert!(inventory_coverage(&inventory, true).contains("Sample inventory only"));
 }
 impl Data {
+    pub fn update_count(&self) -> usize {
+        self.sections[1]
+            .iter()
+            .filter_map(|r| {
+                r.additional_id
+                    .as_deref()
+                    .or_else(|| r.id.filter(|_| r.available))
+            })
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+    }
+
+    pub fn tray_badge(&self) -> crate::badge::Badge {
+        use crate::badge::Badge;
+        if matches!(self.badge, Badge::Attention { security: true, .. })
+            || !self.sections[1]
+                .iter()
+                .any(|row| row.additional_id.is_some())
+        {
+            return self.badge;
+        }
+        Badge::Attention {
+            count: self.update_count(),
+            security: false,
+        }
+    }
+
     pub fn check_badge_time(&mut self, now: u64) -> Option<u64> {
         use crate::badge::Badge;
         if !matches!(
@@ -1783,7 +1813,9 @@ fn update_row(
     staged: Option<&str>,
 ) -> Row {
     let mut update = row.clone();
-    update.available = assessment.status == "newer_version_listed" && staged.is_none();
+    update.available = assessment.status == "newer_version_listed"
+        && staged.is_none()
+        && assessment.blocked_by.is_empty();
     update.target = assessment
         .blocked_by
         .is_empty()
@@ -1819,6 +1851,9 @@ fn staged_browser_is_visible_but_cannot_be_selected() {
     };
     let row = update_row(&browser, &blocked, "158.0.1.1", None);
     assert!(!row.available && row.target.is_none());
+    let mut blocked = blocked;
+    blocked.status = "newer_version_listed";
+    assert!(!update_row(&browser, &blocked, "158.0.1.1", None).available);
 }
 
 pub fn review_ids(
@@ -2021,16 +2056,26 @@ pub fn review_packages(rows: &[Row], query: &str) -> Vec<String> {
 }
 
 impl AdditionalUpdates {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos", test))]
     pub fn sync_review_rows(&self, primary: &mut Vec<Row>) {
-        primary.retain(|r| r.update_package.is_none());
+        primary.retain(|row| row.additional_id.is_none());
+        // A primary decision, including a block, takes precedence over another target.
+        let mut seen = primary
+            .iter()
+            .filter_map(|r| r.id)
+            .collect::<std::collections::BTreeSet<_>>();
         primary.extend(
             self.rows
                 .iter()
-                .filter(|r| r.update_package.is_some())
+                .filter(|row| {
+                    row.additional_id
+                        .as_deref()
+                        .is_some_and(|id| seen.insert(id))
+                })
                 .cloned(),
         );
     }
+
     #[cfg(any(windows, target_os = "macos", test))]
     pub fn remove_primary_updates(&mut self, primary: &[Row]) {
         let shown: std::collections::BTreeSet<_> = primary
@@ -2193,8 +2238,86 @@ fn cask_update_row(
         }
         .into(),
     );
+    if checked_bundle && !protected_runtime && !id.starts_with("macos:") {
+        row.additional_id = Some(id);
+    }
     row.update_artwork = Some(Listing::Cask(token));
     row
+}
+
+#[test]
+fn additional_badge_requires_distinct_matching_apps_and_preserves_security() {
+    use crate::badge::Badge;
+    let mut data = Data {
+        badge: Badge::Current,
+        ..Default::default()
+    };
+    let hint = |token: &str, checked: bool, protected: bool| {
+        cask_update_row("App", token.into(), "1.0", "2.0", checked, protected)
+    };
+    let mut extra = AdditionalUpdates {
+        hidden_since_check: 0,
+        #[cfg(any(windows, target_os = "macos"))]
+        skipped: None,
+        summary: String::new(),
+        rows: vec![
+            hint("firefox", false, false),
+            hint("unknown", true, false),
+            hint("firefox", true, true),
+        ],
+    };
+    extra.sync_review_rows(&mut data.sections[1]);
+    assert_eq!(data.tray_badge(), Badge::Current);
+    extra
+        .rows
+        .extend([hint("firefox", true, false), hint("firefox", true, false)]);
+    extra.sync_review_rows(&mut data.sections[1]);
+    assert_eq!(data.sections[1].len(), 1);
+    assert_eq!(data.update_count(), 1);
+    assert_eq!(
+        data.tray_badge(),
+        Badge::Attention {
+            count: 1,
+            security: false
+        }
+    );
+    assert_eq!(data.tray_badge().tab(), 1);
+    assert!(review_ids(&data.sections[1], "", &Default::default()).is_empty());
+    let mut other = Row::new("Other", String::new(), "", String::new());
+    other.id = Some("google.chrome");
+    other.available = true;
+    data.sections[1].push(other.clone());
+    data.sections[1].push(other.clone());
+    data.badge = Badge::Attention {
+        count: 1,
+        security: false,
+    };
+    assert_eq!(data.update_count(), 2);
+    assert_eq!(
+        data.tray_badge(),
+        Badge::Attention {
+            count: 2,
+            security: false
+        }
+    );
+    other.id = Some("mozilla.firefox");
+    other.available = false;
+    data.sections[1].push(other);
+    extra.sync_review_rows(&mut data.sections[1]);
+    assert_eq!(data.update_count(), 1);
+    assert_eq!(data.tray_badge(), data.badge);
+    data.sections[1].clear();
+    extra.sync_review_rows(&mut data.sections[1]);
+    data.badge = Badge::Attention {
+        count: 3,
+        security: true,
+    };
+    assert_eq!(data.tray_badge(), data.badge);
+    assert_eq!(data.tray_badge().tab(), 2);
+    data.badge = Badge::Unknown;
+    extra.rows.clear();
+    extra.sync_review_rows(&mut data.sections[1]);
+    assert_eq!(data.tray_badge(), Badge::Unknown);
 }
 
 #[test]
@@ -2303,6 +2426,7 @@ fn additional_rows(
         row.keywords = Some(format!("{} {} {}", name, item.id, row.meta).to_lowercase());
         row.target = Some(item.available);
         if publication::winget::handoff::update_supported(&item.id) {
+            row.additional_id = Some(patchhandler::exclusions::listing_id("windows", &item.id));
             row.update_package = Some(item.id.clone());
         }
         row.update_artwork = Some(Listing::WinGet(item.id));
@@ -2449,6 +2573,10 @@ fn additional_rows_separate_update_review_from_install_approval() {
     extra.sync_review_rows(&mut primary);
     extra.sync_review_rows(&mut primary);
     assert_eq!(primary.len(), 2);
+    let mut data = Data::default();
+    data.sections[1] = primary.clone();
+    assert_eq!(data.update_count(), 1);
+    assert_eq!(data.tray_badge().tab(), 1);
     assert_eq!(primary[0].name, "Existing");
     assert_eq!(review_packages(&primary, "git"), ["Git.Git"]);
     assert!(review_packages(&primary, "sdk").is_empty());

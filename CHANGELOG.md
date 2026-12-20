@@ -1,5 +1,7 @@
 # Unreleased
 
+Keep the desktop tray and Updates sidebar counts in sync after Check more apps. Include supported Windows suggestions and Mac receipt matches verified against installed bundles. Confirmed vulnerabilities retain priority.
+
 Expand Windows interactive update review to 21 packages and veto matching Chocolatey directories. Keep supported Check more apps results in Updates until the next scan, with separate approval for publisher downloads.
 
 Mac VS Code pilot updates now retain a local recovery record. History and inventory-authorized MCP can review the previous bundle. A one-use restore requires fresh terminal approval and preserves the newer copy.

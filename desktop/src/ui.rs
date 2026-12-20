@@ -974,7 +974,7 @@ impl Desktop {
                             return;
                         }
                         if !view.busy && view.details.is_none() {
-                            view.select(view.data.badge.tab());
+                            view.select(view.data.tray_badge().tab());
                         }
                         cx.activate(true);
                         restore(window);
@@ -1515,6 +1515,12 @@ impl Desktop {
                             }
                         }
                         view.data = data;
+                        #[cfg(any(windows, target_os = "macos"))]
+                        if mode == ScanMode::Exclusion
+                            && let Some(list) = &view.extra
+                        {
+                            list.sync_review_rows(&mut view.data.sections[1]);
+                        }
                     }
                     Err(e) if schedule.is_some() => {
                         view.data.summary = format!("Scheduled check unavailable. {e}");
@@ -1538,7 +1544,7 @@ impl Desktop {
                             let Ok(Some(next)) = this.update(cx, |view, cx| {
                                 let next = view.data.check_badge_time(model::now());
                                 if next.is_none() {
-                                    if !view.tray.show(view.data.badge) {
+                                    if !view.tray.show(view.data.tray_badge()) {
                                         view.data.summary.push_str(" | Tray unavailable");
                                     }
                                     cx.notify();
@@ -1551,7 +1557,7 @@ impl Desktop {
                         }
                     }));
                 }
-                if !view.tray.show(view.data.badge) {
+                if !view.tray.show(view.data.tray_badge()) {
                     view.data.summary.push_str(" | Tray unavailable");
                 }
                 cx.notify()
@@ -1658,8 +1664,6 @@ impl Desktop {
         }
         self.busy = true;
         self.preflight = true;
-        #[cfg(windows)]
-        self.data.sections[1].retain(|row| row.update_package.is_none());
         self.details = Some("Checking more apps…".into());
         let job = cx
             .background_executor()
@@ -1672,15 +1676,19 @@ impl Desktop {
                     match result {
                         Ok(mut extra) => {
                             extra.remove_primary_updates(&view.data.sections[1]);
-                            #[cfg(windows)]
                             extra.sync_review_rows(&mut view.data.sections[1]);
+                            if !view.tray.show(view.data.tray_badge()) {
+                                view.data.summary.push_str(" | Tray unavailable");
+                            }
                             view.extra = Some(extra);
                             view.details = None;
                             view.query.clear();
                             view.reset_list();
                         }
                         Err(e) => {
-                            view.details = Some(format!("Could not check additional apps. {e}"))
+                            view.data.badge=view.data.badge.incomplete_refresh();
+                            view.tray.show(view.data.tray_badge());
+                            view.details = Some(format!("Could not check additional apps. Previous suggestions may be out of date. {e}"))
                         }
                     }
                 }
@@ -1980,7 +1988,10 @@ impl Desktop {
                     Ok(Outcome::Review(_)) => "Review cancelled".into(),
                     Ok(Outcome::Finished(report)) if updating => {
                         view.extra = None;
-                        view.data.sections[1].retain(|row| row.update_package.is_none());
+                        view.data.sections[1].retain(|row| row.additional_id.is_none());
+                        if !view.busy {
+                            view.tray.show(view.data.tray_badge());
+                        }
                         if report.retry.is_empty() {
                             report.message
                         } else {
@@ -3050,15 +3061,7 @@ impl Render for Desktop {
             let active = self.tab == i;
             let count = match i {
                 0 | 3 => self.data.sections[i].len().to_string(),
-                1 => {
-                    let n = model::review_ids(&self.data.sections[i], "", &BTreeSet::new()).len();
-                    #[cfg(windows)]
-                    let n = n + self.data.sections[i]
-                        .iter()
-                        .filter(|r| r.update_package.is_some())
-                        .count();
-                    n.to_string()
-                }
+                1 => self.data.update_count().to_string(),
                 2 => advisory_count(self.data.advisories),
                 _ => String::new(),
             };
