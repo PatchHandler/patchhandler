@@ -1,4 +1,5 @@
 # Unreleased
+Close the main window to the Windows tray or Mac menu bar. Right-click the status icon to reopen or quit.
 Use the dark desktop theme throughout, remove the theme switch and test text and keyboard focus contrast.
 Remove the duplicate status line below the sidebar totals. Keep counts beside their tabs and retain the tray tooltip.
 Share the optional Windows x64 VS Code User update request across CLI and desktop with separate review and confirmation.
