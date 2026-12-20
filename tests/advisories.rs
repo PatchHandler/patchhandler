@@ -1,5 +1,65 @@
 use patchhandler::advisory::{Feed, Finding::*, Interval};
 #[test]
+fn vscode_november_scope() {
+    let mut feed: Feed = serde_json::from_str(include_str!(
+        "../catalog/vulnerabilities/microsoft.visualstudiocode.json"
+    ))
+    .unwrap();
+    let mut a = feed
+        .entries
+        .into_iter()
+        .find(|a| a.cve == "CVE-2026-139931")
+        .unwrap();
+    a.fixed = Some("1.145.3".into());
+    a.affected[0].end = a.fixed.clone();
+    feed.entries = vec![a];
+    for (id, gh) in [
+        ("CVE-2026-114171", "GHSA-crhv-2887-p3xr"),
+        ("CVE-2026-119975", "GHSA-h6q5-jg88-2p8v"),
+        ("CVE-2026-119976", "GHSA-36gp-85m2-88vw"),
+        ("CVE-2026-119983", "GHSA-4x35-6qr8-ww48"),
+        ("CVE-2026-119985", "GHSA-g3fj-wc2g-v3j5"),
+        ("CVE-2026-120780", "GHSA-xfg5-fq3p-cx69"),
+        ("CVE-2026-121660", "GHSA-5q2c-26xp-69q2"),
+        ("CVE-2026-121661", "GHSA-g69c-c2mc-6h4j"),
+        ("CVE-2026-121662", "GHSA-fp22-hgv9-mq6q"),
+        ("CVE-2026-121663", "GHSA-x5cm-xmvw-73rv"),
+        ("CVE-2026-121664", "GHSA-fr44-qgmq-4w24"),
+        ("CVE-2026-121665", "GHSA-c367-h9jc-pjr7"),
+        ("CVE-2026-70094", "GHSA-3grj-pfwj-fffm"),
+    ] {
+        let windows_only = id == "CVE-2026-119976";
+        let a = &mut feed.entries[0];
+        a.cve = id.into();
+        a.vendor_advisory = format!("https://github.com/microsoft/vscode/security/advisories/{gh}");
+        a.evidence = format!("https://www.cve.org/CVERecord?id={id}");
+        a.platforms = if windows_only {
+            vec!["windows".into()]
+        } else {
+            vec!["windows".into(), "macos".into()]
+        };
+        a.severity = if windows_only { "moderate" } else { "high" }.into();
+        a.score = if windows_only { 6.5 } else { 8.8 };
+        assert_eq!(a.assess("windows", "stable", "1.145.2"), Affected);
+        assert_eq!(
+            a.assess("macos", "stable", "1.145.2"),
+            if windows_only {
+                NotApplicable
+            } else {
+                Affected
+            }
+        );
+        assert_eq!(a.assess("windows", "stable", "1.145.3"), OutsideRange);
+        assert_eq!(a.assess("windows", "insiders", "1.145.2"), Unknown);
+        assert!(feed.valid(feed.verified), "{id}");
+        feed.entries[0].platforms.reverse();
+        if windows_only {
+            feed.entries[0].platforms.push("macos".into());
+        }
+        assert!(!feed.valid(feed.verified));
+    }
+}
+#[test]
 fn stable_firefox() {
     let mut feed: Feed = serde_json::from_str(include_str!(
         "../catalog/vulnerabilities/mozilla.firefox.json"

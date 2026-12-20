@@ -164,13 +164,24 @@ impl Advisory {
                     && self.discovery == "unknown"
             }
             "microsoft.visualstudiocode" => {
-                self.description(product).is_some()
+                let fix = match self.cve.as_str() {
+                    "CVE-2026-139929" | "CVE-2026-139930" | "CVE-2026-139931" => "1.149.1",
+                    _ => "1.145.3",
+                };
+                let scope = if self.cve == "CVE-2026-119976" {
+                    self.severity == "moderate"
+                        && (4.0..7.0).contains(&self.score)
+                        && self.platforms == ["windows"]
+                } else {
+                    self.severity == "high"
+                        && (7.0..9.0).contains(&self.score)
+                        && self.platforms == ["windows", "macos"]
+                };
+                scope
+                    && self.description(product).is_some()
                     && self.discovery == "unknown"
                     && self.reporter == "Unknown"
-                    && self.severity == "high"
-                    && (7.0..9.0).contains(&self.score)
-                    && self.platforms == ["windows", "macos"]
-                    && self.fixed.as_deref() == Some("1.149.1")
+                    && self.fixed.as_deref() == Some(fix)
                     && matches!(self.affected.as_slice(),[r] if r.start.as_deref()==Some("1.0.0")&&r.include_start&&r.end==self.fixed&&!r.include_end)
             }
             "google.chrome" => {

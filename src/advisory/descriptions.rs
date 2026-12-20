@@ -28,6 +28,110 @@ impl Advisory {
         let (title, summary) = match (product, self.cve.as_str(), self.vendor_advisory.as_str()) {
             (
                 "microsoft.visualstudiocode",
+                "CVE-2026-114171",
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-crhv-2887-p3xr",
+            ) => (
+                "Unsafe MCP installation links",
+                "A crafted link could supply unsafe configuration values that lead to code execution during MCP setup.",
+            ),
+            (
+                "microsoft.visualstudiocode",
+                "CVE-2026-119975",
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-h6q5-jg88-2p8v",
+            ) => (
+                "Extension publisher dialog",
+                "A misleading publisher name in the extension trust prompt could cause an unintended command to run.",
+            ),
+            (
+                "microsoft.visualstudiocode",
+                "CVE-2026-119976",
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-36gp-85m2-88vw",
+            ) => (
+                "Windows network image disclosure",
+                "Rendering Markdown with a remote network image could disclose Windows authentication information.",
+            ),
+            (
+                "microsoft.visualstudiocode",
+                "CVE-2026-119983",
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-4x35-6qr8-ww48",
+            ) => (
+                "Unverified MCP connection endpoint",
+                "A remote MCP server could redirect a legacy connection to an unverified endpoint.",
+            ),
+            (
+                "microsoft.visualstudiocode",
+                "CVE-2026-119985",
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-g3fj-wc2g-v3j5",
+            ) => (
+                "Network workspace trust bypass",
+                "An online workspace configuration could be treated as trusted when opened.",
+            ),
+            (
+                "microsoft.visualstudiocode",
+                "CVE-2026-120780",
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-xfg5-fq3p-cx69",
+            ) => (
+                "Web server release downgrade",
+                "The serve-web component could start an older release, exposing users to previously fixed flaws.",
+            ),
+            (
+                "microsoft.visualstudiocode",
+                "CVE-2026-121660",
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-5q2c-26xp-69q2",
+            ) => (
+                "Extension allowlist bypass",
+                "Publisher name handling could let a blocked extension bypass an configured extension policy.",
+            ),
+            (
+                "microsoft.visualstudiocode",
+                "CVE-2026-121661",
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-g69c-c2mc-6h4j",
+            ) => (
+                "Restricted workspace settings",
+                "An untrusted workspace could apply restricted settings through a different configuration format.",
+            ),
+            (
+                "microsoft.visualstudiocode",
+                "CVE-2026-121662",
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-fp22-hgv9-mq6q",
+            ) => (
+                "Workspace configuration bypass",
+                "An untrusted workspace could alter inherited configuration values and bypass trust checks.",
+            ),
+            (
+                "microsoft.visualstudiocode",
+                "CVE-2026-121663",
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-x5cm-xmvw-73rv",
+            ) => (
+                "Settings group override",
+                "A workspace could override protected settings by replacing a whole settings group.",
+            ),
+            (
+                "microsoft.visualstudiocode",
+                "CVE-2026-121664",
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-fr44-qgmq-4w24",
+            ) => (
+                "Unsafe extension metadata",
+                "Text from an extension listing could be interpreted as interactive Markdown and lead to code execution.",
+            ),
+            (
+                "microsoft.visualstudiocode",
+                "CVE-2026-121665",
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-c367-h9jc-pjr7",
+            ) => (
+                "Experiment settings bypass",
+                "An untrusted workspace could change protected defaults through experiment settings.",
+            ),
+            (
+                "microsoft.visualstudiocode",
+                "CVE-2026-70094",
+                "https://github.com/microsoft/vscode/security/advisories/GHSA-3grj-pfwj-fffm",
+            ) => (
+                "Debugger auto-attach risk",
+                "Untrusted workspace settings could influence which program the JavaScript debugger starts.",
+            ),
+            (
+                "microsoft.visualstudiocode",
                 "CVE-2026-139931",
                 "https://github.com/microsoft/vscode/security/advisories/GHSA-x468-fqwv-r2vp",
             ) => (

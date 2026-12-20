@@ -1,5 +1,7 @@
 # Unreleased
 
+Recognize 13 additional VS Code advisories, including a Windows-only disclosure. Keep the three previous records on their separate fix boundary.
+
 Merge the explicit-tag unsigned Mac preview workflow without creating a tag or publishing a release.
 
 Validate optional signed version boundaries for two desktop browser CVEs while preserving fix-only results in catalog 9.

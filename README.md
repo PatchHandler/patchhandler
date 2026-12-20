@@ -569,3 +569,7 @@ Before a fresh Windows package handoff, PatchHandler checks standard WinGet pack
 For Firefox CVE-2025-2857 and Chrome CVE-2026-125350, catalog 2026.12.20.1 provides fixes only. Older versions remain unverified. A subsequent signed advisory may supply the reviewed exclusive upper bound of 136.0.4 for Windows Stable Firefox or 157.0.8103.50 for desktop Stable Chrome. ESR stays outside the Stable comparison. The client does not infer an affected range from the fixed version. Older clients reject a newly populated Chrome range and need rebuilding before rollout.
 
 Run `cargo test --locked --test advisories reviewed_desktop_ranges` for old and proposed payloads. See [NVD Firefox](https://nvd.nist.gov/vuln/detail/CVE-2025-2857) and [NVD Chrome](https://nvd.nist.gov/vuln/detail/CVE-2026-125350).
+
+### Visual Studio Code advisory scope
+
+The client recognizes 13 additional reviewed Microsoft advisories with a Stable range from 1.0.0 inclusive to 1.145.3 exclusive. CVE-2026-119976 applies only to Windows. The other twelve cover Windows and macOS. Insiders remains unverified. These checks require a signed catalog containing the relevant records. Run `cargo test --locked --test advisories vscode_november_scope`.
