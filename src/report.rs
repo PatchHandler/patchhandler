@@ -218,6 +218,56 @@ pub struct Report {
     pub inventory: Inventory,
     pub assessments: Vec<Assessment>,
 }
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct AdvisorySummary {
+    pub installations: usize,
+    pub with_advisories: usize,
+    pub confirmed_cves: usize,
+    pub unverified_only_cves: usize,
+}
+impl AdvisorySummary {
+    pub fn label(&self) -> String {
+        format!(
+            "{} confirmed CVEs  /  {} unverified only  /  Advisory data for {} of {} installations",
+            self.confirmed_cves,
+            self.unverified_only_cves,
+            self.with_advisories,
+            self.installations
+        )
+    }
+}
+impl Report {
+    pub fn advisory_summary(&self) -> AdvisorySummary {
+        let mut confirmed = std::collections::BTreeSet::new();
+        let mut uncertain = std::collections::BTreeSet::new();
+        let mut with_advisories = 0;
+        for (item, assessment) in self.inventory.instances.iter().zip(&self.assessments) {
+            if item.id.is_none() {
+                continue;
+            }
+            if assessment.coverage == "partial" {
+                with_advisories += 1;
+            }
+            for finding in &assessment.findings {
+                match finding.status {
+                    "affected" => {
+                        confirmed.insert(&finding.cve);
+                    }
+                    "unverified" => {
+                        uncertain.insert(&finding.cve);
+                    }
+                    _ => (),
+                }
+            }
+        }
+        AdvisorySummary {
+            installations: self.inventory.instances.len(),
+            with_advisories,
+            confirmed_cves: confirmed.len(),
+            unverified_only_cves: uncertain.difference(&confirmed).count(),
+        }
+    }
+}
 pub fn check(
     inventory: Inventory,
     folder: &Path,

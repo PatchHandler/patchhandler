@@ -316,6 +316,9 @@ fn call(
                 result["unreadable_runtimes"] = json!(runtimes.unreadable);
             } else {
                 let checked = report::check(inv, folder, cache, std::env::consts::OS, now);
+                if name == "check_vulnerabilities" {
+                    result["advisory_summary"] = json!(checked.advisory_summary());
+                }
                 for (row, status) in result["instances"]
                     .as_array_mut()
                     .unwrap()

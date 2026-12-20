@@ -2929,11 +2929,7 @@ impl Render for Desktop {
             } else {
                 "Review all".into()
             };
-            let confirmed = self.data.sections[2].iter().filter(|r| r.alert).count();
-            let coverage = format!(
-                "{confirmed} affected    /    {} unverified    /    Partial coverage",
-                self.data.sections[2].len() - confirmed
-            );
+            let coverage = self.data.advisories.label();
             let hint = match self.tab {
                 1 if self.extra.is_some() => self.extra.as_ref().unwrap().summary.as_str(),
                 4 if self.packages.is_some() => "Installer receipts may include removed apps.",
@@ -3114,7 +3110,11 @@ impl Render for Desktop {
                 } else if !self.query.is_empty() {
                     "No matches. Press Esc to clear the filter."
                 } else if self.tab == 2 {
-                    "No known issues found in the apps we could check."
+                    if self.data.advisories.with_advisories == 0 {
+                        "No advisory data for the scanned installations."
+                    } else {
+                        "No findings in the available advisories. Coverage is partial."
+                    }
                 } else if self.extra.is_some() {
                     "No additional updates could be confirmed."
                 } else if self.tab == 1 && self.query.is_empty() {

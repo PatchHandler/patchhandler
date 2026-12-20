@@ -19,21 +19,19 @@ impl Badge {
         let mut complete = report.inventory.unreadable == 0
             && report.inventory.instances.len() == report.assessments.len();
         let mut mapped = false;
-        let mut vulnerabilities = BTreeSet::new();
+        let vulnerabilities = report.advisory_summary().confirmed_cves;
         for (item, a) in report.inventory.instances.iter().zip(&report.assessments) {
             let Some(id) = item.id else { continue };
             mapped = true;
-            complete &= a.status == "matches_catalog" && a.findings.is_empty();
+            complete &=
+                a.status == "matches_catalog" && a.coverage == "partial" && a.findings.is_empty();
             if a.status == "newer_version_listed" {
                 ids.insert(id);
             }
-            for f in a.findings.iter().filter(|f| f.status == "affected") {
-                vulnerabilities.insert(&f.cve);
-            }
         }
-        if !vulnerabilities.is_empty() {
+        if vulnerabilities > 0 {
             Self::Attention {
-                count: vulnerabilities.len(),
+                count: vulnerabilities,
                 security: true,
             }
         } else if !ids.is_empty() {
@@ -50,7 +48,7 @@ impl Badge {
     pub fn label(self) -> String {
         match self {
             Self::Unknown => "Check incomplete".into(),
-            Self::Current => "Mapped apps current".into(),
+            Self::Current => "Mapped apps current · Partial advisory coverage".into(),
             Self::Attention {
                 count,
                 security: true,
@@ -308,6 +306,9 @@ mod tests {
     fn check_only_for_successful_comparison() {
         let mut r = sample();
         assert_eq!(Badge::from_report(&r), Badge::Current);
+        r.assessments[0].coverage = "unknown";
+        assert_eq!(Badge::from_report(&r), Badge::Unknown);
+        r.assessments[0].coverage = "partial";
         r.inventory.unreadable = 1;
         assert_eq!(Badge::from_report(&r), Badge::Unknown);
         r.inventory.unreadable = 0;

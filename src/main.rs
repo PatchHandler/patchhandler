@@ -913,7 +913,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 report::check(inventory, folder, &cache, std::env::consts::OS, now)
             };
             report::record(&cache, op, now, &result)?;
-            if json {
+            if json && op == "vulnerabilities" {
+                println!(
+                    "{}",
+                    serde_json::json!({"inventory":result.inventory,"assessments":result.assessments,"advisory_summary":result.advisory_summary()})
+                );
+            } else if json {
                 println!("{}", serde_json::to_string(&result)?);
             } else {
                 println!(
@@ -921,6 +926,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     result.inventory.instances.len(),
                     result.inventory.unreadable
                 );
+                if op == "vulnerabilities" {
+                    println!("{}", result.advisory_summary().label());
+                }
                 for (i, item) in result.inventory.instances.iter().enumerate() {
                     if op == "vulnerabilities" && item.id.is_none() {
                         continue;

@@ -1,4 +1,6 @@
 # Unreleased
+Align distinct CVE counts across the desktop, tray, CLI and MCP. Show how many installations have advisory data.
+
 Suppress Mac receipt update hints that conflict with reviewed installed app versions.
 
 Compare Mac receipt versions with numeric build suffixes and protect Java and .NET branches.

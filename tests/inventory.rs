@@ -290,3 +290,53 @@ fn notification_outcome_belongs_to_one_scheduled_event() {
     fs::write(dir.join("history.json"), json.to_string()).unwrap();
     assert!(report::history(dir).is_err());
 }
+
+#[test]
+fn advisory_counts_distinguish_copies_and_unknown_coverage() {
+    let notice = |cve: &str, status| report::Notice {
+        cve: cve.into(),
+        status,
+        severity: "high".into(),
+        fixed: None,
+        evidence: String::new(),
+        kev_added: None,
+        details: Default::default(),
+    };
+    let assessment = |findings| report::Assessment {
+        status: "matches_catalog",
+        latest: None,
+        coverage: "partial",
+        findings,
+        cached: false,
+        observed: None,
+    };
+    let app = || instance("1.0", Some("mozilla.firefox"));
+    let result = report::Report {
+        inventory: Inventory {
+            instances: vec![app(), app(), instance("1.0", None), app()],
+            unreadable: 0,
+        },
+        assessments: vec![
+            assessment(vec![notice("A", "affected"), notice("B", "unverified")]),
+            assessment(vec![
+                notice("A", "affected"),
+                notice("B", "affected"),
+                notice("C", "unverified"),
+            ]),
+            assessment(vec![notice("D", "affected")]),
+            report::Assessment {
+                coverage: "unknown",
+                ..assessment(vec![])
+            },
+        ],
+    };
+    assert_eq!(
+        result.advisory_summary(),
+        report::AdvisorySummary {
+            installations: 4,
+            with_advisories: 2,
+            confirmed_cves: 2,
+            unverified_only_cves: 1
+        }
+    );
+}

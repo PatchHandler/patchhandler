@@ -74,6 +74,7 @@ pub struct Data {
     pub summary: String,
     pub scan_details: Option<String>,
     pub scan_problems: usize,
+    pub advisories: report::AdvisorySummary,
     pub coverage: Option<publication::snapshot::Coverage>,
     pub winget: Option<publication::winget::Directory>,
 }
@@ -432,6 +433,7 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
     let mut data = Data {
         scan_details: Some(inventory_coverage(&report.inventory, demo)),
         scan_problems: report.inventory.unreadable,
+        advisories: report.advisory_summary(),
         folders: if demo {
             None
         } else {
