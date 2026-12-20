@@ -120,6 +120,7 @@ pub fn available_updates(folder: &Path, cache: &Path) -> Result<super::updates::
         |id, v| policy.excluded(id, v),
         |id, v| Security::mapped(folder, cache, "windows", id, v, now),
     );
+    report.reconcile(crate::inventory::native_apps);
     Ok(report)
 }
 fn field<'a>(text: &'a str, key: &str) -> Result<&'a str> {

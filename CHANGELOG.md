@@ -1,4 +1,6 @@
 # Unreleased
+Windows explains skipped update suggestions when a reviewed app has multiple copies, a pending update or conflicting installation evidence.
+
 Show affected installation counts in scheduled security alerts and recheck repeat suppression when another copy becomes affected.
 
 Read the active Windows or Mac check schedule with `schedule status` or `schedule status --json`. The output omits account identifiers and executable paths.

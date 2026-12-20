@@ -114,7 +114,7 @@ mod chrome;
 mod store;
 
 #[cfg(windows)]
-fn native_apps() -> io::Result<Inventory> {
+pub(crate) fn native_apps() -> io::Result<Inventory> {
     use winreg::{RegKey, enums::*};
     let mut result = Inventory::default();
     for (root, scope) in [(HKEY_CURRENT_USER, "user"), (HKEY_LOCAL_MACHINE, "machine")] {

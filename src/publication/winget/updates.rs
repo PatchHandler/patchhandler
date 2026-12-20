@@ -26,12 +26,16 @@ pub enum SkipReason {
     ProtectedBranch,
     AffectedRelease,
     SecurityUnavailable,
+    UnconfirmedInstallation,
 }
 impl SkipReason {
     pub fn label(self) -> &'static str {
         match self {
             Self::AffectedRelease => "Target matches a published affected range",
             Self::SecurityUnavailable => "Could not verify security data",
+            Self::UnconfirmedInstallation => {
+                "Check Installed for multiple copies, a pending update or a version mismatch"
+            }
             Self::InstalledMissing => "Installed version missing from history",
             Self::AvailableMissing => "New version missing from history",
             Self::BothMissing => "Both versions missing from history",
@@ -62,6 +66,7 @@ pub struct Skipped {
     pub excluded: usize,
     pub affected: usize,
     pub security_unavailable: usize,
+    pub unconfirmed_installation: usize,
     pub explicit_only: usize,
     pub ambiguous: usize,
     pub missing_history: usize,
@@ -70,6 +75,44 @@ pub struct Skipped {
 }
 
 impl Report {
+    #[cfg(any(windows, test))]
+    pub(super) fn reconcile(
+        &mut self,
+        scan: impl FnOnce() -> std::io::Result<crate::inventory::Inventory>,
+    ) {
+        let inventory = std::cell::LazyCell::new(|| scan().ok());
+        self.items.retain(|item| {
+            let id = crate::exclusions::listing_id("windows", &item.id);
+            if id.starts_with("windows:") {
+                return true;
+            }
+            let confirmed = inventory.as_ref().is_some_and(|inv| {
+                let mut copies = inv
+                    .instances
+                    .iter()
+                    .filter(|app| app.id == Some(id.as_str()));
+                inv.unreadable == 0
+                    && copies.next().is_some_and(|app| {
+                        matches!(app.source, "registry64" | "registry32")
+                            && app.staged_version.is_none()
+                            && app.version.as_deref() == Some(item.installed.as_str())
+                    })
+                    && copies.next().is_none()
+            });
+            if !confirmed {
+                self.skipped += 1;
+                self.reasons.unconfirmed_installation += 1;
+                self.skipped_items.push(SkippedItem {
+                    id: item.id.clone(),
+                    target: item.available.clone(),
+                    reason: SkipReason::UnconfirmedInstallation,
+                });
+            }
+            confirmed
+        });
+        self.skipped_items.sort_by(|a, b| a.id.cmp(&b.id));
+    }
+
     pub(super) fn filter_mapped(
         &mut self,
         excluded: impl Fn(&str, &str) -> bool,
@@ -111,7 +154,7 @@ impl Report {
 impl Skipped {
     pub fn summary(&self) -> String {
         format!(
-            "{} missing history, {} unsupported versions, {} ambiguous rows, {} explicit only, {} protected runtime branches, {} excluded, {} affected releases, {} security checks unavailable",
+            "{} missing history, {} unsupported versions, {} ambiguous rows, {} explicit only, {} protected runtime branches, {} excluded, {} affected releases, {} security checks unavailable, {} unconfirmed installations",
             self.missing_history,
             self.unsupported_version,
             self.ambiguous,
@@ -119,7 +162,8 @@ impl Skipped {
             self.protected_branch,
             self.excluded,
             self.affected,
-            self.security_unavailable
+            self.security_unavailable,
+            self.unconfirmed_installation
         )
     }
 }
@@ -539,4 +583,97 @@ fn signed_runtime_updates_require_one_branch() -> Result<()> {
         assert!(!crate::runtime::parallel::same_branch(id, old, new));
     }
     Ok(())
+}
+
+#[test]
+fn registry_confirmation_requires_one_current_unstaged_copy() {
+    use crate::inventory::{Instance, Inventory};
+    let copy = || Instance {
+        id: Some("mozilla.firefox"),
+        name: "Firefox".into(),
+        version: Some("130.0".into()),
+        staged_version: None,
+        source: "registry32",
+        scope: "user",
+        identity: "private-key".into(),
+        publisher: None,
+        location: None,
+    };
+    let report = || Report {
+        items: ["Mozilla.Firefox", "Git.Git"]
+            .into_iter()
+            .map(|id| Candidate {
+                id: id.into(),
+                installed: "130.0".into(),
+                available: "131.0".into(),
+            })
+            .collect(),
+        reasons: Skipped::default(),
+        skipped: 0,
+        skipped_items: vec![],
+    };
+    for (instances, unreadable, skipped) in [
+        (vec![copy()], 0, 0),
+        (
+            vec![Instance {
+                source: "registry64",
+                ..copy()
+            }],
+            0,
+            0,
+        ),
+        (vec![], 0, 1),
+        (vec![copy(), copy()], 0, 1),
+        (vec![copy()], 1, 1),
+        (
+            vec![Instance {
+                staged_version: Some("131.0".into()),
+                ..copy()
+            }],
+            0,
+            1,
+        ),
+        (
+            vec![Instance {
+                version: Some("131.0".into()),
+                ..copy()
+            }],
+            0,
+            1,
+        ),
+        (
+            vec![Instance {
+                version: None,
+                ..copy()
+            }],
+            0,
+            1,
+        ),
+        (vec![Instance { id: None, ..copy() }], 0, 1),
+    ] {
+        let mut result = report();
+        result.reconcile(|| {
+            Ok(Inventory {
+                instances,
+                unreadable,
+            })
+        });
+        assert_eq!(result.skipped, skipped);
+        assert_eq!(result.reasons.unconfirmed_installation, skipped);
+        assert_eq!(result.items.len(), 2 - skipped);
+        assert_eq!(result.skipped_items.len(), skipped);
+        assert!(
+            !serde_json::to_string(&result)
+                .unwrap()
+                .contains("private-key")
+        );
+    }
+    let mut result = report();
+    result.reconcile(|| Err(std::io::Error::other("unavailable")));
+    assert_eq!(result.items[0].id, "Git.Git");
+    assert_eq!(
+        result.skipped_items[0].reason,
+        SkipReason::UnconfirmedInstallation
+    );
+    result.reconcile(|| panic!("directory-only suggestions need no registry scan"));
 }
