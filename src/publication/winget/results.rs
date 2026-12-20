@@ -17,7 +17,9 @@ pub enum State {
 impl State {
     pub fn label(self) -> &'static str {
         match self {
-            Self::CheckRuntimes => "Check runtimes. Previous installations could not be confirmed.",
+            Self::CheckRuntimes => {
+                "Check runtimes. The expected installations could not be confirmed."
+            }
             Self::Approved => "No result recorded",
             Self::Failed => "Installer failed",
             Self::VerificationPending => "Pending verification",
@@ -136,36 +138,91 @@ pub(super) fn observed(text: &str, id: &str, version: &str) -> bool {
     let Some(header) = lines.next() else {
         return false;
     };
-    let Some(id_col) = header.find(" Id ").map(|p| p + 1) else {
-        return false;
-    };
-    let Some(version_col) = header.find(" Version").map(|p| p + 1) else {
-        return false;
-    };
-    if !lines
-        .next()
-        .is_some_and(|s| s.len() >= version_col && s.bytes().all(|b| b == b'-'))
-    {
+    if !header.is_ascii() || header.bytes().any(|b| b.is_ascii_control()) {
         return false;
     }
-    let Some(row) = lines.next() else {
+    let columns = header.split_ascii_whitespace().take(6).collect::<Vec<_>>();
+    let (available, source) = match columns.as_slice() {
+        ["Name", "Id", "Version"] => (false, false),
+        ["Name", "Id", "Version", "Source"] => (false, true),
+        ["Name", "Id", "Version", "Available"] => (true, false),
+        ["Name", "Id", "Version", "Available", "Source"] => (true, true),
+        _ => return false,
+    };
+    let Some(row) = lines
+        .next()
+        .filter(|line| line.len() >= header.trim_end().len() && line.bytes().all(|b| b == b'-'))
+        .and_then(|_| lines.next())
+    else {
         return false;
     };
     if !row.is_ascii()
+        || row.bytes().any(|b| b.is_ascii_control())
         || lines.any(|l| !l.trim().is_empty())
-        || row.get(id_col..version_col).map(str::trim) != Some(id)
     {
         return false;
     }
-    let Some(rest) = row.get(version_col..) else {
-        return false;
+    // WinGet aligns columns. Never accept a partial value at a column boundary.
+    let column = |key| header.find(key).unwrap_or(row.len()).min(row.len());
+    let id_col = column("Id");
+    let version_col = column("Version");
+    let source_col = column("Source");
+    let version_end = if available {
+        column("Available")
+    } else {
+        source_col
     };
-    let end = header[version_col..]
-        .find(" Available")
-        .map(|p| p + 1)
-        .unwrap_or(rest.len());
-    rest.get(..end.min(rest.len()))
-        .is_some_and(|s| s.trim() == version)
+    let field = |start, end| {
+        let value = row.get(start..end)?;
+        if end < row.len() && !value.ends_with(' ') {
+            return None;
+        }
+        Some(value.trim())
+    };
+    field(0, id_col).is_some_and(|name| !name.is_empty())
+        && field(id_col, version_col) == Some(id)
+        && field(version_col, version_end) == Some(version)
+        && (!available || field(version_end, source_col).is_some())
+        && (!source || field(source_col, row.len()) == Some("winget"))
+}
+
+#[test]
+fn manager_version_column_boundaries() {
+    let check = |columns: &str, values: &str| {
+        let header = format!("Name   Id     {columns}");
+        observed(
+            &format!(
+                "{header}\r\n{}\r\nApp    App.Id {values}\r\n",
+                "-".repeat(header.len())
+            ),
+            "App.Id",
+            "2.0",
+        )
+    };
+    assert!(check("Version", "2.0"));
+    assert!(check("Version Source", "2.0     winget"));
+    assert!(check(
+        "Version Available Source",
+        "2.0     3.0       winget"
+    ));
+    for (columns, values) in [
+        ("Version Available Source", "2.0     1234567890winget"),
+        ("Version Source", "2.0     msstore"),
+        ("Version Source", "2.0"),
+        ("Version Available Source", "2.0     3.0       winget extra"),
+        ("Version Available", "2.0     2.1\nApp    App.Id 2.0"),
+        ("Version Available", "2.0     1.0\t"),
+        ("Version Extra", "2.0"),
+        ("Version Source Source", "2.0     winget winget"),
+        ("Version Source Available", "2.0     winget 3.0"),
+    ] {
+        assert!(!check(columns, values));
+    }
+    assert!(!observed(
+        "Name   Id     Version Available\n-------------------------------\nApp    App.Id 123456789",
+        "App.Id",
+        "12345678"
+    ));
 }
 
 #[test]

@@ -1,6 +1,6 @@
 # Application icons
 
-These unmodified icons identify third-party applications. All trademarks belong to their respective owners. Inclusion does not imply endorsement.
+These local SVG files identify third-party applications. All trademarks belong to their respective owners. Inclusion does not imply endorsement.
 
 | Icon | Application | Credit and source | License or usage terms |
 | --- | --- | --- | --- |
@@ -13,7 +13,14 @@ These unmodified icons identify third-party applications. All trademarks belong 
 | <img src="Brave.Brave.svg" width="36" alt="Brave"> | Brave | [Brave Software](https://brave.com/static-assets/images/brave-logo-sans-text.svg) | [Brand assets and guidance](https://brave.com/brave-branding-assets/) |
 | <img src="Bitwarden.Bitwarden.svg" width="36" alt="Bitwarden"> | Bitwarden | [Bitwarden Inc.](https://bitwarden.com/assets/3a6urtBG0WClJPLF0NtnCC/f8bca8058d53e1afd6000eef06fc3ce2/Bitwarden_logos.zip) | [Brand assets and guidance](https://bitwarden.com/brand/) |
 | <img src="Microsoft.DotNet.svg" width="36" alt=".NET"> | .NET | [Microsoft](https://github.com/dotnet/brand/blob/main/logo/dotnet-logo.svg) | [Brand assets and guidance](https://github.com/dotnet/brand) |
+| <img src="Yarn.Yarn.svg" width="36" alt="Yarn"> | Yarn | [Yarn contributors](https://github.com/yarnpkg/assets/tree/76d30ca2aebed5b73ea8131d972218fb860bd32d) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| <img src="KandoMenu.Kando.svg" width="36" alt="Kando"> | Kando | [Simon Schneegans and Bingies24](https://github.com/kando-menu/design/tree/6506e2656f791b710b49a4774e7ebeaf419a1236/icons/source) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| <img src="Vivaldi.Vivaldi.svg" width="36" alt="Vivaldi"> | Vivaldi | [Vivaldi Technologies](https://vivaldi.com/press/) · monochrome adaptation by [Simple Icons 16.41.0](https://github.com/simple-icons/simple-icons/blob/16.41.0/icons/vivaldi.svg) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| <img src="Debian.Debian.svg" width="36" alt="Debian"> | Debian | [© 1999 Software in the Public Interest, Inc.](https://www.debian.org/logos/) · monochrome adaptation by [Simple Icons 16.41.0](https://github.com/simple-icons/simple-icons/blob/16.41.0/icons/debian.svg) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| <img src="GIMP.GIMP.svg" width="36" alt="GIMP"> | GIMP | [Aryeom Han, Wilber](https://www.gimp.org/about/linking.html) · [SVG](https://gitlab.gnome.org/GNOME/gimp-data/-/blob/main/images/logo/gimp-logo.svg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| <img src="OpenBao.OpenBao.svg" width="36" alt="OpenBao"> | OpenBao | [OpenBao contributors](https://github.com/openbao/artwork/blob/2387118edc846d2ec82ffd72409a3e0fe3be8519/color/openbao-single-color.svg) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| <img src="zig.zig.svg" width="36" alt="Zig"> | Zig | [Zig project](https://github.com/ziglang/logo/blob/6446ba8e37a0651da720d8869e1ce9264fa0c0b9/zig-mark.svg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 
-The desktop app embeds these images. Installed and Updates use confirmed app identities. Possible matches and other listings use initials. Run `cargo test --locked --manifest-path desktop/Cargo.toml exact_icons` to check this distinction. No icon is downloaded during searches.
+The desktop build renders every icon at 24 and 28 pixels and rejects blank output. The desktop app embeds these images. Installed and Updates use confirmed app identities. Possible matches and other listings use initials. Run `cargo test --locked --manifest-path desktop/Cargo.toml exact_icons` to check this distinction. No icon is downloaded during searches.
 
 [index.tsv](index.tsv) records the file, SHA-256 and exact comma-separated package IDs. Multiple runtime releases can share artwork without merging package identities. Brand assets remain subject to their owners’ terms.

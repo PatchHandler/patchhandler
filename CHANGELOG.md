@@ -3,6 +3,10 @@ Validate the live Mac arm64 VS Code ZIP with negative digest/version cases; reco
 Report named Firefox pilot installation stages in the desktop and CLI; retain results when navigating away without repeating an installation.
 Reread repaired preferences without restarting or resuming approvals; add keyboard scrolling for long Settings pages.
 Expose desktop section tabs, buttons, results and details to accessibility clients; support keyboard button activation and restore focus after controls disappear.
+Recheck runtime inventory before Windows handoff and require separate registration of a new Python series.
+Check the WinGet source column when present and reject incomplete version fields after installation.
+Include GIMP, Debian, OpenBao and Zig artwork and verify visible pixels at desktop icon sizes.
+Embed Yarn, Kando and Vivaldi SVG files and keep monochrome icons visible in dark mode.
 Add exact Brave, Bitwarden and .NET artwork mappings.
 Add local VS Code, Python, Go and Node.js icons and share one artwork index across 40 package IDs.
 Set local quiet hours for scheduled alerts in desktop Settings.

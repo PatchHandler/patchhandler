@@ -291,6 +291,12 @@ impl Review {
             record(State::ExistingCopy)?;
             return Ok(State::ExistingCopy);
         }
+        if o.preserve
+            .as_ref()
+            .is_some_and(|p| !p.unchanged(&crate::runtime::scan()))
+        {
+            return Err("Installed runtimes changed during package checks. Review again.".into());
+        }
         if age() >= 300 {
             return Err("Review expired during package checks.".into());
         }
@@ -298,7 +304,7 @@ impl Review {
         let success = start(&o);
         if o.preserve
             .as_ref()
-            .is_some_and(|p| !p.retained(&crate::runtime::scan()))
+            .is_some_and(|p| !p.verified_after(&crate::runtime::scan(), &o.id, &o.version, success))
         {
             record(State::CheckRuntimes)?;
             return Ok(State::CheckRuntimes);

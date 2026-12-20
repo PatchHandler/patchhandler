@@ -2099,7 +2099,13 @@ impl Render for Desktop {
                         .size(px(30.))
                         .flex_shrink_0();
                     if let Some(icon) = image {
-                        tile.child(gpui::img(icon).size(px(28.)))
+                        if self.icons.needs_backplate(&icon) {
+                            tile.rounded_md()
+                                .bg(rgb(0xffffff))
+                                .child(gpui::img(icon).size(px(24.)))
+                        } else {
+                            tile.child(gpui::img(icon).size(px(28.)))
+                        }
                     } else {
                         tile.rounded_md()
                             .bg(rgb(c.chosen))
