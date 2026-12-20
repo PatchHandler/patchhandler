@@ -76,6 +76,8 @@ Try cargo run --locked -- windows mozilla.firefox 131.0.1 to see a known match a
 
 
 ## Vulnerability evidence
+Use **Publisher ↗** in Updates or on failed installer and publisher verification rows in History to investigate manually. A single retryable result can also open the publisher website. Links use fixed product pages for reviewed IDs only. Opening a page in your browser does not approve a download or installation. Run `cargo test --locked --manifest-path desktop/Cargo.toml publisher_pages`.
+
 Choose **Review later this session** on a retryable result to keep failed or skipped product IDs in Updates or Discover until PatchHandler quits. **Review deferred** consumes that list and starts fresh checks. Changed update selections require a new review. Dismiss clears the list. Closing to the tray preserves it. Deferral never schedules an installation, suppresses security alerts or retains approval. Run `cargo test --locked --manifest-path desktop/Cargo.toml deferred_reviews`.
 
 The desktop counts confirmed and unverified findings separately. When every finding is unverified, the sidebar labels the total as possible. The tray uses only confirmed matches for urgent security alerts. The list orders confirmed matches first, then known exploitation, severity, availability of a fix, CVSS score and publication date. Open a row to see the sources and attribution. Assessment JSON includes advisory metadata and version intervals under findings[].details. Run `cargo test --locked --test inventory chrome_evidence_and_fix_boundary` to check the signed Chrome fix boundary and Firefox priority on both platform fixtures.

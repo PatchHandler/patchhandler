@@ -1,5 +1,7 @@
 # Unreleased
 
+Add publisher links for manual recovery in Updates, failed History entries and single-app retry results.
+
 Let users defer failed or skipped downloads and updates until later in the same desktop session. Keep the two review lists separate across later batches.
 
 Add separate Firefox update confirmation to the optional Mac desktop pilot. Block update actions for skipped or mixed selections and keep unsigned disk images blocked.

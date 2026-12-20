@@ -28,6 +28,7 @@ pub struct Row {
     pub alert: bool,
     pub available: bool,
     pub retry: Option<Retry>,
+    pub recovery: Option<&'static str>,
     pub target: Option<String>,
     pub can_recheck: bool,
     pub installed: bool,
@@ -50,6 +51,7 @@ impl Row {
             alert: false,
             available: false,
             retry: None,
+            recovery: None,
             target: None,
             can_recheck: false,
             installed: false,
@@ -984,6 +986,11 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
                         receipt.id = Some(id);
                         receipt.target = Some(row.artifact.version.clone());
                     }
+                    if row.state == patchhandler::updates::results::State::Failed
+                        && row.artifact.platform == os
+                    {
+                        receipt.recovery = publisher_page(&row.artifact.id);
+                    }
                     data.sections[4].push(receipt);
                 }
             }
@@ -1137,6 +1144,7 @@ pub fn refresh_receipts(data: &mut Data, time: u64) {
                     && e.publisher
                     && e.artifact.platform == std::env::consts::OS
                 {
+                    row.recovery = publisher_page(&e.artifact.id);
                     row.retry = retry_id(&e.artifact.id, reason).map(|id| Retry::new(id, e.source));
                 }
                 data.sections[4].push(row);
@@ -1151,6 +1159,39 @@ pub fn refresh_receipts(data: &mut Data, time: u64) {
     }
     data.sections[4].append(&mut rest);
 }
+/// Literal product pages only. Never open a feed or receipt URL for recovery.
+pub fn publisher_page(id: &str) -> Option<&'static str> {
+    Some(match id {
+        "bitwarden.bitwarden" => "https://bitwarden.com/",
+        "audacity.audacity" => "https://www.audacityteam.org/",
+        "google.chrome" => "https://www.google.com/chrome/",
+        "microsoft.visualstudiocode" => "https://code.visualstudio.com/",
+        "obsproject.obsstudio" => "https://obsproject.com/",
+        "discord.discord" => "https://discord.com/",
+        "blenderfoundation.blender" => "https://www.blender.org/",
+        "mozilla.firefox" => "https://www.firefox.com/",
+        "obsidian.obsidian" => "https://obsidian.md/",
+        "videolan.vlc" => "https://www.videolan.org/vlc/",
+        "microsoft.edge" => "https://www.microsoft.com/edge",
+        "brave.brave" => "https://brave.com/",
+        "slacktechnologies.slack" => "https://slack.com/",
+        "zoom.zoom" => "https://www.zoom.com/",
+        "handbrake.handbrake" => "https://handbrake.fr/",
+        _ => return None,
+    })
+}
+#[test]
+fn publisher_pages_require_exact_reviewed_ids() {
+    for (id, ..) in patchhandler::known_products() {
+        let page = publisher_page(id).unwrap();
+        assert!(page.starts_with("https://") && !page.contains(['?', '#', '@']));
+        assert_eq!(publisher_page(&format!("{id}/other")), None);
+    }
+    assert_eq!(publisher_page("Mozilla.Firefox"), None);
+    assert_eq!(publisher_page("https://example.com"), None);
+    assert_eq!(publisher_page(""), None);
+}
+
 fn product_name(id: &str) -> &str {
     patchhandler::known_products()
         .find(|p| p.0 == id)

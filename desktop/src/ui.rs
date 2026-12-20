@@ -3026,6 +3026,21 @@ impl Render for Desktop {
                         cx.notify();
                     })),
                 );
+                if self.pending.is_none()
+                    && let Some((_, ids)) = model::retry_selection(&self.retry)
+                    && ids.len() == 1
+                    && let Some(page) = ids.first().and_then(|id| model::publisher_page(id))
+                {
+                    content = content.child(
+                        button("retry-publisher", "Open publisher website ↗", c).on_click(
+                            cx.listener(move |this, _, _, cx| {
+                                if !this.busy && !this.demo && this.pending.is_none() {
+                                    cx.open_url(page);
+                                }
+                            }),
+                        ),
+                    );
+                }
                 if self.pending.is_none() && model::retry_selection(&self.retry).is_some() {
                     content = content.child(
                         button("defer-review", "Review later this session", c).on_click(
@@ -4212,6 +4227,26 @@ impl Render for Desktop {
                                         let _ = (this, &id);
                                     }),
                                 ))
+                            },
+                        )
+                        .when_some(
+                            match self.tab {
+                                1 => r.id.and_then(model::publisher_page),
+                                4 => r.recovery,
+                                _ => None,
+                            }
+                            .filter(|_| !self.busy && !self.demo),
+                            |row, page| {
+                                row.child(
+                                    button(("publisher-page", ix), "Publisher ↗", c).on_click(
+                                        cx.listener(move |this, _, _, cx| {
+                                            cx.stop_propagation();
+                                            if !this.demo && !this.busy {
+                                                cx.open_url(page);
+                                            }
+                                        }),
+                                    ),
+                                )
                             },
                         )
                         .when_some(
