@@ -437,7 +437,8 @@ fn running(output: &str, windows: bool) -> Option<BTreeSet<&'static str>> {
         }
         let id = match image.as_str() {
             "python.exe" | "pythonw.exe" | "python3.exe" | "python3w.exe" | "py.exe"
-            | "pyw.exe" | "pymanager.exe"
+            | "pyw.exe" | "pymanager.exe" | "pypy.exe" | "pypy3.exe" | "ipy.exe" | "ipy64.exe"
+            | "conda.exe" | "mamba.exe" | "pythonw3.exe"
                 if windows =>
             {
                 "python"
@@ -2363,6 +2364,12 @@ fn manager_runtime_handoffs_skip_shared_tools() -> Result<()> {
         ("Python.Python.3.14", "PythonW.exe"),
         ("Python.Python.3.13", "py.exe"),
         ("Python.PythonInstallManager", "python.exe"),
+        ("Anaconda.Anaconda3", "conda.exe"),
+        ("Anaconda.Miniconda3", "python.exe"),
+        ("CondaForge.Mambaforge", "mamba.exe"),
+        ("PyPy.PyPy.3.11", "pypy3.exe"),
+        ("Microsoft.IronPython.3", "ipy.exe"),
+        ("winpython.winpython", "pythonw.exe"),
         ("OpenJS.NodeJS.LTS", "node.exe"),
         ("PHP.PHP.NTS.8.4", "php-cgi.exe"),
         ("Rustlang.Rustup", "Cargo.exe"),

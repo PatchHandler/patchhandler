@@ -1,4 +1,6 @@
 # Unreleased
+Protect existing Python installations during Windows reviews for 15 additional distribution packages and skip ambiguous version suggestions.
+
 Keep Mac receipt suggestions for Flutter, Mono, Julia, R and additional SDKs within their major and minor series. Skip ambiguous Python distribution upgrades.
 
 Recheck a signed application release's validity after hashing the archive and before recording it as the latest offer.

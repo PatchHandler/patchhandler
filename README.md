@@ -390,6 +390,8 @@ WinGet resolves the installer again and enforces its own manifest hash. PatchHan
 
 ### Parallel runtime protection
 
+Windows treats 15 exact Anaconda, Miniconda, CondaForge, WinPython, IronPython and PyPy package IDs as Python distributions. Their package versions alone cannot establish which interpreter would change, so PatchHandler skips general update suggestions for them. An explicit fresh install review requires a complete runtime scan with no detected Python installation and no matching active process. Unregistered environments outside the scanned locations may still be missed. Use the environment's own manager for existing installations. Run `cargo test --locked distribution_versions_do_not_identify_python_series` and `cargo test --locked manager_runtime_handoffs_skip_shared_tools` for offline checks.
+
 On Windows, `patchhandler review-winget Python.Python.3.13` previews the package and lists detected Python versions. A fresh install cannot target an existing Python major/minor series. The handoff compares the runtime inventory again before launch and flags missing or changed previous copies afterward. Review is serialized with other activity. Known Node.js, Rust and Python launcher conflicts are directed to a version manager. Test with `cargo test --locked runtime::parallel`.
 
 These checks cover recognized IDs and detected installations only. An external installer can change PATH, associations, launcher settings or dependencies. Check interactive options carefully. The follow-up check cannot restore removed files or confirm shell defaults.

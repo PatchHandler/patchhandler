@@ -9,6 +9,9 @@ pub(crate) struct Preservation {
     instances: Vec<Runtime>,
 }
 pub(crate) fn family(id: &str) -> Option<&'static str> {
+    if PYTHON_DISTRIBUTIONS.contains(&id) {
+        return Some("python");
+    }
     let product = id.split('.').take(2).collect::<Vec<_>>().join(".");
     Some(match product.as_str() {
         "Python.Python"
@@ -42,6 +45,25 @@ pub(crate) fn family(id: &str) -> Option<&'static str> {
         _ => return None,
     })
 }
+
+// These package versions do not establish the series of an installed interpreter.
+const PYTHON_DISTRIBUTIONS: &[&str] = &[
+    "Anaconda.Anaconda3",
+    "Anaconda.Miniconda3",
+    "CondaForge.Mambaforge",
+    "CondaForge.Mambaforge.PyPy3",
+    "CondaForge.Miniforge3",
+    "CondaForge.Miniforge3.PyPy3",
+    "Microsoft.IronPython.2",
+    "Microsoft.IronPython.3",
+    "PyPy.PyPy.2.7",
+    "PyPy.PyPy.3.9",
+    "PyPy.PyPy.3.11",
+    "winpython.winpython",
+    "winpython.winpython-dot",
+    "winpython.winpython-dot-pypy",
+    "winpython.winpython-pypy",
+];
 
 pub(crate) fn dotnet(kind: &str) -> bool {
     matches!(
@@ -96,6 +118,7 @@ fn php_series(version: &str) -> Option<(u32, u32)> {
 /// Both versions still require strict ordering and signed directory history.
 pub(crate) fn same_branch(id: &str, old: &str, new: &str) -> bool {
     match family(id) {
+        Some("python") if PYTHON_DISTRIBUTIONS.contains(&id) => false,
         Some("python") if id.starts_with("Python.Python.") => {
             super::python_package_matches(id, old)
                 && super::python_package_matches(id, new)
@@ -483,6 +506,23 @@ mod tests {
                 .collect(),
         }
     }
+    #[test]
+    fn distribution_versions_do_not_identify_python_series() -> Result<()> {
+        let packages: Vec<(String, String, String, u64, u64)> =
+            serde_json::from_str(include_str!("../../winget/packages.json"))?;
+        for &id in PYTHON_DISTRIBUTIONS {
+            assert!(packages.iter().any(|p| p.0 == id), "{id}");
+            let kind = family(id).unwrap();
+            assert_eq!(kind, "python");
+            assert!(!same_branch(id, "3.11.1", "3.11.2"));
+            assert!(Preservation::check(kind, id, "3.11.2", inventory(&["3.13.1"])).is_err());
+            Preservation::check(kind, id, "3.11.2", inventory(&[]))?;
+        }
+        assert_eq!(family("Anaconda.Miniconda3.Helper"), None);
+        assert_eq!(family("ActiveState.KomodoIDE"), None);
+        Ok(())
+    }
+
     #[test]
     fn add_series_preserves_every_existing_interpreter() {
         let id = "Python.Python.3.13";
