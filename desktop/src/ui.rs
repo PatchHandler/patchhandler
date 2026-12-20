@@ -75,6 +75,7 @@ pub struct Desktop {
     retry: Vec<&'static str>,
     installing: bool,
     progress: Option<model::VerificationProgress>,
+    stop_queue: patchhandler::download::QueueStop,
     viewing_progress: bool,
     unread_results: Option<(String, Vec<&'static str>)>,
     preflight: bool,
@@ -201,6 +202,7 @@ impl Desktop {
             retry: Vec::new(),
             installing: false,
             progress: None,
+            stop_queue: Default::default(),
             viewing_progress: false,
             unread_results: None,
             preflight: false,
@@ -872,6 +874,8 @@ impl Desktop {
         self.details = Some(progress.text());
         self.viewing_progress = true;
         self.progress = Some(progress);
+        self.stop_queue = Default::default();
+        let stop = self.stop_queue.clone();
         self.unread_results = None;
         // Four transitions per approved item, no byte payloads or blocking UI callbacks.
         let (tx, rx) = async_channel::bounded(pending.request.items().len() * 4);
@@ -880,7 +884,7 @@ impl Desktop {
             let skipped = pending.request.skipped().to_vec();
             let results = pending
                 .request
-                .verify_with_progress(&path, &pending.fingerprint, |index, stage| {
+                .verify_with_stop(&path, &pending.fingerprint, &stop, |index, stage| {
                     let _ = tx.try_send((index, stage));
                 })
                 .map_err(|e| e.to_string())?;
@@ -1380,6 +1384,20 @@ impl Render for Desktop {
                         },
                     )),
                 ));
+            }
+            if self.viewing_progress && self.progress.as_ref().is_some_and(|p| p.waiting()) {
+                if self.stop_queue.requested() {
+                    content = content.child("Finishing active checks. Queued downloads will stop.");
+                } else {
+                    let stop = self.stop_queue.clone();
+                    content =
+                        content.child(button("stop-queue", "Stop queued downloads", c).on_click(
+                            cx.listener(move |_, _, _, cx| {
+                                stop.request();
+                                cx.notify();
+                            }),
+                        ));
+                }
             }
             if !self.retry.is_empty() && !self.busy && !self.demo && !self.prefs_error {
                 content = content.child(

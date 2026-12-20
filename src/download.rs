@@ -44,6 +44,7 @@ impl Limits {
 #[derive(Debug, PartialEq, Eq, Serialize, serde::Deserialize, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
 pub enum Failure {
+    Stopped,
     Expired,
     Transport,
     Http,
@@ -70,6 +71,7 @@ impl Failure {
     }
     pub fn guidance(self) -> &'static str {
         match self {
+            Self::Stopped => "Stopped before downloading.",
             Self::Transport => "Download interrupted. Check your connection and try again.",
             Self::Http => "The publisher's server did not provide the file. Try again later.",
             Self::Expired => {
@@ -326,10 +328,24 @@ pub enum Progress {
     WaitingForCheck,
     Checking,
     Verified,
+    Stopped,
     Failed,
 }
 
+/// A one-way stop request scoped to a single verification batch.
+#[derive(Default, Clone)]
+pub struct QueueStop(std::sync::Arc<std::sync::atomic::AtomicBool>);
+impl QueueStop {
+    pub fn request(&self) {
+        self.0.store(true, std::sync::atomic::Ordering::Release);
+    }
+    pub fn requested(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Acquire)
+    }
+}
+
 fn queue<T: Send>(
+    stop: &QueueStop,
     items: &[&Artifact],
     limits: Limits,
     work: impl Fn(&Artifact, u64) -> Result<T, Failure> + Sync,
@@ -345,6 +361,9 @@ fn queue<T: Send>(
         let spawn = |index: usize| {
             let artifact = items[index];
             scope.spawn(move || {
+                if stop.requested() {
+                    return Err(Failure::Stopped);
+                }
                 notify(index, Progress::Downloading);
                 let staged = work(artifact, rate)?;
                 notify(index, Progress::WaitingForCheck);
@@ -374,6 +393,8 @@ fn queue<T: Send>(
                 index,
                 if result.is_ok() {
                     Progress::Verified
+                } else if result == Err(Failure::Stopped) {
+                    Progress::Stopped
                 } else {
                     Progress::Failed
                 },
@@ -518,6 +539,15 @@ impl Review {
         reviewed: &str,
         notify: impl Fn(usize, Progress) + Sync,
     ) -> io::Result<Vec<Outcome>> {
+        self.verify_with_stop(dir, reviewed, &QueueStop::default(), notify)
+    }
+    pub fn verify_with_stop(
+        self,
+        dir: &std::path::Path,
+        reviewed: &str,
+        stop: &QueueStop,
+        notify: impl Fn(usize, Progress) + Sync,
+    ) -> io::Result<Vec<Outcome>> {
         let _activity = crate::schedule::guard(dir)?;
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -548,6 +578,7 @@ impl Review {
                     approval.ensure_current(dir).map_err(|_| Failure::Expired)
                 };
                 queue(
+                    stop,
                     &artifacts,
                     limits,
                     |a, rate| {
@@ -758,6 +789,41 @@ mod tests {
         );
     }
     #[test]
+    fn stop_preserves_active_checks_and_prevents_refill() -> io::Result<()> {
+        let stop = QueueStop::default();
+        let a = sample();
+        let calls = AtomicUsize::new(0);
+        let results = queue(
+            &stop,
+            &[&a, &a, &a],
+            Limits {
+                workers: 1,
+                bytes_per_second: 8192,
+            },
+            |_, _| {
+                calls.fetch_add(1, SeqCst);
+                stop.request();
+                Ok(42)
+            },
+            |_, bytes| Ok(bytes),
+            |index, event| {
+                if index > 0 {
+                    assert_eq!(event, Progress::Stopped)
+                }
+            },
+        )?;
+        assert_eq!(calls.load(SeqCst), 1);
+        assert_eq!(results[0].result, Ok(42));
+        assert_eq!(results.len(), 3);
+        assert!(
+            results[1..]
+                .iter()
+                .all(|r| r.result == Err(Failure::Stopped))
+        );
+        assert!(!Failure::Stopped.retryable());
+        Ok(())
+    }
+    #[test]
     fn bounded_queue() -> io::Result<()> {
         let a = sample();
         let mut b = sample();
@@ -766,6 +832,7 @@ mod tests {
         let peak = AtomicUsize::new(0);
         let events = std::sync::Mutex::new(vec![Vec::new(); 3]);
         let result = queue(
+            &QueueStop::default(),
             &[&a, &b, &a],
             Limits {
                 workers: 2,
@@ -819,6 +886,7 @@ mod tests {
         let rx = Mutex::new(rx);
         let inspected = Mutex::new(Vec::new());
         let outcomes = queue(
+            &QueueStop::default(),
             &[&a, &b, &c],
             Limits {
                 workers: 2,
@@ -869,6 +937,7 @@ mod tests {
         for slots in [1, 2, 5, 8] {
             peak.store(0, SeqCst);
             let results = queue(
+                &QueueStop::default(),
                 &items.iter().collect::<Vec<_>>(),
                 Limits {
                     workers: slots,
@@ -965,6 +1034,7 @@ mod tests {
         let paths = Mutex::new(Vec::new());
         let finished = Mutex::new(vec![]);
         let outcomes = queue(
+            &QueueStop::default(),
             &[&a, &b, &c],
             Limits {
                 workers: 3,

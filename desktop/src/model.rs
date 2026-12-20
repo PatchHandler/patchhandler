@@ -693,6 +693,7 @@ pub fn verification_summary(results: &[patchhandler::download::Outcome]) -> Stri
     for outcome in results {
         let state = match outcome.result {
             Ok(bytes) => format!("Verified ({bytes} bytes)"),
+            Err(patchhandler::download::Failure::Stopped) => "Stopped before downloading".into(),
             Err(e) => format!("Failed\n{}", e.guidance()),
         };
         text.push_str(&format!(
@@ -812,6 +813,9 @@ impl VerificationProgress {
             skipped,
         }
     }
+    pub fn waiting(&self) -> bool {
+        self.rows.iter().any(|(_, stage)| stage.is_none())
+    }
     pub fn update(&mut self, index: usize, stage: patchhandler::download::Progress) {
         if let Some((_, state)) = self.rows.get_mut(index) {
             *state = Some(stage);
@@ -822,7 +826,7 @@ impl VerificationProgress {
         let done = self
             .rows
             .iter()
-            .filter(|(_, stage)| matches!(stage, Some(Verified | Failed)))
+            .filter(|(_, stage)| matches!(stage, Some(Verified | Failed | Stopped)))
             .count();
         format!("Downloads   {done}/{}", self.rows.len())
     }
@@ -839,6 +843,7 @@ impl VerificationProgress {
                 Some(WaitingForCheck) => "Waiting for publisher check",
                 Some(Checking) => "Checking publisher and package",
                 Some(Verified) => "Verified",
+                Some(Stopped) => "Stopped",
                 Some(Failed) => "Failed",
             };
             text.push_str(&format!("\n\n{name}    /    {label}"));
@@ -865,6 +870,25 @@ fn progress_preserves_selection_order_and_counts_finished_checks() {
     assert!(text.contains("2/2 complete") && text.contains("1 skipped"));
     assert!(text.find("Firefox").unwrap() < text.find("VS Code").unwrap());
     assert!(text.contains("Verified") && text.contains("Failed"));
+}
+
+#[test]
+fn stopped_download_is_not_a_failure_or_retry() {
+    use patchhandler::download::{Failure, Outcome, Progress};
+    let mut progress = VerificationProgress::new(["Firefox".into()].into_iter(), 0);
+    assert!(progress.waiting());
+    progress.update(0, Progress::Stopped);
+    assert!(!progress.waiting());
+    assert!(progress.text().contains("1/1 complete"));
+    assert!(progress.text().contains("Stopped"));
+    let results = [Outcome {
+        id: "mozilla.firefox".into(),
+        version: "1".into(),
+        result: Err(Failure::Stopped),
+    }];
+    let text = verification_summary(&results);
+    assert!(text.contains("Stopped before downloading") && !text.contains("Failed"));
+    assert!(retry_ids(&results).is_empty());
 }
 
 #[test]
