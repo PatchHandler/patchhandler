@@ -1,5 +1,7 @@
 # Unreleased
 
+Withhold the green desktop check for mixed inventories and show advisory coverage counts on the gray status icon.
+
 Clarify how Command-W works in the Mac desktop and demo.
 
 Bind asynchronous companion reviews to a single confirmation and discard dismissed results.

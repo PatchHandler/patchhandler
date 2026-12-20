@@ -154,7 +154,11 @@ fn scan_coverage_distinguishes_partial_results_without_exposing_paths() {
 }
 impl Data {
     pub fn check_badge_time(&mut self, now: u64) -> Option<u64> {
-        if self.badge != crate::badge::Badge::Current {
+        use crate::badge::Badge;
+        if !matches!(
+            self.badge,
+            Badge::Current | Badge::Partial { covered: 1.., .. }
+        ) {
             return None;
         }
         if let Some((start, end)) = self.badge_window
@@ -1633,7 +1637,7 @@ fn mark_open_updates(
 }
 
 #[test]
-fn badge_time_invalidates_only_green_at_signed_deadline() {
+fn badge_time_invalidates_coverage_at_signed_deadline() {
     use crate::badge::Badge;
     let mut data = Data {
         badge: Badge::Current,
@@ -1641,6 +1645,13 @@ fn badge_time_invalidates_only_green_at_signed_deadline() {
         ..Default::default()
     };
     assert_eq!(data.check_badge_time(100), Some(60));
+    assert_eq!(data.check_badge_time(199), Some(1));
+    assert_eq!(data.check_badge_time(200), None);
+    assert_eq!(data.badge, Badge::Unknown);
+    data.badge = Badge::Partial {
+        covered: 1,
+        total: 2,
+    };
     assert_eq!(data.check_badge_time(199), Some(1));
     assert_eq!(data.check_badge_time(200), None);
     assert_eq!(data.badge, Badge::Unknown);

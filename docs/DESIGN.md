@@ -15,7 +15,7 @@ Reserve the check for confirmed outcomes. Unknown coverage, unverified identitie
 
 ## Desktop status icon
 
-Show the last completed scan while the desktop is open. A green check means all mapped versions match and there are no unreadable sources or unresolved findings for those apps. It cannot attest to unmapped products or complete vulnerability coverage. Gray means the comparison is incomplete or inconclusive. Amber counts distinct apps with a newer non-excluded version or confirmed lower severity findings. Red takes priority if any confirmed finding is high, critical or listed as exploited. The number always counts the union of affected or updatable product IDs. The tooltip and sidebar provide text. Click to open Vulnerabilities when an affected app exists, Updates for other actionable results, or Installed otherwise. No background service or startup registration.
+Show the last completed scan while the desktop is open. A green check requires a nonempty scan with no read errors, every installation mapped and current, advisory data for each and no unresolved findings. Coverage remains partial. Gray indicates an incomplete comparison and can show the number of installations with advisory data. Amber counts distinct apps with updates. Red takes priority and counts distinct confirmed CVEs at any severity. The tooltip and sidebar provide text. Click to open Vulnerabilities when an affected app exists, Updates for other actionable results, or Installed otherwise. No background service or startup registration.
 
 ## Closing and quitting
 

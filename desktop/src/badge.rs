@@ -6,6 +6,10 @@ use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, 
 pub enum Badge {
     #[default]
     Unknown,
+    Partial {
+        covered: usize,
+        total: usize,
+    },
     Current,
     Attention {
         count: usize,
@@ -16,7 +20,7 @@ pub enum Badge {
 impl Badge {
     pub fn incomplete_refresh(self) -> Self {
         match self {
-            Self::Current => Self::Unknown,
+            Self::Current | Self::Partial { .. } => Self::Unknown,
             other => other,
         }
     }
@@ -25,14 +29,9 @@ impl Badge {
         let ids = report.available_updates();
         let mut complete = report.inventory.unreadable == 0
             && report.inventory.instances.len() == report.assessments.len();
-        let mut mapped = false;
-        let vulnerabilities = report.advisory_summary().confirmed_cves;
-        for (item, a) in report.inventory.instances.iter().zip(&report.assessments) {
-            let Some(_) = item.id else { continue };
-            mapped = true;
-            complete &=
-                a.status == "matches_catalog" && a.coverage == "partial" && a.findings.is_empty();
-        }
+        let summary = report.advisory_summary();
+        let vulnerabilities = summary.confirmed_cves;
+        complete &= summary.installations > 0;
         if vulnerabilities > 0 {
             Self::Attention {
                 count: vulnerabilities,
@@ -43,7 +42,17 @@ impl Badge {
                 count: ids.len(),
                 security: false,
             }
-        } else if complete && mapped {
+        } else if complete && summary.with_advisories < summary.installations {
+            Self::Partial {
+                covered: summary.with_advisories,
+                total: summary.installations,
+            }
+        } else if complete
+            && report
+                .assessments
+                .iter()
+                .all(|a| a.status == "matches_catalog" && a.findings.is_empty())
+        {
             Self::Current
         } else {
             Self::Unknown
@@ -52,6 +61,9 @@ impl Badge {
     pub fn label(self) -> String {
         match self {
             Self::Unknown => "Check incomplete".into(),
+            Self::Partial { covered, total } => {
+                format!("Advisory data for {covered} of {total} installations")
+            }
             Self::Current => "Mapped apps current · Partial advisory coverage".into(),
             Self::Attention {
                 count,
@@ -94,7 +106,7 @@ impl Badge {
         ];
         let (bg, fg) = match self {
             Self::Current => ([12, 139, 85], [255; 3]),
-            Self::Unknown => ([81, 99, 121], [255; 3]),
+            Self::Unknown | Self::Partial { .. } => ([81, 99, 121], [255; 3]),
             Self::Attention { security: true, .. } => ([201, 32, 48], [255; 3]),
             _ => ([255, 194, 44], [25, 26, 31]),
         };
@@ -118,15 +130,16 @@ impl Badge {
                             Self::Attention { count, .. } => count.min(99),
                             _ => 0,
                         };
-                        let (left, scale, digit) = if self == Self::Unknown {
-                            (10, 4, 10)
-                        } else if n < 10 {
-                            (10, 4, n)
-                        } else if x < 16 {
-                            (4, 3, n / 10)
-                        } else {
-                            (19, 3, n % 10)
-                        };
+                        let (left, scale, digit) =
+                            if matches!(self, Self::Unknown | Self::Partial { .. }) {
+                                (10, 4, 10)
+                            } else if n < 10 {
+                                (10, 4, n)
+                            } else if x < 16 {
+                                (4, 3, n / 10)
+                            } else {
+                                (19, 3, n % 10)
+                            };
                         let col = x - left;
                         (0..3 * scale).contains(&col)
                             && (10..28).contains(&y)
@@ -367,7 +380,13 @@ mod tests {
         let mut r = sample();
         assert_eq!(Badge::from_report(&r), Badge::Current);
         r.assessments[0].coverage = "unknown";
-        assert_eq!(Badge::from_report(&r), Badge::Unknown);
+        assert_eq!(
+            Badge::from_report(&r),
+            Badge::Partial {
+                covered: 0,
+                total: 1
+            }
+        );
         r.assessments[0].coverage = "partial";
         r.inventory.unreadable = 1;
         assert_eq!(Badge::from_report(&r), Badge::Unknown);
@@ -388,7 +407,29 @@ mod tests {
             assert_eq!(Badge::from_report(&r), Badge::Unknown);
         }
         r.inventory.instances[0].id = None;
-        assert_eq!(Badge::from_report(&r), Badge::Unknown);
+        assert_eq!(
+            Badge::from_report(&r),
+            Badge::Partial {
+                covered: 0,
+                total: 1
+            }
+        );
+    }
+    #[test]
+    fn mixed_coverage_never_turns_green_or_hides_alerts() {
+        let mut r = sample();
+        let mut other = sample();
+        other.inventory.instances[0].id = None;
+        r.inventory.instances.append(&mut other.inventory.instances);
+        r.assessments.append(&mut other.assessments);
+        let badge = Badge::from_report(&r);
+        assert_eq!(badge.label(), "Advisory data for 1 of 2 installations");
+        assert_eq!(badge.pixels(), Badge::Unknown.pixels());
+        assert_eq!(badge.incomplete_refresh(), Badge::Unknown);
+        r.assessments[0].status = "newer_version_listed";
+        assert_eq!(Badge::from_report(&r).tab(), 1);
+        r.assessments[0].findings.push(finding("affected", "high"));
+        assert_eq!(Badge::from_report(&r).tab(), 2);
     }
     #[test]
     fn distinct_count_and_priority() {

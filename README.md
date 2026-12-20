@@ -284,7 +284,7 @@ Offline fixtures run with `cargo test --locked --lib download::`. For an optiona
 
 ## Desktop status
 
-While the desktop is running, check the Windows notification area or macOS menu bar. The icon reflects the last scan. Press F5 to refresh. Green means mapped versions match, gray indicates an incomplete comparison, yellow counts apps with updates, and red counts distinct confirmed CVEs. Red takes priority. Click to review. Unmapped software remains outside the comparison and advisory coverage is partial.
+While the desktop is running, check the Windows notification area or macOS menu bar. The icon reflects the last scan. Press F5 to refresh. Green requires every observed installation to match the catalog and have advisory data with no unresolved findings. Gray indicates an incomplete comparison. Yellow counts apps with updates, and red counts distinct confirmed CVEs. Red takes priority. Click to review. Unmapped installations prevent a green check. For an otherwise complete scan with missing advisory data, the gray icon reports how many installations have coverage. Coverage is always partial.
 
 Run `cargo test --locked --manifest-path desktop/Cargo.toml badge::` for status tests and `cargo run --locked --manifest-path desktop/Cargo.toml -- --demo` to try the sample inventory.
 
