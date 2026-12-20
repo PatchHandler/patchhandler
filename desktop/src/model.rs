@@ -282,6 +282,31 @@ fn observation_row(change: &patchhandler::observations::Change, time: u64) -> Ro
     row
 }
 
+fn conda_display(value: &str) -> String {
+    value.chars().map(|c| {
+        if c.is_control() || matches!(c, '\u{061c}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}') {
+            '�'
+        } else {
+            c
+        }
+    }).collect()
+}
+
+fn conda_label(location: &str) -> String {
+    let mut parts = location.rsplit(|c| c == '/' || (c == '\\' && !location.starts_with('/')));
+    if parts.next() != Some("python.exe") && parts.next() != Some("bin") {
+        return "Conda".into();
+    }
+    let Some(name) = parts.next().filter(|s| !s.trim().is_empty()) else {
+        return "Conda".into();
+    };
+    if parts.next() == Some("envs") {
+        format!("Conda · {name} · {}", parts.next().unwrap_or("envs"))
+    } else {
+        format!("Conda · {name} (base)")
+    }
+}
+
 fn runtime_row(item: &inventory::Instance) -> Option<Row> {
     let family = item.runtime_family()?;
     let version = item.version.as_deref().unwrap_or("Unknown version");
@@ -315,6 +340,14 @@ fn runtime_row(item: &inventory::Instance) -> Option<Row> {
     if family == "rust" {
         row.meta = format!("{scope}    /    {}", item.identity);
     }
+    if item.source == "conda-meta" {
+        let path = conda_display(location);
+        row.meta = conda_label(&path);
+        row.detail = format!(
+            "{label} {version}\n{}\n{scope}\n{path}\n\nManage this interpreter in Conda. PatchHandler keeps each environment separate.",
+            row.meta
+        );
+    }
     row.sdk_id = patchhandler::portable::sdk_id(item);
     if family == "python"
         && let Some(branch) = patchhandler::runtime::python_series(version)
@@ -324,8 +357,8 @@ fn runtime_row(item: &inventory::Instance) -> Option<Row> {
     }
     row.keywords = Some(
         format!(
-            "{} {scope} {} {} {location}",
-            row.name, row.status, item.identity
+            "{} {scope} {} {} {} {location}",
+            row.name, row.status, item.identity, row.meta
         )
         .to_lowercase(),
     );
@@ -2028,6 +2061,49 @@ fn sdk_bands_are_compared_without_install_actions() {
     assert!(preview.text.contains(".NET SDK 8.0.1xx  |  Band detected"));
     assert!(preview.text.contains(".NET SDK 8.0.2xx  |  Not detected"));
     assert!(!preview.text.contains("private"));
+}
+
+#[test]
+fn conda_rows_distinguish_local_environments_without_exporting_names() {
+    let mut inventory = inventory::Inventory::default();
+    for (path, expected) in [
+        (r"C:\miniconda3\python.exe", "Conda · miniconda3 (base)"),
+        (
+            r"C:\miniconda3\envs\work\python.exe",
+            "Conda · work · miniconda3",
+        ),
+        (
+            "/opt/miniforge3/envs/research/bin/python3.11",
+            "Conda · research · miniforge3",
+        ),
+        (
+            "/opt/miniforge3/envs/test\n\u{202e}copy/bin/python3.11",
+            "Conda · test��copy · miniforge3",
+        ),
+    ] {
+        let item = inventory::Instance {
+            name: "python".into(),
+            publisher: None,
+            version: Some("3.11.9".into()),
+            staged_version: None,
+            id: None,
+            scope: "user",
+            source: "conda-meta",
+            identity: "Conda 3.11".into(),
+            location: Some(path.into()),
+        };
+        let row = runtime_row(&item).unwrap();
+        assert_eq!(row.meta, expected);
+        assert!(!row.detail.contains('\u{202e}'));
+        assert_eq!(row.python_id.as_deref(), Some("python.series.3.11"));
+        assert!(!row.available && row.winget_index.is_none() && row.target.is_none());
+        inventory.instances.push(item);
+    }
+    let exported = patchhandler::portable::installed(&inventory, true).unwrap();
+    assert_eq!(
+        exported.lines().skip(1).collect::<Vec<_>>(),
+        ["python.series.3.11"]
+    );
 }
 
 #[test]

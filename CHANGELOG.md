@@ -1,4 +1,6 @@
 # Unreleased
+Show Conda environment names in Installed while keeping setup exports limited to Python series.
+
 Detect and preserve separate Conda Python environments on Windows and macOS without executing interpreters.
 
 Protect existing Python installations during Windows reviews for 15 additional distribution packages and skip ambiguous version suggestions.
