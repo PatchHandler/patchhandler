@@ -360,4 +360,3 @@ Confirm the displayed set once. Each package is rechecked in selection order und
 Run `cargo test --locked publication::winget::handoff` on Windows for simulated batches, mixed eligibility and retry selection. No installer is launched by this test.
 
 History and `patchhandler manager-history` show WinGet exit codes or Windows launch and wait errors in decimal and hexadecimal. JSON includes the optional unsigned `manager_code`. The code belongs to WinGet or Windows and may differ from a nested installer result. Older entries have no code. If Windows cannot confirm process completion, PatchHandler skips the remaining apps in that batch. Check for an active installer before starting another review. Run `cargo test --locked publication::winget` for offline diagnostics and interrupted batch fixtures.
-
