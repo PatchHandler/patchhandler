@@ -129,6 +129,8 @@ fn run(local: bool) -> Vec<Value> {
  ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"macos:firefox","version":"162.1,35"}})),
  ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"macos:../firefox","version":"162.1"}})),
  ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"macos:firefox","version":"162.1,bad"}})),
+ ("tools/call",json!({"name":"recheck_installation","arguments":{"id":"mozilla.firefox"}})),
+ ("tools/call",json!({"name":"recheck_installation","arguments":{"id":"mozilla.firefox","retry":true}})),
  ].into_iter().enumerate(){
  let mut request=json!({"jsonrpc":"2.0","method":method,"params":params});
  if i!=3{request["id"]=json!(i)}
@@ -152,7 +154,14 @@ fn run(local: bool) -> Vec<Value> {
 fn stdio_boundaries() {
     for local in [false, true] {
         let r = run(local);
-        assert_eq!(r.len(), 53);
+        assert_eq!(r.len(), 55);
+        assert_eq!(r[54]["error"]["code"], -32602);
+        if local && cfg!(any(windows, target_os = "macos")) {
+            let data = &r[53]["result"]["structuredContent"];
+            assert_eq!(data["id"], "mozilla.firefox");
+            assert_eq!(data["original_state"], "pending");
+            assert_eq!(data.as_object().unwrap().len(), 5);
+        }
         assert_eq!(r[51]["error"]["code"], -32602);
         if local {
             for (i, expected) in [(46, true), (47, false), (48, true), (49, false), (50, true)] {
@@ -294,7 +303,7 @@ fn stdio_boundaries() {
         assert_eq!(
             r[4]["result"]["tools"].as_array().unwrap().len(),
             if local {
-                22 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
+                23 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
             } else {
                 8
             }

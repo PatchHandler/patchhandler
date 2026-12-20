@@ -120,6 +120,11 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
             json!({}),
         );
         add(
+            "recheck_installation",
+            "Compare the latest direct installer receipt with a fresh local scan. No retry, installation or receipt changes.",
+            json!({"id":id}),
+        );
+        add(
             "get_installation_results",
             "Read the last 100 local installer receipts, newest first. Historical results do not establish current installed state.",
             json!({}),
@@ -351,6 +356,9 @@ fn call(
                 .collect::<Vec<_>>();
             Ok(json!({"results":results}))
         }
+        "recheck_installation" => Ok(serde_json::to_value(
+            patchhandler::updates::results::recheck(cache, arg("id"))?,
+        )?),
         "get_installation_results" => {
             let rows = patchhandler::updates::results::history(cache)?;
             let results=rows.iter().rev().map(|r|json!({

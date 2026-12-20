@@ -914,7 +914,15 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
         }
         match patchhandler::updates::results::history(&cache) {
             Ok(rows) => {
+                let mut seen = std::collections::BTreeSet::new();
                 for row in rows.iter().rev() {
+                    let mut details = row.description();
+                    if seen.insert(&row.artifact.id)
+                        && row.state == patchhandler::updates::results::State::Unknown
+                    {
+                        details.push_str("\n\n");
+                        details.push_str(&row.observe(&report.inventory).description());
+                    }
                     let mut receipt = Row::new(
                         &row.artifact.id,
                         match row.restart_report() {
@@ -924,7 +932,7 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
                             None => format!("Installer for {}", row.artifact.version),
                         },
                         row.state.label(),
-                        row.description(),
+                        details,
                     );
                     if row.state == patchhandler::updates::results::State::Verified
                         && row.artifact.platform == os

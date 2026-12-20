@@ -1,5 +1,7 @@
 # Unreleased
 
+Compare direct installer receipts with current inventory from History, CLI and inventory-authorized MCP without changing the original result.
+
 Share scheduled check results across Settings, `schedule last` and inventory-authorized MCP audit history.
 
 Show the latest scheduled result in desktop Settings, including failed or deferred refreshes, partial results and checks older than the current interval.

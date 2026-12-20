@@ -328,6 +328,70 @@ fn append(
         Ok(true)
     })
 }
+pub fn recheck(dir: &Path, id: &str) -> io::Result<Observation> {
+    let _guard = crate::schedule::guard(dir)?;
+    let row = history(dir)?
+        .into_iter()
+        .rev()
+        .find(|r| r.artifact.id == id)
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                "No local installer receipt for this product",
+            )
+        })?;
+    Ok(row.observe(&crate::inventory::scan()?))
+}
+
+/// Snapshot evidence only. A matching copy cannot establish which installer put it there.
+#[derive(Serialize)]
+pub struct Observation {
+    pub id: String,
+    pub version: String,
+    pub original_state: State,
+    pub matches_receipt: bool,
+    pub issue: Option<VerificationIssue>,
+}
+impl Observation {
+    pub fn description(&self) -> String {
+        let message = self
+            .issue
+            .map(VerificationIssue::message)
+            .unwrap_or("The installed copy matches the receipt version and installation checks.");
+        format!("Latest scan · {message} The original result is unchanged.")
+    }
+}
+
+impl Receipt {
+    pub fn observe(&self, inv: &Inventory) -> Observation {
+        #[cfg(windows)]
+        let check = |i: &Instance, a: &Artifact| super::windows_compatible(i, a, true);
+        #[cfg(not(windows))]
+        let check = super::compatible;
+        self.observe_with(inv, std::env::consts::OS, check)
+    }
+
+    fn observe_with(
+        &self,
+        inv: &Inventory,
+        platform: &str,
+        check: impl FnOnce(&Instance, &Artifact) -> Option<bool>,
+    ) -> Observation {
+        let issue = if self.artifact.platform == platform {
+            verify_copy(&self.artifact, inv, check).err()
+        } else {
+            Some(VerificationIssue::DifferentPlatform)
+        };
+        Observation {
+            id: self.artifact.id.clone(),
+            version: self.artifact.version.clone(),
+            original_state: self.state,
+            matches_receipt: issue.is_none(),
+            issue,
+        }
+    }
+}
+
 fn verify_copy(
     a: &Artifact,
     inv: &Inventory,
@@ -526,6 +590,41 @@ mod tests {
                 unreadable: 0,
             },
         )
+    }
+    #[test]
+    fn late_observation_preserves_original_result() -> io::Result<()> {
+        for platform in ["windows", "macos"] {
+            let tmp = tempfile::tempdir()?;
+            let dir = tmp.path();
+            let (a, mut inv) = fixture(platform);
+            record_exit(dir, &a, 10, Some(0))?;
+            let copy = inv.instances.pop().unwrap();
+            reconcile_with(dir, &inv, 11, platform, |_, _| panic!())?;
+            let before = std::fs::read(dir.join(NAME))?;
+            let rows = history(dir)?;
+            let row = &rows[0];
+            assert_eq!(row.verification_issue, Some(VerificationIssue::NotDetected));
+            inv.instances.push(copy);
+            let result = row.observe_with(&inv, platform, |_, _| Some(true));
+            assert!(result.matches_receipt);
+            assert_eq!(result.original_state, State::Unknown);
+            assert!(!serde_json::to_string(&result)?.contains("location"));
+            assert_eq!(
+                row.observe_with(&inv, platform, |_, _| None).issue,
+                Some(VerificationIssue::BinaryUnverified)
+            );
+            inv.unreadable = 1;
+            assert_eq!(
+                row.observe_with(&inv, platform, |_, _| panic!()).issue,
+                Some(VerificationIssue::IncompleteInventory)
+            );
+            assert_eq!(
+                row.observe_with(&inv, "other", |_, _| panic!()).issue,
+                Some(VerificationIssue::DifferentPlatform)
+            );
+            assert_eq!(std::fs::read(dir.join(NAME))?, before);
+        }
+        Ok(())
     }
     #[test]
     fn interrupted_attempt_never_confirms() -> io::Result<()> {
