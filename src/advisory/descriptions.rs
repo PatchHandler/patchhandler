@@ -1,13 +1,30 @@
 //! Reviewed display text. Matching and severity come only from the signed feed.
 use super::Advisory;
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Description {
-    pub title: &'static str,
-    pub summary: &'static str,
+    pub title: String,
+    pub summary: String,
+}
+impl Description {
+    pub(super) fn valid(&self) -> bool {
+        [(&self.title, 64), (&self.summary, 280)]
+            .into_iter()
+            .all(|(s, max)| {
+                !s.is_empty()
+                    && s.len() <= max
+                    && s.trim() == s
+                    && s.bytes()
+                        .all(|b| (32..=126).contains(&b) && !b"<>".contains(&b))
+            })
+    }
 }
 impl Advisory {
     pub fn description(&self, product: &str) -> Option<Description> {
+        if let Some(display) = &self.display {
+            return self.valid_source(product).then(|| display.clone());
+        }
         let (title, summary) = match (product, self.cve.as_str(), self.vendor_advisory.as_str()) {
             (
                 "microsoft.visualstudiocode",
@@ -155,7 +172,10 @@ impl Advisory {
             ),
             _ => return None,
         };
-        Some(Description { title, summary })
+        Some(Description {
+            title: title.into(),
+            summary: summary.into(),
+        })
     }
 }
 

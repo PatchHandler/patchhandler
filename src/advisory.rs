@@ -41,6 +41,8 @@ impl Interval {
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Advisory {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display: Option<Description>,
     pub cve: String,
     pub vendor_advisory: String,
     pub platforms: Vec<String>,
@@ -57,6 +59,33 @@ pub struct Advisory {
     pub score: f64,
     pub evidence: String,
 }
+fn desktop_bulletin(url: &str) -> bool {
+    let Some(path) = url.strip_prefix("https://chromereleases.googleblog.com/") else {
+        return false;
+    };
+    let mut parts = path.split('/');
+    let (Some(year), Some(month), Some(slug), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return false;
+    };
+    let Some(suffix) = slug
+        .strip_prefix("stable-channel-update-for-desktop")
+        .and_then(|s| s.strip_suffix(".html"))
+    else {
+        return false;
+    };
+    year.len() == 4
+        && year.bytes().all(|b| b.is_ascii_digit())
+        && year >= "2026"
+        && month.len() == 2
+        && month.bytes().all(|b| b.is_ascii_digit())
+        && ("01"..="12").contains(&month)
+        && (suffix.is_empty()
+            || suffix.strip_prefix('_').is_some_and(|s| {
+                (1..=20).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit())
+            }))
+}
 impl Advisory {
     fn valid_source(&self, product: &str) -> bool {
         let Some((year, serial)) = self
@@ -68,6 +97,11 @@ impl Advisory {
         };
         let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
         if year.len() != 4 || !digits(year) || serial.len() < 4 || !digits(serial) {
+            return false;
+        }
+        if let Some(copy) = &self.display
+            && (product != "google.chrome" || !copy.valid())
+        {
             return false;
         }
         match product {
@@ -98,6 +132,21 @@ impl Advisory {
             }
             "google.chrome" => {
                 const BULLETIN: &str = "https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop_01147941507.html";
+                if self.vendor_advisory != BULLETIN {
+                    return self.display.is_some()
+                        && self.discovery == "unknown"
+                        && !(year == "2026"
+                            && serial
+                                .parse::<u64>()
+                                .is_ok_and(|n| (155242..=155257).contains(&n)))
+                        && self.platforms == ["windows", "macos"]
+                        && self.affected.is_empty()
+                        && self
+                            .fixed
+                            .as_deref()
+                            .is_some_and(|v| v.split('.').count() == 4 && numeric(v).is_some())
+                        && desktop_bulletin(&self.vendor_advisory);
+                }
                 let discovery = match self.cve.as_str() {
                     "CVE-2026-155243" => "ai_assisted",
                     "CVE-2026-155242" | "CVE-2026-155244" | "CVE-2026-155245"
@@ -242,6 +291,7 @@ fn code_security_bounds_and_evidence() {
             "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
                 .into(),
         entries: vec![Advisory {
+            display: None,
             cve: "CVE-2026-139931".into(),
             vendor_advisory:
                 "https://github.com/microsoft/vscode/security/advisories/GHSA-x468-fqwv-r2vp".into(),

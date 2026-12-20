@@ -89,3 +89,55 @@ fn chrome_desktop_excludes_android_and_unreviewed_ids() {
         assert!(!feed.valid(feed.verified));
     }
 }
+
+#[test]
+fn signed_desktop_copy_requires_a_scoped_bulletin() {
+    let mut feed: Feed = serde_json::from_str(include_str!(
+        "../catalog/vulnerabilities/google.chrome.json"
+    ))
+    .unwrap();
+    feed.entries.truncate(1);
+    let a = &mut feed.entries[0];
+    a.cve = "CVE-2027-12345".into();
+    a.evidence = format!("https://www.cve.org/CVERecord?id={}", a.cve);
+    let url =
+        "https://chromereleases.googleblog.com/2027/01/stable-channel-update-for-desktop_12.html";
+    a.vendor_advisory = url.into();
+    assert!(!feed.valid(feed.verified));
+    feed.entries[0].display = Some(patchhandler::advisory::Description {
+        title: "Example".into(),
+        summary: "Reviewed summary.".into(),
+    });
+    assert!(feed.valid(feed.verified));
+    assert_eq!(
+        feed.entries[0].description("google.chrome").unwrap().title,
+        "Example"
+    );
+    assert!(
+        feed.entries[0]
+            .description("microsoft.visualstudiocode")
+            .is_none()
+    );
+    for n in [155243, 155255] {
+        feed.entries[0].cve = format!("CVE-2026-{n}");
+        feed.entries[0].evidence = format!("https://www.cve.org/CVERecord?id=CVE-2026-{n}");
+        assert!(!feed.valid(feed.verified));
+    }
+    feed.entries[0].cve = "CVE-2027-12345".into();
+    feed.entries[0].evidence = "https://www.cve.org/CVERecord?id=CVE-2027-12345".into();
+    for bad in [
+        url.replace("2027", ".."),
+        url.replace("/01/", "/13/"),
+        url.replace(".com/", ".com.example/"),
+        format!("{url}?next=x"),
+        url.replace("desktop", "android"),
+    ] {
+        feed.entries[0].vendor_advisory = bad;
+        assert!(!feed.valid(feed.verified));
+    }
+    feed.entries[0].vendor_advisory = url.into();
+    for bad in ["".into(), "x".repeat(281), "a\nb".into(), "<script>".into()] {
+        feed.entries[0].display.as_mut().unwrap().summary = bad;
+        assert!(!feed.valid(feed.verified));
+    }
+}
