@@ -281,6 +281,7 @@ impl InstallRequest {
         )
         .map_err(Failure::guidance)?;
         progress(InstallStage::VerifyingPackage);
+        let mut attempt = None;
         #[cfg(target_os = "macos")]
         {
             let mut copied = false;
@@ -294,6 +295,8 @@ impl InstallRequest {
                         review
                             .recheck_locked(cache, &id)
                             .map_err(|_| Failure::Expired)?;
+                        attempt =
+                            Some(results::begin_attempt(cache, &a).map_err(|_| Failure::Storage)?);
                         progress(InstallStage::Installing);
                         Ok(())
                     },
@@ -305,7 +308,7 @@ impl InstallRequest {
             if copied {
                 progress(InstallStage::SavingResult);
                 let at = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-                results::record_exit(cache,&a,at,Some(0)).map_err(|_|"Firefox copied but result could not be saved. Check Applications before retrying")?;
+                attempt.ok_or("missing installer attempt")?.finish(at,Some(0)).map_err(|_|"Firefox copied but result could not be saved. Check Applications before retrying")?;
                 eprintln!("Firefox copied. Version verification pending the next scan.");
             }
             checked.map_err(Failure::guidance)?;
@@ -325,7 +328,10 @@ impl InstallRequest {
                 || {
                     review
                         .recheck_locked(cache, &id)
-                        .map_err(|_| Failure::Expired)
+                        .map_err(|_| Failure::Expired)?;
+                    attempt =
+                        Some(results::begin_attempt(cache, &a).map_err(|_| Failure::Storage)?);
+                    Ok(())
                 },
                 |path| {
                     progress(InstallStage::Installing);
@@ -336,7 +342,7 @@ impl InstallRequest {
                 progress(InstallStage::SavingResult);
                 let code = exit.as_ref().ok().and_then(|status| status.code());
                 let at = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-                results::record_exit(cache,&a,at,code).map_err(|_|format!("installer attempted, exit {code:?}, result could not be saved. Check installed apps before retrying"))?;
+                attempt.ok_or("missing installer attempt")?.finish(at,code).map_err(|_|format!("installer attempted, exit {code:?}, result could not be saved. Check installed apps before retrying"))?;
                 eprintln!("Installer exit {code:?}. Check installation history before retrying.");
                 checked.map_err(|_| "installer attempted but temporary package cleanup failed")?;
                 exit?;

@@ -192,6 +192,7 @@ fn stdio_boundaries() {
                     "version",
                     "platform",
                     "architecture",
+                    "started",
                     "finished",
                     "checked",
                     "exit_code",

@@ -86,6 +86,8 @@ pub struct Receipt {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verification_issue: Option<VerificationIssue>,
     pub artifact: Artifact,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    started_ns: Option<u64>,
     pub finished: u64,
     pub exit_code: Option<i32>,
     pub checked: Option<u64>,
@@ -126,13 +128,28 @@ impl Receipt {
     pub fn restart_report(&self) -> Option<Restart> {
         restart(&self.artifact, self.exit_code)
     }
+    pub fn started(&self) -> Option<u64> {
+        self.started_ns.map(|n| n / 1_000_000_000)
+    }
     pub fn status(&self) -> String {
+        if self.started_ns.is_some() && self.finished == 0 {
+            return "Completion unknown. Check installed apps before retrying.".into();
+        }
         match self.restart_report() {
             Some(r) => format!("{} | {}", self.state.label(), r.label()),
             None => self.state.label().to_owned(),
         }
     }
     pub fn description(&self) -> String {
+        if let Some(at) = self.started().filter(|_| self.finished == 0) {
+            return format!(
+                "{} {} | {} | attempted {} UTC epoch",
+                self.artifact.id,
+                self.artifact.version,
+                self.status(),
+                at
+            );
+        }
         format!(
             "{} {} | {} | exit {} | finished {} UTC epoch | checked {}{}",
             self.artifact.id,
@@ -149,6 +166,13 @@ impl Receipt {
         )
     }
     fn valid(&self) -> bool {
+        if let Some(at) = self.started()
+            && (at == 0
+                || (self.finished != 0 && self.finished < at)
+                || (self.finished == 0 && self.exit_code.is_some()))
+        {
+            return false;
+        }
         let start = initial(&self.artifact, self.exit_code);
         let consistent = match self.verification_issue {
             None => true,
@@ -213,10 +237,71 @@ pub fn record_exit(
     finished: u64,
     code: Option<i32>,
 ) -> io::Result<()> {
+    append(dir, artifact, finished, code, None)
+}
+
+pub struct Attempt {
+    dir: std::path::PathBuf,
+    artifact: Artifact,
+    started_ns: u64,
+}
+
+/// Persist the approved handoff before allowing the platform to change files.
+pub fn begin_attempt(dir: &Path, artifact: &Artifact) -> io::Result<Attempt> {
+    let started_ns = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(io::Error::other)?
+        .as_nanos()
+        .try_into()
+        .map_err(io::Error::other)?;
+    append(dir, artifact, 0, None, Some(started_ns))?;
+    Ok(Attempt {
+        dir: dir.into(),
+        artifact: artifact.clone(),
+        started_ns,
+    })
+}
+impl Attempt {
+    pub fn finish(self, finished: u64, code: Option<i32>) -> io::Result<()> {
+        change(&self.dir, |rows| {
+            let row = rows
+                .iter_mut()
+                .rev()
+                .find(|r| r.artifact.id == self.artifact.id)
+                .ok_or_else(|| io::Error::other("missing installer attempt"))?;
+            if row.artifact != self.artifact
+                || row.started_ns != Some(self.started_ns)
+                || row.finished != 0
+                || finished == 0
+            {
+                return Err(io::Error::other("stale installer attempt"));
+            }
+            row.finished = finished;
+            row.exit_code = code;
+            row.state = initial(&self.artifact, code);
+            if !row.valid() {
+                return Err(io::Error::other("invalid installer result"));
+            }
+            Ok(true)
+        })
+    }
+}
+fn append(
+    dir: &Path,
+    artifact: &Artifact,
+    finished: u64,
+    code: Option<i32>,
+    started_ns: Option<u64>,
+) -> io::Result<()> {
     if !artifact.valid() {
         return Err(io::Error::other("invalid artifact"));
     }
     change(dir, |rows| {
+        if let Some(ns) = started_ns
+            && (ns < 1_000_000_000 || rows.iter().any(|r| r.started_ns == Some(ns)))
+        {
+            return Err(io::Error::other("invalid installer start time"));
+        }
         for r in rows
             .iter_mut()
             .filter(|r| r.artifact.id == artifact.id && r.state == State::Pending)
@@ -232,6 +317,7 @@ pub fn record_exit(
             rows.remove(i);
         }
         rows.push(Receipt {
+            started_ns,
             verification_issue: None,
             artifact: artifact.clone(),
             finished,
@@ -440,6 +526,31 @@ mod tests {
                 unreadable: 0,
             },
         )
+    }
+    #[test]
+    fn interrupted_attempt_never_confirms() -> io::Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let d = tmp.path();
+        let (a, inv) = fixture("windows");
+        record_exit(d, &a, 12, Some(0))?;
+        let old = begin_attempt(d, &a)?;
+        let at = history(d)?[1].started().unwrap();
+        reconcile_with(d, &inv, at + 1, "windows", |_, _| Some(true))?;
+        let rows = history(d)?;
+        assert_eq!(
+            rows[0].verification_issue,
+            Some(VerificationIssue::Superseded)
+        );
+        assert_eq!(rows[1].state, State::Unknown);
+        assert!(rows[1].description().contains("Completion unknown"));
+        assert!(append(d, &a, 0, None, Some(old.started_ns)).is_err());
+        let next = begin_attempt(d, &a)?;
+        assert!(old.finish(at + 2, Some(0)).is_err());
+        next.finish(at + 2, Some(1))?;
+        assert_eq!(history(d)?[2].state, State::Failed);
+        begin_attempt(d, &a)?.finish(at + 3, Some(0))?;
+        assert_eq!(history(d)?[3].state, State::Pending);
+        Ok(())
     }
     #[test]
     fn immediate_check_only_confirms_exact_success() -> io::Result<()> {

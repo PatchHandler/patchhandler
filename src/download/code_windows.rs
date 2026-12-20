@@ -206,6 +206,7 @@ impl InstallRequest {
         )
         .map_err(Failure::guidance)?;
         progress(InstallStage::Verifying);
+        let mut attempt = None;
         let mut outcome = None;
         let checked = handoff(
             a,
@@ -213,7 +214,9 @@ impl InstallRequest {
             publisher::check,
             || {
                 check().map_err(|_| Failure::Expired)?;
-                super::fresh(deadline)
+                super::fresh(deadline)?;
+                attempt = Some(results::begin_attempt(cache, a).map_err(|_| Failure::Storage)?);
+                Ok(())
             },
             |path| {
                 progress(InstallStage::Setup);
@@ -226,9 +229,12 @@ impl InstallRequest {
         };
         let code = exit.as_ref().ok().and_then(|s| s.code());
         let at = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-        results::record_exit(cache, a, at, code).map_err(
-            |_| "Setup attempted. Could not save result. Check installed apps before retrying.",
-        )?;
+        attempt
+            .ok_or("missing installer attempt")?
+            .finish(at, code)
+            .map_err(
+                |_| "Setup attempted. Could not save result. Check installed apps before retrying.",
+            )?;
         checked.map_err(
         |_| "Setup attempted. Temporary file cleanup failed. Check installed apps before retrying.",
     )?;

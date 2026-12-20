@@ -205,20 +205,20 @@ impl InstallRequest {
             .tempdir_in(&self.location.apps)?;
         progress(InstallStage::VerifyingBundle);
         macos::stage_code(a, &mut staged.file, &dir).map_err(Failure::guidance)?;
+        let mut attempt = None;
         macos::place_code(&dir, &self.location.apps, || {
             self.location.check().map_err(|_| Failure::Storage)?;
             self.review
                 .recheck_locked(&self.cache, id)
                 .map_err(|_| Failure::Expired)?;
             super::fresh(deadline)?;
+            attempt = Some(results::begin_attempt(&self.cache, a).map_err(|_| Failure::Storage)?);
             progress(InstallStage::Installing);
             Ok(())
         })
         .map_err(Failure::guidance)?;
         progress(InstallStage::SavingResult);
-        results::record_exit(
-            &self.cache,
-            a,
+        attempt.ok_or("missing installer attempt")?.finish(
             SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
             Some(0),
         )

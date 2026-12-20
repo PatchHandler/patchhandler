@@ -318,6 +318,8 @@ For native installation attempts, `install-history --json` can include verificat
 
 Desktop History and `patchhandler install-history --json` show up to 100 local installer results. Download verification has a separate history. An empty list is expected unless the separate installer pilot has run.
 
+The Firefox and VS Code pilots save an attempt after approval revalidation and before setup or bundle placement. If the journal cannot be written, installation stops. If PatchHandler closes before saving the outcome, History shows completion unknown. Check installed apps before retrying. Scans cannot promote an unfinished attempt to verified. MCP returns a null finish time for that attempt. Older builds may reject journals with start times. Keep the journal and use the current client.
+
 A successful exit, including an MSI success requesting restart, stays pending until a later complete inventory scan. Verification requires one matching machine installation with the exact target version, expected source, edition and native executable checks. Ambiguous or mismatched scans leave the result unconfirmed. A later attempt supersedes a pending one. Missing exit codes remain unknown. The local journal contains artifact metadata, exit status and timestamps. It provides no authorization and cannot establish which process caused a version change.
 
 Run `cargo test --locked updates::results` for offline Windows and macOS fixtures with simulated native checks.

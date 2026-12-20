@@ -1,4 +1,6 @@
 # Unreleased
+Record Firefox and VS Code installation attempts before handoff so interrupted runs remain visible in History.
+
 Explain unconfirmed native installation results in History, the CLI and inventory-authorized MCP sessions.
 
 Check rollback risks from observed version increases and verified installer receipts in desktop History.
