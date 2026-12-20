@@ -53,6 +53,5 @@ for ($i=1; $i -lt $times.Count; $i++) {
     if (($times[$i] - $times[$i-1]) -ne (1440 / $times.Count)) { exit 2 }
 }
 if ($customCalendar) { 'owned'; return }
-if ($login -or $times.Count -ne 1 -or
-    $a.Arguments -cne 'scheduled-check --refresh') { exit 2 }
-'{0:00}:{1:00}' -f [Math]::Floor($times[0] / 60), ($times[0] % 60)
+if ($a.Arguments -cne 'scheduled-check --refresh') { exit 2 }
+'{0:00}:{1:00} {2} {3}' -f [Math]::Floor($times[0] / 60), ($times[0] % 60), (24 / $times.Count), [int]$login

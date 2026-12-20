@@ -1,4 +1,6 @@
 # Unreleased
+Choose online check intervals and optional sign-in checks in Settings. Preview local times before enabling a schedule.
+
 Verify existing .NET installations when rechecking interrupted Windows SDK and runtime installs.
 
 Check shared .NET runtimes during Windows package review and verify new SDK and runtime copies after handoff.

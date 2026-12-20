@@ -278,6 +278,7 @@ pub struct Desktop {
     daily: Option<crate::DailyControl>,
     reports: &'static [crate::ReportView],
     action: Option<crate::ManualAction>,
+    schedule_options: patchhandler::schedule::daily::Options,
     daily_time: crate::DailyTime,
     daily_state: Option<Result<Option<crate::DailyTime>, String>>,
     daily_wait: bool,
@@ -598,6 +599,7 @@ impl Desktop {
             daily: if demo { None } else { daily },
             reports,
             action,
+            schedule_options: Default::default(),
             daily_time: crate::DailyTime { hour: 9, minute: 0 },
             daily_state: None,
             daily_wait: false,
@@ -726,17 +728,24 @@ impl Desktop {
             return;
         }
         self.daily_wait = true;
-        let work = cx
-            .background_executor()
-            .spawn(async move { (control.apply)(action) });
+        let options = self.schedule_options;
+        let public = self.resident;
+        let work = cx.background_executor().spawn(async move {
+            if public {
+                patchhandler::schedule::daily::apply_options(action, options)
+            } else {
+                (control.apply)(action).map(|value| value.map(|time| (time, Default::default())))
+            }
+        });
         cx.spawn(async move |this, cx| {
             let result = work.await;
             let _ = this.update(cx, |view, cx| {
                 view.daily_wait = false;
-                if let Ok(Some(hour)) = &result {
+                if let Ok(Some((hour, options))) = &result {
                     view.daily_time = *hour;
+                    view.schedule_options = *options;
                 }
-                view.daily_state = Some(result);
+                view.daily_state = Some(result.map(|v| v.map(|(time, _)| time)));
                 cx.notify();
             });
         })
@@ -2956,8 +2965,12 @@ impl Render for Desktop {
                         let mut controls = div().flex().flex_wrap().items_center().gap_2();
                         match &self.daily_state {
                             Some(Ok(Some(hour))) => {
-                                controls =
-                                    controls.child(format!("Daily at {hour} local time")).child(
+                                controls = controls
+                                    .child(format!(
+                                        "{}  |  {hour} local time",
+                                        self.schedule_options.label()
+                                    ))
+                                    .child(
                                         self.settings_button("daily-off", "Turn off", c, cx)
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.daily_action(crate::DailyAction::Disable, cx)
@@ -2965,6 +2978,41 @@ impl Render for Desktop {
                                     );
                             }
                             Some(Ok(None)) => {
+                                if self.resident {
+                                    let mut interval = self.schedule_options;
+                                    interval.login = false;
+                                    controls =
+                                        controls
+                                            .child(
+                                                self.settings_button(
+                                                    "interval",
+                                                    interval.label(),
+                                                    c,
+                                                    cx,
+                                                )
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.schedule_options.next_interval();
+                                                    cx.notify();
+                                                })),
+                                            )
+                                            .child(
+                                                self.settings_button(
+                                                    "at-login",
+                                                    if self.schedule_options.login {
+                                                        "At sign-in: on"
+                                                    } else {
+                                                        "At sign-in: off"
+                                                    },
+                                                    c,
+                                                    cx,
+                                                )
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.schedule_options.login =
+                                                        !this.schedule_options.login;
+                                                    cx.notify();
+                                                })),
+                                            );
+                                }
                                 controls = controls
                                     .child("Off")
                                     .child(
@@ -2999,13 +3047,24 @@ impl Render for Desktop {
                                         ),
                                     )
                                     .child(
-                                        self.settings_button("daily-on", "Enable daily", c, cx)
-                                            .on_click(cx.listener(|this, _, _, cx| {
+                                        self.settings_button(
+                                            "daily-on",
+                                            if self.resident {
+                                                "Enable schedule"
+                                            } else {
+                                                "Enable daily"
+                                            },
+                                            c,
+                                            cx,
+                                        )
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| {
                                                 this.daily_action(
                                                     crate::DailyAction::Enable(this.daily_time),
                                                     cx,
                                                 )
-                                            })),
+                                            }),
+                                        ),
                                     );
                             }
                             _ => {
@@ -3019,12 +3078,21 @@ impl Render for Desktop {
                         }
                         panel = panel.child(controls);
                         if self.resident
+                            && self.schedule_options.hours != 24
+                            && matches!(self.daily_state, Some(Ok(_)))
+                        {
+                            panel = panel.child(format!(
+                                "Local times: {}",
+                                self.schedule_options.local_times(self.daily_time)
+                            ));
+                        }
+                        if self.resident
                             && !self.prefs_error
                             && let Some(Ok(active)) = &self.daily_state
                             && let Ok(calendar) = patchhandler::schedule::Calendar::parse(
                                 &active.unwrap_or(self.daily_time).to_string(),
-                                "24",
-                                false,
+                                &self.schedule_options.hours.to_string(),
+                                self.schedule_options.login,
                             )
                             && let Some(warning) = calendar.quiet_warning(self.prefs)
                         {

@@ -17,7 +17,7 @@ fn bundled_control() -> Option<DailyControl> {
             "patchhandler"
         });
     cli.is_file().then_some(DailyControl{
-        title:"Daily update check  ·  Checks online while signed in, even when PatchHandler is closed. GitHub receives the platform and supported app IDs. No automatic installs.",
+        title:"Update schedule  ·  Checks online while signed in, even when PatchHandler is closed. GitHub receives the platform and supported app IDs. No automatic installs.",
         apply:patchhandler::schedule::daily::apply,
     })
 }
