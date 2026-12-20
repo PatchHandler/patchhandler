@@ -375,8 +375,14 @@ struct SessionResults {
 }
 impl SessionResults {
     #[cfg(windows)]
-    fn end_work(&mut self, tab: usize, details: Option<&str>, current: &str) -> bool {
-        std::mem::take(&mut self.working) && tab == 3 && details == Some(current)
+    fn end_work(
+        &mut self,
+        origin: usize,
+        tab: usize,
+        details: Option<&str>,
+        current: &str,
+    ) -> bool {
+        std::mem::take(&mut self.working) && tab == origin && details == Some(current)
     }
     fn finish(&mut self, message: &str, visible: bool, retry: &[model::Retry]) {
         self.retry = retry.to_vec();
@@ -426,9 +432,13 @@ fn windows_reports_survive_dismissal_and_stay_in_history() {
         (3, Some("checking"), true),
     ] {
         reports.working = true;
-        assert_eq!(reports.end_work(tab, details, "checking"), visible);
-        assert!(!reports.end_work(3, Some("checking"), "checking"));
+        assert_eq!(reports.end_work(3, tab, details, "checking"), visible);
+        assert!(!reports.end_work(3, 3, Some("checking"), "checking"));
     }
+    reports.working = true;
+    assert!(!reports.end_work(1, 3, Some("checking"), "checking"));
+    reports.working = true;
+    assert!(reports.end_work(1, 1, Some("checking"), "checking"));
     reports.finish("background batch", false, &[]);
     assert!(reports.available(3));
     assert_eq!(reports.open().as_deref(), Some("background batch"));
@@ -442,6 +452,7 @@ fn windows_reports_survive_dismissal_and_stay_in_history() {
 
 #[cfg(windows)]
 enum WindowsAction {
+    Updates(Vec<String>),
     Selection,
     Imported(Vec<String>),
     Single(String),
@@ -1677,6 +1688,13 @@ impl Desktop {
         if self.busy || self.demo {
             return;
         }
+        #[cfg(windows)]
+        if let Some(extra) = &self.extra {
+            let mut ids = extra.review_packages(&self.query);
+            ids.truncate(patchhandler::publication::winget::handoff::Batch::LIMIT);
+            self.manager_action(WindowsAction::Updates(ids), cx);
+            return;
+        }
         let ids = model::review_ids(&self.data.sections[1], &self.query, &self.chosen_updates);
         // The core interprets an empty request as all installed products.
         if ids.is_empty() || self.tab != 1 || self.extra.is_some() {
@@ -1793,7 +1811,26 @@ impl Desktop {
     }
     #[cfg(windows)]
     fn manager_action(&mut self, action: WindowsAction, cx: &mut Context<Self>) {
-        if self.tab != 3 || self.busy || self.demo || self.prefs_error {
+        let origin = self.tab;
+        let updating = match &action {
+            WindowsAction::Updates(ids) => {
+                let Some(extra) = &self.extra else { return };
+                if !ids.iter().all(|id| {
+                    extra.rows.iter().any(|row| {
+                        row.matches(&self.query) && row.update_package.as_ref() == Some(id)
+                    })
+                }) {
+                    return;
+                }
+                true
+            }
+            WindowsAction::Confirm | WindowsAction::Refresh => self
+                .manager_review
+                .as_ref()
+                .is_some_and(|(batch, _)| batch.is_update()),
+            _ => false,
+        };
+        if origin != (if updating { 1 } else { 3 }) || self.busy || self.demo || self.prefs_error {
             return;
         }
         let Ok(cache) = model::cache() else { return };
@@ -1827,7 +1864,7 @@ impl Desktop {
             }
             _ if self.details.is_some() => return,
             WindowsAction::Selection => (Some(self.manager_ids.clone()), None, true),
-            WindowsAction::Imported(ids) => (Some(ids), None, false),
+            WindowsAction::Updates(ids) | WindowsAction::Imported(ids) => (Some(ids), None, false),
             WindowsAction::Single(id) => (Some(vec![id]), None, false),
         };
         if offer.as_ref().is_some_and(|ids| {
@@ -1841,7 +1878,12 @@ impl Desktop {
             "Checking installer…"
         };
         self.busy = true;
-        self.select(3);
+        if updating {
+            self.manager_review = None;
+            self.detail_target = None;
+        } else {
+            self.select(3);
+        }
         self.details = Some(title.into());
         enum Outcome {
             Review(Box<patchhandler::publication::winget::handoff::Batch>),
@@ -1854,7 +1896,9 @@ impl Desktop {
             async_channel::bounded(patchhandler::publication::winget::handoff::Batch::LIMIT);
         let job = cx.background_executor().spawn(async move {
             if let Some(ids) = offer {
-                patchhandler::publication::winget::handoff::Batch::prepare(&folder, &cache, &ids)
+                use patchhandler::publication::winget::handoff::Batch;
+                let prepare=if updating {Batch::prepare_updates}else{Batch::prepare};
+                prepare(&folder, &cache, &ids)
                     .map(|r| Outcome::Review(Box::new(r)))
                     .map_err(|e| e.to_string())
             } else if let Some((review, text)) = approval {
@@ -1872,7 +1916,7 @@ impl Desktop {
             let mut current = title.to_owned();
             while let Ok(message) = rx.recv().await {
                 let _ = this.update(cx, |view, cx| {
-                    if view.tab == 3 && view.details.as_deref() == Some(current.as_str()) {
+                    if view.tab == origin && view.details.as_deref() == Some(current.as_str()) {
                         view.details = Some(message.clone());
                         cx.notify();
                     }
@@ -1882,9 +1926,12 @@ impl Desktop {
             let result = job.await;
             let _ = this.update(cx, |view, cx| {
                 view.busy = false;
-                let active =
-                    view.manager_results
-                        .end_work(view.tab, view.details.as_deref(), &current);
+                let active = view.manager_results.end_work(
+                    origin,
+                    view.tab,
+                    view.details.as_deref(),
+                    &current,
+                );
                 if approval_was_given && (active || view.details.is_none()) {
                     view.scan_mode(ScanMode::Local, cx);
                 }
@@ -1897,6 +1944,17 @@ impl Desktop {
                         summary
                     }
                     Ok(Outcome::Review(_)) => "Review cancelled".into(),
+                    Ok(Outcome::Finished(report)) if updating => {
+                        view.extra = None;
+                        if report.retry.is_empty() {
+                            report.message
+                        } else {
+                            format!(
+                                "{}\n\nChoose Check more apps to review remaining updates.",
+                                report.message
+                            )
+                        }
+                    }
                     Ok(Outcome::Finished(report)) => {
                         if from_selection {
                             view.manager_ids.clear();
@@ -3441,11 +3499,12 @@ impl Render for Desktop {
                 );
             }
             #[cfg(windows)]
-            if self.tab == 3
+            if matches!(self.tab, 1 | 3)
                 && !self.busy
                 && !self.demo
                 && !self.prefs_error
                 && let Some((review, _)) = &self.manager_review
+                && review.is_update() == (self.tab == 1)
                 && review.summary() == details
             {
                 use patchhandler::publication::winget::handoff::Confirmation;
@@ -3453,9 +3512,18 @@ impl Render for Desktop {
                 content = content.child(match review.confirmation().0 {
                     Confirmation::Waiting => controls.child("Review the installation details"),
                     Confirmation::Ready => controls.child(
-                        button("manager-install", "Confirm installation", c).on_click(cx.listener(
-                            |this, _, _, cx| this.manager_action(WindowsAction::Confirm, cx),
-                        )),
+                        button(
+                            "manager-install",
+                            if review.is_update() {
+                                "Confirm update"
+                            } else {
+                                "Confirm installation"
+                            },
+                            c,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.manager_action(WindowsAction::Confirm, cx)
+                        })),
                     ),
                     Confirmation::Expired => controls.child(
                         button("manager-refresh", "Review expired · Check again", c).on_click(
@@ -4453,6 +4521,27 @@ impl Render for Desktop {
                                 ))
                             },
                         );
+                        #[cfg(windows)]
+                        let el = if let Some(extra) =
+                            self.extra.as_ref().filter(|_| !self.prefs_error)
+                        {
+                            let count = extra.review_packages(&self.query).len();
+                            let limit = patchhandler::publication::winget::handoff::Batch::LIMIT;
+                            if count == 0 {
+                                el
+                            } else {
+                                let label = if count > limit {
+                                    format!("Review first {limit} of {count}")
+                                } else {
+                                    format!("Review updates ({count})")
+                                };
+                                el.child(button("review-more", label, c).on_click(
+                                    cx.listener(|this, _, _, cx| this.review_updates(cx)),
+                                ))
+                            }
+                        } else {
+                            el
+                        };
                         #[cfg(any(windows, target_os = "macos"))]
                         return el.child(
                             button(
@@ -4724,6 +4813,29 @@ impl Render for Desktop {
                             c.line
                         }))
                         .hover(move |s| s.bg(rgb(c.line)))
+                        .map(|row| {
+                            #[cfg(windows)]
+                            if self.tab == 1
+                                && self.extra.is_some()
+                                && !self.busy
+                                && !self.demo
+                                && !self.prefs_error
+                                && let Some(key) = r.update_package.clone()
+                            {
+                                return row.child(
+                                    button(("review-package", ix), "Review", c).on_click(
+                                        cx.listener(move |this, _, _, cx| {
+                                            cx.stop_propagation();
+                                            this.manager_action(
+                                                WindowsAction::Updates(vec![key.clone()]),
+                                                cx,
+                                            );
+                                        }),
+                                    ),
+                                );
+                            }
+                            row
+                        })
                         .when_some(
                             winget_index.filter(|_| {
                                 !r.installed

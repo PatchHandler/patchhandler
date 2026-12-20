@@ -34,6 +34,8 @@ pub struct Row {
     pub direct_receipt: Option<std::sync::Arc<patchhandler::updates::results::Receipt>>,
     pub installed: bool,
     pub winget_index: Option<usize>,
+    #[cfg(windows)]
+    pub update_package: Option<String>,
     pub update_artwork: Option<Listing<String>>,
     pub cask_token: Option<String>,
     pub sdk_id: Option<String>,
@@ -58,6 +60,8 @@ impl Row {
             direct_receipt: None,
             installed: false,
             winget_index: None,
+            #[cfg(windows)]
+            update_package: None,
             update_artwork: None,
             cask_token: None,
             sdk_id: None,
@@ -2005,6 +2009,15 @@ pub struct AdditionalUpdates {
 }
 
 impl AdditionalUpdates {
+    #[cfg(windows)]
+    pub fn review_packages(&self, query: &str) -> Vec<String> {
+        self.rows
+            .iter()
+            .filter(|row| row.matches(query))
+            .filter_map(|row| row.update_package.clone())
+            .collect()
+    }
+
     #[cfg(any(windows, target_os = "macos", test))]
     pub fn remove_primary_updates(&mut self, primary: &[Row]) {
         let shown: std::collections::BTreeSet<_> = primary
@@ -2018,7 +2031,7 @@ impl AdditionalUpdates {
         let repeated = before - self.rows.len();
         if repeated > 0 {
             self.summary = format!(
-                "{} additional updates  ·  {repeated} already in Updates  ·  Review only",
+                "{} additional updates  ·  {repeated} already in Updates",
                 self.rows.len()
             );
         }
@@ -2039,7 +2052,7 @@ impl AdditionalUpdates {
         }
         self.hidden_since_check += before - self.rows.len();
         self.summary = format!(
-            "{} possible updates  |  {} hidden since check  |  Review only",
+            "{} possible updates  |  {} hidden since check",
             self.rows.len(),
             self.hidden_since_check
         );
@@ -2276,12 +2289,15 @@ fn additional_rows(
         );
         row.keywords = Some(format!("{} {} {}", name, item.id, row.meta).to_lowercase());
         row.target = Some(item.available);
+        if publication::winget::handoff::update_supported(&item.id) {
+            row.update_package = Some(item.id.clone());
+        }
         row.update_artwork = Some(Listing::WinGet(item.id));
         rows.push(row);
     }
     rows.sort_by_cached_key(|r| r.name.to_lowercase());
     let summary = format!(
-        "{} possible updates  ·  {} skipped  ·  Review only",
+        "{} possible updates  ·  {} skipped",
         rows.len(),
         total - rows.len()
     );
@@ -2365,7 +2381,7 @@ fn additional_rows(
 
 #[cfg(all(windows, test))]
 #[test]
-fn additional_rows_never_enter_approval() {
+fn additional_rows_separate_update_review_from_install_approval() {
     use publication::winget::{
         Directory,
         updates::{Candidate, Report},
@@ -2416,6 +2432,9 @@ fn additional_rows_never_enter_approval() {
         extra.rows[0].detail_target(),
         Some(("windows:Git.Git".into(), "2.0".into()))
     );
+    assert_eq!(extra.review_packages(""), ["Git.Git"]);
+    assert_eq!(extra.review_packages("git.git"), ["Git.Git"]);
+    assert!(extra.review_packages("sdk").is_empty());
     assert!(extra.rows[0].matches("git.git"));
     assert!(extra.rows[0].matches("2.0"));
     assert!(extra.rows[0].winget_index.is_none() && extra.rows[0].id.is_none());
@@ -2429,6 +2448,7 @@ fn additional_rows_never_enter_approval() {
     assert!(query.is_empty());
     assert_eq!(extra.rows.len(), 1);
     assert_eq!(extra.rows[0].status, "Protected runtime");
+    assert!(extra.review_packages("").is_empty());
     assert!(review_ids(&extra.rows, "", &Default::default()).is_empty());
     let details = extra.skipped.unwrap();
     assert!(details.contains("1   The signed directory"));

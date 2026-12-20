@@ -288,7 +288,7 @@ fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
     Ok(offer)
 }
 // Explicit opt-in per package. Keep mapped products on their native update path.
-fn update_supported(id: &str) -> bool {
+pub fn update_supported(id: &str) -> bool {
     matches!(
         id,
         "Git.Git"
@@ -602,7 +602,7 @@ impl Batch {
             })
             .collect::<Vec<_>>();
         serde_json::json!({
-            "schema":1,"action":if self.reviews[0].offer.previous.is_some() {"review-winget-update"}else{"review-winget"},"read_only":true,
+            "schema":1,"action":if self.is_update() {"review-winget-update"}else{"review-winget"},"read_only":true,
             "ready":ready,"skipped":self.skipped
         })
     }
@@ -636,6 +636,10 @@ impl Batch {
         } else {
             (Confirmation::Ready, Some(remaining))
         }
+    }
+
+    pub fn is_update(&self) -> bool {
+        self.reviews[0].offer.previous.is_some()
     }
 
     /// Rebuild in the original order, including skipped IDs. No approval transfers.
@@ -1388,6 +1392,26 @@ mod workflow {
             summary: "review".into(),
             shown: Instant::now() - std::time::Duration::from_secs(seconds),
         }
+    }
+    #[test]
+    fn expired_update_keeps_intent_and_selection() -> Result<()> {
+        let ids = ["Python.Python.3.12".into(), "Git.Git".into()];
+        let mut batch = Batch::collect(&ids, |id| {
+            if !update_supported(id) {
+                return Err("unsupported".into());
+            }
+            let mut r = review(301);
+            r.offer.id = id.into();
+            r.offer.previous = Some("1.0".into());
+            Ok(r)
+        })?;
+        batch.displayed();
+        assert_eq!(batch.confirmation().0, Confirmation::Expired);
+        assert!(batch.is_update());
+        assert_eq!(batch.preview()["action"], "review-winget-update");
+        assert_eq!(batch.selected_ids(), ids);
+        assert!(batch.summary().contains("Ready to update 1 of 2"));
+        Ok(())
     }
     #[test]
     fn batch_confirmation_tracks_oldest_offer_and_preserves_skips() -> Result<()> {
