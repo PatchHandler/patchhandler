@@ -503,6 +503,7 @@ impl Desktop {
             Review(Box<patchhandler::publication::winget::handoff::Review>),
             Finished(patchhandler::publication::winget::results::State),
         }
+        let approval_was_given = approval.is_some();
         let job = cx.background_executor().spawn(async move {
             if let Some(id) = offer {
                 patchhandler::publication::winget::handoff::Review::prepare(&folder, &cache, &id)
@@ -522,6 +523,9 @@ impl Desktop {
             let _ = this.update(cx, |view, cx| {
                 view.busy = false;
                 let active = view.tab == 3 && view.details.as_deref() == Some(title);
+                if active && approval_was_given {
+                    view.scan_mode(false, false, cx);
+                }
                 let message = match result {
                     Ok(Outcome::Review(review)) if active => {
                         let summary = review.summary().to_owned();
@@ -543,6 +547,42 @@ impl Desktop {
         .detach();
         cx.notify();
     }
+    #[cfg(windows)]
+    fn recheck_manager(&mut self, id: String, cx: &mut Context<Self>) {
+        if self.tab != 4 || self.busy || self.demo || self.details.is_some() {
+            return;
+        }
+        let Ok(cache) = model::cache() else { return };
+        self.busy = true;
+        let title = format!("Checking {id}…");
+        self.details = Some(title.clone());
+        let job = cx.background_executor().spawn(async move {
+            patchhandler::publication::winget::handoff::recheck(&model::catalog(), &cache, &id)
+                .map(|state| {
+                    format!(
+                        "{id}\n{}\n\nNo installer was run. The original result is preserved.",
+                        state.label()
+                    )
+                })
+                .unwrap_or_else(|error| error.to_string())
+        });
+        cx.spawn(async move |this, cx| {
+            let message = job.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                if view.tab == 4 && view.details.as_deref() == Some(&title) {
+                    view.scan_mode(false, false, cx);
+                    view.details = Some(message);
+                } else {
+                    view.data.summary = message;
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
     fn reset_list(&mut self) {
         self.offset = 0;
         self.cursor = None;
@@ -1938,6 +1978,21 @@ impl Render for Desktop {
                                         this.manager_action(Some(index), cx);
                                         #[cfg(not(windows))]
                                         let _ = (this, index);
+                                    }),
+                                ))
+                            },
+                        )
+                        .when_some(
+                            (self.tab == 4 && r.can_recheck && !self.demo && !self.busy)
+                                .then(|| r.name.clone()),
+                            |row, id| {
+                                row.child(button(("recheck", ix), "Recheck", c).on_click(
+                                    cx.listener(move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        #[cfg(windows)]
+                                        this.recheck_manager(id.clone(), cx);
+                                        #[cfg(not(windows))]
+                                        let _ = (this, &id);
                                     }),
                                 ))
                             },

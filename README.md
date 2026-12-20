@@ -316,3 +316,7 @@ The scanner examines the first 256 direct entries per selected folder (up to 12 
 ### Command-line tools
 
 The Installed view and `patchhandler scan --json` include path-command entries for known tool names on the process PATH. The scanner checks at most 96 path entries, skips relative paths and does not run discovered programs. Windows checks fixed-drive EXEs, PE architecture and available file version resources. macOS recognizes executable scripts and Mach-O headers. A standard relative link from a Homebrew bin directory into its Cellar can provide a formula release. Other links and unsupported wrappers may be missed. File metadata and formula releases may differ from upstream versions. These entries have no update permissions. Test with `cargo test --locked inventory::commands`.
+
+### Recheck a Windows installation
+
+Use History, Recheck or `patchhandler recheck-winget Git.Git --json` with the exact package ID from `manager-history`. Only the latest unresolved entry for that package is eligible. PatchHandler checks the signed directory and asks WinGet to list that ID. WinGet may contact its source. No installer runs. One exact version match adds a separate observation and keeps the earlier outcome. This cannot establish which installer placed the files or verify other runtimes. A runtime preservation warning still requires manual review. Test with `cargo test --locked recheck_preserves_original_receipt`.

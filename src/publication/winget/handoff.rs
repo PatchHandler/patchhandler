@@ -33,6 +33,46 @@ fn run(cmd: &mut Command) -> Result<String> {
     }
     Ok(String::from_utf8(out.stdout)?.trim().into())
 }
+fn installed(exe: &Path, id: &str) -> Result<Option<Vec<u8>>> {
+    use std::os::windows::process::CommandExt;
+
+    let p = Command::new(exe)
+        .args([
+            "list",
+            "--id",
+            id,
+            "--exact",
+            "--source",
+            "winget",
+            "--disable-interactivity",
+        ])
+        .creation_flags(0x08000000)
+        .output()?;
+
+    if p.status.success() {
+        return Ok(Some(p.stdout));
+    }
+    // APPINSTALLER_CLI_ERROR_NO_APPLICATIONS_FOUND
+    if p.status.code() == Some(0x8a150014_u32 as i32) {
+        return Ok(None);
+    }
+    Err("Unable to check for an existing installation.".into())
+}
+
+pub fn recheck(folder: &Path, cache: &Path, id: &str) -> Result<State> {
+    let _guard = crate::schedule::guard(cache)?;
+    let directory = Directory::current(folder, cache)?;
+    let package = directory
+        .packages
+        .iter()
+        .find(|p| p.id == id && !id.starts_with('-'))
+        .ok_or("Choose an exact signed package ID.")?;
+    let versions = directory.versions(&package.id)?;
+    results::recheck(cache, &package.id, &versions, || {
+        installed(&manager()?, &package.id)
+    })
+}
+
 fn manager() -> Result<PathBuf> {
     let root = PathBuf::from(std::env::var_os("SystemRoot").ok_or("Windows unavailable")?);
     let location=run(Command::new(root.join("System32/WindowsPowerShell/v1.0/powershell.exe")).args(["-NoProfile","-NonInteractive","-Command",r#"$p=Get-AppxPackage -Name Microsoft.DesktopAppInstaller; if ($p.PackageFamilyName -ceq 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe' -and $p.Status -eq 'Ok' -and !$p.IsDevelopmentMode) { $p.InstallLocation }"#]))?;
@@ -155,29 +195,7 @@ impl Review {
             cache,
             displayed,
             |id| offer(folder, cache, id),
-            |o| {
-                let p = Command::new(&o.exe)
-                    .args([
-                        "list",
-                        "--id",
-                        &o.id,
-                        "--exact",
-                        "--source",
-                        "winget",
-                        "--disable-interactivity",
-                    ])
-                    .creation_flags(0x08000000)
-                    .output()?;
-
-                if p.status.success() {
-                    return Ok(Some(p.stdout));
-                }
-                // APPINSTALLER_CLI_ERROR_NO_APPLICATIONS_FOUND
-                if p.status.code() == Some(0x8a150014_u32 as i32) {
-                    return Ok(None);
-                }
-                Err("Unable to check for an existing installation.".into())
-            },
+            |o| installed(&o.exe, &o.id),
             |o| {
                 Command::new(&o.exe)
                     .args(o.args())

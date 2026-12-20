@@ -9,6 +9,7 @@ pub enum State {
     Failed,
     VerificationPending,
     VersionObserved,
+    ObservedLater,
     Unconfirmed,
     ExistingCopy,
     CheckRuntimes,
@@ -20,6 +21,7 @@ impl State {
             Self::Approved => "No result recorded",
             Self::Failed => "Installer failed",
             Self::VerificationPending => "Pending verification",
+            Self::ObservedLater => "Version detected on recheck",
             Self::VersionObserved => "Version detected",
             Self::Unconfirmed => "Version unconfirmed",
             Self::ExistingCopy => "Already installed",
@@ -93,6 +95,39 @@ pub(super) fn record(cache: &Path, id: &str, version: &str, sha: &str, state: St
         bytes.push(b'\n');
     }
     super::super::atomic(cache, FILE, &bytes)
+}
+
+#[cfg(any(windows, test))]
+pub(super) fn recheck(
+    cache: &Path,
+    id: &str,
+    versions: &[String],
+    list: impl FnOnce() -> Result<Option<Vec<u8>>>,
+) -> Result<State> {
+    let last = history(cache)?
+        .into_iter()
+        .rev()
+        .find(|e| e.id.eq_ignore_ascii_case(id))
+        .filter(|e| {
+            e.id == id
+                && matches!(
+                    e.state,
+                    State::Approved | State::VerificationPending | State::Unconfirmed
+                )
+        })
+        .ok_or("No unresolved installation for this package.")?;
+    if !versions.contains(&last.version) {
+        return Err("Recorded version absent from the signed directory.".into());
+    }
+    let detected = list()?.is_some_and(|bytes| {
+        bytes.len() <= 1024 * 1024
+            && std::str::from_utf8(&bytes).is_ok_and(|s| observed(s, id, &last.version))
+    });
+    if !detected {
+        return Ok(State::Unconfirmed);
+    }
+    record(cache, id, &last.version, &last.sha256, State::ObservedLater)?;
+    Ok(State::ObservedLater)
 }
 
 #[cfg(any(windows, test))]
@@ -177,5 +212,44 @@ fn completed_and_interrupted_actions() -> Result<()> {
     assert_eq!(rows[1].state, State::VersionObserved);
     std::fs::write(dir.join(FILE), b"invalid")?;
     assert!(write(State::Approved).is_err());
+    Ok(())
+}
+
+#[test]
+fn recheck_preserves_original_receipt() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let dir = tmp.path();
+    let sha = "a".repeat(64);
+    let versions = ["2.0".to_owned()];
+    let exact = || {
+        Ok(Some(b"Name   Id     Version Available\n-------------------------------\nApp    App.Id 2.0     3.0".to_vec()))
+    };
+    for state in [
+        State::Approved,
+        State::VerificationPending,
+        State::Unconfirmed,
+    ] {
+        record(dir, "App.Id", "2.0", &sha, state)?;
+        let count = history(dir)?.len();
+        assert!(recheck(dir, "App.Id", &[], || panic!()).is_err());
+        assert!(recheck(dir, "App.Id", &versions, || Err("offline".into())).is_err());
+        assert_eq!(
+            recheck(dir, "App.Id", &versions, || Ok(None))?,
+            State::Unconfirmed
+        );
+        assert_eq!(history(dir)?.len(), count);
+        assert_eq!(
+            recheck(dir, "App.Id", &versions, exact)?,
+            State::ObservedLater
+        );
+        let rows = history(dir)?;
+        assert_eq!(rows.len(), count + 1);
+        assert_eq!(rows[count - 1].state, state);
+        assert_eq!(rows[count].state, State::ObservedLater);
+        assert!(recheck(dir, "App.Id", &versions, || panic!()).is_err());
+    }
+    record(dir, "App.Id", "2.0", &sha, State::Approved)?;
+    record(dir, "App.Id", "2.0", &sha, State::CheckRuntimes)?;
+    assert!(recheck(dir, "App.Id", &versions, || panic!()).is_err());
     Ok(())
 }

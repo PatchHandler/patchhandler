@@ -22,6 +22,7 @@ pub struct Row {
     pub available: bool,
     pub retry: Option<&'static str>,
     pub target: Option<String>,
+    pub can_recheck: bool,
     pub winget_index: Option<usize>,
     keywords: Option<String>,
 }
@@ -37,6 +38,7 @@ impl Row {
             available: false,
             retry: None,
             target: None,
+            can_recheck: false,
             winget_index: None,
             keywords: None,
         }
@@ -447,8 +449,10 @@ pub fn scan(demo: bool) -> Result<Data, String> {
     if !demo {
         match publication::winget::results::history(&cache) {
             Ok(events) => {
+                use publication::winget::results::State;
+                let mut seen = std::collections::BTreeSet::new();
                 for e in events.into_iter().rev() {
-                    data.sections[4].push(Row::new(
+                    let mut row = Row::new(
                         &e.id,
                         format!("{} · {} min ago", e.version, time.saturating_sub(e.at) / 60),
                         e.state.label(),
@@ -459,7 +463,14 @@ pub fn scan(demo: bool) -> Result<Data, String> {
                             e.state.label(),
                             e.sha256
                         ),
-                    ));
+                    );
+                    row.can_recheck = cfg!(windows)
+                        && seen.insert(e.id.to_ascii_lowercase())
+                        && matches!(
+                            e.state,
+                            State::Approved | State::VerificationPending | State::Unconfirmed
+                        );
+                    data.sections[4].push(row);
                 }
             }
             Err(_) => data.sections[4].push(Row::new(
