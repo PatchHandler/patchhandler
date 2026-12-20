@@ -1354,6 +1354,54 @@ fn colors(light: bool) -> Palette {
         }
     }
 }
+
+#[test]
+fn theme_text_and_keyboard_focus_have_sufficient_contrast() {
+    fn luminance(color: u32) -> f64 {
+        let channel = |shift: u32| {
+            let value = f64::from((color >> shift) & 255u32) / 255.0;
+            if value <= 0.04045 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+    }
+    let contrast = |a, b| {
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    };
+    assert_eq!(contrast(0, 0), 1.0);
+    assert_eq!(contrast(0, 0xffffff), 21.0);
+    for light in [false, true] {
+        let c = colors(light);
+        for (foreground, ink) in [
+            ("text", c.text),
+            ("muted", c.muted),
+            ("accent", c.accent),
+            ("warning", c.warn),
+        ] {
+            for (background, paper) in [
+                ("page", c.bg),
+                ("panel", c.panel),
+                ("selected", c.chosen),
+                ("hover", c.line),
+            ] {
+                assert!(
+                    contrast(ink, paper) >= 4.5,
+                    "light={light}: {foreground} on {background}"
+                );
+            }
+        }
+        for surface in [c.bg, c.panel, c.chosen, c.line] {
+            assert!(
+                contrast(c.accent, surface) >= 3.0,
+                "light={light}: focus border"
+            );
+        }
+    }
+}
 fn button(
     id: impl Into<gpui::ElementId>,
     label: impl Into<gpui::SharedString>,

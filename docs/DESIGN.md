@@ -16,3 +16,7 @@ Reserve the check for confirmed outcomes. Unknown coverage, unverified identitie
 ## Desktop status icon
 
 Show the last completed scan while the desktop is open. A green check means all mapped versions match and there are no unreadable sources or unresolved findings for those apps. It cannot attest to unmapped products or complete vulnerability coverage. Gray means the comparison is incomplete or inconclusive. Amber counts distinct apps with a newer non-excluded version or confirmed lower severity findings. Red takes priority if any confirmed finding is high, critical or listed as exploited. The number always counts the union of affected or updatable product IDs. The tooltip and sidebar provide text. Click to open Vulnerabilities when an affected app exists, Updates for other actionable results, or Installed otherwise. No background service or startup registration.
+
+## Palette checks
+
+The normal light/dark palettes are checked for at least 4.5:1 text contrast on page, panel, selected and hover surfaces, and at least 3:1 for the accent keyboard-focus border against those surfaces. The check uses linearized sRGB relative luminance without rounding ratios. See [W3C contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html). Run `cargo test --locked --manifest-path desktop/Cargo.toml theme_text_and_keyboard_focus`. This checks palette values, not every rendered pixel or accessibility conformance. OS high-contrast behavior and VoiceOver remain separate validation gates.

@@ -124,3 +124,11 @@ After the fix, desktop formatting, Clippy and all 19 tests passed. The new test 
 ## First completed native Intel CI
 
 [Run 50570679288](https://github.com/PatchHandler/patchhandler/actions/runs/50570679288) at 104a365 completed both Intel jobs successfully. The core and desktop jobs passed their x86_64 runner assertions, locked formatting/Clippy/tests and applicable Mac pilot checks. The core job also passed native runtime/nested-inventory/schedule fixtures; the desktop job passed both-pilot checks and extracted native packaging. This establishes automated execution on the Intel runner for that revision. It does not establish interactive GUI, Gatekeeper, real publisher downloads, installation or rollback on Intel. Subsequent architecture-label and artwork changes still require their own current-branch CI results.
+
+## Normal-theme contrast and light Settings review
+
+The regression test `theme_text_and_keyboard_focus_have_sufficient_contrast` calculates linearized sRGB luminance for both palettes. Text, muted text, accent and warning colors pass 4.5:1 on all four page/panel/selected/hover surfaces; the accent focus border passes 3:1 against each. Black/white and identical-color reference ratios also pass. The existing colors were unchanged. Desktop formatting, Clippy with warnings denied and all 20 default tests passed.
+
+A separate native demo app with a disposable profile switched its own ephemeral theme to light. The normal-size Settings screenshot showed legible labels, keyboard instructions, sidebar counts and branding. No system appearance setting was changed. Attempts to resize through UI automation did not change the window geometry, so minimum-window-size validation remains unverified. The test app was closed. These checks do not establish OS high-contrast support, full visual coverage or VoiceOver usability.
+
+[CI run 50570942126](https://github.com/PatchHandler/patchhandler/actions/runs/50570942126) at 345a71f passed all configured jobs, including both Mac CPU matrices and native extracted-package checks with actual executable architecture validation. Later artwork and test additions still need their own CI results. The live-install/Gatekeeper test-machine selection remains open; the existing development-machine Code copy is not an eligible fresh-install target.
