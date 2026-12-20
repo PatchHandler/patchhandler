@@ -2,6 +2,11 @@ name: check
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
+# Keep the active matrix and the newest pending main push. Give all
+# other events independent groups, including manual release checks.
+concurrency:
+  group: check-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || github.run_id }}
+  cancel-in-progress: false
 jobs:
   test:
     strategy:

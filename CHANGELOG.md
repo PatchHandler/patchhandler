@@ -1,4 +1,6 @@
 # Unreleased
+Keep the latest pending main push in CI while the active Windows, Mac and core checks finish.
+
 Skip Windows package handoffs for 26 more apps when their processes are running, including Signal, KeePass and Wireshark.
 
 Keep other Windows and Mac update suggestions visible when excluding one result.

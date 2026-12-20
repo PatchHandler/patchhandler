@@ -16,3 +16,5 @@ This is a development preview. Milestone work overlaps. No production installer 
 | M9 Release | Unsigned Windows x64 and Mac arm64 candidates, Intel Mac CI, extracted-package checks and [signing assessment](RELEASE_SIGNING.md) | Verified publisher identities, signing and notarization, clean-machine installation and recovery, release trust key and approved distribution |
 
 Run the locked root tests and the separate desktop suite as documented in README.md. Keep enterprise and Linux implementation deferred.
+
+For repeated pushes to main, GitHub Actions finishes the active check and keeps only the latest pending push. Pull requests, tags and manual runs have separate groups. Check the tested commit with `gh run list --workflow check.yml --json headSha,status,conclusion`. A superseded run provides no passing evidence. For a release, verify all seven jobs on the exact candidate commit.
