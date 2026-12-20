@@ -1,4 +1,6 @@
 # Unreleased
+Explain skipped Windows updates per identified package in the desktop and CLI.
+
 Keep additional Windows update comparisons within protected runtime branches and SDK feature bands.
 
 Skip 33 more Windows package IDs when matching apps are open and warn when running status cannot be checked.

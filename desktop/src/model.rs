@@ -1372,6 +1372,27 @@ fn additional_rows(
                 text.push_str(&format!("\n\n{n}   {reason}"));
             }
         }
+        let mut details = report
+            .skipped_items
+            .iter()
+            .filter(|item| !item.hidden_by(&excluded))
+            .filter_map(|item| {
+                let name = names.get(item.id.as_str())?;
+                Some(format!(
+                    "{name}  ·  {}  —  {}",
+                    item.id,
+                    item.reason.label()
+                ))
+            });
+        for (index, line) in details.by_ref().take(50).enumerate() {
+            if index == 0 {
+                text.push_str("\n\nIdentified apps");
+            }
+            text.push_str(&format!("\n{line}"));
+        }
+        if details.next().is_some() {
+            text.push_str("\nShowing the first 50 apps.");
+        }
         text.push_str("\n\nCheck the app’s own updater for details. No software was changed.");
         text
     });
@@ -1396,6 +1417,7 @@ fn additional_rows_never_enter_approval() {
     )
     .unwrap();
     let report = Report {
+        skipped_items: vec![],
         reasons: publication::winget::updates::Skipped {
             missing_history: 1,
             protected_branch: 1,

@@ -208,6 +208,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 );
                 if report.skipped > 0 {
                     println!("{}", report.reasons.summary());
+                    for item in &report.skipped_items {
+                        println!("Skipped {} | {}", item.id, item.reason.label());
+                    }
                 }
                 for item in report.items {
                     println!("{} | {} -> {}", item.id, item.installed, item.available);

@@ -13,6 +13,41 @@ pub struct Report {
     pub items: Vec<Candidate>,
     pub skipped: usize,
     pub reasons: Skipped,
+    pub skipped_items: Vec<SkippedItem>,
+}
+
+#[derive(Serialize, Debug, PartialEq, Eq, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+pub enum SkipReason {
+    InstalledMissing,
+    AvailableMissing,
+    BothMissing,
+    UnsupportedVersion,
+    ProtectedBranch,
+}
+impl SkipReason {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::InstalledMissing => "Installed version missing from history",
+            Self::AvailableMissing => "New version missing from history",
+            Self::BothMissing => "Both versions missing from history",
+            Self::UnsupportedVersion => "Cannot reliably compare versions",
+            Self::ProtectedBranch => "Different runtime branch or SDK feature band",
+        }
+    }
+}
+
+#[derive(Serialize, Debug)]
+pub struct SkippedItem {
+    pub id: String,
+    pub reason: SkipReason,
+    #[serde(skip)]
+    target: String,
+}
+impl SkippedItem {
+    pub fn hidden_by(&self, excluded: impl Fn(&str, &str) -> bool) -> bool {
+        crate::known_products().any(|p| p.1 == self.id && excluded(p.0, &self.target))
+    }
 }
 
 #[derive(Serialize, Debug, Default)]
@@ -96,6 +131,15 @@ pub(super) fn review(directory: &Directory, text: &str) -> Result<Report> {
     let mut rows = BTreeMap::new();
     let mut total = 0usize;
     let mut reasons = Skipped::default();
+    // Only name exact, unique directory IDs. Never echo raw table cells.
+    let mut skipped_items = Vec::new();
+    let mut skip = |id: &str, target: &str, reason| {
+        skipped_items.push(SkippedItem {
+            id: id.to_owned(),
+            target: target.to_owned(),
+            reason,
+        });
+    };
     // Only the first table describes normal updates. Pinned or explicit-only
     // tables after the count are excluded even when the columns look identical.
     loop {
@@ -153,8 +197,10 @@ pub(super) fn review(directory: &Directory, text: &str) -> Result<Report> {
         if let Some(&Some((old, new))) = rows.get(p.id.as_str()) {
             if !matches!((order_key(&p.id,old),order_key(&p.id,new)),(Some(a),Some(b)) if a<b) {
                 reasons.unsupported_version += 1;
+                skip(&p.id, new, SkipReason::UnsupportedVersion);
             } else if !crate::runtime::parallel::same_branch(&p.id, old, new) {
                 reasons.protected_branch += 1;
+                skip(&p.id, new, SkipReason::ProtectedBranch);
             } else {
                 groups.entry(p.shard).or_default().push((&p.id, old, new));
             }
@@ -165,7 +211,9 @@ pub(super) fn review(directory: &Directory, text: &str) -> Result<Report> {
         let versions = directory.part(shard)?;
         for (key, old, new) in group {
             let history = &versions[key];
-            if [old, new].iter().all(|v| history.iter().any(|s| s == v)) {
+            let installed = history.iter().any(|s| s == old);
+            let available = history.iter().any(|s| s == new);
+            if installed && available {
                 items.push(Candidate {
                     id: key.clone(),
                     installed: old.into(),
@@ -173,6 +221,17 @@ pub(super) fn review(directory: &Directory, text: &str) -> Result<Report> {
                 });
             } else {
                 reasons.missing_history += 1;
+                skip(
+                    key,
+                    new,
+                    if installed {
+                        SkipReason::AvailableMissing
+                    } else if available {
+                        SkipReason::InstalledMissing
+                    } else {
+                        SkipReason::BothMissing
+                    },
+                );
             }
         }
     }
@@ -183,7 +242,9 @@ pub(super) fn review(directory: &Directory, text: &str) -> Result<Report> {
         - reasons.unsupported_version
         - reasons.missing_history
         - reasons.protected_branch;
+    skipped_items.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(Report {
+        skipped_items,
         skipped,
         reasons,
         items,
@@ -224,7 +285,36 @@ fn exact_upgrade_evidence() -> Result<()> {
     )?;
     assert_eq!(mixed.reasons.missing_history, 1);
     assert_eq!(mixed.reasons.ambiguous, 1);
+    let firefox = review(
+        &d,
+        "Name Id              Version Available\n-------------------------------------------\nApp  Mozilla.Firefox 0.0.1   9999.1.0\n1 upgrade available.",
+    )?;
+    assert_eq!(firefox.skipped_items.len(), 1);
+    let skipped = &firefox.skipped_items[0];
+    assert!(skipped.hidden_by(|id, target| id == "mozilla.firefox" && target == "9999.1.0"));
+    assert!(!skipped.hidden_by(|_, target| target == "9999.2.0"));
     assert_eq!(mixed.skipped, 2);
+    assert_eq!(mixed.skipped_items.len(), 1);
+    assert_eq!(mixed.skipped_items[0].reason, SkipReason::AvailableMissing);
+    assert!(explicit.skipped_items.is_empty());
+    assert!(
+        review(&d, &format!("{table}{git}{git}2 upgrades available."))?
+            .skipped_items
+            .is_empty()
+    );
+    for (old, new, reason) in [
+        ("0.0.1", "2.56.1.2", SkipReason::InstalledMissing),
+        ("0.0.1", "9.9.9.9", SkipReason::BothMissing),
+        ("2.51.0", "private-text", SkipReason::UnsupportedVersion),
+    ] {
+        let result = review(
+            &d,
+            &format!("{table}Git  Git.Git {old:<8}{new}\n1 upgrade available."),
+        )?;
+        assert_eq!(result.skipped_items[0].reason, reason);
+        let json = serde_json::to_string(&result)?;
+        assert!(!json.contains("private-text") && !json.contains("target"));
+    }
     for bad in [
         "Git  Git.Git 2.51.0  9.9.9.9",
         "Git  Git.Git 2.51.0  2.51.0",
