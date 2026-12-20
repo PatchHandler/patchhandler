@@ -14,6 +14,8 @@ The default unsigned Apple silicon candidate built from `b7b8022345b7033eb6ab5c8
 | Features | Default Mac build; direct installation pilots disabled |
 | Distribution | Local candidate only; no new release or signing performed |
 
+Local codesign and Gatekeeper assessment of this exact candidate both reject the incomplete application resource seal. The executable has linker-generated ad-hoc metadata without a team identity. This is an observed unsigned-distribution limitation; a source launch is not evidence of clean-machine acceptance.
+
 This archive is for application/package checks. A Code installation test requires a separately built opt-in pilot from the same reviewed source. Do not describe the default candidate as an installation-enabled build. Rebuilt archives can have different hashes because timestamps are not normalized; identify the actual transferred file before testing.
 
 ## Read-only target checks
