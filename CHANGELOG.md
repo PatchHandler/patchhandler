@@ -1,4 +1,5 @@
 # Unreleased
+Check for conflicting local package manager directories before reviewing and launching Windows installs.
 Skip active mapped Windows apps during package review and recheck local exclusions and inventory before launch.
 Generate catalog artwork once in the desktop crate when a companion app reuses launcher branding.
 Keep publisher matches in CLI and MCP search and group exact Windows and Mac aliases under reviewed apps.

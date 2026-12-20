@@ -824,8 +824,25 @@ fn manager_checks(
     Ok(())
 }
 
+#[cfg(any(windows, test))]
+fn fresh_source(package: &str, evidence: &crate::managers::Evidence) -> Result<()> {
+    if let Some((id, _, _, _)) = crate::known_products().find(|p| p.1 == package)
+        && let Some(reason) = manager_warning(evidence, id)
+    {
+        return Err(reason.message().into());
+    }
+    if let Some(manager) = evidence.windows_conflict(package) {
+        return Err(InstallState::ManagerRecord(manager).message().into());
+    }
+    if evidence.unreadable != 0 {
+        return Err(InstallState::ManagerUnavailable.message().into());
+    }
+    Ok(())
+}
+
 #[cfg(windows)]
 pub(crate) fn check_manager_install(cache: &Path, package: &str, version: &str) -> Result<()> {
+    fresh_source(package, &crate::managers::scan())?;
     manager_checks(cache, package, version, inventory::scan, processes)
 }
 
@@ -1747,5 +1764,25 @@ fn manager_checks_preserve_open_and_excluded_apps() -> Result<()> {
             .contains("settings")
     );
     manager_checks(dir, package, "1.3", empty, || Some(BTreeSet::new()))?;
+    Ok(())
+}
+
+#[test]
+fn fresh_package_respects_other_manager_evidence() -> Result<()> {
+    use crate::managers::{Evidence, Manager};
+    let mut evidence = Evidence::default();
+    fresh_source("Mozilla.Firefox", &evidence)?;
+    evidence
+        .matches
+        .insert(("mozilla.firefox", Manager::Chocolatey));
+    assert!(
+        fresh_source("Mozilla.Firefox", &evidence)
+            .unwrap_err()
+            .to_string()
+            .contains("Chocolatey")
+    );
+    fresh_source("Mozilla.FirefoxESR", &evidence)?;
+    evidence.unreadable = 1;
+    assert!(fresh_source("Other.App", &evidence).is_err());
     Ok(())
 }
