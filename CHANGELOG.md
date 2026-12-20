@@ -1,5 +1,7 @@
 # Unreleased
 
+Bind each optional companion action to its own single-use confirmation.
+
 Prioritize exact catalog matches and numeric Python branches in Discover, CLI and MCP. Use the same result order for keyboard and pointer selection.
 
 Dismiss pending reviews on Mac Hide and prevent late archive checks from reopening a dismissed review on either desktop.

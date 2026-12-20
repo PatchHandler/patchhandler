@@ -402,7 +402,8 @@ pub struct Desktop {
     refresh: bool,
     daily: Option<crate::DailyControl>,
     reports: &'static [crate::ReportView],
-    action: Option<crate::ManualAction>,
+    actions: Vec<crate::ManualAction>,
+    pending_action: Option<usize>,
     schedule_options: patchhandler::schedule::daily::Options,
     daily_time: crate::DailyTime,
     daily_state: Option<Result<Option<crate::DailyTime>, String>>,
@@ -598,6 +599,30 @@ fn schedule_summary_distinguishes_preview_from_active_checks() {
     );
 }
 
+fn confirm_action(
+    pending: &mut Option<usize>,
+    index: usize,
+    displayed: Option<&str>,
+    prompt: &str,
+) -> bool {
+    if *pending != Some(index) || displayed != Some(prompt) {
+        return false;
+    }
+    *pending = None;
+    true
+}
+
+#[test]
+fn host_confirmation_requires_matching_action_and_visible_prompt_once() {
+    let mut pending = None;
+    assert!(!confirm_action(&mut pending, 0, Some("check"), "check"));
+    pending = Some(1);
+    assert!(!confirm_action(&mut pending, 0, Some("check"), "check"));
+    assert!(!confirm_action(&mut pending, 1, Some("changed"), "check"));
+    assert!(confirm_action(&mut pending, 1, Some("check"), "check"));
+    assert!(!confirm_action(&mut pending, 1, Some("check"), "check"));
+}
+
 fn take_visible_result(
     active: &mut bool,
     expected_tab: usize,
@@ -708,7 +733,7 @@ impl Desktop {
         cx: &mut Context<Self>,
         daily: Option<crate::DailyControl>,
         reports: &'static [crate::ReportView],
-        action: Option<crate::ManualAction>,
+        actions: Vec<crate::ManualAction>,
         primary: Option<crate::instance::Primary>,
     ) -> Self {
         let resident = primary.is_some();
@@ -869,7 +894,8 @@ impl Desktop {
             refresh: false,
             daily: if demo { None } else { daily },
             reports,
-            action,
+            actions,
+            pending_action: None,
             schedule_options: Default::default(),
             daily_time: crate::DailyTime { hour: 9, minute: 0 },
             daily_state: None,
@@ -1139,6 +1165,7 @@ impl Desktop {
         }));
     }
     fn clear_install_reviews(&mut self) {
+        self.pending_action = None;
         self.review_timer = None;
         self.evidence = None;
         self.archive = None;
@@ -3210,7 +3237,8 @@ impl Render for Desktop {
                     ),
                 });
             }
-            if let Some(action) = self.action
+            if let Some(index) = self.pending_action
+                && let Some(action) = self.actions.get(index).copied()
                 && self.tab == 5
                 && !self.busy
                 && !self.daily_wait
@@ -3218,9 +3246,14 @@ impl Render for Desktop {
                 && details == action.prompt
             {
                 content = content.child(div().flex().justify_end().child(
-                    button("host-confirm", action.confirm, c).on_click(cx.listener(
+                    button(("host-confirm", index), action.confirm, c).on_click(cx.listener(
                         move |this, _, _, cx| {
-                            if this.details.as_deref() == Some(action.prompt) {
+                            if confirm_action(
+                                &mut this.pending_action,
+                                index,
+                                this.details.as_deref(),
+                                action.prompt,
+                            ) {
                                 this.host_task(
                                     action.title,
                                     "Working... Closing this view does not cancel the operation.",
@@ -3522,7 +3555,7 @@ impl Render for Desktop {
                             ),
                     );
                 }
-                if !self.reports.is_empty() {
+                if !self.reports.is_empty() || !self.actions.is_empty() {
                     let mut actions = div().flex().flex_wrap().gap_2();
                     for (index, report) in self.reports.iter().copied().enumerate() {
                         actions = actions.child(
@@ -3532,12 +3565,15 @@ impl Render for Desktop {
                                 ),
                         );
                     }
-                    if let Some(action) = self.action {
+                    for (index, action) in self.actions.iter().copied().enumerate() {
                         actions = actions.child(
-                            self.settings_button("host-action", action.title, c, cx)
+                            self.settings_button(("host-action", index), action.title, c, cx)
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     if !this.busy && !this.demo && !this.daily_wait && this.tab == 5
                                     {
+                                        this.clear_install_reviews();
+                                        this.pending_action = Some(index);
+                                        this.details_scroll.set_offset(Default::default());
                                         this.details = Some(action.prompt.to_owned());
                                         cx.notify();
                                     }

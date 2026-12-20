@@ -71,9 +71,16 @@ pub fn run_with_action(
     reports: &'static [ReportView],
     action: Option<ManualAction>,
 ) {
+    run_with_actions(daily, reports, action.into_iter().collect())
+}
+pub fn run_with_actions(
+    daily: Option<DailyControl>,
+    reports: &'static [ReportView],
+    actions: Vec<ManualAction>,
+) {
     let primary = if daily.is_none()
         && reports.is_empty()
-        && action.is_none()
+        && actions.is_empty()
         && !std::env::args().any(|arg| arg == "--demo")
     {
         match model::cache().and_then(|root| instance::claim(&root).map_err(|e| e.to_string())) {
@@ -108,7 +115,7 @@ pub fn run_with_action(
                 }),
                 ..Default::default()
             },
-            move |w, cx| cx.new(|cx| ui::Desktop::open(w, cx, daily, reports, action, primary)),
+            move |w, cx| cx.new(|cx| ui::Desktop::open(w, cx, daily, reports, actions, primary)),
         )
         .detach_and_log_err(cx);
         cx.activate(true);
