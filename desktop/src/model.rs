@@ -204,6 +204,9 @@ pub fn cache() -> Result<PathBuf, String> {
         .ok_or_else(|| "Local profile unavailable".into())
 }
 pub fn catalog() -> PathBuf {
+    if let Some(root) = crate::HOST_CATALOG.get() {
+        return root.clone();
+    }
     let next = std::env::current_exe()
         .ok()
         .and_then(|e| e.parent().map(|p| p.join("catalog")));

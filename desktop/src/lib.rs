@@ -8,6 +8,26 @@ mod ui;
 use gpui::{App, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size};
 pub use patchhandler::schedule::daily::{Action as DailyAction, Time as DailyTime};
 
+static HOST_CATALOG: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
+/// Alternate desktop hosts may supply their signed catalog location before startup.
+/// This changes only directory discovery. Signature and expiry checks still apply.
+pub fn set_host_catalog(path: &std::path::Path) -> std::io::Result<()> {
+    if !path.is_absolute() || !path.is_dir() {
+        return Err(std::io::Error::other(
+            "Expected an absolute catalog directory",
+        ));
+    }
+    HOST_CATALOG
+        .set(path.to_owned())
+        .map_err(|_| std::io::Error::other("Catalog already configured"))
+}
+
+#[test]
+fn host_catalog_rejects_relative_paths() {
+    assert!(set_host_catalog(std::path::Path::new("catalog")).is_err());
+}
+
 fn bundled_control() -> Option<DailyControl> {
     let cli = std::env::current_exe()
         .ok()?
