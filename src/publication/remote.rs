@@ -16,7 +16,7 @@ pub(super) fn get(url: &str, limit: usize) -> Result<Vec<u8>> {
     let mut cmd = Command::new(curl);
     cmd.args([
         "-q",
-        "-fsS",
+        "-fs",
         "--proto",
         "=https",
         "--max-time",
@@ -31,11 +31,107 @@ pub(super) fn get(url: &str, limit: usize) -> Result<Vec<u8>> {
     if url == HEAD {
         cmd.args(["-H", "Accept: application/vnd.github.sha"]);
     }
-    let out = cmd.arg(url).output()?;
-    if !out.status.success() || out.stderr != b"200" || out.stdout.len() > limit {
+    cmd.arg(url);
+    bounded_fetch(
+        limit,
+        || {
+            let out = cmd.output()?;
+            Ok((out.status.code(), out.stderr, out.stdout))
+        },
+        std::thread::sleep,
+    )
+}
+
+type Attempt = (Option<i32>, Vec<u8>, Vec<u8>);
+
+fn bounded_fetch(
+    limit: usize,
+    mut attempt: impl FnMut() -> Result<Attempt>,
+    delay: impl FnOnce(std::time::Duration),
+) -> Result<Vec<u8>> {
+    // curl exit codes: https://curl.se/docs/manpage.html#EXIT-CODES
+    // Only retry transport failures. Never combine bytes across attempts.
+    let (code, status, body) = attempt()?;
+    let retry = body.len() <= limit
+        && matches!(
+            (code, status.as_slice()),
+            (Some(6 | 7 | 28 | 56), b"000") | (Some(18 | 28 | 56), b"200")
+        );
+    let (code, status, body) = if retry {
+        drop(body);
+        delay(std::time::Duration::from_secs(2));
+        attempt()?
+    } else {
+        (code, status, body)
+    };
+    if code != Some(0) || status != b"200" || body.len() > limit {
         return Err("failed to fetch bounded catalog response".into());
     }
-    Ok(out.stdout)
+    Ok(body)
+}
+
+#[test]
+fn transient_catalog_fetch() -> Result<()> {
+    for (code, status) in [
+        (6, "000"),
+        (7, "000"),
+        (28, "000"),
+        (18, "200"),
+        (56, "200"),
+    ] {
+        let mut calls = 0;
+        let mut waits = 0;
+        let bytes = bounded_fetch(
+            4,
+            || {
+                calls += 1;
+                if calls == 1 {
+                    Ok((Some(code), status.as_bytes().to_vec(), vec![9]))
+                } else {
+                    Ok((Some(0), b"200".to_vec(), vec![1, 2, 3]))
+                }
+            },
+            |duration| {
+                assert_eq!(duration.as_secs(), 2);
+                waits += 1;
+            },
+        )?;
+        assert_eq!(bytes, [1, 2, 3]);
+        assert_eq!((calls, waits), (2, 1));
+    }
+    let mut calls = 0;
+    assert!(
+        bounded_fetch(
+            4,
+            || {
+                calls += 1;
+                Ok((Some(28), b"000".to_vec(), vec![]))
+            },
+            |_| {}
+        )
+        .is_err()
+    );
+    assert_eq!(calls, 2);
+    for (code, status, size) in [
+        (60, "000", 0),
+        (22, "429", 0),
+        (22, "503", 0),
+        (0, "302", 0),
+        (0, "200", 5),
+        (18, "200", 5),
+        (56, "403", 0),
+        (0, "000", 0),
+    ] {
+        assert!(
+            bounded_fetch(
+                4,
+                || Ok((Some(code), status.as_bytes().to_vec(), vec![0; size])),
+                |_| panic!("unexpected retry")
+            )
+            .is_err()
+        );
+    }
+    Ok(())
 }
 
 pub fn refresh(cache: &Path, platform: &str, id: &str) -> Result<Record> {

@@ -34,3 +34,7 @@ Use RENAME_SWAP for the separately approved update path. Move staging into an ex
 ### ZIP verification
 
 Use the pinned Rust zip crate on macOS and in offline tests with default features disabled and only the DEFLATE backend enabled. Its entry reader, duplicate detection and overlap checks let PatchHandler enforce per-entry paths, types and output limits before creating files. Avoid invoking a general-purpose extractor on publisher data. The application controls all destination names and link creation.
+
+## Catalog connection recovery
+
+The shared Windows and macOS metadata fetcher retries a transient DNS, connection, timeout or interrupted transfer failure once after two seconds. Each attempt uses a fresh output buffer and the same HTTPS URL, byte cap and 15-second timeout. The bound applies per file. HTTP errors, certificate errors and signature or content failures receive no retries. No new scheduled task or wakeup is created. See [curl exit codes](https://curl.se/docs/manpage.html#EXIT-CODES). Reproduce offline with `cargo test --locked transient_catalog_fetch`.
