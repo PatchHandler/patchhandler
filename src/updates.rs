@@ -62,6 +62,9 @@ impl Review {
                         "Multiple copies found. Update each copy separately."
                     }
                     "update_excluded" => "Skipped by your update settings.",
+                    "local_copy_unverified" => {
+                        "Could not verify the installed VS Code file and Microsoft signature. Check the installation before updating."
+                    }
                     "architecture_mismatch"
                     | "architecture_unverified"
                     | "variant_unverified"
@@ -300,7 +303,7 @@ fn code_user_status(
         return "variant_unverified";
     }
     let Some((version, actual)) = binary() else {
-        return "architecture_unverified";
+        return "local_copy_unverified";
     };
     if actual != arch {
         return "architecture_mismatch";
@@ -314,7 +317,7 @@ fn code_user_status(
 #[cfg(windows)]
 fn installed_code(
     item: &Instance,
-    receipt: Option<&crate::installer::Artifact>,
+    artifact: &crate::installer::Artifact,
 ) -> Option<(String, &'static str)> {
     let root = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
     if !root.is_absolute() {
@@ -338,7 +341,7 @@ fn installed_code(
     {
         return None;
     }
-    let file = checked_executable(&exe, receipt)?;
+    let file = checked_executable(&exe, Some(artifact))?;
     let version =
         crate::runtime::windows_version::resource(&exe, "Visual Studio Code", "electron.exe")?;
     let arch = pe_arch(file)?;
@@ -397,7 +400,7 @@ fn windows_compatible(
     if a.id == "microsoft.visualstudiocode" {
         return Some(
             a.format == "exe"
-                && code_user_status(item, &a.architecture, || installed_code(item, receipt))
+                && code_user_status(item, &a.architecture, || installed_code(item, a))
                     == "verify_only",
         );
     }
@@ -525,7 +528,7 @@ fn status(
             if active.is_none() {
                 return "running_state_unknown";
             }
-            return code_user_status(item, &a.architecture, || installed_code(item, None));
+            return code_user_status(item, &a.architecture, || installed_code(item, a));
         }
         return "unsupported_installer";
     }
@@ -1289,7 +1292,7 @@ fn code_user_setup_requires_matching_copy() {
     assert_eq!(code_user_status(&item, "x64", good), "verify_only");
     assert_eq!(
         code_user_status(&item, "x64", || None),
-        "architecture_unverified"
+        "local_copy_unverified"
     );
     assert_eq!(
         code_user_status(&item, "x64", || Some(("1.134.0".into(), "x86"))),
@@ -1835,12 +1838,16 @@ fn installed_code_publisher_fixture() {
         "../catalog/installers/windows/x64/microsoft.visualstudiocode.json"
     ))
     .unwrap();
+    assert_eq!(compatible(&item, &artifact), Some(true));
     assert_eq!(windows_compatible(&item, &artifact, true), Some(true));
     let other: crate::installer::Artifact = serde_json::from_str(include_str!(
         "../catalog/installers/windows/x64/mozilla.firefox.json"
     ))
     .unwrap();
-    assert!(installed_code(&item, Some(&other)).is_none());
+    assert_eq!(
+        code_user_status(&item, "x64", || installed_code(&item, &other)),
+        "local_copy_unverified"
+    );
     // Synthetic receipt in an isolated profile for the version already on disk.
     let mut local = artifact;
     let version = item.version.as_deref().unwrap();
