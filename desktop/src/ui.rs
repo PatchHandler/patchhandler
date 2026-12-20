@@ -268,6 +268,7 @@ pub struct Desktop {
 
     query: String,
     chosen_updates: BTreeSet<&'static str>,
+    imported: Option<model::ImportedList>,
     queue: BTreeSet<&'static str>,
     #[cfg(windows)]
     manager_results: Option<String>,
@@ -552,6 +553,7 @@ impl Desktop {
 
             query: String::new(),
             chosen_updates: BTreeSet::new(),
+            imported: None,
             queue: BTreeSet::new(),
             #[cfg(windows)]
             manager_results: None,
@@ -625,6 +627,7 @@ impl Desktop {
         cx.notify();
     }
     fn clear_install_reviews(&mut self) {
+        self.imported = None;
         #[cfg(all(
             feature = "firefox-pilot",
             any(target_os = "macos", all(windows, target_arch = "x86_64"))
@@ -1284,6 +1287,13 @@ impl Desktop {
         cx.notify();
     }
     fn paste_list(&mut self, cx: &mut Context<Self>) {
+        if self.busy || self.tab != 3 {
+            return;
+        }
+        self.clear_install_reviews();
+        self.pending = None;
+        self.retry.clear();
+        self.details_scroll.set_offset(Default::default());
         let arch = match std::env::consts::ARCH {
             "x86_64" => "x64",
             "aarch64" => "arm64",
@@ -1305,7 +1315,16 @@ impl Desktop {
                 .map_err(|e| e.to_string())
             });
         self.details = Some(match result {
-            Ok(review) => review.summary(),
+            Ok(review) => {
+                let preview = model::ImportedList::preview(
+                    &review,
+                    &self.data.sections[0],
+                    &self.data.sections[3],
+                );
+                let text = preview.text.clone();
+                self.imported = Some(preview);
+                text
+            }
             Err(e) => format!("Cannot import list. {e}"),
         });
         cx.notify();
@@ -2118,6 +2137,35 @@ impl Render for Desktop {
                         .rounded_md()
                         .child(details.clone()),
                 );
+            if let Some(list) = &self.imported
+                && self.tab == 3
+                && !self.busy
+                && !self.prefs_error
+                && list.text == *details
+                && !list.ids.is_empty()
+            {
+                content = content.child(
+                    div().flex().justify_end().child(
+                        button(
+                            "review-import",
+                            format!("Review imported apps ({})", list.ids.len()),
+                            c,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if !this.busy
+                                && this.tab == 3
+                                && !this.prefs_error
+                                && let Some(list) = this.imported.take()
+                                && this.details.as_ref() == Some(&list.text)
+                            {
+                                this.details_scroll.set_offset(Default::default());
+                                this.review_ids(list.ids, cx);
+                                cx.notify();
+                            }
+                        })),
+                    ),
+                );
+            }
             #[cfg(windows)]
             if self.tab == 3
                 && !self.busy

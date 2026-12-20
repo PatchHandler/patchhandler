@@ -858,6 +858,95 @@ impl Retry {
         }
     }
 }
+/// Clipboard data is never an approval. Only exact IDs with a verified
+/// platform artifact and an available discovery row reach local preflight.
+pub(crate) struct ImportedList {
+    pub text: String,
+    pub ids: Vec<String>,
+}
+impl ImportedList {
+    pub fn preview(
+        review: &patchhandler::portable::Review,
+        installed: &[Row],
+        discover: &[Row],
+    ) -> Self {
+        let items = review.plan.as_ref().map(|p| p.items()).unwrap_or_default();
+        Self::from_items(items, &review.unsupported, installed, discover)
+    }
+    fn from_items(
+        items: &[patchhandler::publication::plan::Selection],
+        unsupported: &[String],
+        installed: &[Row],
+        discover: &[Row],
+    ) -> Self {
+        let mut ids = Vec::new();
+        let mut text = String::from(
+            "Imported apps\nReview checks this computer before any download. Your Discover selection stays separate.\n",
+        );
+        for item in items {
+            let matches = |r: &Row| r.id == Some(item.id.as_str());
+            let status = if installed.iter().any(matches)
+                || discover.iter().any(|r| matches(r) && r.installed)
+            {
+                "Already installed"
+            } else if !discover.iter().any(matches) {
+                "Unavailable for this computer"
+            } else if let Some(reason) = patchhandler::download::skip_reason(item, true) {
+                reason
+            } else {
+                ids.push(item.id.clone());
+                "Ready for review"
+            };
+            text.push_str(&format!(
+                "\n{} {}  |  {status}\n{}",
+                item.name, item.version, item.id
+            ));
+        }
+        for id in unsupported {
+            text.push_str(&format!("\n{id}  |  Unknown app"));
+        }
+        Self { text, ids }
+    }
+}
+#[cfg(any(windows, target_os = "macos"))]
+#[test]
+fn import_review_filters_by_identity_installation_and_artifact() {
+    use patchhandler::{installer::Artifact, publication::plan::Selection};
+    let id = "mozilla.firefox";
+    let mut row = Row::new("Firefox", String::new(), "Verified", String::new());
+    row.id = Some(id);
+    let mut artifact = Artifact::expected(id, "162.0", std::env::consts::OS, "x64").unwrap();
+    artifact.sha256 = "ab".repeat(32);
+    let mut items = [Selection {
+        id: id.into(),
+        name: "Firefox".into(),
+        version: "162.0".into(),
+        artifact: Some(artifact),
+        privileges: "",
+        interaction: "",
+        status: "preview_only",
+    }];
+    let rows = std::slice::from_ref(&row);
+    let preview = ImportedList::from_items(&items, &["other.firefox".into()], &[], rows);
+    assert_eq!(preview.ids, [id]);
+    assert!(preview.text.contains("other.firefox  |  Unknown app"));
+    assert!(
+        ImportedList::from_items(&items, &[], rows, rows)
+            .ids
+            .is_empty()
+    );
+    assert!(
+        ImportedList::from_items(&items, &[], &[], &[])
+            .ids
+            .is_empty()
+    );
+    items[0].artifact = None;
+    assert!(
+        ImportedList::from_items(&items, &[], &[], rows)
+            .ids
+            .is_empty()
+    );
+}
 pub fn retry_selection(
     retry: &[Retry],
 ) -> Option<(usize, std::collections::BTreeSet<&'static str>)> {

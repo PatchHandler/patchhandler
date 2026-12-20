@@ -1,4 +1,6 @@
 # Unreleased
+Review eligible apps directly from an imported desktop list while keeping manual selections separate.
+
 Stop active verification downloads from Downloads, including stalled connections and single-item checks.
 
 Stop Windows installation batches when runtime preservation is uncertain or saving an installer result fails.

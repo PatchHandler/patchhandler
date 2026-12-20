@@ -170,7 +170,7 @@ patchhandler import selected.txt windows x64 --json
 patchhandler import selected.txt macos arm64
 ```
 
-Without IDs, export includes all confidently mapped installed products. Without a target, import uses the current OS and process architecture. In the desktop, use Installed > Copy mapped IDs for the entire mapped inventory, or select products under Discover and choose Copy list. Discover > Preview clipboard reads list text only on request. Clipboard contents can be visible to other applications or synced by the OS.
+Without IDs, export includes all confidently mapped installed products. Without a target, import uses the current OS and process architecture. In the desktop, use Installed > Copy app list for the entire mapped inventory, or select products under Discover and choose Copy list. Discover > Import app list reads clipboard text only on request. The preview separates installed, unavailable and unknown apps. Choose Review imported apps to recheck eligible IDs against this computer without changing your Discover selection. Downloads and installations require separate confirmation. Clipboard contents can be visible to other applications or synced by the OS.
 
 MCP export_software_list takes selected IDs. import_software_list takes text, platform and architecture. Only mcp --inventory enables export_installed_list. No MCP file paths are accepted.
 
