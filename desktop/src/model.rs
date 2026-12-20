@@ -160,8 +160,13 @@ impl Data {
                 row.winget_index = Some(i);
                 row.keywords = Some(
                     format!(
-                        "{} {} {} {} {}",
-                        row.name, row.meta, p.id, p.name, p.publisher
+                        "{} {} {} {} {} {}",
+                        row.name,
+                        row.meta,
+                        p.id,
+                        p.name,
+                        p.publisher,
+                        row.keywords.as_deref().unwrap_or_default()
                     )
                     .to_lowercase(),
                 );
@@ -428,6 +433,62 @@ fn notice_row(f: &report::Notice, name: &str, version: &str, time: u64) -> Row {
     row.alert = affected;
     row
 }
+fn release_security(
+    feed: Option<&patchhandler::advisory::Feed>,
+    platform: &str,
+    version: &str,
+) -> String {
+    use patchhandler::advisory::ReleaseStatus::*;
+    let mut rows = Vec::new();
+    if let Some(feed) = feed.filter(|f| f.channel == "stable") {
+        for item in &feed.entries {
+            let Some(status) = item.release_status(platform, version) else {
+                continue;
+            };
+            let title = item
+                .description(&feed.id)
+                .map(|d| format!("  /  {}", d.title))
+                .unwrap_or_default();
+            let kev = if item.kev_added.is_some() {
+                "  /  CISA KEV"
+            } else {
+                ""
+            };
+            let fix = item
+                .fixed
+                .as_deref()
+                .map(|v| format!("  /  Fix {v}"))
+                .unwrap_or_default();
+            rows.push((
+                status,
+                item.kev_added.is_none(),
+                std::cmp::Reverse((item.score * 10.) as u32),
+                format!("{}{}  /  {}{kev}{fix}", item.cve, title, item.severity),
+            ));
+        }
+    }
+    if rows.is_empty() {
+        return "Security coverage unavailable for this release.".into();
+    }
+    rows.sort();
+    let mut text = format!("Security for {version} ({platform})  /  Partial coverage");
+    let mut group = None;
+    for (status, _, _, line) in rows {
+        if group != Some(status) {
+            let label = match status {
+                Affected => "Published affected range includes this version",
+                Unknown => "Impact unverified",
+                Fixed => "Fixed in this release",
+                Earlier => "Fixed in earlier releases",
+            };
+            text.push_str(&format!("\n\n{label}"));
+            group = Some(status);
+        }
+        text.push_str(&format!("\n{line}"));
+    }
+    text
+}
+
 pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String> {
     let cache = cache()?;
     let _activity = if demo {
@@ -621,16 +682,20 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
     notices.sort_by(|(a, _), (b, _)| a.priority().cmp(&b.priority()));
     data.sections[2] = notices.into_iter().map(|(_, row)| row).collect();
     for (id, _, _, name) in patchhandler::known_products() {
+        let mut security = None;
         let mut row = match publication::lookup(&folder, &cache, os, id, time) {
-            Ok((record, _, _)) => Row::new(
-                name,
-                format!("{}    /    {}    /    stable", record.version, os),
-                "Verified",
-                format!(
-                    "{}\n{}\nSelect supported apps to preview an installation plan.",
-                    id, record.url
-                ),
-            ),
+            Ok((record, _, feed)) => {
+                security = Some(release_security(feed.as_ref(), os, &record.version));
+                Row::new(
+                    name,
+                    format!("{}    /    {}    /    stable", record.version, os),
+                    "Verified",
+                    format!(
+                        "{}\n{}\nSelect supported apps to preview an installation plan.",
+                        id, record.url
+                    ),
+                )
+            }
             Err(_) if !PRODUCTS.iter().any(|p| p.0 == id) => continue,
             Err(_) => Row::new(
                 name,
@@ -650,6 +715,11 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
                 .any(|item| item.id == Some(id))
         {
             row.mark_installed();
+        }
+        if let Some(summary) = security {
+            row.detail.push_str(&format!("\n\n{summary}"));
+            row.keywords =
+                Some(format!("{} {} {} {summary}", row.name, row.meta, row.status).to_lowercase());
         }
         data.sections[3].push(row)
     }
@@ -1902,6 +1972,32 @@ fn rollback_actions_require_same_product_version_increase() {
     change.before = Some(entry("python", "3.11.8"));
     change.after = Some(entry("python", "3.11.9"));
     assert!(previous_version(&change).is_none());
+}
+
+#[test]
+fn discover_security_uses_the_listed_version_and_platform() {
+    let chrome: patchhandler::advisory::Feed = serde_json::from_str(include_str!(
+        "../../catalog/vulnerabilities/google.chrome.json"
+    ))
+    .unwrap();
+    for (version, heading) in [
+        ("159.0.8154.111", "Impact unverified"),
+        ("159.0.8154.112", "Fixed in this release"),
+        ("159.0.8154.113", "Fixed in earlier releases"),
+    ] {
+        let text = release_security(Some(&chrome), "windows", version);
+        assert!(text.contains(heading) && text.contains("CVE-2026-155242"));
+        assert!(!text.contains("Published affected range"));
+    }
+    let firefox: patchhandler::advisory::Feed = serde_json::from_str(include_str!(
+        "../../catalog/vulnerabilities/mozilla.firefox.json"
+    ))
+    .unwrap();
+    let text = release_security(Some(&firefox), "windows", "131.0.1");
+    assert!(text.contains("Published affected range includes this version\nCVE-2024-9680"));
+    assert!(text.contains("CISA KEV"));
+    assert!(!release_security(Some(&firefox), "macos", "136.0.4").contains("CVE-2025-2857"));
+    assert!(release_security(None, "windows", "1.0").contains("unavailable"));
 }
 
 #[test]

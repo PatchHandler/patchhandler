@@ -9,6 +9,8 @@
 
 [Light icon](desktop/mark.svg) · [Dark icon](desktop/mark-dark.svg) · [App icons and credits](icons/)
 
+Discover searches reviewed CVE IDs and titles alongside app names. Details compare the listed stable version on this OS with the signed advisory feed. They distinguish published affected ranges, unknown impact, fixes in this release and earlier fixes. Other directory versions may differ. Use Vulnerabilities for installed copies.
+
 This revision adds Windows and macOS listings for Edge, Brave, Slack, Zoom and HandBrake. They appear in Discover only after verification. Windows inventory recognizes the exact Microsoft Edge registry identity separately from WebView2. macOS inventory recognizes the five stable bundle IDs. These mappings authorize no installs. Scheduled refresh skips optional IDs absent from a verified manifest so other installed apps still refresh. Test with `cargo test --locked identity_constraints`, `cargo test --locked optional_products` and `cargo test --locked immutable_fetch`.
 
 The sidebar counts searchable listings, distinct app/version pairs and tracked CVEs. These totals describe the catalog, not the current device. Matching product IDs share one entry across sources. Runtime series keep their separate IDs. Unmapped packages can represent multiple editions of the same app.

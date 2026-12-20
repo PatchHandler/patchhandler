@@ -1,4 +1,13 @@
 mod descriptions;
+#[derive(serde::Serialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum ReleaseStatus {
+    Affected,
+    Unknown,
+    Fixed,
+    Earlier,
+}
+
 use crate::numeric;
 pub use descriptions::Description;
 use serde::{Deserialize, Serialize};
@@ -191,6 +200,21 @@ impl Advisory {
         }
     }
 
+    /// Classify a listed stable release independently of any installed copy.
+    pub fn release_status(&self, platform: &str, version: &str) -> Option<ReleaseStatus> {
+        use ReleaseStatus::*;
+        let current = numeric(version)?;
+        match self.assess(platform, "stable", version) {
+            Finding::NotApplicable => None,
+            Finding::Affected => Some(Affected),
+            Finding::Unknown => Some(Unknown),
+            Finding::OutsideRange => match numeric(self.fixed.as_deref()?)?.cmp(&current) {
+                std::cmp::Ordering::Equal => Some(Fixed),
+                std::cmp::Ordering::Less => Some(Earlier),
+                std::cmp::Ordering::Greater => None,
+            },
+        }
+    }
     pub fn assess(&self, platform: &str, channel: &str, version: &str) -> Finding {
         if channel != "stable" || !matches!(platform, "windows" | "macos") {
             return Finding::Unknown;

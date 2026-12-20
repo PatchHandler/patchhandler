@@ -3452,6 +3452,7 @@ dependencies = [
  "patchhandler",
  "raw-window-handle",
  "resvg",
+ "serde_json",
  "tempfile",
  "tray-icon",
  "windows-sys 0.61.2",
