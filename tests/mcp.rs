@@ -74,6 +74,10 @@ fn run(local: bool) -> Vec<Value> {
  ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"mozilla.firefox","version":"162.*"}})),
  ("tools/call",json!({"name":"check_rollback","arguments":{"id":"mozilla.firefox","version":"131.0.1"}})),
  ("tools/call",json!({"name":"check_rollback","arguments":{"id":"mozilla.firefox","version":"131.0.1","apply":true}})),
+ ("tools/call",json!({"name":"prepare_all_updates","arguments":{}})),
+ ("tools/call",json!({"name":"prepare_all_updates","arguments":{"approved":true}})),
+ ("tools/call",json!({"name":"prepare_all_updates","arguments":{"ids":["mozilla.firefox"]}})),
+ ("tools/call",json!({"name":"prepare_update","arguments":{"ids":[]}})),
  ].into_iter().enumerate(){
  let mut request=json!({"jsonrpc":"2.0","method":method,"params":params});
  if i!=3{request["id"]=json!(i)}
@@ -96,7 +100,28 @@ fn run(local: bool) -> Vec<Value> {
 fn stdio_boundaries() {
     for local in [false, true] {
         let r = run(local);
-        assert_eq!(r.len(), 33);
+        assert_eq!(r.len(), 37);
+        for i in [34, 35, 36] {
+            assert_eq!(r[i]["error"]["code"], -32602);
+        }
+        if !local {
+            assert_eq!(r[33]["error"]["code"], -32602);
+        } else if cfg!(any(windows, target_os = "macos")) {
+            let preview = &r[33]["result"]["structuredContent"];
+            assert_eq!(preview["preview_only"], true);
+            assert_eq!(preview["review"]["action"], "update");
+            assert_eq!(preview["fingerprint"].as_str().unwrap().len(), 64);
+            assert!(
+                preview["guidance"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("Update review")
+            );
+            assert!(preview["review"]["decisions"].is_array());
+            for field in ["location", "identity", "approval", "command", "arguments"] {
+                assert!(!preview.to_string().contains(&format!("\"{field}\":")));
+            }
+        }
         assert_eq!(r[32]["error"]["code"], -32602);
         if !local {
             assert_eq!(r[31]["error"]["code"], -32602);
@@ -135,7 +160,7 @@ fn stdio_boundaries() {
         assert_eq!(
             r[4]["result"]["tools"].as_array().unwrap().len(),
             if local {
-                17 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
+                18 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
             } else {
                 8
             }

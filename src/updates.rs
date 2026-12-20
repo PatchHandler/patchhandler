@@ -70,6 +70,16 @@ impl Review {
         )
         .map(Some)
     }
+    /// Shared CLI/MCP preview. The fingerprint identifies the reviewed data
+    /// only, never permission to launch an installer.
+    pub fn preview_json(&self) -> Result<serde_json::Value> {
+        Ok(serde_json::json!({
+            "preview_only":true,
+            "review":self,
+            "fingerprint":self.fingerprint()?,
+            "guidance":self.desktop_summary()
+        }))
+    }
     pub fn desktop_summary(&self) -> String {
         let mut text = String::from("Update review");
         let mut count = 0;
@@ -2096,6 +2106,24 @@ fn update_verification_keeps_only_reviewed_targets() {
         unmapped: 0,
         protected: 0,
     };
+    let open = review("running");
+    let preview = open.preview_json().unwrap();
+    assert_eq!(preview["fingerprint"], open.fingerprint().unwrap());
+    assert_eq!(preview["review"]["targets"]["expires"], issued + 600);
+    assert!(
+        preview["guidance"]
+            .as_str()
+            .unwrap()
+            .contains("Skipped while open")
+    );
+    let excluded = review("update_excluded").preview_json().unwrap();
+    assert_ne!(preview["fingerprint"], excluded["fingerprint"]);
+    assert!(
+        excluded["guidance"]
+            .as_str()
+            .unwrap()
+            .contains("Skipped by your update settings")
+    );
     let limits = crate::download::Limits {
         workers: 2,
         bytes_per_second: 0,

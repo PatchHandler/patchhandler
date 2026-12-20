@@ -489,10 +489,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let requested = if ids == ["--all"] { &[][..] } else { ids };
             let review = patchhandler::updates::prepare(folder, &cache, requested)?;
             if json {
-                println!(
-                    "{}",
-                    serde_json::json!({"review":review,"fingerprint":review.fingerprint()?})
-                )
+                println!("{}", review.preview_json()?)
             } else {
                 println!("{}", review.summary())
             }

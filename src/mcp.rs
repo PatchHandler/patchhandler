@@ -70,6 +70,11 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
             json!({"id":id,"version":{"type":"string","maxLength":43}}),
         );
         add(
+            "prepare_all_updates",
+            "Preview all locally mapped installed apps, including skip reasons, exclusions and running state. The fingerprint identifies the review only. No approval or execution.",
+            json!({}),
+        );
+        add(
             "prepare_update",
             "Review selected installed products, exclusions and running state. No execution.",
             json!({"ids":{"type":"array","items":id,"minItems":1,"maxItems":32,"uniqueItems":true}}),
@@ -242,10 +247,13 @@ fn call(
                 policy.explain(arg("id"), arg("version"))?,
             )?)
         }
-        "prepare_update" => {
-            let ids: Vec<String> = serde_json::from_value(a["ids"].clone())?;
-            let review = patchhandler::updates::prepare(folder, cache, &ids)?;
-            Ok(json!({"review":review,"fingerprint":review.fingerprint()?}))
+        "prepare_update" | "prepare_all_updates" => {
+            let ids: Vec<String> = if name == "prepare_all_updates" {
+                Vec::new()
+            } else {
+                serde_json::from_value(a["ids"].clone())?
+            };
+            patchhandler::updates::prepare(folder, cache, &ids)?.preview_json()
         }
         "prepare_install" => {
             let ids: Vec<String> = serde_json::from_value(a["ids"].clone())?;

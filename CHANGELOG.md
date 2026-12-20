@@ -1,4 +1,6 @@
 # Unreleased
+Review all mapped updates in inventory-authorized MCP sessions and share desktop guidance with CLI JSON.
+
 Open validated publisher advisories and CVE records from expanded vulnerability details.
 
 Show fix status for confirmed vulnerabilities and expand technical evidence on demand.
