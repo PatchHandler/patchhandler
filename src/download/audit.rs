@@ -17,7 +17,7 @@ fn clock() -> io::Result<u64> {
         .as_secs())
 }
 
-#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum State {
     Approved,
@@ -30,8 +30,9 @@ pub enum State {
 pub enum Source {
     Cli,
     Desktop,
+    DesktopUpdates,
 }
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Receipt {
     pub source: Source,
@@ -107,11 +108,37 @@ impl Receipt {
             }
     }
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Journal {
     schema: u8,
     events: Vec<Receipt>,
+}
+// Older clients reject new enum variants in verification.json. The optional
+// index only selects a review screen and never grants permission to download.
+const ROUTES: &str = "verification-updates.json";
+fn route_key(e: &Receipt) -> (u64, String) {
+    (e.event, e.plan.clone())
+}
+fn routes(dir: &Path) -> Option<Vec<(u64, String)>> {
+    let mut bytes = Vec::new();
+    File::open(dir.join(ROUTES))
+        .ok()?
+        .take(16385)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.len() > 16384 {
+        return None;
+    }
+    let entries: Vec<(u64, String)> = serde_json::from_slice(&bytes).ok()?;
+    (entries.len() <= KEEP).then_some(entries)
+}
+fn persist(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
+    let mut temp = tempfile::NamedTempFile::new_in(dir)?;
+    temp.write_all(bytes)?;
+    temp.as_file().sync_all()?;
+    temp.persist(dir.join(name))?;
+    Ok(())
 }
 impl Journal {
     fn load(dir: &Path) -> io::Result<Self> {
@@ -130,7 +157,7 @@ impl Journal {
         if bytes.len() as u64 > MAX {
             return Err(io::Error::other("verification history too large"));
         }
-        let journal: Self = serde_json::from_slice(&bytes)
+        let mut journal: Self = serde_json::from_slice(&bytes)
             .map_err(|_| io::Error::other("invalid verification history"))?;
         if journal.schema != 1
             || journal.events.len() > KEEP
@@ -139,17 +166,33 @@ impl Journal {
         {
             return Err(io::Error::other("invalid verification history"));
         }
+        if let Some(index) = routes(dir) {
+            for e in &mut journal.events {
+                if e.source == Source::Desktop && e.publisher && index.contains(&route_key(e)) {
+                    e.source = Source::DesktopUpdates;
+                }
+            }
+        }
         Ok(journal)
     }
     fn save(&self, dir: &Path) -> io::Result<()> {
-        let mut temp = tempfile::NamedTempFile::new_in(dir)?;
-        let bytes = serde_json::to_vec(self)?;
+        let mut compatible = self.clone();
+        let mut index = Vec::new();
+        for e in &mut compatible.events {
+            if e.source == Source::DesktopUpdates {
+                index.push(route_key(e));
+                e.source = Source::Desktop;
+            }
+        }
+        let bytes = serde_json::to_vec(&compatible)?;
         if bytes.len() as u64 > MAX {
             return Err(io::Error::other("verification history too large"));
         }
-        temp.write_all(&bytes)?;
-        temp.as_file().sync_all()?;
-        temp.persist(dir.join("verification.json"))?;
+        persist(dir, "verification.json", &bytes)?;
+        // A missing hint must never prevent recording an outcome.
+        if !index.is_empty() || dir.join(ROUTES).exists() {
+            let _ = persist(dir, ROUTES, &serde_json::to_vec(&index)?);
+        }
         Ok(())
     }
     fn recover(&mut self) -> bool {
@@ -302,6 +345,44 @@ mod tests {
             assert!(r.summary().contains(label) && !r.summary().contains("MSI"));
             r.publisher = false;
             assert!(!r.valid());
+        }
+        Ok(())
+    }
+    #[test]
+    fn update_retry_source_survives_history_reload() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let a = sample();
+        let sources = [Source::Desktop, Source::DesktopUpdates];
+        for source in sources {
+            record(
+                dir.path(),
+                &"a".repeat(64),
+                source,
+                true,
+                LIMITS,
+                &[&a],
+                || Ok(vec![outcome(&a, Err(Failure::Transport))]),
+            )?;
+        }
+        let saved = history(dir.path())?;
+        assert_eq!(saved.iter().map(|r| r.source).collect::<Vec<_>>(), sources);
+        assert!(
+            saved
+                .iter()
+                .all(|r| r.publisher && r.state == State::Failed(Failure::Transport))
+        );
+        let legacy: Journal =
+            serde_json::from_slice(&fs::read(dir.path().join("verification.json"))?)?;
+        assert!(legacy.events.iter().all(|e| e.source == Source::Desktop));
+        for bad in [
+            b"invalid".to_vec(),
+            vec![0; 16385],
+            serde_json::to_vec(&[(2, "b".repeat(64))])?,
+        ] {
+            fs::write(dir.path().join(ROUTES), bad)?;
+            let fallback = history(dir.path())?;
+            assert_eq!(fallback.len(), 2);
+            assert!(fallback.iter().all(|e| e.source == Source::Desktop));
         }
         Ok(())
     }

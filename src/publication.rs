@@ -394,7 +394,15 @@ pub mod catalog;
 fn icon_index_matches_packages() -> Result<()> {
     let rows: Vec<(String, String, String, u64, u64)> =
         serde_json::from_str(include_str!("../winget/packages.json"))?;
-    let packages: std::collections::BTreeSet<_> = rows.into_iter().map(|r| r.0).collect();
+    let mut packages: std::collections::BTreeSet<_> = rows.into_iter().map(|r| r.0).collect();
+    let mac: serde_json::Value = serde_json::from_str(include_str!("../cask/directory.json"))?;
+    packages.extend(
+        mac["casks"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(|token| format!("macos:{token}")),
+    );
     let mut used = std::collections::BTreeSet::new();
     for line in include_str!("../icons/index.tsv").lines() {
         let fields: Vec<_> = line.split('\t').collect();

@@ -180,6 +180,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             d.verify_all()?;
             println!("{}", d.summary());
         }
+        #[cfg(windows)]
+        [op] if op == "winget-updates" => {
+            let report =
+                patchhandler::publication::winget::handoff::available_updates(folder, &cache)?;
+            if json {
+                println!("{}", serde_json::to_string(&report)?);
+            } else {
+                println!(
+                    "{} possible updates | {} skipped | review only",
+                    report.items.len(),
+                    report.skipped
+                );
+                if report.skipped > 0 {
+                    println!("{}", report.reasons.summary());
+                }
+                for item in report.items {
+                    println!("{} | {} -> {}", item.id, item.installed, item.available);
+                }
+            }
+        }
         [op] if op == "winget-matches" => {
             let d = patchhandler::publication::winget::Directory::current(folder, &cache)?;
             let inventory = patchhandler::inventory::scan()?;
@@ -217,6 +237,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         #[cfg(all(target_os = "macos", feature = "code-pilot"))]
         [op] if op == "install-vscode" && !json => {
             patchhandler::download::code::interactive(folder, &cache)?;
+        }
+        #[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+        [op] if op == "update-vscode" && !json => {
+            patchhandler::download::code_windows::interactive(folder, &cache)?;
         }
         [op] if op == "catalog-counts" => {
             let summary = patchhandler::publication::snapshot::directory_summary(
@@ -877,7 +901,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|install-history|manager-history|runtimes",
-                " OR folders [add|remove PATH] OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-cask OR refresh-winget OR verify-cask OR cask-versions TOKEN OR review-winget ID... [--json] OR install-winget ID... [--json] OR recheck-winget ID OR verify-winget OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR review-release FOLDER [--json] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR folders [add|remove PATH] OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-cask OR refresh-winget OR verify-cask OR cask-versions TOKEN OR review-winget ID... [--json] OR install-winget ID... [--json] OR recheck-winget ID OR verify-winget OR winget-updates [--json] OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR review-release FOLDER [--json] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

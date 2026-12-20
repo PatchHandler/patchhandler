@@ -108,6 +108,8 @@ pub enum InstallStage {
     VerifyingStagedBundle,
     Installing,
     SavingResult,
+    #[cfg(windows)]
+    CheckingInstalled,
     AwaitingScan,
 }
 #[cfg(feature = "firefox-pilot")]
@@ -120,6 +122,8 @@ impl InstallStage {
             Self::StagingBundle => "Copying Firefox into private staging",
             Self::VerifyingStagedBundle => "Verifying the staged Firefox app",
             Self::Installing => "Applying the approved Firefox installation",
+            #[cfg(windows)]
+            Self::CheckingInstalled => "Checking the installed Firefox version and publisher",
             Self::SavingResult => "Saving the local installation result",
             Self::AwaitingScan => {
                 "Installation reported success. Version verification is pending the next scan."
@@ -333,14 +337,27 @@ impl InstallRequest {
                 let code = exit.as_ref().ok().and_then(|status| status.code());
                 let at = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
                 results::record_exit(cache,&a,at,code).map_err(|_|format!("installer attempted, exit {code:?}, result could not be saved. Check installed apps before retrying"))?;
-                eprintln!(
-                    "Installer exit {code:?}. Check installation history and the next scan before retrying."
-                );
+                eprintln!("Installer exit {code:?}. Check installation history before retrying.");
                 checked.map_err(|_| "installer attempted but temporary package cleanup failed")?;
                 exit?;
                 let restart = results::restart(&a, code);
                 if code != Some(0) && restart.is_none() {
                     return Err("installer did not report success".into());
+                }
+                if code == Some(0) {
+                    progress(InstallStage::CheckingInstalled);
+                    match results::confirm_windows(cache, &a, at) {
+                        Ok(true) => {
+                            return Ok(format!(
+                                "Firefox {} installed. Version and Mozilla signature verified.",
+                                a.version
+                            ));
+                        }
+                        Ok(false) => {}
+                        Err(_) => {
+                            return Ok("Firefox setup finished, but the installation check could not be completed. Scan again before retrying.".into());
+                        }
+                    }
                 }
                 restart
             } else {

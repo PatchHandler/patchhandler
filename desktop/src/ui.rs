@@ -1,16 +1,37 @@
+#[cfg(all(target_os = "macos", feature = "code-pilot"))]
+use patchhandler::download::code;
+#[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+use patchhandler::download::code_windows as code;
+#[cfg(all(target_os = "macos", feature = "code-pilot"))]
+const CODE_TAB: usize = 3;
+#[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+const CODE_TAB: usize = 1;
 use crate::model::{self, Data, TABS};
 use gpui::{Context, FocusHandle, FontWeight, KeyDownEvent, Window, div, prelude::*, px, rgb};
 use patchhandler::download::{Review, audit};
 use patchhandler::exclusions::{Policy, Rule, Source};
 use patchhandler::preferences::{Change, Preferences};
 use std::collections::BTreeSet;
-#[cfg(all(target_os = "macos", feature = "code-pilot"))]
+#[cfg(all(
+    any(target_os = "macos", all(windows, target_arch = "x86_64")),
+    feature = "code-pilot"
+))]
 fn code_review_text(summary: &str) -> String {
+    #[cfg(windows)]
+    {
+        format!(
+            "Review VS Code update\n\n{summary}\n\nChoose Update VS Code to download, verify and open setup. Escape cancels this review."
+        )
+    }
+    #[cfg(target_os = "macos")]
     format!(
         "Review VS Code installation\n\n{summary}\n\nChoose Install VS Code to download, verify and install. Escape cancels this review."
     )
 }
-#[cfg(all(target_os = "macos", feature = "code-pilot"))]
+#[cfg(all(
+    any(target_os = "macos", all(windows, target_arch = "x86_64")),
+    feature = "code-pilot"
+))]
 fn code_confirmation_ready(
     displayed: Option<&str>,
     summary: &str,
@@ -19,7 +40,11 @@ fn code_confirmation_ready(
     elapsed >= std::time::Duration::from_millis(800)
         && displayed == Some(code_review_text(summary).as_str())
 }
-#[cfg(all(test, target_os = "macos", feature = "code-pilot"))]
+#[cfg(all(
+    test,
+    any(target_os = "macos", all(windows, target_arch = "x86_64")),
+    feature = "code-pilot"
+))]
 #[test]
 fn code_install_requires_current_visible_confirmation() {
     use std::time::Duration;
@@ -88,14 +113,85 @@ fn install_requires_current_visible_confirmation() {
         ready
     ));
 }
+#[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+fn single_code_update(
+    selected: usize,
+    source: audit::Source,
+    skipped: usize,
+    ids: impl IntoIterator<Item = impl AsRef<str>>,
+) -> bool {
+    selected == 1
+        && source == audit::Source::DesktopUpdates
+        && skipped == 0
+        && ids
+            .into_iter()
+            .map(|id| id.as_ref() == "microsoft.visualstudiocode")
+            .eq([true])
+}
+
+#[cfg(all(test, windows, target_arch = "x86_64", feature = "code-pilot"))]
+#[test]
+fn code_update_requires_exact_selection() {
+    use audit::Source::{Desktop, DesktopUpdates};
+    let id = "microsoft.visualstudiocode";
+    assert!(single_code_update(1, DesktopUpdates, 0, [id]));
+    assert!(!single_code_update(2, DesktopUpdates, 0, [id]));
+    assert!(!single_code_update(1, Desktop, 0, [id]));
+    assert!(!single_code_update(1, DesktopUpdates, 1, [id]));
+    assert!(!single_code_update(
+        1,
+        DesktopUpdates,
+        0,
+        [id, "mozilla.firefox"]
+    ));
+    assert!(!single_code_update(
+        1,
+        DesktopUpdates,
+        0,
+        ["mozilla.firefox"]
+    ));
+}
+
+impl Pending {
+    fn update(request: Review, _selected: usize) -> std::io::Result<Self> {
+        Ok(Self {
+            tab: 1,
+            summary: String::new(),
+            #[cfg(all(
+                feature = "firefox-pilot",
+                any(target_os = "macos", all(windows, target_arch = "x86_64"))
+            ))]
+            fresh_firefox: false,
+            #[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+            code_eligible: single_code_update(
+                _selected,
+                request.source(),
+                request.skipped().len(),
+                request.items().iter().map(|i| i.id.as_str()),
+            ),
+            #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+            code_eligible: false,
+            fingerprint: request.fingerprint()?,
+            request,
+        })
+    }
+    fn visible(&self, tab: usize, details: Option<&str>) -> bool {
+        self.tab == tab && !self.summary.is_empty() && details == Some(self.summary.as_str())
+    }
+}
 struct Pending {
+    tab: usize,
+    summary: String,
     #[cfg(all(
         feature = "firefox-pilot",
         any(target_os = "macos", all(windows, target_arch = "x86_64"))
     ))]
     fresh_firefox: bool,
-    #[cfg(all(target_os = "macos", feature = "code-pilot"))]
-    fresh_code: bool,
+    #[cfg(all(
+        any(target_os = "macos", all(windows, target_arch = "x86_64")),
+        feature = "code-pilot"
+    ))]
+    code_eligible: bool,
     request: Review,
     fingerprint: String,
 }
@@ -114,19 +210,18 @@ pub struct Desktop {
         String,
         std::time::Instant,
     )>,
-    #[cfg(all(target_os = "macos", feature = "code-pilot"))]
-    code_install: Option<(
-        patchhandler::download::code::InstallRequest,
-        String,
-        std::time::Instant,
-    )>,
-    retry: Vec<&'static str>,
+    #[cfg(all(
+        any(target_os = "macos", all(windows, target_arch = "x86_64")),
+        feature = "code-pilot"
+    ))]
+    code_install: Option<(code::InstallRequest, String, std::time::Instant)>,
+    retry: Vec<model::Retry>,
     installing: bool,
     install_progress: Option<String>,
     progress: Option<model::VerificationProgress>,
     stop_queue: patchhandler::download::QueueStop,
     viewing_progress: bool,
-    unread_results: Option<(String, Vec<&'static str>)>,
+    unread_results: Option<(String, Vec<model::Retry>)>,
     preflight: bool,
     prefs: Preferences,
     prefs_error: bool,
@@ -134,6 +229,7 @@ pub struct Desktop {
     focus: FocusHandle,
     data: Data,
     packages: Option<Vec<model::Row>>,
+    extra: Option<model::AdditionalUpdates>,
     tab: usize,
     demo: bool,
     busy: bool,
@@ -258,7 +354,10 @@ impl Desktop {
                 any(target_os = "macos", all(windows, target_arch = "x86_64"))
             ))]
             install: None,
-            #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+            #[cfg(all(
+                any(target_os = "macos", all(windows, target_arch = "x86_64")),
+                feature = "code-pilot"
+            ))]
             code_install: None,
             retry: Vec::new(),
             installing: false,
@@ -274,6 +373,7 @@ impl Desktop {
             focus,
             data: Data::default(),
             packages: None,
+            extra: None,
             tab: 1,
             demo,
             busy: false,
@@ -367,7 +467,10 @@ impl Desktop {
         {
             self.install = None;
         }
-        #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+        #[cfg(all(
+            any(target_os = "macos", all(windows, target_arch = "x86_64")),
+            feature = "code-pilot"
+        ))]
         {
             self.code_install = None;
         }
@@ -465,6 +568,7 @@ impl Desktop {
             return;
         }
         self.packages = None;
+        self.extra = None;
         self.data.badge = crate::badge::Badge::Unknown;
         self.tray.show(self.data.badge);
         self.busy = true;
@@ -538,15 +642,121 @@ impl Desktop {
             }
         }
     }
+    fn describe_checks(&self, text: &mut String, pending: &Pending) {
+        let bandwidth = if self.prefs.limits().bytes_per_second == 0 {
+            "Unlimited".to_string()
+        } else {
+            format!("{} MiB/s", self.prefs.limits().bytes_per_second / 1048576)
+        };
+        text.push_str(&format!("\n\nDownload speed limit   {bandwidth}"));
+        text.push_str(&format!(
+            "\nTo verify   {}     Skipped   {}",
+            pending.request.items().len(),
+            pending.request.skipped().len()
+        ));
+        if pending.request.items().len() > 1 {
+            text.push_str(&format!(
+                "\nSimultaneous downloads   {}",
+                self.prefs.limits().workers
+            ));
+        }
+        text.push_str("\nPatchHandler checks the file hash, publisher and package details. Results stay on this device. Your system may contact a certificate service.");
+        if pending
+            .request
+            .items()
+            .iter()
+            .any(|i| i.artifact.as_ref().is_some_and(|a| a.format == "dmg"))
+        {
+            text.push_str("\nDisk images will be mounted read-only for inspection.")
+        }
+        if pending
+            .request
+            .items()
+            .iter()
+            .any(|i| i.artifact.as_ref().is_some_and(|a| a.format == "zip"))
+        {
+            text.push_str("\nZIP files will be extracted temporarily for app verification.");
+        }
+        text.push_str(&format!(
+            "\nReview reference {}",
+            &pending.fingerprint[..12]
+        ));
+    }
+    fn review_retry(&mut self, cx: &mut Context<Self>) {
+        if self.busy || self.demo || self.prefs_error {
+            return;
+        }
+        let Some((tab, ids)) = model::retry_selection(&self.retry) else {
+            return;
+        };
+        self.select(tab);
+        if tab == 1 {
+            self.chosen_updates = ids;
+            if model::review_ids(&self.data.sections[1], "", &self.chosen_updates).len()
+                != self.chosen_updates.len()
+            {
+                self.details = Some(
+                    "The available updates changed. Check again and review the current list."
+                        .into(),
+                );
+            } else {
+                self.review_updates(cx);
+            }
+        } else {
+            self.review_ids(ids.into_iter().map(String::from).collect(), cx);
+        }
+    }
+    #[cfg(windows)]
+    fn check_more(&mut self, cx: &mut Context<Self>) {
+        if self.busy || self.demo || self.tab != 1 || self.details.is_some() {
+            return;
+        }
+        if self.extra.is_some() {
+            self.extra = None;
+            self.query.clear();
+            self.reset_list();
+            cx.notify();
+            return;
+        }
+        self.busy = true;
+        self.preflight = true;
+        self.details = Some("Checking more Windows apps…".into());
+        let job = cx
+            .background_executor()
+            .spawn(async { model::additional_updates() });
+        cx.spawn(async move |this, cx| {
+            let result = job.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                if std::mem::take(&mut view.preflight) && view.tab == 1 {
+                    match result {
+                        Ok(extra) => {
+                            view.extra = Some(extra);
+                            view.details = None;
+                            view.query.clear();
+                            view.reset_list();
+                        }
+                        Err(e) => {
+                            view.details = Some(format!("Could not check additional apps. {e}"))
+                        }
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
     fn review_updates(&mut self, cx: &mut Context<Self>) {
         if self.busy || self.demo {
             return;
         }
         let ids = model::review_ids(&self.data.sections[1], &self.query, &self.chosen_updates);
         // The core interprets an empty request as all installed products.
-        if ids.is_empty() || self.tab != 1 {
+        if ids.is_empty() || self.tab != 1 || self.extra.is_some() {
             return;
         }
+        self.pending = None;
         let reviewed = ids.clone();
         self.preflight = true;
         self.details = Some("Checking updates for review...".into());
@@ -554,7 +764,6 @@ impl Desktop {
         let work = cx.background_executor().spawn(async move {
             model::cache().and_then(|cache| {
                 patchhandler::updates::prepare(&model::catalog(), &cache, &ids)
-                    .map(|r| r.desktop_summary())
                     .map_err(|e| e.to_string())
             })
         });
@@ -571,8 +780,44 @@ impl Desktop {
                             &view.chosen_updates,
                         )
                 {
-                    view.details =
-                        Some(result.unwrap_or_else(|e| format!("Update review unavailable. {e}")));
+                    view.details = Some(match result {
+                        Err(e) => format!("Update review unavailable. {e}"),
+                        Ok(review) => {
+                            let mut text = review.desktop_summary();
+                            let pending =
+                                review
+                                    .verification(view.prefs.limits())
+                                    .and_then(|request| {
+                                        request
+                                            .map(|request| Pending::update(request, reviewed.len()))
+                                            .transpose()
+                                    });
+                            match pending {
+                                Ok(Some(mut pending)) => {
+                                    text.push_str(
+                                        "\n\nTemporary downloads only. Nothing will be installed.",
+                                    );
+                                    for item in pending.request.items() {
+                                        text.push_str(&format!("\n{} {}", item.name, item.version));
+                                    }
+                                    for item in pending.request.skipped() {
+                                        text.push_str(&format!(
+                                            "\n{} skipped. {}",
+                                            item.name, item.reason
+                                        ));
+                                    }
+                                    view.describe_checks(&mut text, &pending);
+                                    pending.summary = text.clone();
+                                    view.pending = Some(pending);
+                                }
+                                Ok(None) => {}
+                                Err(e) => {
+                                    text.push_str(&format!("\n\nVerification unavailable. {e}"))
+                                }
+                            }
+                            text
+                        }
+                    });
                 }
                 cx.notify()
             });
@@ -722,6 +967,7 @@ impl Desktop {
         let rows: Vec<_> = self
             .packages
             .as_ref()
+            .or_else(|| self.extra.as_ref().map(|extra| &extra.rows))
             .unwrap_or(&self.data.sections[self.tab])
             .iter()
             .filter(|r| r.matches(&self.query))
@@ -763,6 +1009,7 @@ impl Desktop {
         }
         self.viewing_progress = false;
         self.packages = None;
+        self.extra = None;
         self.preflight = false;
         self.tab = tab;
         self.query.clear();
@@ -941,13 +1188,19 @@ impl Desktop {
             cx,
         );
     }
-    #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+    #[cfg(all(
+        any(target_os = "macos", all(windows, target_arch = "x86_64")),
+        feature = "code-pilot"
+    ))]
     fn review_code(&mut self, cx: &mut Context<Self>) {
         if self.busy
             || self.prefs_error
             || self.demo
-            || self.tab != 3
-            || !self.pending.as_ref().is_some_and(|p| p.fresh_code)
+            || self.tab != CODE_TAB
+            || !self
+                .pending
+                .as_ref()
+                .is_some_and(|p| p.code_eligible && p.visible(self.tab, self.details.as_deref()))
         {
             return;
         }
@@ -955,17 +1208,16 @@ impl Desktop {
         self.pending = None;
         self.busy = true;
         self.preflight = true;
-        self.details = Some("Checking whether VS Code can be installed for this user...".into());
+        self.details = Some("Checking VS Code and the current user account…".into());
         let work = cx.background_executor().spawn(async move {
             let cache = model::cache()?;
-            patchhandler::download::code::InstallRequest::prepare(&model::catalog(), &cache)
-                .map_err(|e| e.to_string())
+            code::InstallRequest::prepare(&model::catalog(), &cache).map_err(|e| e.to_string())
         });
         cx.spawn(async move |this, cx| {
             let result = work.await;
             let _ = this.update(cx, |view, cx| {
                 view.busy = false;
-                if view.preflight && view.tab == 3 {
+                if view.preflight && view.tab == CODE_TAB {
                     view.preflight = false;
                     view.details = Some(match result {
                         Ok(request) => {
@@ -987,9 +1239,17 @@ impl Desktop {
         .detach();
         cx.notify();
     }
-    #[cfg(all(target_os = "macos", feature = "code-pilot"))]
+    #[cfg(all(
+        any(target_os = "macos", all(windows, target_arch = "x86_64")),
+        feature = "code-pilot"
+    ))]
     fn install_code(&mut self, cx: &mut Context<Self>) {
-        if self.busy || self.prefs_error || self.demo || self.tab != 3 || self.pending.is_some() {
+        if self.busy
+            || self.prefs_error
+            || self.demo
+            || self.tab != CODE_TAB
+            || self.pending.is_some()
+        {
             return;
         }
         let Some((request, token, shown)) = self.code_install.as_ref() else {
@@ -1004,7 +1264,7 @@ impl Desktop {
             return;
         };
         self.run_installation(
-            patchhandler::download::code::InstallStage::CheckingReview.text(),
+            code::InstallStage::CheckingReview.text(),
             move |tx| request.install_with_progress(&token, |stage| {
                 let _ = tx.try_send(stage.text());
             }).map_err(|e| format!("VS Code installation could not be confirmed. {e} Check installed apps before retrying.")),
@@ -1016,7 +1276,10 @@ impl Desktop {
             feature = "firefox-pilot",
             any(target_os = "macos", all(windows, target_arch = "x86_64"))
         ),
-        all(target_os = "macos", feature = "code-pilot")
+        all(
+            any(target_os = "macos", all(windows, target_arch = "x86_64")),
+            feature = "code-pilot"
+        )
     ))]
     fn run_installation(
         &mut self,
@@ -1083,10 +1346,14 @@ impl Desktop {
         cx.notify();
     }
     fn verify(&mut self, cx: &mut Context<Self>) {
-        if self.prefs_error || self.demo || self.busy || self.tab != 3 {
+        if self.prefs_error || self.demo || self.busy || !matches!(self.tab, 1 | 3) {
             return;
         }
-        let Some(pending) = self.pending.take() else {
+        let Some(pending) = self
+            .pending
+            .take()
+            .filter(|p| p.visible(self.tab, self.details.as_deref()))
+        else {
             return;
         };
         self.busy = true;
@@ -1108,6 +1375,7 @@ impl Desktop {
         let (tx, rx) = async_channel::bounded(pending.request.items().len() * 4);
         let work = cx.background_executor().spawn(async move {
             let path = model::cache()?;
+            let source = pending.request.source();
             let skipped = pending.request.skipped().to_vec();
             let results = pending
                 .request
@@ -1117,7 +1385,10 @@ impl Desktop {
                 .map_err(|e| e.to_string())?;
             Ok::<_, String>((
                 model::batch_summary(&results, &skipped),
-                model::retry_ids(&results),
+                model::retry_ids(&results)
+                    .into_iter()
+                    .map(|id| model::Retry::new(id, source))
+                    .collect(),
             ))
         });
         cx.spawn(async move |this, cx| {
@@ -1242,9 +1513,12 @@ impl Desktop {
                         == [patchhandler::updates::InstallState::NoCopyDetected]
                         && plan.items().len() == 1
                         && plan.items()[0].id == "mozilla.firefox";
-                    #[cfg(all(target_os = "macos", feature = "code-pilot"))]
-                    let fresh_code = states
-                        == [patchhandler::updates::InstallState::NoCopyDetected]
+                    #[cfg(all(
+                        any(target_os = "macos", all(windows, target_arch = "x86_64")),
+                        feature = "code-pilot"
+                    ))]
+                    let code_eligible = cfg!(target_os = "macos")
+                        && states == [patchhandler::updates::InstallState::NoCopyDetected]
                         && plan.items().len() == 1
                         && plan.items()[0].id == "microsoft.visualstudiocode";
                     let request =
@@ -1252,59 +1526,26 @@ impl Desktop {
                     let pending = request.and_then(|request| {
                         let fingerprint = request.fingerprint()?;
                         Ok(Pending {
+                            tab: 3,
+                            summary: String::new(),
                             #[cfg(all(
                                 feature = "firefox-pilot",
                                 any(target_os = "macos", all(windows, target_arch = "x86_64"))
                             ))]
                             fresh_firefox,
-                            #[cfg(all(target_os = "macos", feature = "code-pilot"))]
-                            fresh_code,
+                            #[cfg(all(
+                                any(target_os = "macos", all(windows, target_arch = "x86_64")),
+                                feature = "code-pilot"
+                            ))]
+                            code_eligible,
                             fingerprint,
                             request,
                         })
                     });
                     match pending {
-                        Ok(pending) => {
-                            let bandwidth = if self.prefs.limits().bytes_per_second == 0 {
-                                "Unlimited".to_string()
-                            } else {
-                                format!("{} MiB/s", self.prefs.limits().bytes_per_second / 1048576)
-                            };
-                            text.push_str(&format!("\n\nDownload speed limit   {bandwidth}"));
-                            text.push_str(&format!(
-                                "\nTo verify   {}     Skipped   {}",
-                                pending.request.items().len(),
-                                pending.request.skipped().len()
-                            ));
-                            if pending.request.items().len() > 1 {
-                                text.push_str(&format!(
-                                    "\nSimultaneous downloads   {}",
-                                    self.prefs.limits().workers
-                                ));
-                            }
-                            text.push_str("\nPatchHandler checks the file hash, publisher and package details. Results stay on this device. Your system may contact a certificate service.");
-                            if pending
-                                .request
-                                .items()
-                                .iter()
-                                .any(|i| i.artifact.as_ref().is_some_and(|a| a.format == "dmg"))
-                            {
-                                text.push_str(
-                                    "\nDisk images will be mounted read-only for inspection.",
-                                )
-                            }
-                            if pending
-                                .request
-                                .items()
-                                .iter()
-                                .any(|i| i.artifact.as_ref().is_some_and(|a| a.format == "zip"))
-                            {
-                                text.push_str("\nZIP files will be extracted temporarily for app verification.");
-                            }
-                            text.push_str(&format!(
-                                "\nReview reference {}",
-                                &pending.fingerprint[..12]
-                            ));
+                        Ok(mut pending) => {
+                            self.describe_checks(&mut text, &pending);
+                            pending.summary = text.clone();
                             self.pending = Some(pending);
                         }
                         Err(e) => {
@@ -1573,7 +1814,6 @@ impl Render for Desktop {
         nav = nav
             .child(div().flex_1())
             .child(catalog)
-            .child(div().text_sm().child(self.data.badge.label()))
             .when(self.demo, |nav| nav.child("Demo inventory"));
         let mut content = div()
             .relative()
@@ -1764,15 +2004,15 @@ impl Render for Desktop {
                         c,
                     )
                     .on_click(cx.listener(|this, _, _, cx| {
-                        let ids = this.retry.iter().map(|id| id.to_string()).collect();
-                        this.select(3);
-                        this.review_ids(ids, cx);
+                        this.review_retry(cx);
                         cx.notify();
                     })),
                 );
             }
-            if self.tab == 3
-                && self.pending.is_some()
+            if self
+                .pending
+                .as_ref()
+                .is_some_and(|p| p.visible(self.tab, Some(details)))
                 && !self.prefs_error
                 && !self.busy
                 && !self.demo
@@ -1790,11 +2030,22 @@ impl Render for Desktop {
                 } else {
                     actions
                 };
-                #[cfg(all(target_os = "macos", feature = "code-pilot"))]
-                let actions = if self.pending.as_ref().is_some_and(|p| p.fresh_code) {
+                #[cfg(all(
+                    any(target_os = "macos", all(windows, target_arch = "x86_64")),
+                    feature = "code-pilot"
+                ))]
+                let actions = if self.pending.as_ref().is_some_and(|p| p.code_eligible) {
                     actions.child(
-                        button("review-code", "Review VS Code installation", c)
-                            .on_click(cx.listener(|this, _, _, cx| this.review_code(cx))),
+                        button(
+                            "review-code",
+                            if cfg!(windows) {
+                                "Review VS Code update"
+                            } else {
+                                "Review VS Code installation"
+                            },
+                            c,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.review_code(cx))),
                     )
                 } else {
                     actions
@@ -1825,8 +2076,11 @@ impl Render for Desktop {
                     ),
                 );
             }
-            #[cfg(all(target_os = "macos", feature = "code-pilot"))]
-            if self.tab == 3
+            #[cfg(all(
+                any(target_os = "macos", all(windows, target_arch = "x86_64")),
+                feature = "code-pilot"
+            ))]
+            if self.tab == CODE_TAB
                 && !self.prefs_error
                 && !self.busy
                 && !self.demo
@@ -1839,8 +2093,16 @@ impl Render for Desktop {
             {
                 content = content.child(
                     div().flex().justify_end().child(
-                        button("install-code", "Install VS Code", c)
-                            .on_click(cx.listener(|this, _, _, cx| this.install_code(cx))),
+                        button(
+                            "install-code",
+                            if cfg!(windows) {
+                                "Update VS Code"
+                            } else {
+                                "Install VS Code"
+                            },
+                            c,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.install_code(cx))),
                     ),
                 );
             }
@@ -2234,6 +2496,7 @@ impl Render for Desktop {
             let rows: Vec<_> = self
                 .packages
                 .as_ref()
+                .or_else(|| self.extra.as_ref().map(|extra| &extra.rows))
                 .unwrap_or(&self.data.sections[self.tab])
                 .iter()
                 .filter(|r| r.matches(&self.query))
@@ -2253,6 +2516,7 @@ impl Render for Desktop {
                 self.data.sections[2].len() - confirmed
             );
             let hint = match self.tab {
+                1 if self.extra.is_some() => self.extra.as_ref().unwrap().summary.as_str(),
                 4 if self.packages.is_some() => "Installer receipts may include removed apps.",
                 1 if !self.demo && count > 0 => {
                     if cfg!(target_os = "macos") {
@@ -2283,8 +2547,42 @@ impl Render for Desktop {
                             )
                         },
                     ))
+                    .when(self.tab == 1 && !self.demo && !self.busy, |el| {
+                        #[cfg(windows)]
+                        let el = el.when(
+                            self.extra.as_ref().is_some_and(|e| e.skipped.is_some()),
+                            |el| {
+                                el.child(button("skipped-updates", "Why skipped?", c).on_click(
+                                    cx.listener(|this, _, _, cx| {
+                                        this.details =
+                                            this.extra.as_ref().and_then(|e| e.skipped.clone());
+                                        cx.notify();
+                                    }),
+                                ))
+                            },
+                        );
+                        #[cfg(windows)]
+                        return el.child(
+                            button(
+                                "check-more",
+                                if self.extra.is_some() {
+                                    "Back to updates"
+                                } else {
+                                    "Check more apps"
+                                },
+                                c,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| this.check_more(cx))),
+                        );
+                        #[cfg(not(windows))]
+                        el
+                    })
                     .when(
-                        self.tab == 1 && !self.demo && !self.busy && count > 0,
+                        self.tab == 1
+                            && self.extra.is_none()
+                            && !self.demo
+                            && !self.busy
+                            && count > 0,
                         |el| {
                             el.child(
                                 button("review-updates", review_label, c).on_click(
@@ -2398,6 +2696,8 @@ impl Render for Desktop {
                     "No matches. Press Esc to clear the filter."
                 } else if self.tab == 2 {
                     "No known issues found in the apps we could check."
+                } else if self.extra.is_some() {
+                    "No additional updates could be confirmed."
                 } else if self.tab == 1 && self.query.is_empty() {
                     "No updates found for supported apps."
                 } else {
@@ -2418,13 +2718,21 @@ impl Render for Desktop {
                 let app_icon = matches!(self.tab, 0 | 1 | 3).then(|| {
                     let listing =
                         winget_index.and_then(|i| self.data.winget.as_ref()?.packages.get(i));
-                    let image = self.icons.for_row(
-                        self.tab,
-                        id,
-                        listing
-                            .map(|p| crate::icons::Listing::WinGet(p.id.as_str()))
-                            .or_else(|| r.cask_token.as_deref().map(crate::icons::Listing::Cask)),
-                    );
+                    let image = r
+                        .update_artwork
+                        .as_deref()
+                        .and_then(|key| self.icons.update_artwork(key))
+                        .or_else(|| {
+                            self.icons.for_row(
+                                self.tab,
+                                id,
+                                listing
+                                    .map(|p| crate::icons::Listing::WinGet(p.id.as_str()))
+                                    .or_else(|| {
+                                        r.cask_token.as_deref().map(crate::icons::Listing::Cask)
+                                    }),
+                            )
+                        });
                     let tile = div()
                         .flex()
                         .items_center()
@@ -2756,6 +3064,8 @@ impl Render for Desktop {
                         );
                         scroll.set_offset(offset);
                     }
+                    #[cfg(windows)]
+                    "f7" if !event.is_held => this.check_more(cx),
                     "f6" => this.show_downloads(cx),
                     "f5" => this.rescan(true, cx),
                     "escape" => {
@@ -2770,7 +3080,9 @@ impl Render for Desktop {
                         {
                             this.manager_review = None;
                         }
-                        if this.details.take().is_none() {
+                        if this.details.is_none() && this.query.is_empty() && this.extra.take().is_some() {
+                            this.reset_list();
+                        } else if this.details.take().is_none() {
                             this.chosen_updates.clear();
                             this.query.clear();
                             this.reset_list()

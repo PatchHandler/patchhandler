@@ -34,6 +34,42 @@ impl Review {
         let hash = ring::digest::digest(&ring::digest::SHA256, &serde_json::to_vec(self)?);
         Ok(hash.as_ref().iter().map(|b| format!("{b:02x}")).collect())
     }
+    /// Consume only the signed targets that passed this local review.
+    pub fn verification(
+        self,
+        limits: crate::download::Limits,
+    ) -> std::io::Result<Option<crate::download::Review>> {
+        let Some(mut plan) = self.targets else {
+            return Ok(None);
+        };
+        if self.unreadable != 0 {
+            return Ok(None);
+        }
+        if self.decisions.len() != plan.items().len()
+            || self
+                .decisions
+                .iter()
+                .zip(plan.items())
+                .any(|(d, t)| d.id != t.id)
+        {
+            return Err(std::io::Error::other("Mismatched update review"));
+        }
+        plan.retain_for_verification(|item| {
+            self.decisions
+                .iter()
+                .any(|d| d.id == item.id && matches!(d.status, "preview_only" | "verify_only"))
+        });
+        if plan.items().is_empty() {
+            return Ok(None);
+        }
+        crate::download::Review::batch(
+            plan,
+            limits,
+            true,
+            crate::download::audit::Source::DesktopUpdates,
+        )
+        .map(Some)
+    }
     pub fn desktop_summary(&self) -> String {
         let mut text = String::from("Update review");
         let mut count = 0;
@@ -62,6 +98,9 @@ impl Review {
                         "Multiple copies found. Update each copy separately."
                     }
                     "update_excluded" => "Skipped by your update settings.",
+                    "local_copy_unverified" => {
+                        "Could not verify the installed VS Code file and Microsoft signature. Check the installation before updating."
+                    }
                     "architecture_mismatch"
                     | "architecture_unverified"
                     | "variant_unverified"
@@ -76,9 +115,7 @@ impl Review {
                     "verify_only" => {
                         "User setup matches. Update from Help > Check for Updates in VS Code."
                     }
-                    "preview_only" => {
-                        "Open Discover to review the download. Installation is manual."
-                    }
+                    "preview_only" => "Installation is manual.",
                     _ => "Could not confirm the installed version.",
                 };
                 count += 1;
@@ -300,7 +337,7 @@ fn code_user_status(
         return "variant_unverified";
     }
     let Some((version, actual)) = binary() else {
-        return "architecture_unverified";
+        return "local_copy_unverified";
     };
     if actual != arch {
         return "architecture_mismatch";
@@ -314,7 +351,7 @@ fn code_user_status(
 #[cfg(windows)]
 fn installed_code(
     item: &Instance,
-    receipt: Option<&crate::installer::Artifact>,
+    artifact: &crate::installer::Artifact,
 ) -> Option<(String, &'static str)> {
     let root = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
     if !root.is_absolute() {
@@ -338,7 +375,7 @@ fn installed_code(
     {
         return None;
     }
-    let file = checked_executable(&exe, receipt)?;
+    let file = checked_executable(&exe, Some(artifact))?;
     let version =
         crate::runtime::windows_version::resource(&exe, "Visual Studio Code", "electron.exe")?;
     let arch = pe_arch(file)?;
@@ -397,7 +434,7 @@ fn windows_compatible(
     if a.id == "microsoft.visualstudiocode" {
         return Some(
             a.format == "exe"
-                && code_user_status(item, &a.architecture, || installed_code(item, receipt))
+                && code_user_status(item, &a.architecture, || installed_code(item, a))
                     == "verify_only",
         );
     }
@@ -525,7 +562,7 @@ fn status(
             if active.is_none() {
                 return "running_state_unknown";
             }
-            return code_user_status(item, &a.architecture, || installed_code(item, None));
+            return code_user_status(item, &a.architecture, || installed_code(item, a));
         }
         return "unsupported_installer";
     }
@@ -697,7 +734,7 @@ fn bind_review(
         .filter(|i| plan.items().iter().any(|t| i.id == Some(&t.id)))
         .collect();
     let roots: Vec<_> = match std::env::consts::OS {
-        "windows" => vec!["ProgramFiles", "ProgramFiles(x86)"],
+        "windows" => vec!["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"],
         "macos" => vec!["HOME"],
         _ => vec![],
     }
@@ -959,6 +996,8 @@ fn classify_install(
             "running" => Running,
             "running_state_unknown" => UnknownProcessState,
             "update_excluded" => Excluded,
+            #[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+            "verify_only" if t.id == "microsoft.visualstudiocode" => ExistingCopy,
             "preview_only"
                 if t.artifact
                     .as_ref()
@@ -1047,6 +1086,32 @@ pub fn install_preview(folder: &Path, cache: &Path, ids: &[String]) -> Result<In
         .as_secs();
     let plan = plan::preview(folder, cache, std::env::consts::OS, arch, ids, now)?;
     local_review(plan, cache, &inv)
+}
+#[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+pub(crate) fn code_update_review(folder: &Path, cache: &Path) -> Result<(InstallPreview, String)> {
+    let _activity = crate::schedule::guard(cache)?;
+    let inv = inventory::scan()?;
+    let id = "microsoft.visualstudiocode";
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_secs();
+    let plan = plan::preview(folder, cache, "windows", "x64", &[id.to_string()], now)?;
+    let review = local_review(plan, cache, &inv)?;
+    if review.states != [InstallState::ExistingCopy] {
+        return Err(review
+            .states
+            .first()
+            .map(|s| s.message())
+            .unwrap_or("No eligible installation")
+            .into());
+    }
+    let version = inv
+        .instances
+        .iter()
+        .find(|i| i.id == Some(id))
+        .and_then(|i| i.version.clone())
+        .ok_or("Missing installed version")?;
+    Ok((review, version))
 }
 fn local_review(
     plan: plan::Plan,
@@ -1289,7 +1354,7 @@ fn code_user_setup_requires_matching_copy() {
     assert_eq!(code_user_status(&item, "x64", good), "verify_only");
     assert_eq!(
         code_user_status(&item, "x64", || None),
-        "architecture_unverified"
+        "local_copy_unverified"
     );
     assert_eq!(
         code_user_status(&item, "x64", || Some(("1.134.0".into(), "x86"))),
@@ -1835,12 +1900,16 @@ fn installed_code_publisher_fixture() {
         "../catalog/installers/windows/x64/microsoft.visualstudiocode.json"
     ))
     .unwrap();
+    assert_eq!(compatible(&item, &artifact), Some(true));
     assert_eq!(windows_compatible(&item, &artifact, true), Some(true));
     let other: crate::installer::Artifact = serde_json::from_str(include_str!(
         "../catalog/installers/windows/x64/mozilla.firefox.json"
     ))
     .unwrap();
-    assert!(installed_code(&item, Some(&other)).is_none());
+    assert_eq!(
+        code_user_status(&item, "x64", || installed_code(&item, &other)),
+        "local_copy_unverified"
+    );
     // Synthetic receipt in an isolated profile for the version already on disk.
     let mut local = artifact;
     let version = item.version.as_deref().unwrap();
@@ -1874,4 +1943,83 @@ fn installed_executable_rejects_unsigned_file() {
     .unwrap();
     assert!(checked_executable(&exe, None).is_some());
     assert!(checked_executable(&exe, Some(&artifact)).is_none());
+}
+
+#[cfg(all(test, any(windows, target_os = "macos")))]
+#[test]
+fn update_verification_keeps_only_reviewed_targets() {
+    let tmp = tempfile::tempdir().unwrap();
+    let issued =
+        serde_json::from_str::<serde_json::Value>(include_str!("../catalog/publication.json"))
+            .unwrap()["issued"]
+            .as_u64()
+            .unwrap();
+    let plan = plan::preview(
+        Path::new("catalog"),
+        tmp.path(),
+        std::env::consts::OS,
+        "x64",
+        &[
+            "mozilla.firefox".into(),
+            "microsoft.visualstudiocode".into(),
+        ],
+        issued,
+    )
+    .unwrap();
+    let review = |blocked| Review {
+        action: "update",
+        decisions: plan
+            .items()
+            .iter()
+            .map(|item| Decision {
+                id: item.id.clone(),
+                installed: Some("1.0".into()),
+                staged_version: None,
+                scope: None,
+                source: None,
+                status: if item.id == "mozilla.firefox" {
+                    blocked
+                } else {
+                    "verify_only"
+                },
+            })
+            .collect(),
+        targets: Some(plan.clone()),
+        unavailable: vec![],
+        unreadable: 0,
+        unmapped: 0,
+        protected: 0,
+    };
+    let limits = crate::download::Limits {
+        workers: 2,
+        bytes_per_second: 0,
+    };
+    for status in [
+        "running",
+        "current",
+        "update_excluded",
+        "local_copy_unverified",
+        "review_install_source",
+        "possible_conflict",
+        "unknown",
+    ] {
+        let request = review(status).verification(limits).unwrap().unwrap();
+        assert_eq!(request.items().len(), 1);
+        assert_eq!(request.items()[0].id, "microsoft.visualstudiocode");
+    }
+    let mut incomplete = review("preview_only");
+    incomplete.unreadable = 1;
+    assert!(incomplete.verification(limits).unwrap().is_none());
+    let mut mismatch = review("preview_only");
+    mismatch.decisions.reverse();
+    assert!(mismatch.verification(limits).is_err());
+    assert_eq!(
+        review("preview_only")
+            .verification(limits)
+            .unwrap()
+            .unwrap()
+            .items()
+            .len(),
+        2
+    );
 }

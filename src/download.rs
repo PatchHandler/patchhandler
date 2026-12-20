@@ -2,6 +2,8 @@
 pub mod audit;
 #[cfg(all(target_os = "macos", feature = "code-pilot"))]
 pub mod code;
+#[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
+pub mod code_windows;
 #[cfg(any(
     all(windows, target_arch = "x86_64", any(feature = "firefox-pilot", test)),
     all(target_os = "macos", feature = "firefox-pilot")
@@ -263,6 +265,37 @@ fn fresh(expires: u64) -> Result<(), Failure> {
         Ok(())
     }
 }
+#[cfg(windows)]
+fn lock_stage(path: &std::path::Path, directory: bool) -> Result<File, Failure> {
+    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+    use windows::Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+        FILE_SHARE_READ,
+    };
+    let mut options = File::options();
+    let mut flags = FILE_FLAG_OPEN_REPARSE_POINT.0;
+    if directory {
+        flags |= FILE_FLAG_BACKUP_SEMANTICS.0;
+    }
+    let guard = options
+        .read(true)
+        .share_mode(FILE_SHARE_READ.0)
+        .custom_flags(flags)
+        .open(path)
+        .map_err(|_| Failure::Storage)?;
+    let meta = guard.metadata().map_err(|_| Failure::Storage)?;
+    if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0
+        || if directory {
+            !meta.is_dir()
+        } else {
+            !meta.is_file()
+        }
+    {
+        return Err(Failure::Storage);
+    }
+    Ok(guard)
+}
+
 fn inspect(
     a: &Artifact,
     file: &mut File,
@@ -276,6 +309,9 @@ fn inspect(
         builder.permissions(std::fs::Permissions::from_mode(0o700));
     }
     let dir = builder.prefix("patchhandler-").tempdir().map_err(storage)?;
+    // Publisher checks and the pilot reopen by name. Hold both handles until they return.
+    #[cfg(windows)]
+    let directory_guard = lock_stage(dir.path(), true)?;
     let path = dir.path().join(match a.format.as_str() {
         "exe" if a.id == "microsoft.visualstudiocode" => "package.exe",
         "msi" => "package.msi",
@@ -287,18 +323,16 @@ fn inspect(
     let mut copy = File::create_new(&path).map_err(storage)?;
     io::copy(file, &mut copy).map_err(storage)?;
     drop(copy);
-    let mut options = File::options();
-    options.read(true);
     #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt;
-        options.share_mode(1);
-    }
-    let guard = options.open(&path).map_err(storage)?;
+    let guard = lock_stage(&path, false)?;
+    #[cfg(not(windows))]
+    let guard = File::open(&path).map_err(storage)?;
     a.verify_stream(&guard, LIMIT)
         .map_err(|_| Failure::DigestMismatch)?;
     let result = check(a, &path);
     drop(guard);
+    #[cfg(windows)]
+    drop(directory_guard);
     dir.close().map_err(storage)?;
     result
 }
@@ -469,6 +503,9 @@ impl Review {
         request.skipped = skipped;
         Ok(request)
     }
+    pub fn source(&self) -> audit::Source {
+        self.source
+    }
     pub fn skipped(&self) -> &[Skipped] {
         &self.skipped
     }
@@ -482,7 +519,7 @@ impl Review {
         source: audit::Source,
     ) -> io::Result<Self> {
         limits.slots(plan.items().len())?;
-        if source == audit::Source::Desktop && !signatures {
+        if source != audit::Source::Cli && !signatures {
             return Err(io::Error::other("desktop requires publisher checks"));
         }
         for item in plan.items() {
@@ -698,6 +735,7 @@ mod tests {
             );
         }
         assert!(Review::new(plan(), limits, false, audit::Source::Desktop).is_err());
+        assert!(Review::new(plan(), limits, false, audit::Source::DesktopUpdates).is_err());
         #[cfg(any(windows, target_os = "macos"))]
         {
             let native = Review::new(plan(), limits, true, audit::Source::Cli).unwrap();
@@ -708,6 +746,9 @@ mod tests {
             );
             assert!(native.approve(&fingerprint, issued, cache).is_err());
             let token = desktop.fingerprint().unwrap();
+            let update = Review::new(plan(), limits, true, audit::Source::DesktopUpdates).unwrap();
+            assert_ne!(update.fingerprint().unwrap(), token);
+            assert!(update.approve(&token, issued, cache).is_err());
             assert!(desktop.approve(&token, issued, cache).is_ok());
         }
         let pending = cli();
@@ -770,6 +811,32 @@ mod tests {
         assert_eq!(status(b"302"), Err(Failure::Redirect));
         assert_eq!(status(b"206"), Err(Failure::Http));
     }
+    #[cfg(windows)]
+    #[test]
+    fn windows_stage_holds_package_and_directory() {
+        let mut exe: Artifact = serde_json::from_str(include_str!(
+            "../catalog/installers/windows/x64/microsoft.visualstudiocode.json"
+        ))
+        .unwrap();
+        exe.sha256 = sample().sha256;
+        for artifact in [sample(), exe] {
+            let mut f = tempfile::tempfile().unwrap();
+            f.write_all(b"abc").unwrap();
+            let mut staged = None;
+            inspect(&artifact, &mut f, |_, path| {
+                let dir = path.parent().unwrap();
+                staged = Some(dir.to_owned());
+                assert!(File::options().write(true).open(path).is_err());
+                assert!(std::fs::rename(path, dir.join("moved")).is_err());
+                assert!(std::fs::rename(dir, dir.with_extension("moved")).is_err());
+                assert_eq!(std::fs::read(path).unwrap(), b"abc");
+                Ok(())
+            })
+            .unwrap();
+            assert!(!staged.unwrap().exists());
+        }
+    }
+
     #[test]
     fn staged_check_and_cleanup() {
         let mut staged = None;

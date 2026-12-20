@@ -31,31 +31,50 @@ fn paired(exe: &Path) -> Result<&Path> {
 
 #[cfg(windows)]
 fn status(exe: &Path, root: &Path) -> Result<Option<u8>> {
-    use std::os::windows::process::CommandExt;
-    let shell =
-        std::path::PathBuf::from(std::env::var_os("SystemRoot").ok_or("missing Windows folder")?)
-            .join("System32/WindowsPowerShell/v1.0/powershell.exe");
-    let out = std::process::Command::new(shell)
-        .creation_flags(0x08000000)
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            include_str!("status.ps1"),
-        ])
-        .env("PH_CHECK_EXE", exe)
-        .env("PH_CHECK_DIR", root)
-        .output()?;
-    if !out.status.success() {
-        return Err("cannot verify this scheduled task".into());
-    }
-    let text = std::str::from_utf8(&out.stdout)?.trim();
+    let text = task_command(exe, root, include_str!("status.ps1"))?;
     if text == "off" {
         return Ok(None);
     }
     let hour = text.parse()?;
     calendar(hour)?;
     Ok(Some(hour))
+}
+
+#[cfg(windows)]
+const REMOVE_OWNED: &str = concat!(
+    "$customCalendar=$true\n$result = . {\n",
+    include_str!("status.ps1"),
+    "\n}\nif ($result -cne 'owned' -or $folder.GetTask($name).Xml -cne $original) { exit 2 }\n",
+    "$folder.DeleteTask($name,0)\n'removed'"
+);
+
+#[cfg(windows)]
+pub(super) fn remove_owned(exe: &Path, root: &Path) -> Result<()> {
+    // The validator returns only from its script block. Keep the same COM session
+    // and compare the current registration with the one we validated.
+    let script = REMOVE_OWNED;
+    if task_command(exe, root, script)? != "removed" {
+        return Err("no matching PatchHandler schedule".into());
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn task_command(exe: &Path, root: &Path, script: &str) -> Result<String> {
+    use std::os::windows::process::CommandExt;
+    let shell =
+        std::path::PathBuf::from(std::env::var_os("SystemRoot").ok_or("missing Windows folder")?)
+            .join("System32/WindowsPowerShell/v1.0/powershell.exe");
+    let out = std::process::Command::new(shell)
+        .creation_flags(0x08000000)
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .env("PH_CHECK_EXE", exe)
+        .env("PH_CHECK_DIR", root)
+        .output()?;
+    if !out.status.success() {
+        return Err("cannot verify this scheduled task".into());
+    }
+    Ok(std::str::from_utf8(&out.stdout)?.trim().to_owned())
 }
 
 #[cfg(any(target_os = "macos", test))]
@@ -196,15 +215,20 @@ $def ={check}"#
     let root = r"C:\Patch Handler";
     let exe = r"C:\Patch Handler\patchhandler.exe";
     let fixture = calendar(9)?.windows(exe, root, "S-1-5-21-123456")?;
-    let probe = |xml: &str| {
+    let probe = |xml: &str, custom: bool| {
         Command::new(&shell)
-            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                &format!("$customCalendar=${custom}\n{script}"),
+            ])
             .env("PH_CHECK_DIR", root)
             .env("PH_CHECK_EXE", exe)
             .env("PH_FIXTURE", xml)
             .output()
     };
-    let ok = probe(&fixture)?;
+    let ok = probe(&fixture, false)?;
     assert!(
         ok.status.success(),
         "{}",
@@ -216,7 +240,58 @@ $def ={check}"#
         fixture.replace(" --refresh", ""),
         fixture.replace("<DaysInterval>1", "<DaysInterval>2"),
     ] {
-        assert_eq!(probe(&other)?.status.code(), Some(2));
+        assert_eq!(probe(&other, false)?.status.code(), Some(2));
+    }
+    let custom = Calendar::parse("23:13", "6", true)?.windows(exe, root, "S-1-5-21-123456")?;
+    assert_eq!(probe(&custom, false)?.status.code(), Some(2));
+    let accepted = probe(&custom, true)?;
+    assert_eq!(std::str::from_utf8(&accepted.stdout)?.trim(), "owned");
+    for invalid in [
+        custom.replace("patchhandler.exe", "other.exe"),
+        custom.replace("scheduled-check", "scheduled-check --extra"),
+        custom.replace("05:13:00", "05:14:00"),
+        custom.replace("LeastPrivilege", "HighestAvailable"),
+        custom.replace("PT15M", "PT16M"),
+    ] {
+        assert_eq!(probe(&invalid, true)?.status.code(), Some(2));
+    }
+    // Substitute an in-memory folder before any registered task is queried.
+    let (_, tail) = REMOVE_OWNED
+        .split_once("$folder = $service.GetFolder('\\')")
+        .unwrap();
+    let mock = format!(
+        r#"$customCalendar=$true
+$result = . {{
+{init}
+$def=$service.NewTask(0)
+$def.XmlText=$env:PH_FIXTURE.Replace('S-1-5-21-123456',$sid)
+$folder=[PSCustomObject]@{{Reads=0}}
+$folder | Add-Member ScriptMethod GetTask {{
+    $this.Reads++
+    $xml = if ($this.Reads -eq 1) {{ 'original' }} else {{ $env:PH_CURRENT }}
+    [PSCustomObject]@{{Enabled=$true;Definition=$def;Xml=$xml}}
+}}
+$folder | Add-Member ScriptMethod DeleteTask {{ 'mock removal' }}
+{tail}"#
+    );
+    for (current, expected) in [("original", 0), ("changed", 2)] {
+        let out = Command::new(&shell)
+            .args(["-NoProfile", "-NonInteractive", "-Command", &mock])
+            .env("PH_CHECK_DIR", root)
+            .env("PH_CHECK_EXE", exe)
+            .env("PH_FIXTURE", &custom)
+            .env("PH_CURRENT", current)
+            .output()?;
+        assert_eq!(
+            out.status.code(),
+            Some(expected),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).contains("mock removal"),
+            expected == 0
+        );
     }
     Ok(())
 }

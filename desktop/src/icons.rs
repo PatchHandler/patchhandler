@@ -6,10 +6,6 @@ pub enum Listing<'a> {
     WinGet(&'a str),
     Cask(&'a str),
 }
-const CASK_ARTWORK: &[(&str, &str)] = &[
-    ("inkscape", "Inkscape.Inkscape"),
-    ("luanti", "LuantiTeam.Luanti"),
-];
 impl Icons {
     pub fn new() -> Self {
         let mut images = std::collections::BTreeMap::new();
@@ -20,6 +16,13 @@ impl Icons {
             }
         }
         Self(images)
+    }
+    // Only exact manager update rows carry this display key. No inventory hints.
+    pub fn update_artwork(&self, key: &str) -> Option<Arc<Image>> {
+        if key.contains(':') {
+            return None;
+        }
+        self.0.get(key).cloned()
     }
     // Inventory package hints can be ambiguous. Only Discover owns a listing ID.
     pub fn for_row(
@@ -33,11 +36,9 @@ impl Icons {
         }
         if tab == 3 {
             return match listing? {
+                Listing::WinGet(id) if id.contains(':') => None,
                 Listing::WinGet(id) => self.get(id),
-                Listing::Cask(token) => CASK_ARTWORK
-                    .iter()
-                    .find(|(cask, _)| *cask == token)
-                    .and_then(|(_, id)| self.get(id)),
+                Listing::Cask(token) => self.get(&format!("macos:{token}")),
             };
         }
         None
@@ -83,6 +84,9 @@ fn exact_icons_and_credits() {
             assert!(icons.get(id).is_some());
         }
     }
+    assert!(icons.update_artwork("Git.Git").is_some());
+    assert!(icons.update_artwork("Git.Git.Beta").is_none());
+    assert!(icons.update_artwork("macos:inkscape").is_none());
     assert!(icons.get("microsoft.visualstudiocode").is_some());
     assert!(icons.get("Microsoft.VisualStudioCode.Insiders").is_none());
     assert!(Arc::ptr_eq(
@@ -142,30 +146,52 @@ fn cask_artwork_requires_an_exact_discover_listing() {
     let directory = patchhandler::publication::cask::Directory::open(&catalog).unwrap();
     assert_eq!(directory.casks["inkscape"].0, "Inkscape");
     assert_eq!(directory.casks["luanti"].0, "Luanti");
-    for &(token, package) in CASK_ARTWORK {
-        assert!(directory.casks.contains_key(token));
-        let image = icons.for_row(3, None, Some(Listing::Cask(token))).unwrap();
-        assert!(Arc::ptr_eq(&image, &icons.get(package).unwrap()));
-        assert!(icons.needs_backplate(&image));
-        assert!(
-            icons
-                .for_row(3, Some("unknown"), Some(Listing::Cask(token)))
-                .is_none()
-        );
-        assert!(
-            icons
-                .for_row(3, None, Some(Listing::WinGet(token)))
-                .is_none()
-        );
-        for tab in [0, 1, 2, 4, 5] {
+    let mut count = 0;
+    for line in include_str!("../../icons/index.tsv").lines() {
+        let mut aliases = line.split('\t').nth(2).unwrap().split(',');
+        let package = aliases.next().unwrap();
+        for token in aliases.filter_map(|id| id.strip_prefix("macos:")) {
+            count += 1;
             assert!(
                 icons
-                    .for_row(tab, None, Some(Listing::Cask(token)))
+                    .for_row(3, None, Some(Listing::WinGet(&format!("macos:{token}"))))
                     .is_none()
             );
+            assert!(directory.casks.contains_key(token));
+            let image = icons.for_row(3, None, Some(Listing::Cask(token))).unwrap();
+            assert!(Arc::ptr_eq(&image, &icons.get(package).unwrap()));
+            assert_eq!(
+                icons.needs_backplate(&image),
+                icons.needs_backplate(&icons.get(package).unwrap())
+            );
+            assert!(
+                icons
+                    .for_row(3, Some("unknown"), Some(Listing::Cask(token)))
+                    .is_none()
+            );
+            assert!(
+                icons
+                    .for_row(3, None, Some(Listing::WinGet(token)))
+                    .is_none()
+            );
+            for tab in [0, 1, 2, 4, 5] {
+                assert!(
+                    icons
+                        .for_row(tab, None, Some(Listing::Cask(token)))
+                        .is_none()
+                );
+            }
         }
     }
-    for token in ["Inkscape", "inkscape@beta", "luanti-beta", "unknown"] {
+    assert!(count >= 14);
+    for token in [
+        "gimp@dev",
+        "brave-browser@beta",
+        "Inkscape",
+        "inkscape@beta",
+        "luanti-beta",
+        "unknown",
+    ] {
         assert!(icons.for_row(3, None, Some(Listing::Cask(token))).is_none());
     }
 }

@@ -6,10 +6,29 @@ Check actual CLI and desktop Mach-O architectures against native archive labels,
 Add native Intel Mac core and desktop CI jobs with an architecture assertion, pilot checks and extracted-package validation.
 Run extracted Mac package validation on every CI push and pull request, retaining manual package checks on Windows.
 Require an exact generated Mac LaunchAgent definition for the current executable and working directory before CLI schedule removal; bound the definition read.
+Remove the duplicate status line below the sidebar totals. Keep counts beside their tabs and retain the tray tooltip.
+Share the optional Windows x64 VS Code User update request across CLI and desktop with separate review and confirmation.
+Add an opt-in interactive Windows x64 VS Code User update pilot with signed package checks and immediate receipt verification.
+Explain skipped Windows update suggestions and compare padded Bambu Studio and LightBurn versions and Unity final builds.
+Add Check more apps in Windows Updates for searchable, read-only package suggestions with local icons and exclusion filtering.
+Add an on-demand Windows update report for WinGet candidates with signed version history.
+Check the installed Firefox version and Mozilla signature immediately after a zero exit from the Windows pilot. Preserve pending results when evidence is incomplete.
+Keep verification receipts readable by earlier desktop and CLI builds while preserving update retries.
+Retry failed update checks through a fresh Updates review, including retries from saved verification history.
+Verify eligible downloads directly from Updates with a single review, progress, cancellation of queued checks and consolidated results.
+Keep Windows and Mac Discover lookups distinct while using one shared artwork index.
+Check Windows task ownership and recheck its definition before schedule removal from the CLI or Settings.
+Require a valid Microsoft signature on the existing Windows VS Code User executable before offering package verification in an update review.
+Hold the Windows staging directory and package against renames during publisher checks and installer handoff.
+Share reviewed artwork with 14 exact Mac cask tokens while keeping platform identities separate.
 Embed Inkscape, Pandoc, Luanti, Neovim and Zola artwork with dark mode backplates.
 Verify the installed executable publisher before confirming direct Windows installation receipts.
 Check for conflicting local package manager directories before reviewing and launching Windows installs.
 Skip active mapped Windows apps during package review and recheck local exclusions and inventory before launch.
+Check actual CLI and desktop Mach-O architectures against native archive labels, and document the remaining Mac Phase 1 release gates.
+Add native Intel Mac core and desktop CI jobs with an architecture assertion, pilot checks and extracted-package validation.
+Run extracted Mac package validation on every CI push and pull request, retaining manual package checks on Windows.
+Require an exact generated Mac LaunchAgent definition for the current executable and working directory before CLI schedule removal; bound the definition read.
 Explain checked inventory locations and bounded scan limits in Installed, and keep partial-scan warnings visible without exposing local paths.
 Validate extracted Mac application metadata, executable permissions and all ten decoded icon sizes during native packaging.
 Find separate macOS app copies in nested Applications folders with bounded traversal; keep bundle helpers and links outside inventory and flag truncated scans as incomplete.

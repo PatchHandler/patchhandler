@@ -1,0 +1,258 @@
+//! On-demand evidence from the manager. Never produces install selections.
+use super::{BTreeMap, Directory, Result};
+use serde::Serialize;
+
+#[derive(Serialize, Debug)]
+pub struct Candidate {
+    pub id: String,
+    pub installed: String,
+    pub available: String,
+}
+#[derive(Serialize, Debug)]
+pub struct Report {
+    pub items: Vec<Candidate>,
+    pub skipped: usize,
+    pub reasons: Skipped,
+}
+
+#[derive(Serialize, Debug, Default)]
+pub struct Skipped {
+    pub explicit_only: usize,
+    pub ambiguous: usize,
+    pub missing_history: usize,
+    pub unsupported_version: usize,
+}
+
+impl Skipped {
+    pub fn summary(&self) -> String {
+        format!(
+            "{} missing history, {} unsupported versions, {} ambiguous rows, {} explicit only",
+            self.missing_history, self.unsupported_version, self.ambiguous, self.explicit_only
+        )
+    }
+}
+
+// The directory still has to contain the original, unmodified strings.
+fn order_key(id: &str, version: &str) -> Option<[u32; 4]> {
+    if let Some(series) = id.strip_prefix("Unity.Unity.") {
+        let (core, build) = version.split_once('f')?;
+        if core.split('.').count() != 3
+            || core.split('.').next() != Some(series)
+            || build.is_empty()
+            || build.starts_with('0')
+            || !build.bytes().all(|b| b.is_ascii_digit())
+        {
+            return None;
+        }
+        let mut value = crate::numeric(core)?;
+        value[3] = build.parse().ok()?;
+        return Some(value);
+    }
+    let widths: &[usize] = match id {
+        "Bambulab.Bambustudio" => &[2, 2, 2, 2],
+        "LightBurnSoftware.LightBurn" => &[1, 1, 2],
+        _ => return crate::numeric(version),
+    };
+    if !version.split('.').map(str::len).eq(widths.iter().copied()) {
+        return crate::numeric(version);
+    }
+    let mut value = [0; 4];
+    for (slot, part) in value.iter_mut().zip(version.split('.')) {
+        if !part.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        *slot = part.parse().ok()?;
+    }
+    Some(value)
+}
+
+const EXPLICIT: &str =
+    "The following packages have an upgrade available, but require explicit targeting for upgrade:";
+
+pub(super) fn review(directory: &Directory, text: &str) -> Result<Report> {
+    let mut lines = text.lines().skip_while(|l| !l.starts_with("Name "));
+    let header = lines.next().ok_or("No supported WinGet update table.")?;
+    if !header.is_ascii()
+        || header.bytes().any(|b| b.is_ascii_control())
+        || header.split_ascii_whitespace().collect::<Vec<_>>()
+            != ["Name", "Id", "Version", "Available"]
+        || !lines
+            .next()
+            .is_some_and(|l| l.len() >= header.trim_end().len() && l.bytes().all(|b| b == b'-'))
+    {
+        return Err("Unexpected WinGet update columns.".into());
+    }
+    let id = header.find("Id").unwrap();
+    let ver = header.find("Version").unwrap();
+    let avail = header.find("Available").unwrap();
+    let mut rows = BTreeMap::new();
+    let mut total = 0usize;
+    let mut reasons = Skipped::default();
+    // Only the first table describes normal updates. Pinned or explicit-only
+    // tables after the count are excluded even when the columns look identical.
+    loop {
+        let line = lines.next().ok_or("Incomplete WinGet update table.")?;
+        if let Some(count) = line
+            .strip_suffix(" upgrades available.")
+            .or_else(|| line.strip_suffix(" upgrade available."))
+        {
+            let reported = count.parse::<usize>()?;
+            if reported > 4096 || reported < total {
+                return Err("Invalid WinGet update count.".into());
+            }
+            if reported > total {
+                let mut tail = lines.filter(|l| !l.trim().is_empty());
+                if tail.next() != Some(EXPLICIT)
+                    || !tail.next().is_some_and(|l| {
+                        l.split_ascii_whitespace()
+                            .eq(["Name", "Id", "Version", "Available"])
+                    })
+                    || !tail.next().is_some_and(|l| l.bytes().all(|b| b == b'-'))
+                    || tail
+                        .take_while(|l| !l.contains(" --include-unknown "))
+                        .count()
+                        != reported - total
+                {
+                    return Err("Incomplete WinGet update table.".into());
+                }
+                reasons.explicit_only = reported - total;
+                total = reported;
+            }
+            break;
+        }
+        total += 1;
+        if total > 4096 {
+            return Err("Oversized WinGet update table.".into());
+        }
+        if !line.is_ascii()
+            || line.bytes().any(|b| b.is_ascii_control())
+            || line.len() <= avail
+            || ![id, ver, avail]
+                .iter()
+                .all(|&i| line.as_bytes()[i - 1] == b' ')
+            || line[..id].trim().is_empty()
+        {
+            continue;
+        }
+        let key = line[id..ver].trim();
+        let pair = (line[ver..avail].trim(), line[avail..].trim());
+        rows.entry(key)
+            .and_modify(|p| *p = None)
+            .or_insert(Some(pair));
+    }
+    let mut groups: BTreeMap<usize, Vec<_>> = BTreeMap::new();
+    for p in &directory.packages {
+        if let Some(&Some((old, new))) = rows.get(p.id.as_str()) {
+            if matches!((order_key(&p.id,old),order_key(&p.id,new)),(Some(a),Some(b)) if a<b) {
+                groups.entry(p.shard).or_default().push((&p.id, old, new));
+            } else {
+                reasons.unsupported_version += 1;
+            }
+        }
+    }
+    let mut items = Vec::new();
+    for (shard, group) in groups {
+        let versions = directory.part(shard)?;
+        for (key, old, new) in group {
+            let history = &versions[key];
+            if [old, new].iter().all(|v| history.iter().any(|s| s == v)) {
+                items.push(Candidate {
+                    id: key.clone(),
+                    installed: old.into(),
+                    available: new.into(),
+                });
+            } else {
+                reasons.missing_history += 1;
+            }
+        }
+    }
+    items.sort_by(|a, b| a.id.cmp(&b.id));
+    let skipped = total - items.len();
+    reasons.ambiguous =
+        skipped - reasons.explicit_only - reasons.unsupported_version - reasons.missing_history;
+    Ok(Report {
+        skipped,
+        reasons,
+        items,
+    })
+}
+
+#[test]
+fn exact_upgrade_evidence() -> Result<()> {
+    let d = Directory::open(std::path::Path::new("catalog"))?;
+    let table = "Name Id      Version Available\n------------------------------\n";
+    let git = "Git  Git.Git 2.51.0  2.56.1.2\n";
+    let report = review(
+        &d,
+        &format!("{table}{git}1 upgrade available.\n{table}{git}"),
+    )?;
+    assert_eq!(report.items.len(), 1);
+    assert_eq!(report.items[0].id, "Git.Git");
+    assert_eq!(report.skipped, 0);
+    let explicit = review(
+        &d,
+        &format!(
+            "{table}{git}2 upgrades available.\n\n{EXPLICIT}\n{table}App  App.Id  1.0     2.0\n1 package(s) have version numbers that cannot be determined. Use --include-unknown to see all results."
+        ),
+    )?;
+    assert_eq!((explicit.items.len(), explicit.skipped), (1, 1));
+    assert_eq!(explicit.reasons.explicit_only, 1);
+    assert!(review(&d, &format!("{table}{git}2 upgrades available.")).is_err());
+    assert!(
+        review(&d, &format!("{table}{git}{git}2 upgrades available."))?
+            .items
+            .is_empty()
+    );
+    let mixed = review(
+        &d,
+        &format!(
+            "{table}Git  Git.Git 2.51.0  9.9.9.9\nBad  Bad.X   1.0     2.0\n2 upgrades available."
+        ),
+    )?;
+    assert_eq!(mixed.reasons.missing_history, 1);
+    assert_eq!(mixed.reasons.ambiguous, 1);
+    assert_eq!(mixed.skipped, 2);
+    for bad in [
+        "Git  Git.Git 2.51.0  9.9.9.9",
+        "Git  Git.Git 2.51.0  2.51.0",
+        "Git  Git.Git 2.51.0  2.50.0",
+        "Git  Git.Git Unknown 2.56.1.2",
+        "Git  Git.GitX2.51.0  2.56.1.2",
+        "Git  Git.Git 2.51.0  2.56.1.2 extra",
+    ] {
+        assert_eq!(
+            review(&d, &format!("{table}{bad}\n1 upgrade available."))?.skipped,
+            1
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn version_formats_are_product_specific() {
+    assert_eq!(
+        order_key("Bambulab.Bambustudio", "01.02.03.04"),
+        Some([1, 2, 3, 4])
+    );
+    assert_eq!(
+        order_key("LightBurnSoftware.LightBurn", "1.2.09"),
+        Some([1, 2, 9, 0])
+    );
+    assert_eq!(
+        order_key("Unity.Unity.6000", "6000.1.3f10"),
+        Some([6000, 1, 3, 10])
+    );
+    for version in [
+        "6000.1.3b1",
+        "6000.1.3f0",
+        "6000.1.3f01",
+        "6000.1.3f2a",
+        "6001.1.3f1",
+        "6000.1.3",
+    ] {
+        assert_eq!(order_key("Unity.Unity.6000", version), None);
+    }
+    for version in ["01.02.03.04", "1.2.09", "6000.1.3f10", "< 3.14.2"] {
+        assert_eq!(order_key("Other.App", version), None);
+    }
+}
