@@ -266,6 +266,65 @@ def check_pyenv(exe, work, mac):
     print("Verified four protected pyenv copies and rejected a conflicting header")
 
 
+def check_portable_python(exe, work, mac):
+    """Selected folders affect only a disposable profile and never the interpreters."""
+    home = (work / "Portable Python QA").resolve()
+    home.mkdir()
+    env = dict(os.environ, USERPROFILE=str(home), HOME=str(home),
+               LOCALAPPDATA=str(home), RUSTUP_HOME=str(home / ".rustup"))
+
+    def invoke(*args):
+        result = subprocess.run([exe, *args, "--json"], cwd=work, env=env, timeout=90,
+                                stdin=subprocess.DEVNULL, capture_output=True, check=True)
+        return json.loads(result.stdout) if result.stdout else None
+
+    def observed(command):
+        report = invoke(command)
+        inventory = report.get("inventory", report)
+        rows = [row for row in inventory["instances"] if row["source"] == "portable-python"]
+        if command == "runtimes":
+            if any(row["policy"] != "preserve" or row["family"] != "python" for row in rows):
+                raise RuntimeError("Missing portable Python protection")
+        elif any(row.get("id") is not None for row in rows):
+            raise RuntimeError("Portable interpreter received an app mapping")
+        return sorted((Path(row["location"]), row["version"]) for row in rows)
+
+    if invoke("folders") or observed("runtimes"):
+        raise RuntimeError("Portable test profile was not empty")
+    expected, roots, contents = [], [], {}
+    for label in ("first", "second", "conflict"):
+        root = home / label
+        if mac:
+            version = "3.11.9" if label == "first" else "3.14.1"
+            series = version.rsplit(".", 1)[0]
+            root /= version
+            launcher = root / "bin" / ("python" + series)
+            launcher.parent.mkdir(parents=True)
+            launcher.write_bytes(b"inert")
+            header = root / "include" / ("python" + series) / "patchlevel.h"
+            header.parent.mkdir(parents=True)
+            declared = "3.14.2" if label == "conflict" else version
+            header.write_text(f'#define PY_VERSION "{declared}"\n', encoding="ascii")
+            contents[header] = digest(header)
+        else:
+            root.mkdir()
+            version = ".".join(map(str, sys.version_info[:3]))
+            launcher = root / "python.exe"
+            shutil.copyfile(exe if label == "conflict" else sys.executable, launcher)
+        contents[launcher] = digest(launcher)
+        if label != "conflict":
+            expected.append((launcher, version))
+        roots.append(root)
+        invoke("folders", "add", root)
+    invoke("folders", "add", roots[0])
+    if len(invoke("folders")) != 3 or any(observed(cmd) != sorted(expected) for cmd in ("runtimes", "scan")):
+        raise RuntimeError("Portable Python discovery or identity check failed")
+    invoke("folders", "remove", roots[0])
+    if observed("runtimes") != expected[1:] or any(digest(p) != sha for p, sha in contents.items()):
+        raise RuntimeError("Removing a scan root changed an interpreter or lost a separate copy")
+    print("Verified portable Python discovery, conflict rejection and non-destructive folder removal")
+
+
 def check_windows_scheduled(exe, work):
     """Exercise the shipped CLI in a disposable profile, without registering a task."""
     import msvcrt
@@ -540,6 +599,7 @@ def build(profile, pilot=False):
             print(f"Verified extracted Windows architecture and executable roles for {host}")
         env = {**os.environ, "LOCALAPPDATA": temp, "HOME": temp}
         check_pyenv(extracted / cli, work, mac)
+        check_portable_python(extracted / cli, work, mac)
         check_interactive_guards(extracted / cli, work, env, mac, pilot)
         def verify():
             return subprocess.run([extracted / cli, "verify-catalog"], cwd=work,

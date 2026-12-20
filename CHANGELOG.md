@@ -1,5 +1,7 @@
 # Unreleased
 
+Exercise portable Python discovery and scan folder removal in the extracted Windows and Mac packages.
+
 Recognize selected portable CPython prefixes on Mac and reject ambiguous, mismatched or oversized framework version headers.
 
 Preserve unregistered Python interpreters in selected Windows portable folders and keep them out of patch replacement proposals.
