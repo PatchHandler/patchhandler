@@ -1,4 +1,6 @@
 mod mcp;
+#[cfg(windows)]
+mod windows_install;
 fn search(products: &[patchhandler::Product], query: &str) -> Vec<serde_json::Value> {
     let q = query.to_lowercase();
     let matches: Vec<_> = products
@@ -165,6 +167,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     println!("{tag} | {}", v.as_deref().unwrap_or("unknown"));
                 }
             }
+        }
+        #[cfg(windows)]
+        [op, ids @ ..] if op == "install-winget" => {
+            windows_install::run(folder, &cache, ids, json)?;
         }
         #[cfg(windows)]
         [op, ids @ ..] if op == "review-winget" => {
@@ -892,7 +898,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|install-history|manager-history|runtimes",
-                " OR folders [add|remove PATH] OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-cask OR refresh-winget OR verify-cask OR cask-versions TOKEN OR review-winget ID... [--json] OR recheck-winget ID OR verify-winget OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR review-release FOLDER [--json] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR folders [add|remove PATH] OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-cask OR refresh-winget OR verify-cask OR cask-versions TOKEN OR review-winget ID... [--json] OR install-winget ID... [--json] OR recheck-winget ID OR verify-winget OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR review-release FOLDER [--json] OR verify-catalog OR snapshots enable|disable|show OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR install-plan ID... OR update-plan --all|ID... OR export FILE [ID...] OR import FILE [PLATFORM ARCH] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

@@ -360,3 +360,11 @@ History and `patchhandler manager-history` show WinGet exit codes or Windows lau
 Run `patchhandler review-winget 7zip.7zip Notepad++.Notepad++ Git.Git --json` on Windows for a read-only preview of one to five distinct package IDs. WinGet may contact its source for metadata. The command shares Discover's checks, never starts an installer and does not issue approval tokens.
 
 Schema 1 lists eligible offers in selection order under `ready` with their versions, installer types, URLs, SHA-256 values and optional runtime notices. Check `skipped` for IDs and reasons even on exit zero. If no review can be prepared, the command exits nonzero and reports the review error. Omit `--json` for readable output. Offline checks use `cargo test --locked --test winget_review` and `cargo test --locked batch_excludes_unavailable`.
+
+### Confirm a Windows installation in the terminal
+
+`patchhandler install-winget ID... [--json]` can install real software. Use `review-winget` for a preview instead. The install command prepares a new review of one to five package IDs. Check the versions, sources, checksums and any skipped apps. Type the displayed one-time phrase to authorize only the ready offers. Press Enter to cancel. Stdin and stderr must be terminals. JSON changes stdout only. No unattended confirmation is accepted.
+
+Each offer gets a fresh check before its turn. WinGet manages the downloads and may request elevation or display installer prompts. The command exits zero only when every selected version was observed. Other outcomes, including cancellation and partial batches, exit nonzero. Schema 1 returns an error or a result containing individual items, a readable message and IDs eligible for fresh review. Items with no manager state include a detail explaining why. Use manager-history for recorded exit codes.
+
+Test without running an installer with `cargo test --locked requires_exact_fresh_terminal_phrase`, `cargo test --locked --test winget_review` and `cargo test --locked batch_success_requires_every_version_observed`.

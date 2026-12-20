@@ -1,4 +1,5 @@
 # Unreleased
+Add interactive Windows batch installation to the CLI with typed approval and per-package JSON results.
 Preview Windows package batches in the CLI with structured offers and skip reasons.
 Record WinGet exit codes and Windows launch or wait errors. Skip remaining batch installs when process completion is unknown.
 Skip unavailable Windows offers before approval and retain failed or expired batch items for fresh review.
