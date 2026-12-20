@@ -37,6 +37,15 @@ pub struct Review {
     action: &'static str,
 }
 
+impl Review {
+    pub fn staged_summary(&self) -> Option<String> {
+        (self.action == "staged_verified").then(||format!(
+            "PatchHandler {}   /   {}\n\nThe signed release information and saved archive matched at the time of this check.\n\n{} bytes\nSHA-256  {}\n\nNothing was installed. Installation requires a separate platform signature check and approval.",
+            self.version,self.revision,self.size,self.sha256
+        ))
+    }
+}
+
 pub fn configured() -> bool {
     RELEASE_KEY.is_some_and(|key| key != super::PILOT)
 }
@@ -538,7 +547,15 @@ mod tests {
             desktop()?.save_with(&summary, &key, || Ok(now))?;
             assert_eq!(fs::read(&staged)?, bytes);
             let recheck = || staged_review(&state, &key, os, arch, "0.1.0", || Ok(now));
-            assert_eq!(recheck()?.action, "staged_verified");
+            assert!(result.staged_summary().is_none());
+            let verified = recheck()?;
+            assert_eq!(verified.action, "staged_verified");
+            let report = verified.staged_summary().unwrap();
+            for value in [&result.sha256, &result.version, &result.revision] {
+                assert!(report.contains(value));
+            }
+            assert!(report.contains("Nothing was installed"));
+            assert!(!report.contains(&root.display().to_string()));
             assert!(staged_review(&state, &key, os, arch, "0.2.0", || Ok(now)).is_err());
             ticks.set(now);
             assert!(

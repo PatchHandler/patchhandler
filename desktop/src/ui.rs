@@ -805,6 +805,39 @@ impl Desktop {
         }).detach();
         cx.notify();
     }
+    fn check_saved_update(&mut self, cx: &mut Context<Self>) {
+        use patchhandler::publication::release;
+        if !release::configured()
+            || !self.reports.is_empty()
+            || self.demo
+            || self.tab != 5
+            || self.busy
+            || self.daily_wait
+            || self.details.is_some()
+        {
+            return;
+        }
+        self.clear_install_reviews();
+        self.details_scroll.set_offset(Default::default());
+        self.host_task(
+            "Saved PatchHandler update",
+            "Checking the signature and saved archive...",
+            Self::saved_update_report,
+            cx,
+        );
+    }
+
+    fn saved_update_report() -> Result<String, String> {
+        use patchhandler::publication::release;
+        match release::verify_staged(&model::cache()?) {
+            Ok(review) => review.staged_summary().ok_or_else(|| "Verification incomplete.".into()),
+            Err(err) if err.downcast_ref::<std::io::Error>().is_some_and(|e| e.kind() == std::io::ErrorKind::NotFound) => {
+                Ok("No saved archive for the latest offer. Choose Review PatchHandler update to select a release folder.".into())
+            }
+            Err(_) => Ok("The saved update could not be verified. Try again or review a fresh release folder. Nothing was installed.".into()),
+        }
+    }
+
     fn open_report(&mut self, report: crate::ReportView, cx: &mut Context<Self>) {
         self.host_task(report.title, "Reading report...", report.read, cx)
     }
@@ -2998,36 +3031,57 @@ impl Render for Desktop {
                     && !self.daily_wait
                 {
                     settings = settings.child(
-                        div().p_4().bg(rgb(c.panel)).rounded_md().child(
-                            self.settings_button(
-                                "review-release",
-                                "Review PatchHandler update",
-                                c,
-                                cx,
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_2()
+                            .p_4()
+                            .bg(rgb(c.panel))
+                            .rounded_md()
+                            .child(
+                                self.settings_button(
+                                    "review-release",
+                                    "Review PatchHandler update",
+                                    c,
+                                    cx,
+                                )
+                                .on_click(cx.listener(
+                                    |_, _, _, cx| {
+                                        let picker = cx.prompt_for_paths(gpui::PathPromptOptions {
+                                            files: false,
+                                            directories: true,
+                                            multiple: false,
+                                            prompt: Some("Choose release folder".into()),
+                                        });
+                                        cx.spawn(async move |this, cx| {
+                                            let picked = picker.await;
+                                            let _ = this.update(cx, |view, cx| match picked {
+                                                Ok(Ok(Some(mut paths))) if paths.len() == 1 => {
+                                                    view.release_archive(paths.pop(), cx)
+                                                }
+                                                Ok(Ok(_)) => (),
+                                                _ => {
+                                                    view.data.summary =
+                                                        "Folder picker unavailable".into();
+                                                    cx.notify();
+                                                }
+                                            });
+                                        })
+                                        .detach();
+                                    },
+                                )),
                             )
-                            .on_click(cx.listener(|_, _, _, cx| {
-                                let picker = cx.prompt_for_paths(gpui::PathPromptOptions {
-                                    files: false,
-                                    directories: true,
-                                    multiple: false,
-                                    prompt: Some("Choose release folder".into()),
-                                });
-                                cx.spawn(async move |this, cx| {
-                                    let picked = picker.await;
-                                    let _ = this.update(cx, |view, cx| match picked {
-                                        Ok(Ok(Some(mut paths))) if paths.len() == 1 => {
-                                            view.release_archive(paths.pop(), cx)
-                                        }
-                                        Ok(Ok(_)) => (),
-                                        _ => {
-                                            view.data.summary = "Folder picker unavailable".into();
-                                            cx.notify();
-                                        }
-                                    });
-                                })
-                                .detach();
-                            })),
-                        ),
+                            .child(
+                                self.settings_button(
+                                    "check-saved-release",
+                                    "Verify saved update",
+                                    c,
+                                    cx,
+                                )
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.check_saved_update(cx)),
+                                ),
+                            ),
                     );
                 }
                 if !self.reports.is_empty() {
