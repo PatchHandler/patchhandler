@@ -1,5 +1,7 @@
 # Unreleased
 
+Recognize selected portable CPython prefixes on Mac and reject ambiguous, mismatched or oversized framework version headers.
+
 Preserve unregistered Python interpreters in selected Windows portable folders and keep them out of patch replacement proposals.
 
 Detect parallel fnm Node installations on Windows and Mac. Flag conflicting folder and runtime versions without executing Node.

@@ -306,21 +306,30 @@ fn frameworks(root: &Path, scope: &'static str, out: &mut Runtimes) {
         let Some(tag) = location.file_name().and_then(|s| s.to_str()) else {
             continue;
         };
-        if numeric(tag).is_none() || !location.join("Python").is_file() {
+        if numeric(tag).is_none()
+            || tag.split('.').count() != 2
+            || conda::regular(&location.join("Python")).is_err()
+        {
             continue;
         }
-        let version = std::fs::read_to_string(location.join("Headers/patchlevel.h"))
-            .ok()
-            .and_then(|text| {
-                text.lines().find_map(|l| {
-                    let mut fields = l.split_whitespace();
-                    if fields.next() != Some("#define") || fields.next() != Some("PY_VERSION") {
-                        return None;
-                    }
-                    let v = fields.next()?.trim_matches('"');
-                    v.starts_with(&format!("{tag}.")).then(|| v.to_string())
-                })
-            });
+        let headers = location.join("Headers");
+        let version = if matches!(conda::directory(&headers), Ok(true)) {
+            pyenv::header_version(&headers.join("patchlevel.h")).ok()
+        } else {
+            let include = location.join("include");
+            let folder = include.join(format!("python{tag}"));
+            if matches!(conda::directory(&include), Ok(true))
+                && matches!(conda::directory(&folder), Ok(true))
+            {
+                pyenv::header_version(&folder.join("patchlevel.h")).ok()
+            } else {
+                None
+            }
+        }
+        .filter(|v| python_series(v).as_deref() == Some(tag));
+        if version.is_none() {
+            out.unreadable += 1;
+        }
         out.instances.push(Runtime {
             family: "python",
             version,
@@ -574,11 +583,18 @@ pub fn scan() -> Runtimes {
         );
         dotnet(&home.join(".dotnet"), "user", &mut out);
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     match crate::inventory::folders::configured() {
         Ok(roots) => {
             for root in roots {
+                #[cfg(windows)]
                 portable_python::inspect(&root, &mut out);
+                #[cfg(target_os = "macos")]
+                if crate::inventory::folders::accessible(&root) {
+                    pyenv::portable(&root, &mut out);
+                } else {
+                    out.unreadable += 1;
+                }
             }
         }
         Err(_) => out.unreadable += 1,
@@ -630,6 +646,27 @@ fn shared_frameworks_are_distinct_and_require_both_markers() -> io::Result<()> {
                 .count(),
             3
         );
+    }
+    Ok(())
+}
+
+#[test]
+fn framework_headers_reject_ambiguous_or_oversized_versions() -> io::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path().join("3.11");
+    std::fs::create_dir_all(root.join("Headers"))?;
+    std::fs::write(root.join("Python"), b"inert")?;
+    for text in [
+        "#define PY_VERSION \"3.11.1\"\n#define PY_VERSION \"3.11.2\"".to_owned(),
+        "#define PY_VERSION \"3.12.1\"".into(),
+        format!("#define PY_VERSION \"3.11.1\"\n{}", " ".repeat(65536)),
+    ] {
+        std::fs::write(root.join("Headers/patchlevel.h"), text)?;
+        let mut out = Runtimes::default();
+        frameworks(tmp.path(), "user", &mut out);
+        assert_eq!(out.unreadable, 1);
+        assert_eq!(out.instances.len(), 1);
+        assert_eq!(out.instances[0].version, None);
     }
     Ok(())
 }
