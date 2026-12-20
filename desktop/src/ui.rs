@@ -156,6 +156,7 @@ pub struct Desktop {
     focus: FocusHandle,
     data: Data,
     packages: Option<Vec<model::Row>>,
+    extra: Option<model::AdditionalUpdates>,
     tab: usize,
     demo: bool,
     busy: bool,
@@ -296,6 +297,7 @@ impl Desktop {
             focus,
             data: Data::default(),
             packages: None,
+            extra: None,
             tab: 1,
             demo,
             busy: false,
@@ -487,6 +489,7 @@ impl Desktop {
             return;
         }
         self.packages = None;
+        self.extra = None;
         self.data.badge = crate::badge::Badge::Unknown;
         self.tray.show(self.data.badge);
         self.busy = true;
@@ -624,13 +627,54 @@ impl Desktop {
             self.review_ids(ids.into_iter().map(String::from).collect(), cx);
         }
     }
+    #[cfg(windows)]
+    fn check_more(&mut self, cx: &mut Context<Self>) {
+        if self.busy || self.demo || self.tab != 1 || self.details.is_some() {
+            return;
+        }
+        if self.extra.is_some() {
+            self.extra = None;
+            self.query.clear();
+            self.reset_list();
+            cx.notify();
+            return;
+        }
+        self.busy = true;
+        self.preflight = true;
+        self.details = Some("Checking more Windows apps…".into());
+        let job = cx
+            .background_executor()
+            .spawn(async { model::additional_updates() });
+        cx.spawn(async move |this, cx| {
+            let result = job.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                if std::mem::take(&mut view.preflight) && view.tab == 1 {
+                    match result {
+                        Ok(extra) => {
+                            view.extra = Some(extra);
+                            view.details = None;
+                            view.query.clear();
+                            view.reset_list();
+                        }
+                        Err(e) => {
+                            view.details = Some(format!("Could not check additional apps. {e}"))
+                        }
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
     fn review_updates(&mut self, cx: &mut Context<Self>) {
         if self.busy || self.demo {
             return;
         }
         let ids = model::review_ids(&self.data.sections[1], &self.query, &self.chosen_updates);
         // The core interprets an empty request as all installed products.
-        if ids.is_empty() || self.tab != 1 {
+        if ids.is_empty() || self.tab != 1 || self.extra.is_some() {
             return;
         }
         self.pending = None;
@@ -839,6 +883,7 @@ impl Desktop {
         let rows: Vec<_> = self
             .packages
             .as_ref()
+            .or_else(|| self.extra.as_ref().map(|extra| &extra.rows))
             .unwrap_or(&self.data.sections[self.tab])
             .iter()
             .filter(|r| r.matches(&self.query))
@@ -880,6 +925,7 @@ impl Desktop {
         }
         self.viewing_progress = false;
         self.packages = None;
+        self.extra = None;
         self.preflight = false;
         self.tab = tab;
         self.query.clear();
@@ -2265,6 +2311,7 @@ impl Render for Desktop {
             let rows: Vec<_> = self
                 .packages
                 .as_ref()
+                .or_else(|| self.extra.as_ref().map(|extra| &extra.rows))
                 .unwrap_or(&self.data.sections[self.tab])
                 .iter()
                 .filter(|r| r.matches(&self.query))
@@ -2284,6 +2331,7 @@ impl Render for Desktop {
                 self.data.sections[2].len() - confirmed
             );
             let hint = match self.tab {
+                1 if self.extra.is_some() => self.extra.as_ref().unwrap().summary.as_str(),
                 4 if self.packages.is_some() => "Installer receipts may include removed apps.",
                 1 if !self.demo && count > 0 => {
                     if cfg!(target_os = "macos") {
@@ -2314,8 +2362,29 @@ impl Render for Desktop {
                             )
                         },
                     ))
+                    .when(self.tab == 1 && !self.demo && !self.busy, |el| {
+                        #[cfg(windows)]
+                        return el.child(
+                            button(
+                                "check-more",
+                                if self.extra.is_some() {
+                                    "Back to updates"
+                                } else {
+                                    "Check more apps"
+                                },
+                                c,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| this.check_more(cx))),
+                        );
+                        #[cfg(not(windows))]
+                        el
+                    })
                     .when(
-                        self.tab == 1 && !self.demo && !self.busy && count > 0,
+                        self.tab == 1
+                            && self.extra.is_none()
+                            && !self.demo
+                            && !self.busy
+                            && count > 0,
                         |el| {
                             el.child(
                                 button("review-updates", review_label, c).on_click(
@@ -2429,6 +2498,8 @@ impl Render for Desktop {
                     "No matches. Press Esc to clear the filter."
                 } else if self.tab == 2 {
                     "No known issues found in the apps we could check."
+                } else if self.extra.is_some() {
+                    "No additional updates could be confirmed."
                 } else if self.tab == 1 && self.query.is_empty() {
                     "No updates found for supported apps."
                 } else {
@@ -2449,13 +2520,21 @@ impl Render for Desktop {
                 let app_icon = matches!(self.tab, 0 | 1 | 3).then(|| {
                     let listing =
                         winget_index.and_then(|i| self.data.winget.as_ref()?.packages.get(i));
-                    let image = self.icons.for_row(
-                        self.tab,
-                        id,
-                        listing
-                            .map(|p| crate::icons::Listing::WinGet(p.id.as_str()))
-                            .or_else(|| r.cask_token.as_deref().map(crate::icons::Listing::Cask)),
-                    );
+                    let image = r
+                        .update_artwork
+                        .as_deref()
+                        .and_then(|key| self.icons.update_artwork(key))
+                        .or_else(|| {
+                            self.icons.for_row(
+                                self.tab,
+                                id,
+                                listing
+                                    .map(|p| crate::icons::Listing::WinGet(p.id.as_str()))
+                                    .or_else(|| {
+                                        r.cask_token.as_deref().map(crate::icons::Listing::Cask)
+                                    }),
+                            )
+                        });
                     let tile = div()
                         .flex()
                         .items_center()
@@ -2787,6 +2866,8 @@ impl Render for Desktop {
                         );
                         scroll.set_offset(offset);
                     }
+                    #[cfg(windows)]
+                    "f7" if !event.is_held => this.check_more(cx),
                     "f6" => this.show_downloads(cx),
                     "f5" => this.rescan(true, cx),
                     "escape" => {
@@ -2801,7 +2882,9 @@ impl Render for Desktop {
                         {
                             this.manager_review = None;
                         }
-                        if this.details.take().is_none() {
+                        if this.details.is_none() && this.query.is_empty() && this.extra.take().is_some() {
+                            this.reset_list();
+                        } else if this.details.take().is_none() {
                             this.chosen_updates.clear();
                             this.query.clear();
                             this.reset_list()

@@ -25,6 +25,7 @@ pub struct Row {
     pub can_recheck: bool,
     pub installed: bool,
     pub winget_index: Option<usize>,
+    pub update_artwork: Option<String>,
     pub cask_token: Option<String>,
     keywords: Option<String>,
 }
@@ -43,6 +44,7 @@ impl Row {
             can_recheck: false,
             installed: false,
             winget_index: None,
+            update_artwork: None,
             cask_token: None,
             keywords: None,
         }
@@ -1001,4 +1003,103 @@ fn installed_listing_retains_identity() {
     assert_eq!(row.id, Some("mozilla.firefox"));
     assert_eq!(row.status, "Installed");
     assert!(!row.detail.contains("Select this app"));
+}
+
+pub struct AdditionalUpdates {
+    pub rows: Vec<Row>,
+    pub summary: String,
+}
+
+#[cfg(windows)]
+pub fn additional_updates() -> Result<AdditionalUpdates, String> {
+    let cache = cache()?;
+    let folder = catalog();
+    let report = publication::winget::handoff::available_updates(&folder, &cache)
+        .map_err(|e| e.to_string())?;
+    let policy = patchhandler::exclusions::Policy::load(&cache)
+        .map_err(|_| "Check your update exclusions before trying again.")?;
+    let directory = publication::winget::Directory::current(&folder, &cache)
+        .map_err(|_| "Check the catalog and try again.")?;
+    Ok(additional_rows(report, &directory, |id, version| {
+        policy.excluded(id, version)
+    }))
+}
+
+#[cfg(windows)]
+fn additional_rows(
+    report: publication::winget::updates::Report,
+    directory: &publication::winget::Directory,
+    excluded: impl Fn(&str, &str) -> bool,
+) -> AdditionalUpdates {
+    let mut rows = vec![];
+    let total = report.items.len() + report.skipped;
+    let names: std::collections::BTreeMap<_, _> = directory
+        .packages
+        .iter()
+        .map(|p| (p.id.as_str(), p.name.as_str()))
+        .collect();
+    for item in report.items {
+        let Some(name) = names.get(item.id.as_str()) else {
+            continue;
+        };
+        if patchhandler::known_products().any(|p| p.1 == item.id && excluded(p.0, &item.available))
+        {
+            continue;
+        }
+        let mut row = Row::new(
+            name,
+            format!("{}  →  {}", item.installed, item.available),
+            "Possible update",
+            format!(
+                "{}\nInstalled    {}\nAvailable    {}\n\nWindows reports a newer version. Check the edition and installation source before updating. Keep any other runtime versions you need.",
+                item.id, item.installed, item.available
+            ),
+        );
+        row.keywords = Some(format!("{} {} {}", name, item.id, row.meta).to_lowercase());
+        row.update_artwork = Some(item.id);
+        rows.push(row);
+    }
+    rows.sort_by_cached_key(|r| r.name.to_lowercase());
+    let summary = format!(
+        "{} possible updates  ·  {} skipped  ·  Review only",
+        rows.len(),
+        total - rows.len()
+    );
+    AdditionalUpdates { rows, summary }
+}
+
+#[cfg(all(windows, test))]
+#[test]
+fn additional_rows_never_enter_approval() {
+    use publication::winget::{
+        Directory,
+        updates::{Candidate, Report},
+    };
+    let directory = Directory::open(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../catalog")
+            .as_path(),
+    )
+    .unwrap();
+    let report = Report {
+        skipped: 1,
+        items: ["Git.Git", "Mozilla.Firefox", "Unknown.Fixture"]
+            .into_iter()
+            .map(|id| Candidate {
+                id: id.into(),
+                installed: "1.0".into(),
+                available: "2.0".into(),
+            })
+            .collect(),
+    };
+    let extra = additional_rows(report, &directory, |id, v| {
+        id == "mozilla.firefox" && v == "2.0"
+    });
+    assert_eq!(extra.rows.len(), 1);
+    assert_eq!(extra.rows[0].update_artwork.as_deref(), Some("Git.Git"));
+    assert!(extra.rows[0].matches("git.git"));
+    assert!(extra.rows[0].matches("2.0"));
+    assert!(extra.rows[0].winget_index.is_none() && extra.rows[0].id.is_none());
+    assert!(review_ids(&extra.rows, "", &Default::default()).is_empty());
+    assert!(extra.summary.contains("3 skipped"));
 }

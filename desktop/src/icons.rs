@@ -17,6 +17,13 @@ impl Icons {
         }
         Self(images)
     }
+    // Only exact manager update rows carry this display key. No inventory hints.
+    pub fn update_artwork(&self, key: &str) -> Option<Arc<Image>> {
+        if key.contains(':') {
+            return None;
+        }
+        self.0.get(key).cloned()
+    }
     // Inventory package hints can be ambiguous. Only Discover owns a listing ID.
     pub fn for_row(
         &self,
@@ -77,6 +84,9 @@ fn exact_icons_and_credits() {
             assert!(icons.get(id).is_some());
         }
     }
+    assert!(icons.update_artwork("Git.Git").is_some());
+    assert!(icons.update_artwork("Git.Git.Beta").is_none());
+    assert!(icons.update_artwork("macos:inkscape").is_none());
     assert!(icons.get("microsoft.visualstudiocode").is_some());
     assert!(icons.get("Microsoft.VisualStudioCode.Insiders").is_none());
     assert!(Arc::ptr_eq(
