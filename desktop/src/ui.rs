@@ -1167,7 +1167,7 @@ impl Desktop {
                 .map(|state| {
                     format!(
                         "{id}\n{}\n\nNo installer was run. The original result is preserved.",
-                        state.label()
+                        state.recheck_message()
                     )
                 })
                 .unwrap_or_else(|error| error.to_string())

@@ -1,4 +1,6 @@
 # Unreleased
+Recheck Windows installations after a wait error and keep the original error in History. Show recovery guidance in desktop receipts.
+
 Show Windows and WinGet diagnostics and recovery guidance in inventory-authorized MCP installation history.
 
 Explain download verification outcomes in inventory-authorized MCP sessions without sharing URLs, hashes or plan identifiers.

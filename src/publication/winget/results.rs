@@ -17,6 +17,25 @@ pub enum State {
     CheckRuntimes,
 }
 impl State {
+    pub fn can_recheck(self) -> bool {
+        matches!(
+            self,
+            Self::Approved | Self::VerificationPending | Self::Unconfirmed | Self::WaitFailed
+        )
+    }
+
+    pub fn recheck_message(self) -> &'static str {
+        match self {
+            Self::ObservedLater => {
+                "Version detected. This does not confirm that the original installer finished."
+            }
+            Self::Unconfirmed => {
+                "Version unconfirmed. Check for a running installer before another review."
+            }
+            _ => self.guidance().unwrap_or(self.label()),
+        }
+    }
+
     /// Historical observations cannot authorize another install.
     pub fn guidance(self) -> Option<&'static str> {
         match self {
@@ -207,13 +226,7 @@ fn recheck_with_scan(
         .into_iter()
         .rev()
         .find(|e| e.id.eq_ignore_ascii_case(id))
-        .filter(|e| {
-            e.id == id
-                && matches!(
-                    e.state,
-                    State::Approved | State::VerificationPending | State::Unconfirmed
-                )
-        })
+        .filter(|e| e.id == id && e.state.can_recheck())
         .ok_or("No unresolved installation for this package.")?;
     if !versions.contains(&last.version) {
         return Err("Recorded version absent from the signed directory.".into());
@@ -402,8 +415,10 @@ fn recheck_preserves_original_receipt() -> Result<()> {
         State::Approved,
         State::VerificationPending,
         State::Unconfirmed,
+        State::WaitFailed,
     ] {
-        record(dir, "App.Id", "2.0", &sha, state, None, None)?;
+        let code = (state == State::WaitFailed).then_some(6);
+        record(dir, "App.Id", "2.0", &sha, state, None, code)?;
         let count = history(dir)?.len();
         assert!(recheck(dir, "App.Id", &[], || panic!()).is_err());
         assert!(recheck(dir, "App.Id", &versions, || Err("offline".into())).is_err());
@@ -419,6 +434,7 @@ fn recheck_preserves_original_receipt() -> Result<()> {
         let rows = history(dir)?;
         assert_eq!(rows.len(), count + 1);
         assert_eq!(rows[count - 1].state, state);
+        assert_eq!(rows[count - 1].manager_code, code);
         assert_eq!(rows[count].state, State::ObservedLater);
         assert!(recheck(dir, "App.Id", &versions, || panic!()).is_err());
     }
@@ -457,6 +473,7 @@ fn interrupted_python_receipt_retains_baseline() -> Result<()> {
             State::Approved,
             State::VerificationPending,
             State::Unconfirmed,
+            State::WaitFailed,
         ] {
             record(dir, id, version, &sha, state, baseline, None)?;
         }

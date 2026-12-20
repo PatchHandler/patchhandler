@@ -828,9 +828,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         [op, id] if op == "recheck-winget" => {
             let state = patchhandler::publication::winget::handoff::recheck(folder, &cache, id)?;
             if json {
-                println!("{}", serde_json::json!({"id":id,"state":state}));
+                println!(
+                    "{}",
+                    serde_json::json!({"id":id,"state":state,"message":state.recheck_message()})
+                );
             } else {
-                println!("{id} | {}", state.label());
+                println!("{id} | {}", state.recheck_message());
             }
         }
         [op] if op == "manager-history" => {

@@ -702,7 +702,6 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
     if !demo {
         match publication::winget::results::history(&cache) {
             Ok(events) => {
-                use publication::winget::results::State;
                 let mut seen = std::collections::BTreeSet::new();
                 for e in events.into_iter().rev() {
                     let mut row = Row::new(
@@ -710,19 +709,20 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
                         format!("{} · {} min ago", e.version, time.saturating_sub(e.at) / 60),
                         e.state.label(),
                         format!(
-                            "{} {}\n{}\nReviewed SHA-256 {}",
+                            "{} {}\n{}{}\nReviewed SHA-256 {}",
                             e.id,
                             e.version,
                             e.description(),
+                            e.state
+                                .guidance()
+                                .map(|text| format!("\n{text}"))
+                                .unwrap_or_default(),
                             e.sha256
                         ),
                     );
                     row.can_recheck = cfg!(windows)
                         && seen.insert(e.id.to_ascii_lowercase())
-                        && matches!(
-                            e.state,
-                            State::Approved | State::VerificationPending | State::Unconfirmed
-                        );
+                        && e.state.can_recheck();
                     data.sections[4].push(row);
                 }
             }
