@@ -47,6 +47,98 @@ fn wait_for_scan(
     Ok((guard(dir)?, scheduled))
 }
 
+/// Background refresh outcome shared by native scheduled jobs and the desktop timer.
+/// Callers hold the profile activity guard through recording and notification.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Background {
+    Offline,
+    NoMatches,
+    Deferred(power::Deferral),
+    Refreshed,
+    Failed,
+}
+
+impl Background {
+    pub fn refresh(folder: &Path, cache: &Path, inventory: &crate::inventory::Inventory) -> Self {
+        let ids = inventory
+            .instances
+            .iter()
+            .filter_map(|item| item.id)
+            .collect::<Vec<_>>();
+        if ids.is_empty() {
+            Self::NoMatches
+        } else if let Some(reason) = power::deferred(cache) {
+            Self::Deferred(reason)
+        } else if crate::publication::refresh_installed(folder, cache, std::env::consts::OS, &ids)
+            .is_ok()
+        {
+            Self::Refreshed
+        } else {
+            Self::Failed
+        }
+    }
+
+    pub fn finish(
+        self,
+        cache: &Path,
+        now: u64,
+        report: &crate::report::Report,
+    ) -> Result<(crate::report::Event, alerts::Outcome, bool)> {
+        use crate::report;
+        let event = match self {
+            Self::Offline => report::record(cache, "scheduled-check", now, report),
+            Self::NoMatches => report::record(cache, "scheduled-no-matches", now, report),
+            Self::Deferred(reason) => report::record_deferred(cache, now, report, reason),
+            Self::Refreshed => report::record(cache, "scheduled-refreshed", now, report),
+            Self::Failed => report::record(cache, "scheduled-refresh-failed", now, report),
+        }?;
+        let notification = alerts::notify(cache, report, now).unwrap_or_else(|e| {
+            eprintln!("Check saved. Notification status unavailable. {e}");
+            alerts::Outcome::Unavailable
+        });
+        let saved = report::record_notification(cache, &event, notification).is_ok();
+        Ok((event, notification, saved))
+    }
+}
+
+#[test]
+fn background_history_tracks_alerts_and_deferrals() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let dir = tmp.path();
+    let report = crate::report::Report {
+        inventory: crate::inventory::Inventory {
+            instances: vec![],
+            unreadable: 0,
+        },
+        assessments: vec![],
+    };
+    let empty = Background::refresh(dir, dir, &report.inventory);
+    assert_eq!(empty, Background::NoMatches);
+    for (i, mode) in [
+        empty,
+        Background::Deferred(power::Deferral::Battery),
+        Background::Failed,
+        Background::Refreshed,
+        Background::Offline,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (event, outcome, saved) = mode.finish(dir, 100 + i as u64, &report)?;
+        assert!(saved);
+        assert_eq!(outcome, alerts::Outcome::Disabled);
+        let events = crate::report::history(dir)?;
+        assert_eq!(events.len(), i + 1);
+        assert_eq!(events[i].operation, event.operation);
+        assert_eq!(events[i].notification, Some(outcome));
+        assert_eq!(
+            events[i].refresh_deferred,
+            (i == 1).then_some(power::Deferral::Battery)
+        );
+    }
+    Ok(())
+}
+
 /// Best-effort wakeup for an existing desktop. No UI launch or inventory payload.
 pub fn notify_desktop(root: &Path) -> io::Result<()> {
     let dir = root.join("desktop-activation");

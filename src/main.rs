@@ -375,45 +375,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let _activity = patchhandler::schedule::scheduled_guard(&cache)?;
             let inventory = inventory::scan()?;
             let platform = std::env::consts::OS;
-            let mut deferred = None;
+            use patchhandler::schedule::Background;
             let mode = if flags.is_empty() {
-                "scheduled-check"
+                Background::Offline
             } else {
-                let ids = inventory
-                    .instances
-                    .iter()
-                    .filter_map(|i| i.id)
-                    .collect::<Vec<_>>();
-                if ids.is_empty() {
-                    "scheduled-no-matches"
-                } else if let Some(reason) = patchhandler::schedule::power::deferred(&cache) {
-                    eprintln!("{}", reason.label());
-                    deferred = Some(reason);
-                    "scheduled-refresh-deferred"
-                } else if patchhandler::publication::refresh_installed(
-                    folder, &cache, platform, &ids,
-                )
-                .is_ok()
-                {
-                    "scheduled-refreshed"
-                } else {
-                    "scheduled-refresh-failed"
-                }
+                Background::refresh(folder, &cache, &inventory)
             };
+            if let Background::Deferred(reason) = mode {
+                eprintln!("{}", reason.label());
+            }
             let checked = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)?
                 .as_secs();
             let result = report::check(inventory, folder, &cache, platform, checked);
-            let event = match deferred {
-                Some(reason) => report::record_deferred(&cache, checked, &result, reason)?,
-                None => report::record(&cache, mode, checked, &result)?,
-            };
-            let notification = patchhandler::schedule::alerts::notify(&cache, &result, checked)
-                .unwrap_or_else(|e| {
-                    eprintln!("Check saved. Notification status unavailable. {e}");
-                    patchhandler::schedule::alerts::Outcome::Unavailable
-                });
-            if report::record_notification(&cache, &event, notification).is_err() {
+            let (event, notification, saved) = mode.finish(&cache, checked, &result)?;
+            if !saved {
                 eprintln!("Check saved. Could not save notification status.");
             }
             if json {
@@ -426,7 +402,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if patchhandler::schedule::notify_desktop(&cache).is_err() {
                 eprintln!("Check saved. Desktop refresh unavailable.");
             }
-            if mode == "scheduled-refresh-failed" {
+            if mode == Background::Failed {
                 return Err("refresh failed, checked available local metadata".into());
             }
             if event.unavailable > 0 {

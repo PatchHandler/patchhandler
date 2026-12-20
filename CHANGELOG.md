@@ -1,4 +1,6 @@
 # Unreleased
+Apply scheduled alert preferences and record refresh outcomes for the standalone desktop timer.
+
 Retry scheduled checks briefly while the desktop is busy and reject duplicate scheduled triggers.
 
 Check both Mac executable architectures and require a distinct CLI signing identifier during release inspection.

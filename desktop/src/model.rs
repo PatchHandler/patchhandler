@@ -411,28 +411,6 @@ fn notice_row(f: &report::Notice, name: &str, version: &str, time: u64) -> Row {
     row.alert = affected;
     row
 }
-fn sync_catalog(manual: bool, installed: &inventory::Inventory) -> Option<String> {
-    let Ok(dir) = cache() else {
-        return Some("Profile unavailable".into());
-    };
-    if manual {
-        let ids: Vec<_> = patchhandler::known_products().map(|p| p.0).collect();
-        return publication::catalog::refresh(&catalog(), &dir, std::env::consts::OS, &ids)
-            .err()
-            .map(|_| "Some listings could not refresh. Using saved data.".into());
-    }
-    if let Some(reason) = patchhandler::schedule::power::deferred(&dir) {
-        return Some(reason.label().into());
-    }
-    let ids = installed
-        .instances
-        .iter()
-        .filter_map(|item| item.id)
-        .collect::<Vec<_>>();
-    publication::refresh_installed(&catalog(), &dir, std::env::consts::OS, &ids)
-        .err()
-        .map(|_| "Could not refresh. Using saved data.".into())
-}
 pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String> {
     let cache = cache()?;
     let _activity = if demo {
@@ -478,9 +456,21 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
     } else {
         inventory::scan().map_err(|_| "Inventory unavailable")?
     };
-    let status = sync
-        .filter(|_| !demo)
-        .and_then(|manual| sync_catalog(manual, &inventory));
+    use patchhandler::schedule::Background;
+    let background = (!demo && record && sync == Some(false))
+        .then(|| Background::refresh(&folder, &cache, &inventory));
+    let status = if !demo && sync == Some(true) {
+        let ids: Vec<_> = patchhandler::known_products().map(|p| p.0).collect();
+        publication::catalog::refresh(&folder, &cache, os, &ids)
+            .err()
+            .map(|_| "Some listings could not refresh. Using saved data.")
+    } else {
+        match background {
+            Some(Background::Deferred(reason)) => Some(reason.label()),
+            Some(Background::Failed) => Some("Could not refresh. Using saved data."),
+            _ => None,
+        }
+    };
     let time = now();
     let report = report::check(inventory, &folder, &cache, os, time);
     let directory = publication::winget::Directory::current(&folder, &cache).ok();
@@ -699,7 +689,12 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
         }
     }
     data.sections[3].sort_by_cached_key(|r| (r.id.is_none(), r.name.to_lowercase()));
-    let saved = demo || !record || report::record(&cache, "check", time, &report).is_ok();
+    let saved = match background {
+        Some(mode) => mode
+            .finish(&cache, time, &report)
+            .is_ok_and(|(_, _, saved)| saved),
+        None => demo || !record || report::record(&cache, "check", time, &report).is_ok(),
+    };
     if !demo {
         match publication::winget::results::history(&cache) {
             Ok(events) => {
