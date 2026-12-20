@@ -2307,7 +2307,10 @@ impl Render for Desktop {
         for (i, &name) in TABS.iter().enumerate() {
             let active = self.tab == i;
             let count = match i {
-                0 | 1 | 3 => self.data.sections[i].len().to_string(),
+                0 | 3 => self.data.sections[i].len().to_string(),
+                1 => model::review_ids(&self.data.sections[i], "", &BTreeSet::new())
+                    .len()
+                    .to_string(),
                 2 => advisory_count(self.data.advisories),
                 _ => String::new(),
             };

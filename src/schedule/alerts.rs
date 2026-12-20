@@ -24,14 +24,15 @@ struct Findings {
 impl Findings {
     fn collect(report: &Report, prefs: Preferences) -> Self {
         let mut output = Self::default();
+        if prefs.update_alerts {
+            output.updates = report
+                .available_updates()
+                .into_iter()
+                .map(|(id, v)| (id.into(), v.into()))
+                .collect();
+        }
         for (app, assessment) in report.inventory.instances.iter().zip(&report.assessments) {
             let Some(id) = app.id else { continue };
-            if prefs.update_alerts
-                && assessment.status == "newer_version_listed"
-                && let Some(v) = &assessment.latest
-            {
-                output.updates.insert((id.into(), v.clone()));
-            }
             if prefs.security_alerts {
                 for f in &assessment.findings {
                     if f.status == "affected" {
@@ -271,6 +272,7 @@ mod tests {
             ]
             .into_iter()
             .map(|status| Assessment {
+                blocked_by: vec![],
                 status,
                 latest: Some("2".into()),
                 coverage: "partial",
@@ -292,6 +294,29 @@ mod tests {
             })
             .collect(),
         };
+        let both = Preferences::default()
+            .changed(Change::SecurityAlerts)
+            .changed(Change::UpdateAlerts);
+        for assessment in &mut report.assessments[1..] {
+            assessment.status = "blocked_affected";
+        }
+        let blocked = Findings::collect(&report, both);
+        assert!(blocked.updates.is_empty());
+        assert_eq!(blocked.security.len(), 1);
+        let event = crate::report::record(dir.path(), "scheduled-check", 90, &report).unwrap();
+        assert_eq!(event.updates, Some(0));
+        assert_eq!(event.affected, 1);
+        for assessment in &mut report.assessments[1..] {
+            assessment.status = "newer_version_listed";
+        }
+        assert_eq!(report.available_updates().len(), 1);
+        for app in &mut report.inventory.instances {
+            app.staged_version = Some("2".into());
+        }
+        assert!(Findings::collect(&report, both).updates.is_empty());
+        for app in &mut report.inventory.instances {
+            app.staged_version = None;
+        }
         let current = || {
             Ok::<_, io::Error>(Findings::collect(&report, Preferences::load(dir.path())?).message())
         };

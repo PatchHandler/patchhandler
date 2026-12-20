@@ -1,5 +1,5 @@
 use patchhandler::report::Report;
-use std::collections::BTreeSet;
+
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -15,19 +15,16 @@ pub enum Badge {
 
 impl Badge {
     pub fn from_report(report: &Report) -> Self {
-        let mut ids = BTreeSet::new();
+        let ids = report.available_updates();
         let mut complete = report.inventory.unreadable == 0
             && report.inventory.instances.len() == report.assessments.len();
         let mut mapped = false;
         let vulnerabilities = report.advisory_summary().confirmed_cves;
         for (item, a) in report.inventory.instances.iter().zip(&report.assessments) {
-            let Some(id) = item.id else { continue };
+            let Some(_) = item.id else { continue };
             mapped = true;
             complete &=
                 a.status == "matches_catalog" && a.coverage == "partial" && a.findings.is_empty();
-            if a.status == "newer_version_listed" {
-                ids.insert(id);
-            }
         }
         if vulnerabilities > 0 {
             Self::Attention {
@@ -276,6 +273,7 @@ mod tests {
             location: None,
         };
         let assessment = Assessment {
+            blocked_by: vec![],
             status: "matches_catalog",
             latest: Some("1.0".into()),
             coverage: "partial",
@@ -318,6 +316,7 @@ mod tests {
         assert_eq!(Badge::from_report(&r), Badge::Unknown);
         r.assessments[0].findings.clear();
         for status in [
+            "blocked_affected",
             "update_excluded",
             "catalog_unavailable",
             "ahead_of_catalog",

@@ -318,6 +318,7 @@ fn advisory_counts_distinguish_copies_and_unknown_coverage() {
         details: Default::default(),
     };
     let assessment = |findings| report::Assessment {
+        blocked_by: vec![],
         status: "matches_catalog",
         latest: None,
         coverage: "partial",

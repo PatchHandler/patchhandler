@@ -7,6 +7,9 @@ pub struct Assessment {
     pub status: &'static str,
     pub latest: Option<String>,
     pub coverage: &'static str,
+    /// CVEs affecting the proposed release, distinct from installed findings.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub blocked_by: Vec<String>,
     pub findings: Vec<Notice>,
     pub cached: bool,
     pub observed: Option<u64>,
@@ -48,6 +51,7 @@ pub enum Remediation {
     Excluded,
     PolicyUnavailable,
     ListedVersionInsufficient,
+    BlockedRelease,
 }
 impl Remediation {
     fn for_release(
@@ -56,6 +60,9 @@ impl Remediation {
         channel: &str,
         assessment: &Assessment,
     ) -> Self {
+        if !assessment.blocked_by.is_empty() {
+            return Self::BlockedRelease;
+        }
         let Some(fixed) = advisory.fixed.as_deref() else {
             return Self::NoFixListed;
         };
@@ -90,6 +97,9 @@ impl Remediation {
             }
             Self::PolicyUnavailable => {
                 "The listed update includes this fix. Check your exclusion settings before updating."
+            }
+            Self::BlockedRelease => {
+                "The listed release has a known vulnerability. Check the publisher for a newer release."
             }
             Self::ListedVersionInsufficient => {
                 "The catalog version does not cover this fix. Check the publisher for a newer release."
@@ -133,11 +143,32 @@ impl Notice {
     }
 }
 impl Assessment {
+    fn check_target(&mut self, feed: &crate::advisory::Feed, platform: &str) {
+        let Some(version) = self.latest.as_deref() else {
+            return;
+        };
+        if !matches!(
+            self.status,
+            "newer_version_listed" | "update_excluded" | "policy_unavailable"
+        ) {
+            return;
+        }
+        self.blocked_by = feed
+            .entries
+            .iter()
+            .filter(|a| a.assess(platform, &feed.channel, version) == Finding::Affected)
+            .map(|a| a.cve.clone())
+            .collect();
+        if !self.blocked_by.is_empty() && self.status == "newer_version_listed" {
+            self.status = "blocked_affected";
+        }
+    }
     fn unknown(status: &'static str) -> Self {
         Self {
             status,
             latest: None,
             coverage: "unknown",
+            blocked_by: vec![],
             findings: vec![],
             cached: false,
             observed: None,
@@ -165,6 +196,7 @@ pub fn assess(
         status,
         latest: Some(r.version),
         coverage: "unknown",
+        blocked_by: vec![],
         findings: vec![],
         cached,
         observed: Some(r.retrieved_unix),
@@ -179,6 +211,7 @@ pub fn assess(
         };
     }
     if let Some(feed) = feed {
+        out.check_target(&feed, platform);
         out.coverage = "partial";
         for a in feed.entries {
             let status = match a.assess(platform, &r.channel, installed) {
@@ -248,6 +281,22 @@ impl AdvisorySummary {
     }
 }
 impl Report {
+    pub fn available_updates(&self) -> std::collections::BTreeSet<(&str, &str)> {
+        self.inventory
+            .instances
+            .iter()
+            .zip(&self.assessments)
+            .filter_map(|(item, a)| {
+                if a.status != "newer_version_listed"
+                    || item.staged_version.is_some()
+                    || !a.blocked_by.is_empty()
+                {
+                    return None;
+                }
+                Some((item.id?, a.latest.as_deref()?))
+            })
+            .collect()
+    }
     pub fn advisory_summary(&self) -> AdvisorySummary {
         let mut confirmed = std::collections::BTreeSet::new();
         let mut kev = std::collections::BTreeSet::new();
@@ -439,13 +488,7 @@ fn record_event(
             .iter()
             .filter(|a| matches!(a.status, "catalog_unavailable" | "policy_unavailable"))
             .count(),
-        updates: (operation != "scan").then(|| {
-            report
-                .assessments
-                .iter()
-                .filter(|a| a.status == "newer_version_listed")
-                .count()
-        }),
+        updates: (operation != "scan").then(|| report.available_updates().len()),
         affected: report
             .assessments
             .iter()
@@ -459,6 +502,49 @@ fn record_event(
     crate::updates::results::reconcile(dir, &report.inventory, now)?;
     crate::observations::observe(dir, &report.inventory, now)?;
     events.pop().ok_or_else(|| "missing history entry".into())
+}
+
+#[test]
+fn affected_target_does_not_create_installed_findings() {
+    let mut feed: crate::advisory::Feed = serde_json::from_str(include_str!(
+        "../catalog/vulnerabilities/google.chrome.json"
+    ))
+    .unwrap();
+    let issue = &mut feed.entries[0];
+    issue.platforms = vec!["windows".into()];
+    issue.affected = vec![crate::advisory::Interval {
+        start: Some("159.0.8154.110".into()),
+        include_start: true,
+        end: Some("159.0.8154.112".into()),
+        include_end: false,
+    }];
+    let check = |status, platform: &str, version: &str| {
+        let mut out = Assessment::unknown(status);
+        out.latest = Some(version.into());
+        out.check_target(&feed, platform);
+        out
+    };
+    let listed = "newer_version_listed";
+    let blocked = check(listed, "windows", "159.0.8154.110");
+    assert_eq!(blocked.status, "blocked_affected");
+    assert_eq!(blocked.blocked_by, [feed.entries[0].cve.clone()]);
+    assert!(blocked.findings.is_empty());
+    assert_eq!(
+        Remediation::for_release(&feed.entries[1], "windows", "stable", &blocked),
+        Remediation::BlockedRelease
+    );
+    assert_eq!(check(listed, "macos", "159.0.8154.110").status, listed);
+    assert_eq!(check(listed, "windows", "159.0.8154.112").status, listed);
+    for status in ["update_excluded", "policy_unavailable"] {
+        let assessment = check(status, "windows", "159.0.8154.110");
+        assert_eq!(assessment.status, status);
+        assert!(!assessment.blocked_by.is_empty());
+    }
+    assert!(
+        check("matches_catalog", "windows", "159.0.8154.110")
+            .blocked_by
+            .is_empty()
+    );
 }
 
 #[test]

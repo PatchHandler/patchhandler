@@ -14,6 +14,9 @@ fn print_assessment(a: &Assessment) {
         a.coverage,
         if a.cached { " | verified cache" } else { "" }
     );
+    if !a.blocked_by.is_empty() {
+        println!("  Catalog release blocked by {}", a.blocked_by.join(", "));
+    }
     for f in &a.findings {
         if let Some(text) = &f.details.description {
             println!("  {}  |  {}", text.title, text.summary);

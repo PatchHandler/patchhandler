@@ -214,6 +214,7 @@ fn label(status: &str) -> &str {
         "newer_version_listed" => "Update available",
         "matches_catalog" => "Up to date",
         "update_excluded" => "Excluded",
+        "blocked_affected" => "Update blocked",
         "store_managed" => "Microsoft Store",
         "unmapped" => "Not supported",
         "version_missing" => "Version unknown",
@@ -359,6 +360,7 @@ fn notice_row(f: &report::Notice, name: &str, version: &str, time: u64) -> Row {
     } else {
         match d.remediation {
             ListedUpdate => "Fix available",
+            BlockedRelease => "Update blocked",
             NoFixListed => "No fix listed",
             Excluded => "Fix excluded",
             PolicyUnavailable => "Check settings",
@@ -664,7 +666,13 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
             row.status = "Update staged".into();
         }
         row.id = item.id;
-        if matches!(a.status, "newer_version_listed" | "update_excluded") {
+        if !a.blocked_by.is_empty() {
+            row.detail.push_str(&format!("\n\nCatalog release blocked by {}. Check the publisher for a newer release. These CVEs refer to the listed version. See Vulnerabilities for the installed copy.",a.blocked_by.join(", ")));
+        }
+        if matches!(
+            a.status,
+            "newer_version_listed" | "update_excluded" | "blocked_affected"
+        ) {
             data.sections[1].push(update_row(&row, a, v, item.staged_version.as_deref()));
         }
         for f in &a.findings {
@@ -1315,7 +1323,11 @@ fn update_row(
 ) -> Row {
     let mut update = row.clone();
     update.available = assessment.status == "newer_version_listed" && staged.is_none();
-    update.target = assessment.latest.clone();
+    update.target = assessment
+        .blocked_by
+        .is_empty()
+        .then(|| assessment.latest.clone())
+        .flatten();
     let destination = staged.or(assessment.latest.as_deref()).unwrap_or("?");
     update.meta = format!("{installed}  \u{2192}  {destination}");
     update
@@ -1326,6 +1338,7 @@ fn staged_browser_is_visible_but_cannot_be_selected() {
     let mut browser = Row::new("Chrome", String::new(), "Update staged", String::new());
     browser.id = Some("google.chrome");
     let assessment = report::Assessment {
+        blocked_by: vec![],
         status: "newer_version_listed",
         latest: Some("159.0.1.3".into()),
         coverage: "partial",
@@ -1338,6 +1351,13 @@ fn staged_browser_is_visible_but_cannot_be_selected() {
     assert!(!staged.available);
     assert!(review_ids(&[staged], "", &["google.chrome"].into_iter().collect()).is_empty());
     assert!(update_row(&browser, &assessment, "158.0.1.1", None).available);
+    let blocked = report::Assessment {
+        status: "blocked_affected",
+        blocked_by: vec!["CVE-2026-1234".into()],
+        ..assessment
+    };
+    let row = update_row(&browser, &blocked, "158.0.1.1", None);
+    assert!(!row.available && row.target.is_none());
 }
 
 pub fn review_ids(
@@ -2024,6 +2044,7 @@ fn advisory_summary_separates_fix_status_and_technical_evidence() {
     };
     for (state, label) in [
         (ListedUpdate, "Fix available"),
+        (BlockedRelease, "Update blocked"),
         (Excluded, "Fix excluded"),
         (PolicyUnavailable, "Check settings"),
         (ListedVersionInsufficient, "Check publisher"),

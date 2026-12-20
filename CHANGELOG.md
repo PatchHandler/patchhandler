@@ -1,4 +1,6 @@
 # Unreleased
+Keep blocked, excluded and staged releases visible without counting them as available updates. Separate target CVEs from installed findings.
+
 Withhold direct Windows and Mac installer offers for releases inside signed affected ranges.
 
 Check signed advisories for the exact Windows installer version and block published affected ranges before handoff.
