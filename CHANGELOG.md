@@ -1,4 +1,6 @@
 # Unreleased
+Expose catalog and list totals to screen readers and count distinct confirmed CVEs in the sidebar.
+
 Align distinct CVE counts across the desktop, tray, CLI and MCP. Show how many installations have advisory data.
 
 Suppress Mac receipt update hints that conflict with reviewed installed app versions.

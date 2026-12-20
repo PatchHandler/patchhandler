@@ -1983,7 +1983,11 @@ impl Render for Desktop {
             );
         for (i, &name) in TABS.iter().enumerate() {
             let active = self.tab == i;
-            let count = self.data.sections[i].len();
+            let count = match i {
+                0 | 1 | 3 => self.data.sections[i].len().to_string(),
+                2 => advisory_count(self.data.advisories),
+                _ => String::new(),
+            };
             nav = nav.child(
                 div()
                     .id(("tab", i))
@@ -2012,18 +2016,7 @@ impl Render for Desktop {
                             .flex_shrink_0()
                             .text_xs()
                             .text_color(rgb(c.muted))
-                            .child(if i < 4 {
-                                if i == 2
-                                    && count > 0
-                                    && !self.data.sections[i].iter().any(|row| row.alert)
-                                {
-                                    format!("{count} possible")
-                                } else {
-                                    count.to_string()
-                                }
-                            } else {
-                                String::new()
-                            }),
+                            .child(count),
                     )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.select(i);
@@ -2036,6 +2029,7 @@ impl Render for Desktop {
             );
         }
         let mut catalog = div()
+            .id("catalog-totals")
             .flex_none()
             .flex()
             .flex_col()
@@ -2046,6 +2040,13 @@ impl Render for Desktop {
             .bg(rgb(c.bg))
             .text_sm();
         if let Some(counts) = self.data.coverage {
+            catalog = catalog.role(gpui::Role::Status).aria_label(format!(
+                "Catalog version {}. {} apps, {} versions, {} vulnerabilities.",
+                counts.revision,
+                grouped(counts.apps),
+                grouped(counts.versions),
+                grouped(counts.vulnerabilities)
+            ));
             for (name, value) in [
                 ("Apps", counts.apps),
                 ("Versions", counts.versions),
@@ -2944,24 +2945,31 @@ impl Render for Desktop {
                 3 => "Type to search apps",
                 _ => "Type to filter   ·   Esc to clear",
             };
+            let status = if self.query.is_empty() {
+                hint.to_string()
+            } else {
+                format!(
+                    "{}    ·    {} {}",
+                    self.query,
+                    rows.len(),
+                    if rows.len() == 1 { "match" } else { "matches" }
+                )
+            };
             content = content.child(
                 div()
                     .flex()
                     .justify_between()
                     .items_center()
                     .gap_2()
-                    .child(div().text_sm().text_color(rgb(c.muted)).child(
-                        if self.query.is_empty() {
-                            hint.to_string()
-                        } else {
-                            format!(
-                                "{}    ·    {} {}",
-                                self.query,
-                                rows.len(),
-                                if rows.len() == 1 { "match" } else { "matches" }
-                            )
-                        },
-                    ))
+                    .child(
+                        div()
+                            .id("list-summary")
+                            .role(gpui::Role::Status)
+                            .aria_label(status.clone())
+                            .text_sm()
+                            .text_color(rgb(c.muted))
+                            .child(status),
+                    )
                     .when(self.tab == 1 && !self.demo && !self.busy, |el| {
                         #[cfg(any(windows, target_os = "macos"))]
                         let el = el.when(
@@ -3628,6 +3636,27 @@ fn keyboard_reads_long_reviews_without_overscroll() {
     assert_eq!(read("end", 0.), px(-400.));
     assert_eq!(read("home", -400.), px(0.));
     assert_eq!(reading_offset("down", px(0.), px(200.), px(0.)), px(0.));
+}
+
+fn advisory_count(summary: patchhandler::report::AdvisorySummary) -> String {
+    match (summary.confirmed_cves, summary.unverified_only_cves) {
+        (0, 0) if summary.with_advisories == 0 => String::from("?"),
+        (0, 0) => String::from("0"),
+        (0, n) => format!("{n} possible"),
+        (n, _) => n.to_string(),
+    }
+}
+
+#[test]
+fn sidebar_counts_confirmed_cves_before_possible_findings() {
+    let mut summary = patchhandler::report::AdvisorySummary::default();
+    assert_eq!(advisory_count(summary), "?");
+    summary.with_advisories = 1;
+    assert_eq!(advisory_count(summary), "0");
+    summary.unverified_only_cves = 3;
+    assert_eq!(advisory_count(summary), "3 possible");
+    summary.confirmed_cves = 2;
+    assert_eq!(advisory_count(summary), "2");
 }
 
 fn grouped(value: usize) -> String {
