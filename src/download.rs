@@ -504,6 +504,9 @@ pub fn skip_reason(
     signatures: bool,
 ) -> Option<&'static str> {
     match &item.artifact {
+        None if item.status == "blocked_affected" => {
+            Some("This release matches a published affected range.")
+        }
         None => Some("No verified download for this platform."),
         Some(a) if signatures && publisher::expected(a).is_err() => {
             Some("Publisher verification is unavailable on this device.")

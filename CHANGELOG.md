@@ -1,4 +1,6 @@
 # Unreleased
+Withhold direct Windows and Mac installer offers for releases inside signed affected ranges.
+
 Check signed advisories for the exact Windows installer version and block published affected ranges before handoff.
 
 Show platform-specific security fixes and searchable CVEs in Discover release details.

@@ -3,8 +3,69 @@ use crate::installer::Artifact;
 use serde::Serialize;
 use std::{collections::BTreeSet, fs, path::Path};
 
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct Security {
+    #[serde(skip)]
+    pub(crate) fingerprint: String,
+    pub affected: Vec<String>,
+    verified: u64,
+    pub fixed: usize,
+    pub earlier: usize,
+    pub unknown: Vec<String>,
+}
+
+impl Security {
+    pub(crate) fn check(
+        feed: &crate::advisory::Feed,
+        platform: &str,
+        version: &str,
+    ) -> Result<Self> {
+        use crate::advisory::ReleaseStatus::*;
+        if crate::numeric(version).is_none() {
+            return Err("Cannot compare the installer version with security advisories.".into());
+        }
+        let mut result = Self {
+            fingerprint: crate::publication::hash(&serde_json::to_vec(feed)?),
+            verified: feed.verified,
+            affected: vec![],
+            fixed: 0,
+            earlier: 0,
+            unknown: vec![],
+        };
+
+        for a in &feed.entries {
+            match a.release_status(platform, version) {
+                Some(Affected) => result.affected.push(a.cve.clone()),
+                Some(Unknown) => result.unknown.push(a.cve.clone()),
+                Some(Fixed) => result.fixed += 1,
+                Some(Earlier) => result.earlier += 1,
+                None => (),
+            }
+        }
+        Ok(result)
+    }
+    pub fn notice(&self) -> String {
+        if !self.affected.is_empty() {
+            return format!(
+                "Blocked. Published affected range for {}. Choose a newer release.\n\n",
+                self.affected.join(", ")
+            );
+        }
+        let unknown = if self.unknown.is_empty() {
+            String::new()
+        } else {
+            format!(" Impact unverified for {}.", self.unknown.join(", "))
+        };
+        format!(
+            "Partial security coverage. Fixes in this release: {}. Earlier fixes: {}.{unknown}\n\n",
+            self.fixed, self.earlier
+        )
+    }
+}
+
 #[derive(Serialize, Debug, Clone)]
 pub struct Selection {
+    pub security: Option<Security>,
     pub id: String,
     pub name: String,
     pub version: String,
@@ -22,6 +83,18 @@ pub struct Plan {
     created: u64,
     expires: u64,
     items: Vec<Selection>,
+}
+impl Selection {
+    fn with_security(mut self, security: Option<Security>) -> Self {
+        if security.as_ref().is_some_and(|s| !s.affected.is_empty()) {
+            self.artifact = None;
+            self.privileges = "none";
+            self.interaction = "Published affected version. Choose a newer release.";
+            self.status = "blocked_affected";
+        }
+        self.security = security;
+        self
+    }
 }
 impl Plan {
     #[cfg(all(
@@ -104,10 +177,10 @@ pub fn preview(
         }
         let name = path(platform, id)?;
         let local = Bundle::local(folder, platform, id).and_then(|b| {
-            let (record, point, _) = b.verify(&name, now, prior.as_ref())?;
-            Ok((b, record, point, false))
+            let (record, point, feed) = b.verify(&name, now, prior.as_ref())?;
+            Ok((b, record, point, feed, false))
         });
-        let (b, record, point, cached) = match local {
+        let (b, record, point, feed, cached) = match local {
             Ok(value) => value,
             Err(error) => {
                 let Some(checkpoint) = prior.as_ref() else {
@@ -117,11 +190,11 @@ pub fn preview(
                     &cache.join(checkpoint.member(&format!("{platform}-{id}.json"))),
                     480000,
                 )?)?;
-                let (record, point, _) = b.verify(&name, now, Some(checkpoint))?;
+                let (record, point, feed) = b.verify(&name, now, Some(checkpoint))?;
                 if point.hash != checkpoint.hash {
                     return Err("uncommitted catalog".into());
                 }
-                (b, record, point, true)
+                (b, record, point, feed, true)
             }
         };
         if checkpoint.as_ref().is_some_and(|c| c.hash != point.hash) {
@@ -151,6 +224,10 @@ pub fn preview(
         } else {
             None
         };
+        let security = feed
+            .as_ref()
+            .map(|f| Security::check(f, platform, &record.version))
+            .transpose()?;
         let (privileges, interaction, status) = match (&artifact, platform) {
             (None, _) => ("unknown", "unknown", "unsupported"),
             (Some(_), "windows") if id == "microsoft.visualstudiocode" => (
@@ -179,15 +256,19 @@ pub fn preview(
                 "preview_only",
             ),
         };
-        items.push(Selection {
-            id: id.clone(),
-            name: record.name,
-            version: record.version,
-            artifact,
-            privileges,
-            interaction,
-            status,
-        });
+        items.push(
+            Selection {
+                security: None,
+                id: id.clone(),
+                name: record.name,
+                version: record.version,
+                artifact,
+                privileges,
+                interaction,
+                status,
+            }
+            .with_security(security),
+        );
     }
     let point = checkpoint.ok_or("empty selection")?;
     atomic(cache, "checkpoint", &serde_json::to_vec(&point)?)?;
@@ -200,6 +281,52 @@ pub fn preview(
         expires,
         items,
     })
+}
+#[test]
+fn affected_direct_offers_cannot_be_confirmed() -> Result<()> {
+    use crate::download::{Limits, Review, audit::Source};
+    let folder = Path::new("catalog");
+    let cache = tempfile::tempdir()?;
+    let m: super::Manifest = serde_json::from_slice(&fs::read(folder.join("publication.json"))?)?;
+    for os in ["windows", "macos"] {
+        let mut plan = preview(
+            folder,
+            cache.path(),
+            os,
+            "x64",
+            &[
+                "mozilla.firefox".into(),
+                "microsoft.visualstudiocode".into(),
+            ],
+            m.issued,
+        )?;
+        let feed: crate::advisory::Feed = serde_json::from_slice(&fs::read(
+            folder.join("vulnerabilities/mozilla.firefox.json"),
+        )?)?;
+        let old = Security::check(&feed, os, "131.0.1")?;
+        assert!(old.notice().contains("CVE-2024-9680"));
+        assert!(plan.items[0].artifact.is_some());
+        assert!(plan.items[0].security.as_ref().unwrap().affected.is_empty());
+        plan.items[0] = plan.items[0].clone().with_security(Some(old));
+        assert_eq!(plan.items[0].status, "blocked_affected");
+        assert!(plan.items[0].artifact.is_none());
+        let key = plan.fingerprint()?;
+        assert!(plan.clone().confirm(&key, m.issued).is_err());
+        let review = Review::batch(
+            plan,
+            Limits {
+                workers: 1,
+                bytes_per_second: 0,
+            },
+            false,
+            Source::Cli,
+        )?;
+        assert_eq!(review.items().len(), 1);
+        assert_eq!(review.items()[0].id, "microsoft.visualstudiocode");
+        assert_eq!(review.skipped().len(), 1);
+        assert!(review.skipped()[0].reason.contains("affected range"));
+    }
+    Ok(())
 }
 #[test]
 fn approval_binds_selection() -> Result<()> {

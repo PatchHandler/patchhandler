@@ -1177,6 +1177,7 @@ fn import_review_filters_by_identity_installation_and_artifact() {
     let mut artifact = Artifact::expected(id, "162.0", std::env::consts::OS, "x64").unwrap();
     artifact.sha256 = "ab".repeat(32);
     let mut items = [Selection {
+        security: None,
         id: id.into(),
         name: "Firefox".into(),
         version: "162.0".into(),

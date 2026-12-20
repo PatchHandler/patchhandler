@@ -52,6 +52,9 @@ impl Decision {
                 "Skipped while open. Save your work and close the app before checking again."
             }
             "running_state_unknown" => "Could not check whether this app is open.",
+            "blocked_affected" => {
+                "This release is affected by a published vulnerability. Choose a newer release."
+            }
             "multiple_installations" => "Multiple copies found. Update each copy separately.",
             "update_excluded" => "Skipped by your update settings.",
             "local_copy_unverified" => {
@@ -212,6 +215,9 @@ impl Review {
                     t.version,
                     d.status
                 ));
+                if let Some(security) = &t.security {
+                    text.push_str(&format!("\n{}", security.notice().trim()));
+                }
                 if let Some(staged) = &d.staged_version {
                     text.push_str(&format!(
                         "\nStaged version {staged}. Check again after the browser relaunches."
@@ -686,6 +692,9 @@ fn status(
     policy: &Policy,
     active: Option<&BTreeSet<&str>>,
 ) -> &'static str {
+    if target.status == "blocked_affected" {
+        return "blocked_affected";
+    }
     let item = match instances {
         [] => return "not_installed",
         [one] => one,
@@ -753,6 +762,7 @@ fn status(
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InstallState {
+    BlockedAffected,
     NoCopyDetected,
     ExistingCopy,
     MultipleCopies,
@@ -777,6 +787,7 @@ pub enum InstallState {
 impl InstallState {
     pub fn message(self) -> &'static str {
         match self {
+            Self::BlockedAffected => "This release matches a published affected range.",
             Self::NoCopyDetected => "No existing copy detected in the checked locations.",
             Self::ExistingCopy => {
                 "An existing installation would be replaced. Review it under Updates."
@@ -1177,6 +1188,9 @@ fn classify_install(
     clear: impl FnOnce(&str) -> Clear,
 ) -> InstallState {
     use InstallState::*;
+    if t.status == "blocked_affected" {
+        return BlockedAffected;
+    }
     if inv.unreadable != 0 {
         return IncompleteScan;
     }
@@ -1580,6 +1594,7 @@ fn decisions_are_conservative() {
     let mut policy = Policy::load(dir.path()).unwrap();
     let id = "mozilla.firefox";
     let mut target = plan::Selection {
+        security: None,
         id: id.into(),
         name: "Firefox".into(),
         version: "162.0".into(),
@@ -1729,6 +1744,7 @@ fn installation_preflight_never_promotes_ambiguous_copies() {
     let policy = Policy::load(dir.path()).unwrap();
     let id = "mozilla.firefox";
     let target = plan::Selection {
+        security: None,
         id: id.into(),
         name: "Firefox".into(),
         version: "162.0".into(),

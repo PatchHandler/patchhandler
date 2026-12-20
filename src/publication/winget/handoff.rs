@@ -150,16 +150,7 @@ fn confirm_selection(text: &str, offer: &Offer) -> Result<()> {
     Ok(())
 }
 
-#[derive(Debug, PartialEq, serde::Serialize)]
-struct Security {
-    #[serde(skip)]
-    fingerprint: String,
-    verified: u64,
-    fixed: usize,
-    earlier: usize,
-    unknown: Vec<String>,
-}
-
+use crate::publication::plan::Security;
 impl Security {
     fn lookup(
         folder: &Path,
@@ -181,49 +172,18 @@ impl Security {
             .map_err(
                 |_| "Unable to verify security data. Refresh the catalog before installing.",
             )?;
-        feed.map(|feed| Self::check(&feed, version)).transpose()
-    }
-
-    fn check(feed: &crate::advisory::Feed, version: &str) -> Result<Self> {
-        use crate::advisory::ReleaseStatus::*;
-        if crate::numeric(version).is_none() {
-            return Err("Cannot compare the installer version with security advisories.".into());
-        }
-        let mut result = Self {
-            fingerprint: crate::publication::hash(&serde_json::to_vec(feed)?),
-            verified: feed.verified,
-            fixed: 0,
-            earlier: 0,
-            unknown: vec![],
-        };
-        let mut affected = vec![];
-        for a in &feed.entries {
-            match a.release_status("windows", version) {
-                Some(Affected) => affected.push(a.cve.as_str()),
-                Some(Unknown) => result.unknown.push(a.cve.clone()),
-                Some(Fixed) => result.fixed += 1,
-                Some(Earlier) => result.earlier += 1,
-                None => (),
-            }
-        }
-        if !affected.is_empty() {
-            return Err(format!("Version {version} matches a published affected range for {}. Choose a newer release.",affected.join(", ")).into());
-        }
-        Ok(result)
-    }
-    fn notice(&self) -> String {
-        let unknown = if self.unknown.is_empty() {
-            String::new()
-        } else {
-            format!(" Impact unverified for {}.", self.unknown.join(", "))
-        };
-        format!(
-            "Partial security coverage. Fixes in this release: {}. Earlier fixes: {}.{unknown}\n\n",
-            self.fixed, self.earlier
-        )
+        feed.map(|feed| {
+            Self::check(&feed, "windows", version).and_then(|security| {
+                if security.affected.is_empty() {
+                    Ok(security)
+                } else {
+                    Err(security.notice().into())
+                }
+            })
+        })
+        .transpose()
     }
 }
-
 fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
     let d = Directory::current(folder, cache)?;
     let p = d

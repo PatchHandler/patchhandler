@@ -465,6 +465,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         item.privileges,
                         item.interaction
                     );
+                    if let Some(security) = &item.security {
+                        println!("  {}", security.notice().trim());
+                    }
                     if let Some(a) = &item.artifact {
                         println!(
                             "{} {} | {} | SHA-256 {}",
@@ -764,6 +767,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("Preview only | {platform} {arch} | no changes");
                 for item in plan.items() {
                     println!("{} {} | {}", item.name, item.version, item.status);
+                    if let Some(security) = &item.security {
+                        println!("  {}", security.notice().trim());
+                    }
                     if let Some(a) = &item.artifact {
                         println!(
                             "  {} | {} | {} | {}",
