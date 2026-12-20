@@ -1,4 +1,6 @@
 # Unreleased
+Show fix status for confirmed vulnerabilities and expand technical evidence on demand.
+
 Expose catalog and list totals to screen readers and count distinct confirmed CVEs in the sidebar.
 
 Align distinct CVE counts across the desktop, tray, CLI and MCP. Show how many installations have advisory data.

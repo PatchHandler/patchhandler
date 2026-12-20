@@ -278,6 +278,7 @@ pub struct Desktop {
     #[cfg(windows)]
     manager_review: Option<patchhandler::publication::winget::handoff::Batch>,
     details: Option<String>,
+    evidence: Option<(String, bool)>,
     detail_target: Option<(&'static str, String)>,
     cursor: Option<usize>,
     details_scroll: gpui::ScrollHandle,
@@ -564,6 +565,7 @@ impl Desktop {
             #[cfg(windows)]
             manager_review: None,
             details: None,
+            evidence: None,
             detail_target: None,
             cursor: None,
             details_scroll: gpui::ScrollHandle::new(),
@@ -690,6 +692,7 @@ impl Desktop {
         cx.notify();
     }
     fn clear_install_reviews(&mut self) {
+        self.evidence = None;
         self.archive = None;
         self.imported = None;
         #[cfg(all(
@@ -1218,6 +1221,7 @@ impl Desktop {
             } else if self.packages.is_some() {
                 self.package_history(Some(row.name.clone()), cx);
             } else {
+                self.evidence = row.evidence.clone().map(|text| (text, false));
                 self.retry = row.retry.into_iter().collect();
                 self.detail_target = row.id.zip(row.target.clone());
                 self.details = Some(self.data.listing_details(
@@ -2170,6 +2174,11 @@ impl Render for Desktop {
             );
         }
         if let Some(details) = &self.details {
+            let evidence = self.evidence.as_ref().filter(|_| self.tab == 2);
+            let visible = match evidence {
+                Some((extra, true)) => format!("{details}\n\n{extra}"),
+                _ => details.clone(),
+            };
             content = content
                 .child(
                     button("back", "Back to list   ·   Esc", c).on_click(cx.listener(
@@ -2193,15 +2202,35 @@ impl Render for Desktop {
                     div()
                         .id("details")
                         .role(gpui::Role::Document)
-                        .aria_label(details.clone())
+                        .aria_label(visible.clone())
                         .track_scroll(&self.details_scroll)
                         .flex_1()
                         .overflow_y_scroll()
                         .p_4()
                         .bg(rgb(c.panel))
                         .rounded_md()
-                        .child(details.clone()),
+                        .child(visible),
                 );
+            if let Some((_, expanded)) = evidence {
+                content = content.child(
+                    button(
+                        "advisory-evidence",
+                        if *expanded {
+                            "Hide technical details"
+                        } else {
+                            "Show technical details"
+                        },
+                        c,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if let Some((_, expanded)) = &mut this.evidence {
+                            *expanded = !*expanded;
+                            this.details_scroll.set_offset(Default::default());
+                            cx.notify();
+                        }
+                    })),
+                );
+            }
             if self.tab == 5
                 && !self.busy
                 && self
@@ -3135,6 +3164,7 @@ impl Render for Desktop {
                 let id = r.id;
                 let package = self.packages.as_ref().map(|_| r.name.clone());
                 let retry = r.retry;
+                let evidence = r.evidence.clone();
                 let detail_target = id.zip(r.target.clone());
                 let update_choice =
                     id.filter(|_| self.tab == 1 && r.available && !self.demo && !self.busy);
@@ -3352,6 +3382,7 @@ impl Render for Desktop {
                                 }
                             } else {
                                 this.retry = retry.into_iter().collect();
+                                this.evidence = evidence.clone().map(|text| (text, false));
                                 this.detail_target = detail_target.clone();
                                 this.details =
                                     Some(this.data.listing_details(detail.clone(), winget_index))

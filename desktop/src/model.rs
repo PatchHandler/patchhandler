@@ -17,6 +17,7 @@ pub struct Row {
     pub meta: String,
     pub status: String,
     pub detail: String,
+    pub evidence: Option<String>,
     pub id: Option<&'static str>,
     pub alert: bool,
     pub available: bool,
@@ -36,6 +37,7 @@ impl Row {
             meta,
             status: status.into(),
             detail,
+            evidence: None,
             id: None,
             alert: false,
             available: false,
@@ -329,30 +331,74 @@ fn notice_row(f: &report::Notice, name: &str, version: &str, time: u64) -> Row {
         ),
         None => (f.cve.clone(), String::new()),
     };
+    use report::Remediation::*;
+    let status = if !affected {
+        "Unverified"
+    } else {
+        match d.remediation {
+            ListedUpdate => "Fix available",
+            NoFixListed => "No fix listed",
+            Excluded => "Fix excluded",
+            PolicyUnavailable => "Check settings",
+            ListedVersionInsufficient | CheckPublisher => "Check publisher",
+        }
+    };
     let mut row = Row::new(
         &title,
         format!(
             "{name} {version}    /    {}    /    CVSS {:.1}",
             f.severity, d.score
         ),
-        if affected { "Affected" } else { "Unverified" },
-        format!(
-            "{summary}{reason}\n{fix}\n{exploited}\n\nPublished {}    Updated {}\nEvidence checked {}\nReported by {}\n{}\n\n{}    {}\n{}\n{}",
-            d.published.get(..10).unwrap_or("unknown"),
-            d.updated.get(..10).unwrap_or("unknown"),
-            match time.saturating_sub(d.verified) / 3600 {
-                0 => "less than an hour ago".into(),
-                1 => "one hour ago".into(),
-                h => format!("{h} hours ago"),
-            },
-            d.reporter,
-            discovery,
-            d.cvss_source,
-            d.vector,
-            f.evidence,
-            d.reference
-        ),
+        status,
+        format!("{summary}{reason}\n\n{fix}\n\n{exploited}"),
     );
+    let ranges = if d.affected.is_empty() {
+        "No affected range confirmed.".to_owned()
+    } else {
+        d.affected
+            .iter()
+            .map(|range| {
+                let mut bounds = vec![];
+                if let Some(v) = &range.start {
+                    bounds.push(format!(
+                        "{} {v}",
+                        if range.include_start { "From" } else { "After" }
+                    ));
+                }
+                if let Some(v) = &range.end {
+                    bounds.push(format!(
+                        "{} {v}",
+                        if range.include_end {
+                            "Through"
+                        } else {
+                            "Before"
+                        }
+                    ));
+                }
+                if bounds.is_empty() {
+                    "All versions".to_string()
+                } else {
+                    bounds.join(" / ")
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let age = match time.saturating_sub(d.verified) / 3600 {
+        0 => "less than an hour ago".into(),
+        1 => "one hour ago".into(),
+        h => format!("{h} hours ago"),
+    };
+    row.evidence = Some(format!(
+        "Affected versions\n{ranges}\n\nPublished {}    Updated {}\nEvidence checked {age}\nReported by {}\n{discovery}\n\n{}    {}\n\nPublisher advisory\n{}\n\nCVE record\n{}",
+        d.published.get(..10).unwrap_or("unknown"),
+        d.updated.get(..10).unwrap_or("unknown"),
+        d.reporter,
+        d.cvss_source,
+        d.vector,
+        f.evidence,
+        d.reference
+    ));
     row.alert = affected;
     row
 }
@@ -1632,4 +1678,60 @@ fn rollback_actions_require_same_product_version_increase() {
     change.before = Some(entry("python", "3.11.8"));
     change.after = Some(entry("python", "3.11.9"));
     assert!(previous_version(&change).is_none());
+}
+
+#[test]
+fn advisory_summary_separates_fix_status_and_technical_evidence() {
+    use report::Remediation::*;
+    let mut finding = report::Notice {
+        cve: "CVE-2026-12345".into(),
+        status: "affected",
+        severity: "high".into(),
+        fixed: Some("2.0".into()),
+        evidence: "https://example.invalid/vendor".into(),
+        kev_added: None,
+        details: report::Evidence {
+            vector: "CVSS:3.1/test".into(),
+            affected: vec![patchhandler::advisory::Interval {
+                start: Some("1.0".into()),
+                include_start: true,
+                end: Some("2.0".into()),
+                include_end: false,
+            }],
+            ..Default::default()
+        },
+    };
+    for (state, label) in [
+        (ListedUpdate, "Fix available"),
+        (Excluded, "Fix excluded"),
+        (PolicyUnavailable, "Check settings"),
+        (ListedVersionInsufficient, "Check publisher"),
+        (CheckPublisher, "Check publisher"),
+        (NoFixListed, "No fix listed"),
+    ] {
+        finding.details.remediation = state;
+        if state == NoFixListed {
+            finding.fixed = None;
+        }
+        let row = notice_row(&finding, "Example", "1.1", 100);
+        assert_eq!(row.status, label);
+        assert!(row.alert && row.detail.contains(state.guidance()));
+        assert!(!row.detail.contains("https:") && !row.detail.contains("CVSS:"));
+        let evidence = row.evidence.unwrap();
+        assert!(
+            evidence.contains("From 1.0 / Before 2.0")
+                && evidence.contains(&finding.evidence)
+                && evidence.contains(&finding.details.vector)
+        );
+    }
+    finding.status = "unverified";
+    finding.details.affected.clear();
+    let row = notice_row(&finding, "Example", "1.1", 100);
+    assert!(!row.alert);
+    assert_eq!(row.status, "Unverified");
+    assert!(
+        row.evidence
+            .unwrap()
+            .contains("No affected range confirmed")
+    );
 }
