@@ -200,6 +200,8 @@ Run `cargo test --locked updates::` for offline decision and process parsing fix
 
 ## Review a rollback target
 
+In History, open an observed version increase or a verified installer receipt and choose **Check rollback**. The desktop checks the current inventory again and flags known exploitation. This action never starts an installer. Previous observations require local version history to have been enabled. Run `cargo test --locked --manifest-path desktop/Cargo.toml rollback_actions`.
+
 Use `patchhandler rollback-plan mozilla.firefox 131.0.1 --json` or the inventory-only MCP tool `check_rollback` with id and version. The review covers one numeric target for a mapped app on this machine. It compares the target with the installed copy, checks exclusions, looks for exact versions in local signed metadata and flags confirmed and uncertain risks. The directory can omit historical versions. Coverage is partial. Multiple copies are never selected automatically. Only the Mac Firefox pilot can verify a matching local recovery bundle. This check never installs, uninstalls or restores. Test with `cargo test --locked rollback_never` and `cargo test --locked --test mcp`.
 
 ## Publisher verification preview

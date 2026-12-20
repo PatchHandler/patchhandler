@@ -276,7 +276,7 @@ pub struct Desktop {
     #[cfg(windows)]
     manager_review: Option<patchhandler::publication::winget::handoff::Batch>,
     details: Option<String>,
-    update_target: Option<(&'static str, String)>,
+    detail_target: Option<(&'static str, String)>,
     cursor: Option<usize>,
     details_scroll: gpui::ScrollHandle,
     settings_scroll: gpui::ScrollHandle,
@@ -560,7 +560,7 @@ impl Desktop {
             #[cfg(windows)]
             manager_review: None,
             details: None,
-            update_target: None,
+            detail_target: None,
             cursor: None,
             details_scroll: gpui::ScrollHandle::new(),
             settings_scroll: gpui::ScrollHandle::new(),
@@ -749,7 +749,7 @@ impl Desktop {
             self.manager_review = None;
         }
         self.details = None;
-        self.update_target = None;
+        self.detail_target = None;
         let demo = self.demo;
         let sync = mode.sync(demo);
         if sync.is_some() {
@@ -798,7 +798,7 @@ impl Desktop {
         }) {
             Ok(_) => self.reload(cx),
             Err(e) => {
-                self.update_target = None;
+                self.detail_target = None;
                 self.details = Some(format!("Cannot save exclusion. {e}"));
                 cx.notify();
             }
@@ -1152,7 +1152,7 @@ impl Desktop {
                 self.package_history(Some(row.name.clone()), cx);
             } else {
                 self.retry = row.retry.into_iter().collect();
-                self.update_target = row.id.zip(row.target.clone());
+                self.detail_target = row.id.zip(row.target.clone());
                 self.details = Some(self.data.listing_details(
                     format!("{}\n{}\n\n{}", row.name, row.meta, row.detail),
                     row.winget_index,
@@ -1185,7 +1185,42 @@ impl Desktop {
             self.manager_review = None;
         }
         self.details = None;
-        self.update_target = None;
+        self.detail_target = None;
+    }
+    fn rollback_review(&mut self, cx: &mut Context<Self>) {
+        if self.busy
+            || self.demo
+            || self.tab != 4
+            || self.details.is_none()
+            || self.packages.is_some()
+        {
+            return;
+        }
+        let Some((id, version)) = self.detail_target.take() else {
+            return;
+        };
+        let pending = format!("Checking rollback to {version}...");
+        self.details = Some(pending.clone());
+        self.busy = true;
+        let work=cx.background_executor().spawn(async move{
+            let cache=model::cache()?;
+            patchhandler::rollback::check(&model::catalog(),&cache,id,&version)
+                .map(|review|review.summary())
+                .map_err(|_|"Could not check rollback. Wait for other checks to finish and try again. No changes made.".to_string())
+        });
+        cx.spawn(async move |this, cx| {
+            let result = work.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                if view.tab == 4 && view.details.as_ref() == Some(&pending) {
+                    view.details = Some(result.unwrap_or_else(|message| message));
+                    view.details_scroll.set_offset(Default::default());
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
     }
     fn package_history(&mut self, id: Option<String>, cx: &mut Context<Self>) {
         if self.busy || self.demo || self.tab != 4 || !cfg!(target_os = "macos") {
@@ -2055,7 +2090,7 @@ impl Render for Desktop {
                 .child(
                     button("back", "Back to list   ·   Esc", c).on_click(cx.listener(
                         |this, _, _, cx| {
-                            this.update_target = None;
+                            this.detail_target = None;
                             this.pending = None;
                             this.clear_install_reviews();
                             this.preflight = false;
@@ -2244,10 +2279,23 @@ impl Render for Desktop {
                     ),
                 );
             }
+            if self.tab == 4
+                && !self.busy
+                && !self.demo
+                && self.packages.is_none()
+                && let Some((_, version)) = &self.detail_target
+            {
+                content = content.child(
+                    div().flex().justify_end().child(
+                        button("rollback-review", format!("Check rollback to {version}"), c)
+                            .on_click(cx.listener(|this, _, _, cx| this.rollback_review(cx))),
+                    ),
+                );
+            }
             if self.tab == 1
                 && !self.demo
                 && !self.busy
-                && let Some((id, v)) = &self.update_target
+                && let Some((id, v)) = &self.detail_target
             {
                 content=content.child(div().text_sm().child("Exclude updates for this app. Security alerts stay on. Remove rules in Settings."));
                 let mut choices = div().flex().flex_wrap().gap_2();
@@ -2917,7 +2965,7 @@ impl Render for Desktop {
                 let id = r.id;
                 let package = self.packages.as_ref().map(|_| r.name.clone());
                 let retry = r.retry;
-                let update_target = id.zip(r.target.clone());
+                let detail_target = id.zip(r.target.clone());
                 let update_choice =
                     id.filter(|_| self.tab == 1 && r.available && !self.demo && !self.busy);
                 let chosen = update_choice.is_some_and(|key| self.chosen_updates.contains(key));
@@ -3134,7 +3182,7 @@ impl Render for Desktop {
                                 }
                             } else {
                                 this.retry = retry.into_iter().collect();
-                                this.update_target = update_target.clone();
+                                this.detail_target = detail_target.clone();
                                 this.details =
                                     Some(this.data.listing_details(detail.clone(), winget_index))
                             }
@@ -3292,7 +3340,7 @@ impl Render for Desktop {
                     "escape" => {
                         this.focus.focus(window, cx);
                         this.viewing_progress = false;
-                        this.update_target = None;
+                        this.detail_target = None;
                         this.pending = None;
                         this.clear_install_reviews();
                         this.preflight = false;

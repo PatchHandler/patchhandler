@@ -48,11 +48,15 @@ impl Review {
             }
             _ => "This build has no verified restore method for this app.",
         };
+        let name = crate::known_products()
+            .find(|p| p.0 == self.id)
+            .map(|p| p.3)
+            .unwrap_or(&self.id);
         format!(
-            "{}  |  {} to {}\n{}\nListed target: {}  |  Excluded: {}\nAdvisory coverage: {}  |  {} affected  |  {} unverified\n{}\n{}",
-            self.id,
-            self.current.as_deref().unwrap_or("unknown"),
+            "{}  |  Target {}\nCurrent version: {}\n{}\nListed target: {}  |  Excluded: {}\nAdvisory coverage: {}  |  {} affected  |  {} unverified\n{}\n{}",
+            name,
             self.target,
+            self.current.as_deref().unwrap_or("unknown"),
             reason,
             yes(self.listed),
             yes(self.excluded),

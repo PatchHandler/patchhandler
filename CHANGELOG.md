@@ -1,4 +1,6 @@
 # Unreleased
+Check rollback risks from observed version increases and verified installer receipts in desktop History.
+
 Check numeric rollback targets against installed copies, exclusions, listing history and known exploitation in CLI and inventory-authorized MCP sessions.
 
 Reuse unchanged signed local records across partial refreshes and limit background product requests to installed matches.

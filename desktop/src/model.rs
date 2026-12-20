@@ -205,6 +205,52 @@ fn label(status: &str) -> &str {
         _ => "Unverified",
     }
 }
+fn previous_version(change: &patchhandler::observations::Change) -> Option<(&'static str, String)> {
+    let before = change.before.as_ref()?;
+    let after = change.after.as_ref()?;
+    if before.product != after.product
+        || before.scope != after.scope
+        || before.source != after.source
+    {
+        return None;
+    }
+    let (id, ..) = patchhandler::known_products().find(|p| p.0 == before.product)?;
+    let previous = before.version.as_deref()?;
+    let current = after.version.as_deref()?;
+    (patchhandler::numeric(previous)? < patchhandler::numeric(current)?)
+        .then(|| (id, previous.to_owned()))
+}
+
+fn observation_row(change: &patchhandler::observations::Change, time: u64) -> Row {
+    let mut row = Row::new(
+        &change.description(),
+        "Inventory observation".into(),
+        &format!("{} min ago", time.saturating_sub(change.at) / 60),
+        "An inventory change alone cannot confirm installation or removal.".into(),
+    );
+    if let Some((id, version)) = previous_version(change)
+        && let Some(after) = &change.after
+    {
+        row.name = product_name(id).to_owned();
+        row.meta = format!(
+            "{}  \u{2192}  {}",
+            version,
+            after.version.as_deref().unwrap_or_default()
+        );
+        row.detail = format!(
+            "Observed version change    /    {}\nThe previous version may no longer be available. Checking rollback makes no changes.",
+            if after.scope == "machine" {
+                "All users"
+            } else {
+                "Current user"
+            }
+        );
+        row.id = Some(id);
+        row.target = Some(version);
+    }
+    row
+}
+
 fn runtime_row(item: &inventory::Instance) -> Option<Row> {
     let family = item.runtime_family()?;
     let version = item.version.as_deref().unwrap_or("Unknown version");
@@ -634,7 +680,7 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
         match patchhandler::updates::results::history(&cache) {
             Ok(rows) => {
                 for row in rows.iter().rev() {
-                    data.sections[4].push(Row::new(
+                    let mut receipt = Row::new(
                         &row.artifact.id,
                         match row.restart_report() {
                             Some(restart) => {
@@ -644,7 +690,17 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
                         },
                         row.state.label(),
                         row.description(),
-                    ));
+                    );
+                    if row.state == patchhandler::updates::results::State::Verified
+                        && row.artifact.platform == os
+                        && patchhandler::numeric(&row.artifact.version).is_some()
+                        && let Some((id, ..)) =
+                            patchhandler::known_products().find(|p| p.0 == row.artifact.id)
+                    {
+                        receipt.id = Some(id);
+                        receipt.target = Some(row.artifact.version.clone());
+                    }
+                    data.sections[4].push(receipt);
                 }
             }
             Err(_) => data.sections[4].push(Row::new(
@@ -665,7 +721,7 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
                 ));
             }
             for change in v.changes.iter().rev() {
-                data.sections[4].push(Row::new(&change.description(),"Inventory observation".into(),&format!("{} min ago",time.saturating_sub(change.at)/60),format!("{}\nUTC epoch {}\nA registration change alone does not verify installation or removal.",change.description(),change.at)));
+                data.sections[4].push(observation_row(change, time));
             }
         }
         if let Ok(policy) = patchhandler::exclusions::Policy::load(&cache) {
@@ -1347,4 +1403,44 @@ fn parallel_python_rows_keep_identity_without_install_actions() {
                 && row.target.is_none()
         );
     }
+}
+
+#[test]
+fn rollback_actions_require_same_product_version_increase() {
+    use patchhandler::observations::{Change, Entry};
+    let entry = |id: &str, v: &str| Entry {
+        product: id.into(),
+        scope: "user".into(),
+        source: "registry64".into(),
+        version: Some(v.into()),
+    };
+    let id = "mozilla.firefox";
+    let mut change = Change {
+        at: 1,
+        before: Some(entry(id, "131.0.1")),
+        after: Some(entry(id, "132.0")),
+    };
+    let row = observation_row(&change, 2);
+    assert_eq!(row.name, product_name(id));
+    assert!(row.meta.contains("131.0.1"));
+    assert_eq!(row.id, Some(id));
+    assert_eq!(row.target.as_deref(), Some("131.0.1"));
+    assert!(!row.available);
+    for after in [
+        None,
+        Some(entry(id, "131.0.1")),
+        Some(entry(id, "130.0")),
+        Some(entry(id, "132.0b")),
+        Some(entry("google.chrome", "132.0")),
+        Some(Entry {
+            scope: "machine".into(),
+            ..entry(id, "132.0")
+        }),
+    ] {
+        change.after = after;
+        assert!(previous_version(&change).is_none());
+    }
+    change.before = Some(entry("python", "3.11.8"));
+    change.after = Some(entry("python", "3.11.9"));
+    assert!(previous_version(&change).is_none());
 }
