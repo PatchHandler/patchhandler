@@ -1,6 +1,7 @@
 # Unreleased
 Reread repaired preferences without restarting or resuming approvals; add keyboard scrolling for long Settings pages.
 Expose desktop section tabs, buttons, results and details to accessibility clients; support keyboard button activation and restore focus after controls disappear.
+Add local VS Code, Python, Go and Node.js icons and share one artwork index across 40 package IDs.
 Set local quiet hours for scheduled alerts in desktop Settings.
 Allow stopping queued verification downloads while active checks finish.
 Frame tray counts and the all-clear check with the PatchHandler window mark.

@@ -389,3 +389,33 @@ mod tests {
 pub mod cask;
 
 pub mod catalog;
+
+#[test]
+fn icon_index_matches_packages() -> Result<()> {
+    let rows: Vec<(String, String, String, u64, u64)> =
+        serde_json::from_str(include_str!("../winget/packages.json"))?;
+    let packages: std::collections::BTreeSet<_> = rows.into_iter().map(|r| r.0).collect();
+    let mut used = std::collections::BTreeSet::new();
+    for line in include_str!("../icons/index.tsv").lines() {
+        let fields: Vec<_> = line.split('\t').collect();
+        let [file, expected, aliases] = fields[..] else {
+            panic!("invalid icon index")
+        };
+        assert_eq!(
+            hash(&fs::read(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("icons")
+                    .join(file)
+            )?),
+            expected
+        );
+        for id in aliases.split(',') {
+            assert!(
+                packages.contains(id) && used.insert(id),
+                "unknown or repeated icon ID {id}"
+            );
+        }
+    }
+    assert!(!used.is_empty());
+    Ok(())
+}
