@@ -755,14 +755,9 @@ impl Desktop {
         if sync.is_some() {
             self.data.summary = "Checking for updates...".into();
         }
-        let work = cx.background_executor().spawn(async move {
-            let status = sync.and_then(model::sync_catalog);
-            let mut data = model::scan(demo, mode.record())?;
-            if let Some(message) = status {
-                data.summary = format!("{message}   |   {}", data.summary);
-            }
-            Ok::<_, String>(data)
-        });
+        let work = cx
+            .background_executor()
+            .spawn(async move { model::scan(demo, mode.record(), sync) });
         cx.spawn(async move |this, cx| {
             let result = work.await;
             let _ = this.update(cx, |view, cx| {

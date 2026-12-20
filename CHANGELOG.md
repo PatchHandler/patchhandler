@@ -1,4 +1,5 @@
 # Unreleased
+Reuse unchanged signed local records across partial refreshes and limit background product requests to installed matches.
 Preserve the last committed catalog during interrupted refreshes, and show verified version age in desktop details.
 Check all reviewed Chrome desktop findings, descriptions and priority order in both the original and expanded bulletin.
 Warn when scheduled times overlap quiet hours in desktop Settings and CLI schedule previews.

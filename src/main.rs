@@ -368,8 +368,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 } else if let Some(reason) = patchhandler::schedule::power::deferred(&cache) {
                     eprintln!("{reason}");
                     "scheduled-refresh-deferred"
-                } else if patchhandler::publication::refresh_inventory(&cache, platform, &ids)
-                    .is_ok()
+                } else if patchhandler::publication::refresh_installed(
+                    folder, &cache, platform, &ids,
+                )
+                .is_ok()
                 {
                     "scheduled-refreshed"
                 } else {

@@ -144,7 +144,18 @@ pub fn refresh_many(cache: &Path, platform: &str, ids: &[&str]) -> Result<Vec<Re
     })
 }
 pub fn refresh_inventory(cache: &Path, platform: &str, ids: &[&str]) -> Result<Vec<Record>> {
-    batch_inner(cache, platform, ids, true, get, || {
+    batch_inner(cache, platform, ids, true, None, get, || {
+        Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs())
+    })
+}
+/// Keep unrelated signed local data usable without requesting those products.
+pub fn refresh_installed(
+    folder: &Path,
+    cache: &Path,
+    platform: &str,
+    ids: &[&str],
+) -> Result<Vec<Record>> {
+    batch_inner(cache, platform, ids, true, Some(folder), get, || {
         Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs())
     })
 }
@@ -155,13 +166,14 @@ pub(super) fn batch(
     fetch: impl FnMut(&str, usize) -> Result<Vec<u8>>,
     clock: impl Fn() -> Result<u64>,
 ) -> Result<Vec<Record>> {
-    batch_inner(cache, platform, ids, false, fetch, clock)
+    batch_inner(cache, platform, ids, false, None, fetch, clock)
 }
 fn batch_inner(
     cache: &Path,
     platform: &str,
     ids: &[&str],
     inventory: bool,
+    folder: Option<&Path>,
     mut fetch: impl FnMut(&str, usize) -> Result<Vec<u8>>,
     clock: impl Fn() -> Result<u64>,
 ) -> Result<Vec<Record>> {
@@ -206,6 +218,12 @@ fn batch_inner(
     let mut part = |key: &str, limit: usize, prior: Option<Vec<u8>>| -> Result<Vec<u8>> {
         let expected = verified.files.get(key).ok_or("missing shard")?;
         if let Some(bytes) = prior.filter(|b| b.len() <= limit && hash(b) == *expected) {
+            return Ok(bytes);
+        }
+        if let Some(bytes) = folder
+            .and_then(|dir| read(&dir.join(key), limit as u64).ok())
+            .filter(|b| hash(b) == *expected)
+        {
             return Ok(bytes);
         }
         let bytes = fetch(&format!("{prefix}{key}"), limit)?;
@@ -298,6 +316,65 @@ fn batch_inner(
         point = Some(checkpoint);
     }
     let checkpoint = point.ok_or("empty catalog response")?;
+    // An inventory refresh may rotate the global checkpoint for only one
+    // installed product. Rebind other unchanged local bytes to this manifest.
+    // No network access here, and no trust in the prior bundle's signature.
+    if prior.as_ref().is_none_or(|p| p.hash != checkpoint.hash) {
+        for id in verified.products()? {
+            let name = path(platform, id)?;
+            if staged.iter().any(|(key, _, _)| key == &name) {
+                continue;
+            }
+            let cached = format!("{platform}-{id}.json");
+            let active = |file: &str| {
+                cache.join(
+                    prior
+                        .as_ref()
+                        .map_or_else(|| file.to_owned(), |p| p.member(file)),
+                )
+            };
+            let old = read(&active(&cached), 480000)
+                .ok()
+                .and_then(|data| serde_json::from_slice::<Bundle>(&data).ok());
+            let reuse = |key: &str, old: Option<Vec<u8>>, limit: u64| {
+                let expected = verified.files.get(key)?;
+                let matches = |v: &Vec<u8>| v.len() as u64 <= limit && hash(v) == *expected;
+                old.filter(matches)
+                    .or_else(|| read(&folder?.join(key), limit).ok().filter(matches))
+            };
+            let (index, feed) = old
+                .map(|b| (Some(b.shard), b.advisories))
+                .unwrap_or_default();
+            let Some(shard) = reuse(&name, index, 8192) else {
+                continue;
+            };
+            let advisories = security(id, &verified).and_then(|key| reuse(key, feed, 32768));
+            let bundle = Bundle {
+                manifest: manifest.clone(),
+                signature: signature.clone(),
+                shard,
+                advisories,
+            };
+            let Ok((record, _, _)) = bundle.verify(&name, now, Some(&checkpoint)) else {
+                continue;
+            };
+            for arch in ["x64", "arm64"] {
+                if let Some(key) = crate::installer::Artifact::published_path(
+                    id,
+                    &record.version,
+                    platform,
+                    arch,
+                    &verified.files,
+                ) {
+                    let file = format!("artifact-{platform}-{arch}-{id}.json");
+                    if let Some(bytes) = reuse(&key, read(&active(&file), 4096).ok(), 4096) {
+                        installers.push((file, bytes));
+                    }
+                }
+            }
+            staged.push((name, cached, bundle));
+        }
+    }
     for (file, bytes) in installers {
         atomic(cache, &checkpoint.member(&file), &bytes)?;
     }
@@ -387,7 +464,7 @@ fn immutable_fetch() -> Result<()> {
     let full = batch(dir, "windows", &all, fetch, now)?;
     for (id, ..) in crate::EXPANSION {
         let mixed = ["mozilla.firefox", id];
-        let found = batch_inner(dir, "windows", &mixed, true, fetch, now)?;
+        let found = batch_inner(dir, "windows", &mixed, true, None, fetch, now)?;
         assert_eq!(found.len(), 1 + usize::from(published.contains(&id)));
         if !published.contains(&id) {
             assert!(batch(dir, "windows", &mixed, fetch, now).is_err());
@@ -471,6 +548,124 @@ fn interrupted_slot_rotation_preserves_active_files() -> Result<()> {
         assert_ne!(active.alternate, alternate);
         assert_eq!(active.sequence, meta.sequence);
         assert!(super::lookup(&missing, dir, "windows", ids[0], meta.expires).is_err());
+    }
+    Ok(())
+}
+
+#[test]
+fn inventory_refresh_reuses_only_current_signed_local_bytes() -> Result<()> {
+    let root = Path::new("catalog");
+    let meta: super::Manifest = serde_json::from_slice(&fs::read(root.join("publication.json"))?)?;
+    for platform in ["windows", "macos"] {
+        let tmp = tempfile::tempdir()?;
+        let cache = tmp.path();
+        let missing = cache.join("offline");
+        let clock = || Ok(meta.issued);
+        let metadata = |url: &str, _: usize| -> Result<Vec<u8>> {
+            if url == HEAD {
+                return Ok("a".repeat(40).into_bytes());
+            }
+            let key = url.split_once("/catalog/").unwrap().1;
+            assert!(
+                matches!(key, "publication.json" | "publication.sig"),
+                "unexpected request {key}"
+            );
+            Ok(fs::read(root.join(key))?)
+        };
+        let rows = batch_inner(
+            cache,
+            platform,
+            &["videolan.vlc"],
+            true,
+            Some(root),
+            metadata,
+            clock,
+        )?;
+        assert_eq!(rows.len(), 1);
+        let totals = super::snapshot::catalog_counts(&missing, cache, platform, meta.issued)?;
+        assert_eq!(totals.apps, meta.products()?.len());
+        let firefox = super::lookup(&missing, cache, platform, "mozilla.firefox", meta.issued)?;
+        assert!(firefox.1 && firefox.2.is_some());
+        let ids = ["mozilla.firefox".to_owned()];
+        let plan = super::plan::preview(&missing, cache, platform, "x64", &ids, meta.issued)?;
+        assert!(plan.items()[0].artifact.is_some());
+
+        // Force another rotation with a damaged unrequested advisory.
+        let key = cache.join(format!("{platform}-mozilla.firefox.json"));
+        let mut old: Bundle = serde_json::from_slice(&fs::read(&key)?)?;
+        old.advisories.as_mut().unwrap().push(32);
+        fs::write(key, serde_json::to_vec(&old)?)?;
+        let earlier = Checkpoint {
+            sequence: meta.sequence - 1,
+            hash: "c".repeat(64),
+            alternate: false,
+        };
+        fs::write(cache.join("checkpoint"), serde_json::to_vec(&earlier)?)?;
+        batch_inner(
+            cache,
+            platform,
+            &["videolan.vlc"],
+            true,
+            None,
+            metadata,
+            clock,
+        )?;
+        assert!(super::lookup(&missing, cache, platform, "mozilla.firefox", meta.issued).is_err());
+        assert!(super::snapshot::catalog_counts(&missing, cache, platform, meta.issued).is_err());
+        assert!(super::lookup(&missing, cache, platform, "google.chrome", meta.issued)?.1);
+    }
+    Ok(())
+}
+
+#[test]
+fn scheduled_requests_only_missing_installed_metadata() -> Result<()> {
+    let root = Path::new("catalog");
+    let meta: super::Manifest = serde_json::from_slice(&fs::read(root.join("publication.json"))?)?;
+    for platform in ["windows", "macos"] {
+        let tmp = tempfile::tempdir()?;
+        let local = tmp.path().join("local");
+        let cache = tmp.path().join("cache");
+        let index = path(platform, "mozilla.firefox")?;
+        let feed = "vulnerabilities/mozilla.firefox.json";
+        for name in meta
+            .files
+            .keys()
+            .filter(|key| key.ends_with("/mozilla.firefox.json") && key.as_str() != feed)
+        {
+            let target = local.join(name);
+            fs::create_dir_all(target.parent().unwrap())?;
+            fs::copy(root.join(name), target)?;
+        }
+        fs::create_dir_all(local.join("vulnerabilities"))?;
+        fs::write(local.join(feed), b"stale")?;
+        assert!(local.join(index).is_file());
+        let mut requests = vec![];
+        let mut fetch = |url: &str, _: usize| -> Result<Vec<u8>> {
+            if url == HEAD {
+                return Ok("a".repeat(40).into_bytes());
+            }
+            let key = url.split_once("/catalog/").unwrap().1;
+            requests.push(key.to_owned());
+            Ok(fs::read(root.join(key))?)
+        };
+        let clock = || Ok(meta.issued);
+        batch_inner(&cache, platform, &[], true, Some(&local), &mut fetch, clock)?;
+        let records = batch_inner(
+            &cache,
+            platform,
+            &["mozilla.firefox", "mozilla.firefox"],
+            true,
+            Some(&local),
+            &mut fetch,
+            clock,
+        )?;
+        assert_eq!(records.len(), 1);
+        assert_eq!(requests, ["publication.json", "publication.sig", feed]);
+        assert!(
+            super::lookup(&local, &cache, platform, "mozilla.firefox", meta.issued)?
+                .2
+                .is_some()
+        );
     }
     Ok(())
 }

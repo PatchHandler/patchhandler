@@ -309,12 +309,12 @@ fn notice_row(f: &report::Notice, name: &str, version: &str, time: u64) -> Row {
     row.alert = affected;
     row
 }
-pub fn sync_catalog(manual: bool) -> Option<String> {
+fn sync_catalog(manual: bool, installed: &inventory::Inventory) -> Option<String> {
     let Ok(dir) = cache() else {
         return Some("Profile unavailable".into());
     };
-    let ids: Vec<_> = patchhandler::known_products().map(|p| p.0).collect();
     if manual {
+        let ids: Vec<_> = patchhandler::known_products().map(|p| p.0).collect();
         return publication::catalog::refresh(&catalog(), &dir, std::env::consts::OS, &ids)
             .err()
             .map(|_| "Some listings could not refresh. Using saved data.".into());
@@ -322,11 +322,16 @@ pub fn sync_catalog(manual: bool) -> Option<String> {
     if let Some(reason) = patchhandler::schedule::power::deferred(&dir) {
         return Some(reason.into());
     }
-    publication::refresh_many(&dir, std::env::consts::OS, &ids)
+    let ids = installed
+        .instances
+        .iter()
+        .filter_map(|item| item.id)
+        .collect::<Vec<_>>();
+    publication::refresh_installed(&catalog(), &dir, std::env::consts::OS, &ids)
         .err()
         .map(|_| "Could not refresh. Using saved data.".into())
 }
-pub fn scan(demo: bool, record: bool) -> Result<Data, String> {
+pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String> {
     let cache = cache()?;
     let _activity = if demo {
         None
@@ -334,7 +339,6 @@ pub fn scan(demo: bool, record: bool) -> Result<Data, String> {
         Some(patchhandler::schedule::guard(&cache).map_err(|e| e.to_string())?)
     };
     let folder = catalog();
-    let time = now();
     let os = std::env::consts::OS;
     let inventory = if demo {
         let instances = [
@@ -372,6 +376,10 @@ pub fn scan(demo: bool, record: bool) -> Result<Data, String> {
     } else {
         inventory::scan().map_err(|_| "Inventory unavailable")?
     };
+    let status = sync
+        .filter(|_| !demo)
+        .and_then(|manual| sync_catalog(manual, &inventory));
+    let time = now();
     let report = report::check(inventory, &folder, &cache, os, time);
     let directory = publication::winget::Directory::current(&folder, &cache).ok();
     let mac = publication::cask::Directory::current(&folder, &cache).ok();
@@ -722,6 +730,9 @@ pub fn scan(demo: bool, record: bool) -> Result<Data, String> {
             "   ·   History write failed"
         }
     );
+    if let Some(message) = status {
+        data.summary = format!("{message}   |   {}", data.summary);
+    }
     Ok(data)
 }
 #[test]
