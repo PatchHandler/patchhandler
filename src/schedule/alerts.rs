@@ -94,6 +94,11 @@ impl Outcome {
     }
 }
 
+/// Explicit local preview. No inventory, automatic alert preferences or receipts.
+pub fn test_notification() -> io::Result<()> {
+    show("Test notification. PatchHandler settings are unchanged.")
+}
+
 pub fn notify(dir: &Path, report: &Report, now: u64) -> io::Result<Outcome> {
     let prefs = Preferences::load(dir)?;
     if !prefs.update_alerts && !prefs.security_alerts {

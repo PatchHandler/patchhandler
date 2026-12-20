@@ -1,4 +1,5 @@
 # Unreleased
+Add a one-time native notification test to Settings and the CLI without enabling scheduled alerts.
 Explain scheduled notification outcomes in local History and recover repeat alerts after clock rollback.
 Restore cross-platform CI compilation for Java inventory and scope Python package matching to Windows and tests.
 Use saved history counts for scheduled results, including unreadable exclusions. Exercise offline checks and activity lock contention in extracted Windows packages.

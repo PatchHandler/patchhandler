@@ -2517,6 +2517,25 @@ impl Render for Desktop {
                         );
                     }
                 }
+                if !self.demo && !self.busy && !self.daily_wait {
+                    alerts = alerts.child(
+                        self.settings_button("test-notification", "Test notification", c, cx)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.host_task(
+                                    "Test notification",
+                                    "Requesting a notification...",
+                                    || {
+                                        let message = match patchhandler::schedule::alerts::test_notification() {
+                                            Ok(()) => "Notification requested. If you did not see it, check system notification settings and Focus or Do Not Disturb.",
+                                            Err(_) => "The notification request failed. Check system notification settings and try again.",
+                                        };
+                                        Ok(message.to_owned())
+                                    },
+                                    cx,
+                                )
+                            })),
+                    );
+                }
                 settings=settings.child(div().flex_none().flex().flex_col().gap_2().p_3().rounded_md().bg(rgb(c.panel))
                     .child("Background checks and notifications")
                     .child(alerts)
