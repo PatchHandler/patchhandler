@@ -307,6 +307,10 @@ fn stdio_boundaries() {
             assert_eq!(r[i]["error"]["code"], -32602)
         }
         if local {
+            assert_eq!(
+                r[8]["result"]["structuredContent"]["last_scheduled"],
+                json!({"state":"empty"})
+            );
             assert_eq!(r[8]["result"]["structuredContent"]["events"], json!([]))
         } else {
             assert_eq!(r[8]["error"]["code"], -32602)

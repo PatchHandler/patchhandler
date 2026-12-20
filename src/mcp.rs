@@ -132,7 +132,7 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
         );
         add(
             "get_audit_history",
-            "Local scan timestamps, aggregate counts, refresh deferrals and notification status.",
+            "Latest scheduled check, local scan timestamps, aggregate counts, refresh deferrals and notification status.",
             json!({}),
         );
     }
@@ -380,7 +380,11 @@ fn call(
             arg("id"),
             arg("version"),
         )?)?),
-        "get_audit_history" => Ok(json!({"events":report::history(cache)?})),
+        "get_audit_history" => {
+            let events = report::history(cache)?;
+            let last = patchhandler::schedule::BackgroundCheck::latest(Some(&events));
+            Ok(json!({"events":events,"last_scheduled":last}))
+        }
         "list_installed_software" | "check_updates" | "check_vulnerabilities" => {
             let _activity = patchhandler::schedule::guard(cache)?;
             let inv = inventory::scan()?;

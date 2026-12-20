@@ -287,6 +287,8 @@ Run `cargo test --locked exclusions::` for exclusion comparison, migration and r
 
 Scheduling is off by default. Use a trusted stable executable location and a directory containing the signed catalog. The generated job references both absolute paths. Moving the checkout or executable breaks the job. Preview output contains local paths and may include your Windows account SID.
 
+- `patchhandler schedule last [--json]` reads the last scheduled result from the 100 most recent local checks. Inventory-authorized MCP `get_audit_history` includes the same `last_scheduled` object. It reports `empty` or `recorded` with Unix time in seconds, operation and partial status. Unreadable history fails the request. Neither interface changes the schedule or starts a scan.
+
 - `patchhandler schedule status [--json]` reads the current user's schedule for this installation without registering or running a check. It reports off or lists local times, interval, sign-in and online refresh settings. A mismatched or unreadable job returns an error. This reports configuration, not the last run or the next actual wake time. Run `cargo test --locked registration_report` for output fixtures.
 - `patchhandler schedule preview 09:30 6 --login` prints a job for 03:30, 09:30, 15:30 and 21:30 local time plus user login.
 - `patchhandler schedule enable 09:30 24` asks for interactive confirmation before registering a daily check. Intervals are 4, 6, 8, 12 or 24 hours. Login checking is optional.
@@ -445,7 +447,7 @@ Windows Discover labels mapped installed apps and keeps them out of fresh instal
 
 When a scheduled check finishes, the paired desktop refreshes its local view and status icon once idle. The notification does not launch the app, repeat the online check or add a second history record. Both executables need this feature.
 
-With scheduling enabled, Settings shows the last recorded scheduled check from local history at scan time. Manual scans do not replace it. An age beyond the current interval can reflect sleep, a changed schedule or a different session. History alone cannot confirm that a specific OS task ran. Test with `cargo test --locked --manifest-path desktop/Cargo.toml background_check`.
+With scheduling enabled, Settings shows the last recorded scheduled check from local history at scan time. Manual scans do not replace it. An age beyond the current interval can reflect sleep, a changed schedule or a different session. History alone cannot confirm that a specific OS task ran. Test with `cargo test --locked background_check`.
 
 Closing the main desktop window hides it while its status icon is available. Click the icon or launch PatchHandler again to reopen. Right-click the Windows notification icon or Mac menu-bar icon for Open and Exit or Quit. Use the last button in Settings or Ctrl+Q on Windows to exit completely. The menu disables quitting during active work, including schedule changes. On Mac, Cmd+W hides the window and Cmd+Q quits. Closing a demo or companion window still exits that window.
 

@@ -641,3 +641,111 @@ fn quiet_hours_calendar_preview() -> Result<()> {
     );
     Ok(())
 }
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ScheduledOperation {
+    ScheduledCheck,
+    ScheduledNoMatches,
+    ScheduledRefreshDeferred,
+    ScheduledRefreshed,
+    ScheduledRefreshFailed,
+}
+
+#[derive(Default, serde::Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum BackgroundCheck {
+    #[default]
+    Unavailable,
+    Empty,
+    Recorded {
+        timestamp: u64,
+        operation: ScheduledOperation,
+        partial: bool,
+    },
+}
+impl BackgroundCheck {
+    pub fn latest(events: Option<&[crate::report::Event]>) -> Self {
+        let Some(events) = events else {
+            return Self::Unavailable;
+        };
+        for event in events.iter().rev() {
+            let operation = match event.operation.as_str() {
+                "scheduled-check" => ScheduledOperation::ScheduledCheck,
+                "scheduled-no-matches" => ScheduledOperation::ScheduledNoMatches,
+                "scheduled-refresh-deferred" => ScheduledOperation::ScheduledRefreshDeferred,
+                "scheduled-refreshed" => ScheduledOperation::ScheduledRefreshed,
+                "scheduled-refresh-failed" => ScheduledOperation::ScheduledRefreshFailed,
+                _ => continue,
+            };
+            return Self::Recorded {
+                timestamp: event.timestamp,
+                operation,
+                partial: event.unreadable > 0 || event.unavailable > 0,
+            };
+        }
+        Self::Empty
+    }
+
+    pub fn label(&self, time: u64, hours: Option<u8>) -> String {
+        match self {
+            Self::Unavailable => "Scheduled check history unavailable".into(),
+            Self::Empty => "No scheduled check in recent history".into(),
+            Self::Recorded {
+                timestamp,
+                operation,
+                partial,
+            } => {
+                let outcome = match operation {
+                    ScheduledOperation::ScheduledCheck => "Local check",
+                    ScheduledOperation::ScheduledNoMatches => "No supported apps",
+                    ScheduledOperation::ScheduledRefreshDeferred => "Refresh deferred",
+                    ScheduledOperation::ScheduledRefreshed => "Catalog refreshed",
+                    ScheduledOperation::ScheduledRefreshFailed => "Refresh failed",
+                };
+                let Some(age) = time.checked_sub(*timestamp) else {
+                    return "Scheduled check time is in the future".into();
+                };
+                let when = match age {
+                    0..60 => "Just now".into(),
+                    60..3600 => format!("{} min ago", age / 60),
+                    _ => format!("{} h ago", age / 3600),
+                };
+                let incomplete = if *partial { " · Partial results" } else { "" };
+                let stale = if hours.is_some_and(|h| age > u64::from(h) * 3600) {
+                    " · Older than interval"
+                } else {
+                    ""
+                };
+                format!("Last scheduled check · {when} · {outcome}{incomplete}{stale}")
+            }
+        }
+    }
+}
+
+#[test]
+fn background_check_ignores_manual_scans_and_handles_clock_changes() {
+    let events: Vec<crate::report::Event> = ["scheduled-check","scheduled-refresh-failed","scan"].into_iter().enumerate().map(|(i,operation)| serde_json::from_value(serde_json::json!({
+        "schema":1,"timestamp":100+i,"operation":operation,"instances":1,"mapped":1,"unreadable":1,"unavailable":0,"affected":0
+    })).unwrap()).collect();
+    let check = BackgroundCheck::latest(Some(&events));
+    assert_eq!(
+        serde_json::to_value(&check).unwrap(),
+        serde_json::json!({"state":"recorded","timestamp":101,"operation":"scheduled-refresh-failed","partial":true})
+    );
+    assert!(!check.label(3702, None).contains("Older than interval"));
+    assert!(check.label(100, Some(1)).contains("future"));
+    assert_eq!(
+        check.label(3701, Some(1)),
+        "Last scheduled check · 1 h ago · Refresh failed · Partial results"
+    );
+    assert!(check.label(3702, Some(1)).contains("Older than interval"));
+    assert!(matches!(
+        BackgroundCheck::latest(Some(&events[2..])),
+        BackgroundCheck::Empty
+    ));
+    assert!(matches!(
+        BackgroundCheck::latest(None),
+        BackgroundCheck::Unavailable
+    ));
+}

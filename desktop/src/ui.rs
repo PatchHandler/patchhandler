@@ -3317,7 +3317,7 @@ impl Render for Desktop {
                                 let last = self
                                     .data
                                     .background
-                                    .label(model::now(), self.schedule_options.hours);
+                                    .label(model::now(), Some(self.schedule_options.hours));
                                 panel = panel.child(
                                     div()
                                         .id("last-scheduled-check")
