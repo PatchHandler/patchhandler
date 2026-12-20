@@ -1,4 +1,5 @@
 # Unreleased
+Keep staged Chrome updates visible with the pending version and omit them from desktop installation selections.
 Show protected runtime versions, scope and searchable locations in Installed. Restrict Python update suggestions to the installed series.
 Skip Windows runtime installs while shared tools are open. Extend Java series preservation to AdoptOpenJDK, IBM Semeru, OpenLogic, SAP SapMachine and ojdkbuild OpenJDK.
 Explain whether the listed release covers each fix and whether an exclusion applies in desktop, CLI and MCP findings.

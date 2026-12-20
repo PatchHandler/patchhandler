@@ -475,11 +475,7 @@ pub fn scan(demo: bool, record: bool) -> Result<Data, String> {
         }
         row.id = item.id;
         if matches!(a.status, "newer_version_listed" | "update_excluded") {
-            let mut update = row.clone();
-            update.available = a.status == "newer_version_listed";
-            update.target = a.latest.clone();
-            update.meta = format!("{}  →  {}", v, a.latest.as_deref().unwrap_or("?"));
-            data.sections[1].push(update);
+            data.sections[1].push(update_row(&row, a, v, item.staged_version.as_deref()));
         }
         for f in &a.findings {
             notices.push((f, notice_row(f, &item.name, v, time)));
@@ -878,6 +874,39 @@ fn mixed_verification_results() {
     assert!(result.contains("Google Chrome 1.0") && result.contains("Skipped"));
     assert!(result.starts_with("1 of 2 verified. No apps installed."));
     assert!(result.contains("checksum") && result.contains("100 bytes"));
+}
+
+fn update_row(
+    row: &Row,
+    assessment: &report::Assessment,
+    installed: &str,
+    staged: Option<&str>,
+) -> Row {
+    let mut update = row.clone();
+    update.available = assessment.status == "newer_version_listed" && staged.is_none();
+    update.target = assessment.latest.clone();
+    let destination = staged.or(assessment.latest.as_deref()).unwrap_or("?");
+    update.meta = format!("{installed}  \u{2192}  {destination}");
+    update
+}
+
+#[test]
+fn staged_browser_is_visible_but_cannot_be_selected() {
+    let mut browser = Row::new("Chrome", String::new(), "Update staged", String::new());
+    browser.id = Some("google.chrome");
+    let assessment = report::Assessment {
+        status: "newer_version_listed",
+        latest: Some("159.0.1.3".into()),
+        coverage: "partial",
+        findings: vec![],
+        cached: false,
+        observed: None,
+    };
+    let staged = update_row(&browser, &assessment, "158.0.1.1", Some("159.0.1.2"));
+    assert!(staged.meta.ends_with("159.0.1.2"));
+    assert!(!staged.available);
+    assert!(review_ids(&[staged], "", &["google.chrome"].into_iter().collect()).is_empty());
+    assert!(update_row(&browser, &assessment, "158.0.1.1", None).available);
 }
 
 pub fn review_ids(
