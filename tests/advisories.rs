@@ -15,7 +15,14 @@ fn stable_firefox() {
     }
     let b = find("CVE-2025-2857");
     assert_eq!(b.assess("macos", "stable", "136.0.3"), NotApplicable);
-    assert_eq!(b.assess("windows", "stable", "136.0.3"), Unknown);
+    assert_eq!(
+        b.assess("windows", "stable", "136.0.3"),
+        if b.affected.is_empty() {
+            Unknown
+        } else {
+            Affected
+        }
+    );
     assert_eq!(b.assess("windows", "stable", "136.0.4"), OutsideRange);
     let dec = find("CVE-2026-151049");
     assert_eq!(dec.assess("windows", "stable", "162.0"), Unknown);
@@ -138,6 +145,57 @@ fn signed_desktop_copy_requires_a_scoped_bulletin() {
     feed.entries[0].vendor_advisory = url.into();
     for bad in ["".into(), "x".repeat(281), "a\nb".into(), "<script>".into()] {
         feed.entries[0].display.as_mut().unwrap().summary = bad;
+        assert!(!feed.valid(feed.verified));
+    }
+}
+
+#[test]
+fn reviewed_desktop_ranges_require_exact_exclusive_fix() {
+    for (body, id, before, fixed) in [
+        (
+            include_str!("../catalog/vulnerabilities/mozilla.firefox.json"),
+            "CVE-2025-2857",
+            "136.0.3",
+            "136.0.4",
+        ),
+        (
+            include_str!("../catalog/vulnerabilities/google.chrome.json"),
+            "CVE-2026-125350",
+            "157.0.8103.49",
+            "157.0.8103.50",
+        ),
+    ] {
+        let mut feed: Feed = serde_json::from_str(body).unwrap();
+        let index = feed.entries.iter().position(|a| a.cve == id).unwrap();
+        feed.entries[index].affected.clear();
+        assert!(feed.valid(feed.verified));
+        assert_eq!(
+            feed.entries[index].assess("windows", "stable", before),
+            Unknown
+        );
+        feed.entries[index].affected.push(Interval {
+            start: None,
+            include_start: false,
+            end: Some(fixed.into()),
+            include_end: false,
+        });
+        assert!(feed.valid(feed.verified));
+        let a = &feed.entries[index];
+        assert_eq!(a.assess("windows", "stable", before), Affected);
+        assert_eq!(a.assess("windows", "stable", fixed), OutsideRange);
+        assert_eq!(a.assess("windows", "esr", before), Unknown);
+        assert_eq!(
+            a.assess("macos", "stable", before),
+            if id == "CVE-2025-2857" {
+                NotApplicable
+            } else {
+                Affected
+            }
+        );
+        feed.entries[index].affected[0].include_end = true;
+        assert!(!feed.valid(feed.verified));
+        feed.entries[index].affected[0].include_end = false;
+        feed.entries[index].affected[0].end = Some("999.0".into());
         assert!(!feed.valid(feed.verified));
     }
 }

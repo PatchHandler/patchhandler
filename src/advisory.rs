@@ -141,6 +141,14 @@ impl Advisory {
         }
         match product {
             "mozilla.firefox" => {
+                if self.cve == "CVE-2025-2857" {
+                    return self.vendor_advisory
+                        == "https://www.mozilla.org/security/advisories/mfsa2025-19/"
+                        && self.platforms == ["windows"]
+                        && self.discovery == "unknown"
+                        && self.fixed.as_deref() == Some("136.0.4")
+                        && self.optional_before_fix();
+                }
                 let Some((year, number)) = self
                     .vendor_advisory
                     .strip_prefix("https://www.mozilla.org/security/advisories/mfsa")
@@ -175,7 +183,12 @@ impl Advisory {
                                 .parse::<u64>()
                                 .is_ok_and(|n| (155242..=155257).contains(&n)))
                         && self.platforms == ["windows", "macos"]
-                        && self.affected.is_empty()
+                        && (self.affected.is_empty()
+                            || (self.cve == "CVE-2026-125350"
+                                && self.vendor_advisory
+                                    == "https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_018223192.html"
+                                && self.fixed.as_deref() == Some("157.0.8103.50")
+                                && self.optional_before_fix()))
                         && self
                             .fixed
                             .as_deref()
@@ -215,6 +228,12 @@ impl Advisory {
             },
         }
     }
+    fn optional_before_fix(&self) -> bool {
+        self.affected.is_empty()
+            || matches!(self.affected.as_slice(),
+            [r] if r.start.is_none() && !r.include_start && r.end == self.fixed && !r.include_end)
+    }
+
     pub fn assess(&self, platform: &str, channel: &str, version: &str) -> Finding {
         if channel != "stable" || !matches!(platform, "windows" | "macos") {
             return Finding::Unknown;
