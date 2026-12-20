@@ -1,4 +1,6 @@
 # Unreleased
+Verify existing .NET installations when rechecking interrupted Windows SDK and runtime installs.
+
 Check shared .NET runtimes during Windows package review and verify new SDK and runtime copies after handoff.
 
 Detect side-by-side .NET, ASP.NET Core and Windows Desktop shared runtimes separately from SDKs.

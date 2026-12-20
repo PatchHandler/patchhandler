@@ -1,6 +1,21 @@
 //! Local manager outcomes. Never use this file for package selection or authority.
 use super::{Path, Result, read, safe};
 use serde::{Deserialize, Serialize};
+pub(super) fn needs_baseline(id: &str) -> bool {
+    id.starts_with("Python.Python.")
+        || [
+            "SDK.",
+            "Runtime.",
+            "DesktopRuntime.",
+            "AspNetCore.",
+            "HostingBundle.",
+        ]
+        .iter()
+        .any(|prefix| {
+            id.strip_prefix("Microsoft.DotNet.")
+                .is_some_and(|name| name.starts_with(prefix))
+        })
+}
 const FILE: &str = "manager-actions.jsonl";
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
 #[serde(rename_all = "snake_case")]
@@ -43,7 +58,7 @@ impl State {
                 "Check for a running installer and confirm the installed version before another review.",
             ),
             Self::CheckRuntimes => Some(
-                "Compare installed Python versions with the versions you intended to keep before another review.",
+                "Compare installed runtime and SDK versions with the versions you intended to keep before another review.",
             ),
             Self::LaunchFailed => {
                 Some("Check that WinGet is available to the current Windows account.")
@@ -87,7 +102,8 @@ pub struct Event {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub manager_code: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    python_baseline: Option<String>,
+    #[serde(alias = "python_baseline")]
+    runtime_baseline: Option<String>,
 }
 
 impl Event {
@@ -135,8 +151,8 @@ pub fn history(cache: &Path) -> Result<Vec<Event>> {
         if !event.valid_code()
             || !safe(&event.id, 160)
             || !safe(&event.version, 240)
-            || event.python_baseline.as_ref().is_some_and(|h| {
-                !event.id.starts_with("Python.Python.")
+            || event.runtime_baseline.as_ref().is_some_and(|h| {
+                !needs_baseline(&event.id)
                     || h.len() != 64
                     || !h.bytes().all(|b| b.is_ascii_hexdigit())
             })
@@ -168,7 +184,7 @@ pub(super) fn record(
         id: id.into(),
         version: version.into(),
         sha256: sha.into(),
-        python_baseline: baseline.map(str::to_owned),
+        runtime_baseline: baseline.map(str::to_owned),
         state,
         manager_code,
     };
@@ -238,9 +254,9 @@ fn recheck_with_scan(
     if !detected {
         return Ok(State::Unconfirmed);
     }
-    let baseline = last.python_baseline.as_deref();
-    let state = if id.starts_with("Python.Python.")
-        && !crate::runtime::parallel::Preservation::recover_python(
+    let baseline = last.runtime_baseline.as_deref();
+    let state = if needs_baseline(id)
+        && !crate::runtime::parallel::Preservation::recover_runtime(
             id,
             &last.version,
             baseline,
@@ -445,6 +461,102 @@ fn recheck_preserves_original_receipt() -> Result<()> {
 }
 
 #[test]
+fn interrupted_dotnet_requires_previous_frameworks() -> Result<()> {
+    use crate::runtime::{Runtime, Runtimes};
+    let tmp = tempfile::tempdir()?;
+    let dir = tmp.path();
+    let id = "Microsoft.DotNet.SDK.9";
+    let version = "9.0.101";
+    let item = |family, source, v: &str| Runtime {
+        family,
+        source,
+        version: Some(v.into()),
+        scope: "machine",
+        tag: v.into(),
+        architecture: None,
+        location: format!("private-{family}-{v}").into(),
+        policy: "preserve",
+    };
+    let old = item("dotnet-runtime", "dotnet-core", "8.0.1");
+    let sdk = item("dotnet-sdk", "sdk-directory", version);
+    let bundled = item("dotnet-runtime", "dotnet-core", "9.0.1");
+    let hash = crate::publication::hash(&serde_json::to_vec(&vec![serde_json::to_vec(&old)?])?);
+    let mut moved = old.clone();
+    moved.location = "changed".into();
+    for (baseline, instances, unreadable, expected) in [
+        (
+            Some(hash.as_str()),
+            vec![sdk.clone(), bundled.clone(), old.clone()],
+            0,
+            State::ObservedLater,
+        ),
+        (
+            Some(hash.as_str()),
+            vec![sdk.clone(), moved],
+            0,
+            State::CheckRuntimes,
+        ),
+        (
+            Some(hash.as_str()),
+            vec![sdk.clone()],
+            0,
+            State::CheckRuntimes,
+        ),
+        (
+            Some(hash.as_str()),
+            vec![old.clone()],
+            0,
+            State::CheckRuntimes,
+        ),
+        (
+            Some(hash.as_str()),
+            vec![old.clone(), sdk.clone(), sdk.clone()],
+            0,
+            State::CheckRuntimes,
+        ),
+        (
+            Some(hash.as_str()),
+            vec![old.clone(), sdk.clone()],
+            1,
+            State::CheckRuntimes,
+        ),
+        (None, vec![old, sdk], 0, State::CheckRuntimes),
+    ] {
+        record(
+            dir,
+            id,
+            version,
+            &"a".repeat(64),
+            State::WaitFailed,
+            baseline,
+            Some(6),
+        )?;
+        let table = format!(
+            "Name   {0:<30}Version\n--------------------------------------------------\nSDK    {id:<30}{version}",
+            "Id"
+        );
+        assert_eq!(
+            recheck_with_scan(
+                dir,
+                id,
+                &[version.into()],
+                || Ok(Some(table.into_bytes())),
+                || Runtimes {
+                    instances,
+                    unreadable
+                }
+            )?,
+            expected
+        );
+        let events = history(dir)?;
+        assert_eq!(events.last().unwrap().state, expected);
+        assert_eq!(events[events.len() - 2].manager_code, Some(6));
+        assert!(!std::fs::read_to_string(dir.join(FILE))?.contains("private-"));
+    }
+    Ok(())
+}
+
+#[test]
 fn interrupted_python_receipt_retains_baseline() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let dir = tmp.path();
@@ -478,7 +590,7 @@ fn interrupted_python_receipt_retains_baseline() -> Result<()> {
             record(dir, id, version, &sha, state, baseline, None)?;
         }
         assert_eq!(
-            history(dir)?.last().unwrap().python_baseline.as_deref(),
+            history(dir)?.last().unwrap().runtime_baseline.as_deref(),
             baseline
         );
         let table = format!(
@@ -535,6 +647,6 @@ fn manager_code_consistency_and_legacy_receipts() -> Result<()> {
             .unwrap()
             .contains("running installer")
     );
-    assert!(State::CheckRuntimes.guidance().unwrap().contains("Python"));
+    assert!(State::CheckRuntimes.guidance().unwrap().contains("runtime"));
     Ok(())
 }

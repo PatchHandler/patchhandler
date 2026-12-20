@@ -631,11 +631,11 @@ impl Review {
         if recheck(&o.id)? != o {
             return Err("Package or installed runtimes changed. Review again.".into());
         }
-        let baseline = if o.id.starts_with("Python.Python.") {
+        let baseline = if results::needs_baseline(&o.id) {
             Some(
                 o.preserve
                     .as_ref()
-                    .ok_or("Missing Python review.")?
+                    .ok_or("Missing runtime review.")?
                     .fingerprint()?,
             )
         } else {

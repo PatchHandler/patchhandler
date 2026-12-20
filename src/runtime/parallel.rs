@@ -296,7 +296,7 @@ impl Preservation {
         Ok(crate::publication::hash(&serde_json::to_vec(&records)?))
     }
 
-    pub(crate) fn recover_python(
+    pub(crate) fn recover_runtime(
         id: &str,
         version: &str,
         expected: Option<&str>,
@@ -305,17 +305,41 @@ impl Preservation {
         let Some(expected) = expected else {
             return false;
         };
+        let Some(kind) = family(id) else {
+            return false;
+        };
+        if !(id.starts_with("Python.Python.") || dotnet(kind)) {
+            return false;
+        }
         // Reconstruct the reviewed set by removing exactly one requested registration.
         let mut previous = scan.instances.clone();
         let Some(i) = previous
             .iter()
-            .position(|item| item.family == "python" && item.version.as_deref() == Some(version))
+            .position(|item| item.family == kind && item.version.as_deref() == Some(version))
         else {
             return false;
         };
         previous.remove(i);
+        // Only exclude bundled frameworks that preflight required to be absent.
+        if dotnet(kind) {
+            let Some(target) = super::dotnet_version(version) else {
+                return false;
+            };
+            previous.retain(|item| {
+                let bundled = item.family != kind
+                    && (item.family == "dotnet-runtime"
+                        || (kind == "dotnet-sdk"
+                            && matches!(item.family, "aspnet-runtime" | "windowsdesktop-runtime")));
+                !(bundled
+                    && item
+                        .version
+                        .as_deref()
+                        .and_then(super::dotnet_version)
+                        .is_some_and(|v| v[..2] == target[..2]))
+            });
+        }
         let Ok(plan) = Self::check(
-            "python",
+            kind,
             id,
             version,
             Runtimes {
@@ -523,7 +547,7 @@ mod tests {
         let p =
             Preservation::check("python", id, version, inventory(&["3.10.1", "3.11.2"])).unwrap();
         let hash = p.fingerprint().unwrap();
-        let check = |scan| Preservation::recover_python(id, version, Some(&hash), scan);
+        let check = |scan| Preservation::recover_runtime(id, version, Some(&hash), scan);
         let versions = ["3.10.1", "3.11.2", version];
         assert!(check(inventory(&versions)));
         let mut reversed = inventory(&versions);
@@ -532,7 +556,7 @@ mod tests {
         assert!(!check(inventory(&["3.10.1", version])));
         assert!(!check(inventory(&["3.10.1", "3.11.2"])));
         assert!(!check(inventory(&["3.10.1", "3.11.2", version, version])));
-        assert!(!Preservation::recover_python(
+        assert!(!Preservation::recover_runtime(
             id,
             version,
             None,
