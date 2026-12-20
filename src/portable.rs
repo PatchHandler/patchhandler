@@ -133,7 +133,19 @@ pub fn export<'a>(ids: impl IntoIterator<Item = &'a str>) -> Result<String> {
 }
 
 #[derive(serde::Serialize)]
+pub struct Mapping {
+    pub source: String,
+    pub target: String,
+}
+impl Mapping {
+    pub fn label(&self) -> String {
+        format!("{} maps to {}", self.source, self.target)
+    }
+}
+
+#[derive(serde::Serialize)]
 pub struct Review {
+    pub mappings: Vec<Mapping>,
     pub unsupported: Vec<String>,
     pub listings: Vec<String>,
     pub other_platform: Vec<String>,
@@ -143,6 +155,9 @@ pub struct Review {
 impl Review {
     pub fn summary(&self) -> String {
         let mut out = String::from("Preview only. No changes made.");
+        for mapping in &self.mappings {
+            out.push_str(&format!("\n{}", mapping.label()));
+        }
         if let Some(plan) = &self.plan {
             for item in plan.items() {
                 out.push_str(&format!(
@@ -217,36 +232,81 @@ pub fn review(
     if !matches!(platform, "windows" | "macos") || !matches!(arch, "x64" | "arm64") {
         return Err("unsupported target".into());
     }
-    let (mapped, unsupported): (Vec<String>, Vec<String>) = parse(text)?
-        .into_iter()
-        .map(String::from)
-        .partition(|s| supported(s));
+    let inputs = parse(text)?;
+    let found = resolve(inputs.iter().copied(), folder, cache)?;
+    let mut mapped = BTreeSet::new();
+    let mut unsupported = Vec::new();
+    let mut other_platform = Vec::new();
+    let mut listings = Vec::new();
+    let mut manual_python_series = Vec::new();
+    let mut mappings = Vec::new();
+    for key in inputs {
+        if let Some(branch) = series(key) {
+            manual_python_series.push(branch.to_owned());
+            continue;
+        }
+        let product = if found.contains(key) {
+            let (source, token) = listing(key).ok_or("invalid listing")?;
+            if source == platform {
+                listings.push(key.to_owned());
+                continue;
+            }
+            let mut candidates = known_products().filter(|p| match source {
+                "windows" => p.1 == token,
+                "macos" => p.2 == token,
+                _ => false,
+            });
+            let Some(product) = candidates.next() else {
+                other_platform.push(key.to_owned());
+                continue;
+            };
+            if candidates.next().is_some() {
+                return Err("ambiguous product mapping".into());
+            }
+            product
+        } else if let Some(product) = known_products().find(|p| p.0 == key) {
+            product
+        } else {
+            unsupported.push(key.to_owned());
+            continue;
+        };
+        // An explicit target listing keeps its own review path. Never add a
+        // second installer for the same app via a foreign or canonical alias.
+        let native = format!(
+            "{platform}:{}",
+            if platform == "windows" {
+                product.1
+            } else {
+                product.2
+            }
+        );
+        let target = if found.contains(&native) {
+            native
+        } else {
+            mapped.insert(product.0.to_owned());
+            product.0.to_owned()
+        };
+        if target != key {
+            mappings.push(Mapping {
+                source: key.to_owned(),
+                target,
+            });
+        }
+    }
     let plan = if mapped.is_empty() {
         None
     } else {
-        Some(plan::preview(folder, cache, platform, arch, &mapped, now)?)
+        Some(plan::preview(
+            folder,
+            cache,
+            platform,
+            arch,
+            &mapped.into_iter().collect::<Vec<_>>(),
+            now,
+        )?)
     };
-    let found = resolve(unsupported.iter().map(String::as_str), folder, cache)?;
-    let mut listings = vec![];
-    let mut other_platform = vec![];
-    let mut manual_python_series = Vec::new();
-    let mut unsupported = unsupported;
-    unsupported.retain(|id| {
-        if found.contains(id) {
-            if id.split_once(':').is_some_and(|(os, _)| os == platform) {
-                listings.push(id.clone())
-            } else {
-                other_platform.push(id.clone())
-            }
-            false
-        } else if let Some(branch) = series(id) {
-            manual_python_series.push(branch.to_owned());
-            false
-        } else {
-            true
-        }
-    });
     Ok(Review {
+        mappings,
         listings,
         other_platform,
         unsupported,

@@ -1,4 +1,6 @@
 # Unreleased
+Resolve reviewed Windows and Mac aliases across portable lists and show each conversion before review.
+
 Review large Windows imports in separate groups of up to five without replacing unrelated Discover selections.
 
 Share exact signed Windows and Mac listings in portable app lists and review imported Windows packages separately.

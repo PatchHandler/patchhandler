@@ -999,6 +999,9 @@ impl ImportedList {
     ) -> Self {
         let items = review.plan.as_ref().map(|p| p.items()).unwrap_or_default();
         let mut result = Self::from_items(items, &review.unsupported, installed, discover);
+        for mapping in &review.mappings {
+            result.text.push_str(&format!("\n{}", mapping.label()));
+        }
         for key in &review.other_platform {
             result
                 .text
@@ -1777,6 +1780,7 @@ fn parallel_python_rows_keep_identity_without_install_actions() {
         assert_eq!(row.name, "Python 3.11.9");
         let imported = ImportedList::preview(
             &patchhandler::portable::Review {
+                mappings: vec![],
                 listings: vec![],
                 other_platform: vec![],
                 manual_python_series: vec!["3.11".into(), "3.14".into()],
@@ -1916,6 +1920,7 @@ fn advisory_summary_separates_fix_status_and_technical_evidence() {
 #[test]
 fn imported_windows_reviews_are_separate_and_bounded() {
     let mut review = patchhandler::portable::Review {
+        mappings: vec![],
         listings: (0..5).map(|i| format!("windows:App.{i}")).collect(),
         other_platform: vec!["macos:inkscape".into()],
         unsupported: vec!["windows:unknown".into()],
