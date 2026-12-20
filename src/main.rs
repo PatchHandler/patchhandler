@@ -232,7 +232,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         [op, folder] if op == "review-release" => {
-            let review = patchhandler::publication::release::review(Path::new(folder))?;
+            let review = patchhandler::publication::release::review(Path::new(folder), &cache)?;
             if json {
                 println!("{}", serde_json::to_string(&review)?);
             } else {
