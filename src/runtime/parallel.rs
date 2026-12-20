@@ -154,6 +154,59 @@ impl Preservation {
         }
         Ok(Self { family, instances })
     }
+    pub(crate) fn unchanged(&self, scan: &Runtimes) -> bool {
+        self.retained(scan)
+            && scan
+                .instances
+                .iter()
+                .filter(|item| item.family == self.family)
+                .count()
+                == self.instances.len()
+    }
+
+    pub(crate) fn verified_after(
+        &self,
+        scan: &Runtimes,
+        id: &str,
+        version: &str,
+        success: bool,
+    ) -> bool {
+        if !self.retained(scan) {
+            return false;
+        }
+        if !success || self.family != "python" || !id.starts_with("Python.Python.") {
+            return true;
+        }
+        let Some(target) = numeric(version) else {
+            return false;
+        };
+        // A manager exit code alone cannot show that the new interpreter has its own path.
+        let mut found = false;
+        for item in scan.instances.iter().filter(|r| r.family == "python") {
+            let Some(actual) = item.version.as_deref().and_then(numeric) else {
+                return false;
+            };
+            if self.instances.contains(item) {
+                continue;
+            }
+            if found
+                || actual != target
+                || item.version.as_deref() != Some(version)
+                || !matches!(item.source, "pep514-32" | "pep514-64")
+                || self.instances.iter().any(|previous| {
+                    previous
+                        .location
+                        .to_string_lossy()
+                        .eq_ignore_ascii_case(&item.location.to_string_lossy())
+                })
+            {
+                return false;
+            }
+            found = true;
+        }
+        found
+    }
+
     pub(crate) fn retained(&self, scan: &Runtimes) -> bool {
         scan.unreadable == 0
             && self
@@ -238,6 +291,39 @@ mod tests {
         broken.unreadable = 1;
         assert!(check(broken).is_err());
         assert!(Preservation::check("python", id, "3.12.9", inventory(&[])).is_err());
+    }
+    #[test]
+    fn side_by_side_requires_new_registered_target() {
+        let id = "Python.Python.3.13";
+        let before = ["3.10.1", "3.11.2", "3.12.3"];
+        let p = Preservation::check("python", id, "3.13.2", inventory(&before)).unwrap();
+        let verified = |scan: &Runtimes| p.verified_after(scan, id, "3.13.2", true);
+        let original = inventory(&before);
+        assert!(p.unchanged(&original));
+        assert!(!verified(&original));
+        assert!(p.verified_after(&original, id, "3.13.2", false));
+        let mut after = inventory(&["3.10.1", "3.11.2", "3.12.3", "3.13.2"]);
+        assert!(!p.unchanged(&after));
+        assert!(verified(&after));
+        after.unreadable = 1;
+        assert!(!p.unchanged(&after));
+        assert!(!verified(&after));
+        after.unreadable = 0;
+        let mut incomplete = inventory(&["3.10.1", "3.11.2", "3.12.3", "3.13"]);
+        assert!(!p.verified_after(&incomplete, id, "3.13.0", true));
+        incomplete.instances[3].version = Some("3.13.0".into());
+        assert!(p.verified_after(&incomplete, id, "3.13.0", true));
+        after.instances[3].location = "FIXTURE-1".into();
+        assert!(!verified(&after));
+        after.instances[3].location = "separate".into();
+        after.instances[3].version = Some("3.13.1".into());
+        assert!(!verified(&after));
+        after.instances[3].version = Some("3.13.2".into());
+        after.instances.push(after.instances[3].clone());
+        assert!(!verified(&after));
+        after.instances.pop();
+        after.instances.remove(0);
+        assert!(!verified(&after));
     }
     #[test]
     fn preserve_sdk_feature_bands() {

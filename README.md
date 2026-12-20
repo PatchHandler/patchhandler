@@ -340,3 +340,5 @@ The tray icon uses the PatchHandler window frame with a green check for current 
 In Downloads, choose **Stop queued downloads** to prevent waiting transfers from starting. Active downloads and publisher checks finish normally. Stopped items appear in History and require a new review to start again. Run `cargo test --locked stop_preserves` and `cargo test --locked --manifest-path desktop/Cargo.toml stopped_download` for offline checks.
 
 The desktop embeds [reviewed application artwork](icons/) locally. Run `cargo test --locked icon_index_matches_packages` to check package IDs and digests and `cargo test --locked --manifest-path desktop/Cargo.toml exact_icons` for desktop mappings.
+
+Windows repeats the runtime scan after checking for existing packages. Following a successful Python series install it requires every prior interpreter record plus one new PEP 514 registration matching the requested version at a distinct recorded path. Registration checks do not establish binary identity or PATH order. Missing or conflicting evidence requires manual review. Run `cargo test --locked side_by_side_requires_new_registered_target` for offline checks.

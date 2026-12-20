@@ -17,7 +17,9 @@ pub enum State {
 impl State {
     pub fn label(self) -> &'static str {
         match self {
-            Self::CheckRuntimes => "Check runtimes. Previous installations could not be confirmed.",
+            Self::CheckRuntimes => {
+                "Check runtimes. The expected installations could not be confirmed."
+            }
             Self::Approved => "No result recorded",
             Self::Failed => "Installer failed",
             Self::VerificationPending => "Pending verification",

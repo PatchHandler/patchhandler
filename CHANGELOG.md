@@ -1,4 +1,5 @@
 # Unreleased
+Recheck runtime inventory before Windows handoff and require separate registration of a new Python series.
 Check the WinGet source column when present and reject incomplete version fields after installation.
 Include GIMP, Debian, OpenBao and Zig artwork and verify visible pixels at desktop icon sizes.
 Embed Yarn, Kando and Vivaldi SVG files and keep monochrome icons visible in dark mode.
