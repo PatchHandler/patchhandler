@@ -1358,18 +1358,28 @@ impl Desktop {
         .detach();
         cx.notify();
     }
-    fn copy_list(&mut self, cx: &mut Context<Self>) {
+    fn copy_list(&mut self, include_python: bool, cx: &mut Context<Self>) {
         let list = if self.tab == 0 {
-            patchhandler::portable::export(self.data.sections[0].iter().filter_map(|row| row.id))
+            patchhandler::portable::export(self.data.sections[0].iter().filter_map(|row| {
+                if include_python {
+                    row.id.or(row.python_id.as_deref())
+                } else {
+                    row.id
+                }
+            }))
         } else {
             patchhandler::portable::export(self.queue.iter().copied())
         };
         self.details = Some(match list {
             Ok(text) => {
                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
-                format!(
-                    "Copied mapped product IDs to the clipboard. Unmapped apps and runtimes are omitted.\n\n{text}"
-                )
+                if include_python {
+                    format!(
+                        "Copied apps and Python series. Python requires manual setup.\n\n{text}"
+                    )
+                } else {
+                    format!("Copied mapped apps. Runtimes omitted.\n\n{text}")
+                }
             }
             Err(e) => e.to_string(),
         });
@@ -3160,9 +3170,20 @@ impl Render for Desktop {
                     .when(self.tab == 0, |el| {
                         el.child(
                             button("copy-installed", "Copy app list", c)
-                                .on_click(cx.listener(|this, _, _, cx| this.copy_list(cx))),
+                                .on_click(cx.listener(|this, _, _, cx| this.copy_list(false, cx))),
                         )
                     })
+                    .when(
+                        self.tab == 0
+                            && self.data.sections[0].iter().any(|r| r.python_id.is_some()),
+                        |el| {
+                            el.child(
+                                button("copy-python", "Copy with Python", c).on_click(
+                                    cx.listener(|this, _, _, cx| this.copy_list(true, cx)),
+                                ),
+                            )
+                        },
+                    )
                     .when(self.tab == 3 && !self.busy, |el| {
                         #[cfg(windows)]
                         if !self.manager_ids.is_empty() {
@@ -3197,7 +3218,7 @@ impl Render for Desktop {
                     .when(self.tab == 3 && !self.queue.is_empty(), |el| {
                         el.child(
                             button("copy-list", "Copy list", c)
-                                .on_click(cx.listener(|this, _, _, cx| this.copy_list(cx))),
+                                .on_click(cx.listener(|this, _, _, cx| this.copy_list(false, cx))),
                         )
                     })
                     .when(self.tab == 3 && !self.queue.is_empty(), |el| {

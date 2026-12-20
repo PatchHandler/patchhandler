@@ -85,6 +85,11 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
             json!({"ids":{"type":"array","items":id,"minItems":1,"maxItems":32,"uniqueItems":true}}),
         );
         add(
+            "export_installed_with_python",
+            "Export mapped apps and distinct Python major.minor series as manual reminders. No paths or patch versions.",
+            json!({}),
+        );
+        add(
             "export_installed_list",
             "Return portable text for locally mapped apps only.",
             json!({}),
@@ -287,11 +292,11 @@ fn call(
             let ids: Vec<String> = serde_json::from_value(a["ids"].clone())?;
             Ok(json!({"text":patchhandler::portable::export(ids.iter().map(String::as_str))?}))
         }
-        "export_installed_list" => {
+        "export_installed_list" | "export_installed_with_python" => {
             let _activity = patchhandler::schedule::guard(cache)?;
             let inv = inventory::scan()?;
             Ok(
-                json!({"text":patchhandler::portable::export(inv.instances.iter().filter_map(|i|i.id))?}),
+                json!({"text":patchhandler::portable::installed(&inv,name=="export_installed_with_python")?}),
             )
         }
         "import_software_list" => Ok(serde_json::to_value(patchhandler::portable::review(

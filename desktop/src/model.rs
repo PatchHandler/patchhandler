@@ -34,6 +34,7 @@ pub struct Row {
     pub winget_index: Option<usize>,
     pub update_artwork: Option<Listing<String>>,
     pub cask_token: Option<String>,
+    pub python_id: Option<String>,
     keywords: Option<String>,
 }
 impl Row {
@@ -54,6 +55,7 @@ impl Row {
             winget_index: None,
             update_artwork: None,
             cask_token: None,
+            python_id: None,
             keywords: None,
         }
     }
@@ -293,6 +295,7 @@ fn runtime_row(item: &inventory::Instance) -> Option<Row> {
     if family == "python"
         && let Some(branch) = patchhandler::runtime::python_series(version)
     {
+        row.python_id = patchhandler::portable::python_id(item);
         row.update_artwork = Some(Listing::WinGet(format!("Python.Python.{branch}")));
     }
     row.keywords = Some(
@@ -944,7 +947,22 @@ impl ImportedList {
         discover: &[Row],
     ) -> Self {
         let items = review.plan.as_ref().map(|p| p.items()).unwrap_or_default();
-        Self::from_items(items, &review.unsupported, installed, discover)
+        let mut result = Self::from_items(items, &review.unsupported, installed, discover);
+        for branch in &review.manual_python_series {
+            let key = format!("python.series.{branch}");
+            let present = installed
+                .iter()
+                .any(|r| r.python_id.as_deref() == Some(&key));
+            let status = if present {
+                "Series detected. Keep existing copies."
+            } else {
+                "Not detected. Check manually before adding this series."
+            };
+            result
+                .text
+                .push_str(&format!("\nPython {branch}  |  {status}"));
+        }
+        result
     }
     fn from_items(
         items: &[patchhandler::publication::plan::Selection],
@@ -1679,6 +1697,18 @@ fn parallel_python_rows_keep_identity_without_install_actions() {
         };
         let row = runtime_row(&item).unwrap();
         assert_eq!(row.name, "Python 3.11.9");
+        let imported = ImportedList::preview(
+            &patchhandler::portable::Review {
+                manual_python_series: vec!["3.11".into(), "3.14".into()],
+                unsupported: vec![],
+                plan: None,
+            },
+            std::slice::from_ref(&row),
+            &[],
+        );
+        assert!(imported.ids.is_empty());
+        assert!(imported.text.contains("Python 3.11  |  Series detected"));
+        assert!(imported.text.contains("Python 3.14  |  Not detected"));
         assert!(row.detail.contains(location));
         assert!(row.matches(&location.to_lowercase()));
         assert_eq!(

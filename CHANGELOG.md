@@ -1,4 +1,6 @@
 # Unreleased
+Optionally carry separate Python series in portable app lists as manual setup reminders.
+
 Choose quarter-hour start times in Settings and retain exact minutes when reading existing daily schedules.
 
 Use the desktop bundle directory for CLI schedules on Windows and Mac, with explicit removal support for older working directories.

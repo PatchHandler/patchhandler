@@ -178,6 +178,8 @@ patchhandler import selected.txt windows x64 --json
 patchhandler import selected.txt macos arm64
 ```
 
+To include Python, use Installed > **Copy with Python**, `patchhandler export setup.txt --include-python` or inventory-authorized MCP `export_installed_with_python`. Stable numeric Python versions contribute one reminder per detected major.minor series, such as `python.series.3.11`. A reminder omits patch, architecture, location and installation count. The desktop import preview checks for an observed series on this computer. CLI and MCP return `manual_python_series` for the requested target. These reminders never enter a download or installation plan. They neither guarantee target availability nor change existing interpreters or defaults. Older clients report them as unsupported. Run `cargo test --locked portable_python` and `cargo test --locked --manifest-path desktop/Cargo.toml parallel_python`.
+
 Without IDs, export includes all confidently mapped installed products. Without a target, import uses the current OS and process architecture. In the desktop, use Installed > Copy app list for the entire mapped inventory, or select products under Discover and choose Copy list. Discover > Import app list reads clipboard text only on request. The preview separates installed, unavailable and unknown apps. Choose Review imported apps to recheck eligible IDs against this computer without changing your Discover selection. Downloads and installations require separate confirmation. Clipboard contents can be visible to other applications or synced by the OS.
 
 MCP export_software_list takes selected IDs. import_software_list takes text, platform and architecture. Only mcp --inventory enables export_installed_list. No MCP file paths are accepted.

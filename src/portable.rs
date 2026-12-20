@@ -8,10 +8,43 @@ fn supported(id: &str) -> bool {
     known_products().any(|p| p.0 == id)
 }
 
+const PYTHON: &str = "python.series.";
+
+fn series(id: &str) -> Option<&str> {
+    let branch = id.strip_prefix(PYTHON)?;
+    (crate::runtime::python_series(&format!("{branch}.0"))?.as_str() == branch).then_some(branch)
+}
+
+pub fn python_id(item: &crate::inventory::Instance) -> Option<String> {
+    if item.runtime_family() != Some("python") {
+        return None;
+    }
+    let branch = crate::runtime::python_series(item.version.as_deref()?)?;
+    Some(format!("{PYTHON}{branch}"))
+}
+
+pub fn installed(inv: &crate::inventory::Inventory, include_python: bool) -> Result<String> {
+    let runtime_ids: Vec<_> = inv
+        .instances
+        .iter()
+        .filter(|_| include_python)
+        .filter_map(python_id)
+        .collect();
+    export(
+        inv.instances
+            .iter()
+            .filter_map(|i| i.id)
+            .chain(runtime_ids.iter().map(String::as_str)),
+    )
+}
+
 pub fn export<'a>(ids: impl IntoIterator<Item = &'a str>) -> Result<String> {
     let ids: BTreeSet<_> = ids.into_iter().collect();
-    if ids.is_empty() || ids.iter().any(|id| !supported(id)) {
-        return Err("select mapped applications only".into());
+    if ids.is_empty()
+        || ids.len() > 256
+        || ids.iter().any(|id| !supported(id) && series(id).is_none())
+    {
+        return Err("select up to 256 mapped applications or Python series".into());
     }
     let mut text = format!("{HEADER}\n");
     for id in ids {
@@ -24,6 +57,7 @@ pub fn export<'a>(ids: impl IntoIterator<Item = &'a str>) -> Result<String> {
 #[derive(serde::Serialize)]
 pub struct Review {
     pub unsupported: Vec<String>,
+    pub manual_python_series: Vec<String>,
     pub plan: Option<plan::Plan>,
 }
 impl Review {
@@ -36,6 +70,11 @@ impl Review {
                     item.id, item.version, item.status, item.interaction
                 ));
             }
+        }
+        for branch in &self.manual_python_series {
+            out.push_str(&format!(
+                "\nPython {branch} | manual setup only. Keep other series and defaults."
+            ));
         }
         for id in &self.unsupported {
             out.push_str(&format!("\n{id} | unsupported ID"))
@@ -98,7 +137,21 @@ pub fn review(
     } else {
         Some(plan::preview(folder, cache, platform, arch, &mapped, now)?)
     };
-    Ok(Review { unsupported, plan })
+    let mut manual_python_series = Vec::new();
+    let mut unsupported = unsupported;
+    unsupported.retain(|id| {
+        if let Some(branch) = series(id) {
+            manual_python_series.push(branch.to_owned());
+            false
+        } else {
+            true
+        }
+    });
+    Ok(Review {
+        unsupported,
+        plan,
+        manual_python_series,
+    })
 }
 
 #[test]
@@ -120,4 +173,47 @@ fn portable_round_trip() {
     }
     assert!(parse(&text.replace("v1", "v2")).is_err());
     assert!(parse(&text.repeat(2000)).is_err());
+}
+
+#[test]
+fn portable_python_series_are_manual_and_private() {
+    let mut inv = crate::inventory::Inventory::default();
+    for (source, version) in [
+        ("pep514-64", "3.11.8"),
+        ("pep514-32", "3.11.9"),
+        ("python-framework", "3.14.1"),
+        ("pep514-64", "3.15.0rc1"),
+        ("java-release", "3.12.4"),
+    ] {
+        inv.instances.push(crate::inventory::Instance {
+            name: "private".into(),
+            publisher: None,
+            version: Some(version.into()),
+            staged_version: None,
+            id: None,
+            scope: "user",
+            source,
+            identity: "private".into(),
+            location: Some("private".into()),
+        });
+    }
+    assert!(installed(&inv, false).is_err());
+    let text = installed(&inv, true).unwrap();
+    assert_eq!(
+        text,
+        format!("{HEADER}\npython.series.3.11\npython.series.3.14\n")
+    );
+    for platform in ["windows", "macos"] {
+        let result = review(&text, Path::new("."), Path::new("."), platform, "arm64", 1).unwrap();
+        assert_eq!(result.manual_python_series, ["3.11", "3.14"]);
+        assert!(result.unsupported.is_empty() && result.plan.is_none());
+    }
+    for bad in [
+        "python.series.3",
+        "python.series.03.11",
+        "python.series.3.11.1",
+        "python.series.1.0",
+    ] {
+        assert!(export([bad]).is_err());
+    }
 }

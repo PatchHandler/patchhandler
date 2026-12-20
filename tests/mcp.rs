@@ -110,6 +110,8 @@ fn run(local: bool) -> Vec<Value> {
  ("tools/call",json!({"name":"prepare_local_install","arguments":{"ids":["mozilla.firefox","videolan.vlc"]}})),
  ("tools/call",json!({"name":"prepare_local_install","arguments":{"ids":["mozilla.firefox"],"approved":true}})),
  ("tools/call",json!({"name":"prepare_local_install","arguments":{"ids":[]}})),
+ ("tools/call",json!({"name":"import_software_list","arguments":{"text":"# PatchHandler package list v1\npython.series.3.11","platform":"macos","architecture":"arm64"}})),
+ ("tools/call",json!({"name":"export_installed_with_python","arguments":{"path":"other"}})),
  ].into_iter().enumerate(){
  let mut request=json!({"jsonrpc":"2.0","method":method,"params":params});
  if i!=3{request["id"]=json!(i)}
@@ -133,7 +135,11 @@ fn run(local: bool) -> Vec<Value> {
 fn stdio_boundaries() {
     for local in [false, true] {
         let r = run(local);
-        assert_eq!(r.len(), 42);
+        assert_eq!(r.len(), 44);
+        let manual = &r[42]["result"]["structuredContent"];
+        assert_eq!(manual["manual_python_series"], json!(["3.11"]));
+        assert!(manual["plan"].is_null());
+        assert_eq!(r[43]["error"]["code"], -32602);
         for i in [40, 41] {
             assert_eq!(r[i]["error"]["code"], -32602);
         }
@@ -241,7 +247,7 @@ fn stdio_boundaries() {
         assert_eq!(
             r[4]["result"]["tools"].as_array().unwrap().len(),
             if local {
-                20 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
+                21 + usize::from(cfg!(all(target_os = "macos", feature = "firefox-pilot")))
             } else {
                 8
             }
