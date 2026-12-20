@@ -1,4 +1,5 @@
 # Unreleased
+Add explicit local staging of independently signed application archives, with a second integrity, expiration and rollback check. The pilot has no release trust key.
 Check both extracted Windows executable architectures and roles before running package smoke tests on every desktop CI build.
 Close the main window to the Windows tray or Mac menu bar. Right-click the status icon to reopen or quit.
 Use the dark desktop theme throughout, remove the theme switch and test text and keyboard focus contrast.

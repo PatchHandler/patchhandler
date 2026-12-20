@@ -30,6 +30,8 @@ CI checks the core and desktop on Apple silicon and the `macos-15-intel` runner,
 
 The Mac desktop provides native application and Window menus, including Command-comma to open Settings, Command-Q to quit, Command-H to hide, Option-Command-H to hide other apps, Command-M to minimize and Command-W to close. Opening Settings clears pending reviews without changing preferences. Closing the last window quits the desktop. See [macOS validation](docs/MACOS_VALIDATION.md) for source-build checks and observed limitations.
 
+Application release review and staging are disabled until an independent release key is provisioned. The offline tests use disposable credentials to exercise `review-release` and the staging path for `stage-release FOLDER`. Nothing is extracted or run by those commands. Run `cargo test --locked signed_archive_review` for the Windows and Mac fixtures.
+
 Windows packaging checks the extracted CLI and desktop PE headers against the Rust host and the expected console and GUI roles before running the packaged CLI. Run `python -m unittest discover -s scripts -p test_bundle.py` to test mismatched targets and malformed headers without executing fixtures. These checks do not verify publisher signatures or establish clean-machine compatibility.
 
 On Windows or macOS with stable Rust and Python 3.11+, run `python scripts/bundle.py --debug` from the repository root. Omit `--debug` for optimized builds. Use a native toolchain with default target settings. The script stages a Windows ZIP or macOS app in a tar.gz under target/bundles with a SHA-256 sidecar. Only a current signed catalog passes. A manual run of the check workflow exercises debug staging on both platforms without uploading the archives.

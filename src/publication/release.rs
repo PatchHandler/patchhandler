@@ -31,7 +31,9 @@ struct Manifest {
 pub struct Review {
     pub version: String,
     pub revision: String,
-    sha256: String,
+    pub sha256: String,
+    pub size: u64,
+    pub manifest_sha256: String,
     action: &'static str,
 }
 
@@ -139,12 +141,28 @@ fn verify(
         return Err("ineligible application release".into());
     }
     let revision = Revision::from_manifest(m.issued, m.update, Some(m.update))?.to_string();
-    let path = file(match os {
-        "windows" => "PatchHandler.zip",
-        "macos" => "PatchHandler.tar.gz",
-        _ => return Err("unsupported platform".into()),
-    })?;
-    let input = fs::File::open(path)?;
+    let path = file(archive_name(os)?)?;
+    stream(fs::File::open(path)?, &m, std::io::sink())?;
+    remember(cache, key, &m, &sig, &raw)?;
+    Ok(Review {
+        version: m.version,
+        revision,
+        sha256: m.sha256,
+        size: m.size,
+        manifest_sha256: super::hash(&raw),
+        action: "review_only",
+    })
+}
+
+fn archive_name(os: &str) -> Result<&'static str> {
+    match os {
+        "windows" => Ok("PatchHandler.zip"),
+        "macos" => Ok("PatchHandler.tar.gz"),
+        _ => Err("unsupported platform".into()),
+    }
+}
+
+fn stream(input: fs::File, m: &Manifest, mut output: impl std::io::Write) -> Result<()> {
     if input.metadata()?.len() != m.size {
         return Err("release size mismatch".into());
     }
@@ -158,6 +176,7 @@ fn verify(
             break;
         }
         digest.update(&buffer[..n]);
+        output.write_all(&buffer[..n])?;
         total += n as u64;
     }
     let actual: String = digest
@@ -169,13 +188,98 @@ fn verify(
     if total != m.size || actual != m.sha256 {
         return Err("release digest mismatch".into());
     }
-    remember(cache, key, &m, &sig, &raw)?;
-    Ok(Review {
-        version: m.version,
-        revision,
-        sha256: actual,
-        action: "review_only",
-    })
+    Ok(())
+}
+
+pub fn interactive_stage(folder: &Path, cache: &Path) -> Result<()> {
+    use std::io::{self, IsTerminal};
+    if !io::stdin().is_terminal() || !io::stderr().is_terminal() {
+        return Err("Interactive terminal required".into());
+    }
+    let review = review(folder, cache)?;
+    let token = &review.manifest_sha256[..12];
+    eprintln!(
+        "Stage PatchHandler {} ({}) · {} bytes\nSHA-256 {}\nSave a local archive only. No extraction, installation or restart.\nType STAGE {token} to save or press Enter to cancel.",
+        review.version, review.revision, review.size, review.sha256
+    );
+    let mut answer = String::new();
+    io::stdin().read_line(&mut answer)?;
+    let key = RELEASE_KEY.ok_or("No application release key")?;
+    stage(&review, folder, cache, &key, &answer, || {
+        Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs())
+    })?;
+    println!("Archive staged. Native signature and installation approval still required.");
+    Ok(())
+}
+
+fn stage(
+    review: &Review,
+    folder: &Path,
+    cache: &Path,
+    key: &[u8; 32],
+    answer: &str,
+    clock: impl Fn() -> Result<u64>,
+) -> Result<()> {
+    let phrase = format!("STAGE {}", &review.manifest_sha256[..12]);
+    if answer
+        .strip_suffix("\r\n")
+        .or_else(|| answer.strip_suffix('\n'))
+        != Some(&phrase)
+    {
+        return Err("Staging cancelled".into());
+    }
+    let dir = cache.join("application-releases");
+    let _guard = crate::schedule::guard(&dir)?;
+    let regular = |path: &Path| -> Result<fs::File> {
+        if !path.symlink_metadata()?.is_file() {
+            return Err("Expected regular release file".into());
+        }
+        Ok(fs::File::open(path)?)
+    };
+    let metadata = |path: &Path, limit: u64| -> Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+        regular(path)?.take(limit + 1).read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > limit {
+            return Err("Oversized release metadata".into());
+        }
+        Ok(bytes)
+    };
+    let raw = metadata(&folder.join("release.json"), 4096)?;
+    let sig = metadata(&folder.join("release.sig"), 64)?;
+    let m = authenticate(key, &sig, &raw)?;
+    if super::hash(&raw) != review.manifest_sha256
+        || m.sha256 != review.sha256
+        || m.size != review.size
+    {
+        return Err("Release changed since approval".into());
+    }
+    let checkpoint = dir.join(format!("stable-{}-{}", m.platform, m.architecture));
+    let current = || -> Result<()> {
+        let now = clock()?;
+        if now < m.issued
+            || now >= m.expires
+            || metadata(&checkpoint, 4160)? != [sig.as_slice(), raw.as_slice()].concat()
+        {
+            return Err("Release expired or superseded".into());
+        }
+        Ok(())
+    };
+    current()?;
+    let dest = dir.join(format!("{}.archive", m.sha256));
+    if dest.try_exists()? {
+        stream(regular(&dest)?, &m, std::io::sink())?;
+        return current();
+    }
+    let mut temp = tempfile::NamedTempFile::new_in(&dir)?;
+    stream(
+        regular(&folder.join(archive_name(&m.platform)?))?,
+        &m,
+        &mut temp,
+    )?;
+    temp.as_file().sync_all()?;
+    current()?;
+    temp.persist_noclobber(dest)?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -210,6 +314,21 @@ mod tests {
         )?;
         assert_eq!(review.version, env!("CARGO_PKG_VERSION"));
         assert_eq!(review.action, "review_only");
+        stage(
+            &review,
+            &fixture,
+            cache.path(),
+            &key,
+            &format!("STAGE {}\n", &review.manifest_sha256[..12]),
+            || Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs()),
+        )?;
+        assert!(
+            cache
+                .path()
+                .join("application-releases")
+                .join(format!("{}.archive", review.sha256))
+                .is_file()
+        );
         fs::File::create_new(fixture.join("reviewed"))?.write_all(review.sha256.as_bytes())?;
         Ok(())
     }
@@ -245,6 +364,32 @@ mod tests {
             let result = check()?;
             assert_eq!(result.action, "review_only");
             assert_eq!(result.revision, "2026.12.19.2");
+            let answer = format!("STAGE {}\n", &result.manifest_sha256[..12]);
+            let copy = |answer: &str, t| stage(&result, root, &state, &key, answer, || Ok(t));
+            let staged = state
+                .join("application-releases")
+                .join(format!("{}.archive", result.sha256));
+            assert!(copy("STAGE invalid\n", now).is_err());
+            assert!(copy(&answer, now + 3600).is_err());
+            fs::write(&path, vec![8; bytes.len()])?;
+            assert!(copy(&answer, now).is_err());
+            assert!(!staged.exists());
+            fs::write(&path, &bytes)?;
+            let ticks = std::cell::Cell::new(now);
+            assert!(
+                stage(&result, root, &state, &key, &answer, || Ok(
+                    ticks.replace(now + 3600)
+                ))
+                .is_err()
+            );
+            assert!(!staged.exists());
+            copy(&answer, now)?;
+            copy(&answer, now)?;
+            assert_eq!(fs::read(&staged)?, bytes);
+            fs::write(&staged, b"damaged")?;
+            assert!(copy(&answer, now).is_err());
+            assert_eq!(fs::read(&staged)?, b"damaged");
+            fs::remove_file(&staged)?;
             assert!(verify(root, &state, &super::super::PILOT, os, arch, "0.1.0", now).is_err());
             fs::write(&path, vec![4; bytes.len()])?;
             assert!(check().is_err());
@@ -294,6 +439,8 @@ mod tests {
             write(&next, DOMAIN)?;
             check()?;
             write(&original, DOMAIN)?;
+            assert!(copy(&answer, now).is_err(), "superseded approval");
+            assert!(!staged.exists());
             assert!(check().is_err(), "rollback");
             let mut older = original.clone();
             older["update"] = json!(4);
