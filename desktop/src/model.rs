@@ -1319,7 +1319,11 @@ fn additional_rows(
         let mut row = Row::new(
             name,
             format!("{}  →  {}", item.installed, item.available),
-            "Possible update",
+            if publication::winget::updates::protected_runtime(&item.id) {
+                "Protected runtime"
+            } else {
+                "Possible update"
+            },
             format!(
                 "{}\nInstalled    {}\nAvailable    {}\n\nWindows reports a newer version. Check the edition and installation source before updating. Keep any other runtime versions you need.",
                 item.id, item.installed, item.available
@@ -1342,6 +1346,10 @@ fn additional_rows(
             (
                 report.reasons.missing_history,
                 "The signed directory lacks one or both versions.",
+            ),
+            (
+                report.reasons.protected_branch,
+                "The proposed version belongs to another runtime branch or SDK feature band.",
             ),
             (
                 report.reasons.unsupported_version,
@@ -1390,30 +1398,43 @@ fn additional_rows_never_enter_approval() {
     let report = Report {
         reasons: publication::winget::updates::Skipped {
             missing_history: 1,
+            protected_branch: 1,
             ..Default::default()
         },
-        skipped: 1,
-        items: ["Git.Git", "Mozilla.Firefox", "Unknown.Fixture"]
-            .into_iter()
-            .map(|id| Candidate {
-                id: id.into(),
-                installed: "1.0".into(),
-                available: "2.0".into(),
-            })
-            .collect(),
+        skipped: 2,
+        items: [
+            "Git.Git",
+            "Mozilla.Firefox",
+            "Unknown.Fixture",
+            "Microsoft.DotNet.SDK.8",
+        ]
+        .into_iter()
+        .map(|id| Candidate {
+            id: id.into(),
+            installed: "1.0".into(),
+            available: "2.0".into(),
+        })
+        .collect(),
     };
     let extra = additional_rows(report, &directory, |id, v| {
         id == "mozilla.firefox" && v == "2.0"
     });
-    assert_eq!(extra.rows.len(), 1);
+    assert_eq!(extra.rows.len(), 2);
+    assert!(
+        extra
+            .rows
+            .iter()
+            .any(|r| r.status == "Protected runtime" && !r.available && r.id.is_none())
+    );
     assert_eq!(extra.rows[0].update_artwork.as_deref(), Some("Git.Git"));
     assert!(extra.rows[0].matches("git.git"));
     assert!(extra.rows[0].matches("2.0"));
     assert!(extra.rows[0].winget_index.is_none() && extra.rows[0].id.is_none());
     assert!(review_ids(&extra.rows, "", &Default::default()).is_empty());
-    assert!(extra.summary.contains("3 skipped"));
+    assert!(extra.summary.contains("4 skipped"));
     let details = extra.skipped.unwrap();
     assert!(details.contains("1   The signed directory"));
+    assert!(details.contains("1   The proposed version"));
     assert!(details.contains("2   Hidden by your exclusions"));
     assert!(!details.contains("Windows requires"));
 }

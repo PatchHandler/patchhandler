@@ -21,13 +21,18 @@ pub struct Skipped {
     pub ambiguous: usize,
     pub missing_history: usize,
     pub unsupported_version: usize,
+    pub protected_branch: usize,
 }
 
 impl Skipped {
     pub fn summary(&self) -> String {
         format!(
-            "{} missing history, {} unsupported versions, {} ambiguous rows, {} explicit only",
-            self.missing_history, self.unsupported_version, self.ambiguous, self.explicit_only
+            "{} missing history, {} unsupported versions, {} ambiguous rows, {} explicit only, {} protected runtime branches",
+            self.missing_history,
+            self.unsupported_version,
+            self.ambiguous,
+            self.explicit_only,
+            self.protected_branch
         )
     }
 }
@@ -146,13 +151,12 @@ pub(super) fn review(directory: &Directory, text: &str) -> Result<Report> {
     let mut groups: BTreeMap<usize, Vec<_>> = BTreeMap::new();
     for p in &directory.packages {
         if let Some(&Some((old, new))) = rows.get(p.id.as_str()) {
-            if (!p.id.starts_with("Python.Python.")
-                || crate::runtime::python_series(old) == crate::runtime::python_series(new))
-                && matches!((order_key(&p.id,old),order_key(&p.id,new)),(Some(a),Some(b)) if a<b)
-            {
-                groups.entry(p.shard).or_default().push((&p.id, old, new));
-            } else {
+            if !matches!((order_key(&p.id,old),order_key(&p.id,new)),(Some(a),Some(b)) if a<b) {
                 reasons.unsupported_version += 1;
+            } else if !crate::runtime::parallel::same_branch(&p.id, old, new) {
+                reasons.protected_branch += 1;
+            } else {
+                groups.entry(p.shard).or_default().push((&p.id, old, new));
             }
         }
     }
@@ -174,8 +178,11 @@ pub(super) fn review(directory: &Directory, text: &str) -> Result<Report> {
     }
     items.sort_by(|a, b| a.id.cmp(&b.id));
     let skipped = total - items.len();
-    reasons.ambiguous =
-        skipped - reasons.explicit_only - reasons.unsupported_version - reasons.missing_history;
+    reasons.ambiguous = skipped
+        - reasons.explicit_only
+        - reasons.unsupported_version
+        - reasons.missing_history
+        - reasons.protected_branch;
     Ok(Report {
         skipped,
         reasons,
@@ -284,6 +291,49 @@ fn python_update_evidence_stays_in_one_series() -> Result<()> {
         let result = review(&d, &table(old, new))?;
         assert!(result.items.is_empty());
         assert_eq!(result.reasons.unsupported_version, 1);
+    }
+    Ok(())
+}
+
+pub fn protected_runtime(id: &str) -> bool {
+    crate::runtime::parallel::family(id).is_some()
+}
+
+#[test]
+fn signed_runtime_updates_require_one_branch() -> Result<()> {
+    let directory = Directory::open(std::path::Path::new("catalog"))?;
+    for (id, old, new, other) in [
+        ("Microsoft.DotNet.SDK.8", "8.0.100", "8.0.101", "8.0.428"),
+        ("OpenJS.NodeJS.LTS", "26.13.0", "26.13.1", "27.0.0"),
+        ("PHP.PHP.8.3", "8.3.36", "8.3.37", "8.4.1"),
+        ("Microsoft.OpenJDK.17", "17.0.0.35", "17.0.1.12", "18.0.1.1"),
+    ] {
+        let check = |target: &str| {
+            review(
+                &directory,
+                &format!(
+                    "Name   {0:<32}{1:<16}Available\n-------------------------------------------------------------------\nApp    {id:<32}{old:<16}{target}\n1 upgrade available.",
+                    "Id", "Version"
+                ),
+            )
+        };
+        assert!(protected_runtime(id));
+        assert_eq!(check(new)?.items.len(), 1, "{id}");
+        let skipped = check(other)?;
+        assert!(skipped.items.is_empty());
+        assert_eq!(skipped.skipped, 1);
+        assert_eq!(skipped.reasons.protected_branch, 1);
+        assert_eq!(skipped.reasons.ambiguous, 0);
+    }
+    for (id, old, new) in [
+        ("OpenJS.NodeJS.20", "22.1.0", "22.2.0"),
+        ("Microsoft.DotNet.SDK.9", "8.0.100", "8.0.101"),
+        ("PHP.PHP.NTS.8.4", "8.3.1", "8.3.2"),
+        ("Microsoft.OpenJDK.21", "17.0.1", "17.0.2"),
+        ("Rustlang.Rust.MSVC", "1.90.0", "2.0.0"),
+        ("Python.PythonEmbeddablePackage.3.14", "3.14.1", "3.15.0"),
+    ] {
+        assert!(!crate::runtime::parallel::same_branch(id, old, new));
     }
     Ok(())
 }

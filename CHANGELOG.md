@@ -1,4 +1,6 @@
 # Unreleased
+Keep additional Windows update comparisons within protected runtime branches and SDK feature bands.
+
 Skip 33 more Windows package IDs when matching apps are open and warn when running status cannot be checked.
 
 Add R artwork for Windows and Mac and Kiwix artwork for the Mac cask.

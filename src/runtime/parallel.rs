@@ -56,6 +56,65 @@ fn php_series(version: &str) -> Option<(u32, u32)> {
     (version.split('.').count() == 3).then_some((major, minor))
 }
 
+/// Additional update evidence must stay inside a protected runtime branch.
+/// Both versions still require strict ordering and signed directory history.
+pub(crate) fn same_branch(id: &str, old: &str, new: &str) -> bool {
+    match family(id) {
+        Some("python") if id.starts_with("Python.Python.") => {
+            super::python_package_matches(id, old)
+                && super::python_package_matches(id, new)
+                && super::python_series(old) == super::python_series(new)
+        }
+        Some("python") if id.starts_with("Python.PythonEmbeddablePackage.") => {
+            let branch = id.strip_prefix("Python.PythonEmbeddablePackage.");
+            super::python_series(old).as_deref() == branch
+                && super::python_series(new).as_deref() == branch
+        }
+        Some("dotnet-sdk") => {
+            let Some((major, minor, band)) = super::sdk_band(old) else {
+                return false;
+            };
+            let branch = if (major, minor) == (3, 1) {
+                "3_1".into()
+            } else {
+                major.to_string()
+            };
+            id.strip_prefix("Microsoft.DotNet.SDK.") == Some(branch.as_str())
+                && super::sdk_band(new) == Some((major, minor, band))
+        }
+        Some("java") => {
+            let Some(major) = java_series(old) else {
+                return false;
+            };
+            (id == "Oracle.JavaRuntimeEnvironment"
+                || id.split('.').nth(2) == Some(major.to_string().as_str()))
+                && java_series(new) == Some(major)
+        }
+        Some("php") => {
+            let Some((major, minor)) = php_series(old) else {
+                return false;
+            };
+            let branch = id
+                .strip_prefix("PHP.PHP.NTS.")
+                .or_else(|| id.strip_prefix("PHP.PHP."));
+            branch == Some(format!("{major}.{minor}").as_str())
+                && php_series(new) == Some((major, minor))
+        }
+        Some("nodejs" | "rust") => {
+            let Some([major, ..]) = numeric(old) else {
+                return false;
+            };
+            old.split('.').count() == 3
+                && new.split('.').count() == 3
+                && numeric(new).is_some_and(|v| v[0] == major)
+                && (!id.starts_with("OpenJS.")
+                    || matches!(id, "OpenJS.NodeJS" | "OpenJS.NodeJS.LTS")
+                    || id == format!("OpenJS.NodeJS.{major}"))
+        }
+        _ => true,
+    }
+}
+
 fn guard_series<T: PartialEq>(
     instances: &[Runtime],
     target: T,
