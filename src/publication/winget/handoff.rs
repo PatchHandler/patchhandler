@@ -277,9 +277,7 @@ impl Batch {
     pub const LIMIT: usize = 5;
     pub fn prepare(folder: &Path, cache: &Path, ids: &[String]) -> Result<Self> {
         let _guard = crate::schedule::guard(cache)?;
-        Self::collect(ids, |id| {
-            Review::from_offer(offer(folder, cache, id)?, |o| installed(&o.exe, &o.id))
-        })
+        Self::collect(ids, |id| Review::prepare_locked(folder, cache, id))
     }
 
     fn collect(ids: &[String], mut prepare: impl FnMut(&str) -> Result<Review>) -> Result<Self> {
@@ -486,8 +484,14 @@ impl Review {
     pub fn prepare(folder: &Path, cache: &Path, id: &str) -> Result<Self> {
         let _review = crate::schedule::guard(cache)
             .map_err(|_| "Another check is running. Try again when it finishes.")?;
-        let o = offer(folder, cache, id)?;
-        Self::from_offer(o, |item| installed(&item.exe, &item.id))
+        Self::prepare_locked(folder, cache, id)
+    }
+    fn prepare_locked(folder: &Path, cache: &Path, id: &str) -> Result<Self> {
+        let review = Self::from_offer(offer(folder, cache, id)?, |item| {
+            installed(&item.exe, &item.id)
+        })?;
+        crate::updates::check_manager_install(cache, &review.offer.id, &review.offer.version)?;
+        Ok(review)
     }
     fn from_offer(o: Offer, list: impl FnOnce(&Offer) -> Result<Option<Vec<u8>>>) -> Result<Self> {
         if list(&o)?.is_some() {
@@ -628,6 +632,7 @@ impl Review {
         {
             return Err("Installed runtimes changed during package checks. Review again.".into());
         }
+        crate::updates::check_manager_install(cache, &o.id, &o.version)?;
         if age() >= 300 {
             return Err(ReviewExpired.into());
         }
@@ -976,6 +981,33 @@ mod workflow {
         )?;
         assert_eq!(skipped, State::ExistingCopy);
         assert_eq!(results::history(cache)?[0].state, State::ExistingCopy);
+        Ok(())
+    }
+    #[test]
+    fn exclusion_added_during_final_lookup_vetoes_handoff() -> Result<()> {
+        use crate::exclusions::{Policy, Rule};
+        let tmp = tempfile::tempdir()?;
+        let cache = tmp.path();
+        let mut request = review(2);
+        request.offer.id = "Mozilla.Firefox".into();
+        let mut current = sample();
+        current.id = "Mozilla.Firefox".into();
+        let result = request.execute(
+            cache,
+            "review",
+            |_| Ok(current),
+            |_| {
+                // Model a policy file written after the offer was reviewed.
+                let rule = Rule::new("mozilla.firefox", "all", None)?;
+                let mut policy = Policy::load(cache)?;
+                policy.rules.push(rule);
+                std::fs::write(cache.join("exclusions.json"), serde_json::to_vec(&policy)?)?;
+                Ok(None)
+            },
+            |_| panic!("excluded application reached installer"),
+        );
+        assert!(result.unwrap_err().to_string().contains("settings"));
+        assert!(results::history(cache)?.is_empty());
         Ok(())
     }
     #[test]

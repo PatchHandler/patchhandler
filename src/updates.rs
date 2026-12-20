@@ -192,6 +192,8 @@ fn running(output: &str, windows: bool) -> Option<BTreeSet<&'static str>> {
         };
         count += 1;
         let id = match name.to_ascii_lowercase().as_str() {
+            "7zfm.exe" | "7zg.exe" | "7z.exe" if windows => "7zip.7zip",
+            "notepad++.exe" if windows => "Notepad++.Notepad++",
             "firefox.exe" | "firefox" | "firefox-bin" => "mozilla.firefox",
             "chrome.exe" | "google chrome" => "google.chrome",
             "msedge.exe" | "microsoft edge" => "microsoft.edge",
@@ -215,11 +217,14 @@ fn running(output: &str, windows: bool) -> Option<BTreeSet<&'static str>> {
 }
 #[cfg(any(windows, target_os = "macos"))]
 fn processes() -> Option<BTreeSet<&'static str>> {
+    #[cfg(windows)]
+    use std::os::windows::process::CommandExt;
     use std::process::Command;
     #[cfg(windows)]
     let output = Command::new(
         std::path::PathBuf::from(std::env::var_os("SystemRoot")?).join("System32/tasklist.exe"),
     )
+    .creation_flags(0x08000000)
     .args(["/FO", "CSV", "/NH"])
     .output()
     .ok()?;
@@ -781,6 +786,49 @@ fn destination(id: &str) -> Clear {
 fn destination(_: &str) -> Clear {
     Err(InstallState::DestinationUnknown)
 }
+// A process or inventory hint can veto a fresh handoff, never authorize it.
+#[cfg(any(windows, test))]
+fn manager_checks(
+    cache: &Path,
+    package: &str,
+    version: &str,
+    inventory: impl FnOnce() -> std::io::Result<inventory::Inventory>,
+    running: impl FnOnce() -> Option<BTreeSet<&'static str>>,
+) -> Result<()> {
+    let id = if let Some((id, _, _, title)) = crate::known_products().find(|p| p.1 == package) {
+        let policy = Policy::load(cache)?;
+        if policy.excluded(id, version) {
+            return Err("Skipped by your update settings.".into());
+        }
+        let inv = inventory()?;
+        if inv.unreadable != 0 {
+            return Err("Local scan incomplete. Check Installed before trying again.".into());
+        }
+        if inv.instances.iter().any(|item| item.id == Some(id))
+            || conflicting_copy(id, title, &inv).is_some()
+        {
+            return Err("Possible existing copy. Check Installed before trying again.".into());
+        }
+        id
+    } else if matches!(package, "7zip.7zip" | "Notepad++.Notepad++") {
+        package
+    } else {
+        return Ok(());
+    };
+    let active = running().ok_or("Unable to check running apps. Try again.")?;
+    if active.contains(id) {
+        return Err(
+            "Skipped while open. Save your work and close the app before reviewing again.".into(),
+        );
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+pub(crate) fn check_manager_install(cache: &Path, package: &str, version: &str) -> Result<()> {
+    manager_checks(cache, package, version, inventory::scan, processes)
+}
+
 fn conflicting_copy(id: &str, title: &str, inv: &inventory::Inventory) -> Option<InstallState> {
     use InstallState::*;
     let mut conflict = None;
@@ -1631,4 +1679,73 @@ fn firefox_registration_requires_matching_binary_version() {
     item.publisher = Some("Mozilla".into());
     item.scope = "user";
     assert!(!firefox_registration_matches(&item, "131.0"));
+}
+
+#[test]
+fn manager_checks_preserve_open_and_excluded_apps() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let dir = tmp.path();
+    let empty = || {
+        Ok(inventory::Inventory {
+            instances: vec![],
+            unreadable: 0,
+        })
+    };
+    let running_apps = || {
+        running(
+            r#""7zFM.exe","10","Console"
+"Notepad++.exe","11","Console"
+"firefox.exe","12","Console""#,
+            true,
+        )
+    };
+    for package in ["Mozilla.Firefox", "7zip.7zip", "Notepad++.Notepad++"] {
+        assert!(
+            manager_checks(dir, package, "1.2", empty, running_apps)
+                .unwrap_err()
+                .to_string()
+                .contains("while open")
+        );
+        assert!(manager_checks(dir, package, "1.2", empty, || None).is_err());
+        manager_checks(dir, package, "1.2", empty, || Some(BTreeSet::new()))?;
+    }
+    manager_checks(dir, "Demo.App", "1.2", || panic!(), || panic!())?;
+    let package = "Mozilla.Firefox";
+    let incomplete = || {
+        Ok(inventory::Inventory {
+            instances: vec![],
+            unreadable: 1,
+        })
+    };
+    assert!(manager_checks(dir, package, "1.2", incomplete, || panic!()).is_err());
+    let conflicting = || {
+        Ok(inventory::Inventory {
+            instances: vec![Instance {
+                name: "Firefox Portable".into(),
+                id: None,
+                identity: "fixture".into(),
+                source: "portable-folder",
+                scope: "user",
+                version: None,
+                staged_version: None,
+                publisher: None,
+                location: None,
+            }],
+            unreadable: 0,
+        })
+    };
+    assert!(manager_checks(dir, package, "1.2", conflicting, || panic!()).is_err());
+    Policy::edit(
+        dir,
+        crate::exclusions::Rule::new("mozilla.firefox", "version", Some("1.2"))?,
+        false,
+    )?;
+    assert!(
+        manager_checks(dir, package, "1.2", || panic!(), || panic!())
+            .unwrap_err()
+            .to_string()
+            .contains("settings")
+    );
+    manager_checks(dir, package, "1.3", empty, || Some(BTreeSet::new()))?;
+    Ok(())
 }
