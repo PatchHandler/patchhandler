@@ -24,8 +24,8 @@ pub struct Row {
     pub target: Option<String>,
     pub can_recheck: bool,
     pub installed: bool,
-    pub cask_icon: Option<String>,
     pub winget_index: Option<usize>,
+    pub cask_token: Option<String>,
     keywords: Option<String>,
 }
 impl Row {
@@ -42,8 +42,8 @@ impl Row {
             target: None,
             can_recheck: false,
             installed: false,
-            cask_icon: None,
             winget_index: None,
+            cask_token: None,
             keywords: None,
         }
     }
@@ -524,9 +524,8 @@ pub fn scan(demo: bool) -> Result<Data, String> {
                 keys.push_str(&format!(" {token} {}", name.to_lowercase()));
                 row.keywords = Some(keys);
             } else {
-                let key = format!("macos:{token}");
-                let mut row = Row::new(&name, token, "macOS", detail);
-                row.cask_icon = Some(key);
+                let mut row = Row::new(&name, token.clone(), "macOS", detail);
+                row.cask_token = Some(token);
                 data.sections[3].push(row);
             }
         }

@@ -112,3 +112,15 @@ Both core and desktop CI matrices now include `macos-15-intel`, listed by [GitHu
 ## Archive architecture labels
 
 The packager now checks the actual Mach-O slices of both extracted executables with lipo. An arm64 archive requires the exact aarch64-apple-darwin compiler host and one arm64 slice in each executable; an Intel archive requires x86_64-apple-darwin and one x86_64 slice. Unsupported hosts or mismatched slices fail before a candidate is accepted. A native debug package passed the complete packaging checks. Separate calls against the extracted bundle accepted the correct host and rejected opposite-CPU and non-Mac host labels. No payload was executed by these architecture checks. See [remaining release gates](MACOS_RELEASE_GATES.md) for the completion audit; this check does not establish Intel execution or clean-machine compatibility.
+
+## Shared artwork integration and Mac listing fix
+
+Merged main through 7fcab73, including Windows protection changes and five new credited images. Root formatting, Clippy and 125 tests passed (four ignored); the initial desktop suite passed 18 tests. The merged debug bundle passed extraction, architecture, metadata, iconset, native fixtures and catalog/fallback checks.
+
+A native dark-theme screenshot exposed that the Windows Inkscape listing used its new icon while the Mac cask listing still used an initial. The fix retains each signed cask token on its listing row and passes a source-typed artwork lookup. Exact Inkscape and Luanti Mac listings now share the corresponding existing SVG handles and white backplates; identities, separate rows and install availability remain unchanged. Pandoc, Neovim and Zola have no matching cask listing in the checked directory, so no speculative alias was added.
+
+After the fix, desktop formatting, Clippy and all 19 tests passed. The new test checks signed directory names, source separation, same image handles/backplates, unknown/variant fallback and absence of cask icons outside Discover or for unknown reviewed identities. Native screenshots of both Inkscape and Luanti confirmed the Mac and Windows rows render the same legible artwork in dark mode. A disposable demo profile was used, then the test app was closed. No download, installation, signing or publication occurred. This checks app-list artwork, not the live Dock icon.
+
+## First completed native Intel CI
+
+[Run 50570679288](https://github.com/PatchHandler/patchhandler/actions/runs/50570679288) at 104a365 completed both Intel jobs successfully. The core and desktop jobs passed their x86_64 runner assertions, locked formatting/Clippy/tests and applicable Mac pilot checks. The core job also passed native runtime/nested-inventory/schedule fixtures; the desktop job passed both-pilot checks and extracted native packaging. This establishes automated execution on the Intel runner for that revision. It does not establish interactive GUI, Gatekeeper, real publisher downloads, installation or rollback on Intel. Subsequent architecture-label and artwork changes still require their own current-branch CI results.

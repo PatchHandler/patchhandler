@@ -2,6 +2,10 @@ use gpui::{Image, ImageFormat};
 use std::sync::Arc;
 
 pub struct Icons(std::collections::BTreeMap<&'static str, Arc<Image>>);
+pub enum Listing<'a> {
+    WinGet(&'a str),
+    Cask(&'a str),
+}
 impl Icons {
     pub fn new() -> Self {
         let mut images = std::collections::BTreeMap::new();
@@ -18,13 +22,17 @@ impl Icons {
         &self,
         tab: usize,
         app: Option<&str>,
-        listing: Option<&str>,
+        listing: Option<Listing<'_>>,
     ) -> Option<Arc<Image>> {
         if let Some(id) = app {
             return self.get(id);
         }
         if tab == 3 {
-            return self.get(listing?);
+            return match listing? {
+                Listing::WinGet(id) if id.contains(':') => None,
+                Listing::WinGet(id) => self.get(id),
+                Listing::Cask(token) => self.get(&format!("macos:{token}")),
+            };
         }
         None
     }
@@ -70,13 +78,6 @@ fn exact_icons_and_credits() {
         }
     }
     assert!(icons.get("microsoft.visualstudiocode").is_some());
-    assert!(Arc::ptr_eq(
-        &icons.for_row(3, None, Some("macos:inkscape")).unwrap(),
-        &icons.get("Inkscape.Inkscape").unwrap()
-    ));
-    for key in ["inkscape", "macos:gimp@dev", "macos:brave-browser@beta"] {
-        assert!(icons.for_row(3, None, Some(key)).is_none());
-    }
     assert!(icons.get("Microsoft.VisualStudioCode.Insiders").is_none());
     assert!(Arc::ptr_eq(
         &icons.get("Python.Python.3.11").unwrap(),
@@ -84,7 +85,11 @@ fn exact_icons_and_credits() {
     ));
     assert!(icons.get("Git.Git.Beta").is_none());
     for tab in [0, 1] {
-        assert!(icons.for_row(tab, None, Some("Brave.Brave")).is_none());
+        assert!(
+            icons
+                .for_row(tab, None, Some(Listing::WinGet("Brave.Brave")))
+                .is_none()
+        );
         assert!(
             icons
                 .for_row(tab, Some("bitwarden.bitwarden"), None)
@@ -92,16 +97,20 @@ fn exact_icons_and_credits() {
         );
         assert!(
             icons
-                .for_row(tab, Some("unknown"), Some("Brave.Brave"))
+                .for_row(tab, Some("unknown"), Some(Listing::WinGet("Brave.Brave")))
                 .is_none()
         );
     }
     assert!(
         icons
-            .for_row(3, None, Some("Microsoft.DotNet.SDK.8"))
+            .for_row(3, None, Some(Listing::WinGet("Microsoft.DotNet.SDK.8")))
             .is_some()
     );
-    assert!(icons.for_row(3, None, Some("Brave.Brave.Beta")).is_none());
+    assert!(
+        icons
+            .for_row(3, None, Some(Listing::WinGet("Brave.Brave.Beta")))
+            .is_none()
+    );
     assert!(icons.for_row(3, Some("brave.brave"), None).is_some());
     assert!(icons.needs_backplate(&icons.get("Vivaldi.Vivaldi").unwrap()));
     assert!(!icons.needs_backplate(&icons.get("Yarn.Yarn").unwrap()));
@@ -118,4 +127,61 @@ fn exact_icons_and_credits() {
     assert_eq!(initial("  7-Zip"), "7");
     assert_eq!(initial(".demo"), "D");
     assert_eq!(initial(""), "?");
+}
+
+#[test]
+fn cask_artwork_requires_an_exact_discover_listing() {
+    let icons = Icons::new();
+    let catalog = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../catalog");
+    let directory = patchhandler::publication::cask::Directory::open(&catalog).unwrap();
+    assert_eq!(directory.casks["inkscape"].0, "Inkscape");
+    assert_eq!(directory.casks["luanti"].0, "Luanti");
+    let mut count = 0;
+    for line in include_str!("../../icons/index.tsv").lines() {
+        let mut aliases = line.split('\t').nth(2).unwrap().split(',');
+        let package = aliases.next().unwrap();
+        for token in aliases.filter_map(|id| id.strip_prefix("macos:")) {
+            count += 1;
+            assert!(
+                icons
+                    .for_row(3, None, Some(Listing::WinGet(&format!("macos:{token}"))))
+                    .is_none()
+            );
+            assert!(directory.casks.contains_key(token));
+            let image = icons.for_row(3, None, Some(Listing::Cask(token))).unwrap();
+            assert!(Arc::ptr_eq(&image, &icons.get(package).unwrap()));
+            assert_eq!(
+                icons.needs_backplate(&image),
+                icons.needs_backplate(&icons.get(package).unwrap())
+            );
+            assert!(
+                icons
+                    .for_row(3, Some("unknown"), Some(Listing::Cask(token)))
+                    .is_none()
+            );
+            assert!(
+                icons
+                    .for_row(3, None, Some(Listing::WinGet(token)))
+                    .is_none()
+            );
+            for tab in [0, 1, 2, 4, 5] {
+                assert!(
+                    icons
+                        .for_row(tab, None, Some(Listing::Cask(token)))
+                        .is_none()
+                );
+            }
+        }
+    }
+    assert!(count >= 14);
+    for token in [
+        "gimp@dev",
+        "brave-browser@beta",
+        "Inkscape",
+        "inkscape@beta",
+        "luanti-beta",
+        "unknown",
+    ] {
+        assert!(icons.for_row(3, None, Some(Listing::Cask(token))).is_none());
+    }
 }

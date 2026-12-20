@@ -2363,7 +2363,9 @@ impl Render for Desktop {
                     let image = self.icons.for_row(
                         self.tab,
                         id,
-                        listing.map(|p| p.id.as_str()).or(r.cask_icon.as_deref()),
+                        listing
+                            .map(|p| crate::icons::Listing::WinGet(p.id.as_str()))
+                            .or_else(|| r.cask_token.as_deref().map(crate::icons::Listing::Cask)),
                     );
                     let tile = div()
                         .flex()
