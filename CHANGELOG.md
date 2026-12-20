@@ -1,4 +1,5 @@
 # Unreleased
+Reveal newly focused Settings controls automatically while preserving manual scrolling and stable keyboard focus.
 Validate the live Mac arm64 VS Code ZIP with negative digest/version cases; record current Firefox and VLC DMG signature rejection as release blockers.
 Report named Firefox pilot installation stages in the desktop and CLI; retain results when navigating away without repeating an installation.
 Reread repaired preferences without restarting or resuming approvals; add keyboard scrolling for long Settings pages.

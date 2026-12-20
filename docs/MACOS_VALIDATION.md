@@ -35,7 +35,7 @@ This follow-up includes upstream commit 6761e87's shared status-icon mark and se
 
 Using a separate local profile selected through HOME and LOCALAPPDATA, launch a local development .app with `preferences.json` containing malformed JSON. The desktop must show the paused-download warning and Retry settings. Retrying the invalid file must keep the warning and preserve its exact bytes. Replace only the test file with `{"schema":1,"light":false,"workers":4,"rate_mib":5}`, then retry: the warning must disappear, Settings must show four workers and 5 MiB/s, and the file bytes must remain unchanged. Retry clears pending reviews and never starts a download or installation. It is unavailable while an operation is busy. The native macOS check passed this sequence without restarting the process.
 
-Settings now tracks its own scroll position. Home shows the theme button and keyboard help; End shows the bottom update-exclusion panel. Page Up/Down scroll by a viewport. These keys do not apply when a detail document is open or a modifier is held. The Mac QA session observed Home/End movement and exercised Page Down without changing settings. Selecting a different section resets the Settings scroll position. Automatic scrolling to offscreen keyboard focus and VoiceOver still need verification.
+Settings now tracks its own scroll position. Home shows the theme button and keyboard help; End shows the bottom update-exclusion panel. Page Up/Down scroll by a viewport. These keys do not apply when a detail document is open or a modifier is held. The Mac QA session observed Home/End movement and exercised Page Down without changing settings. Selecting a different section resets the Settings scroll position. The follow-up below validates automatic keyboard focus reveal; VoiceOver still needs verification.
 
 ## Firefox pilot progress
 
@@ -46,3 +46,11 @@ Run `cargo test --locked --features firefox-pilot install_progress` for an offli
 ## Live publisher package checks
 
 See [the package validation report](MACOS_PUBLISHER_VALIDATION.md) for exact versions, hashes, sizes, commands and outcomes. VS Code 1.151.1 arm64 passed live publisher and bundle verification, including the new explicitly ignored signed_mac_code_zip_fixture's positive check and negative digest/version cases. Firefox 162.0.1 and VLC 3.0.24 matched their catalog digests but their outer DMGs had no code signatures, so existing trust policy rejected them before inner app inspection. The verification CLI returned nonzero for the mixed-result batch. No signature policy was relaxed and no app was installed or launched.
+
+## Automatic Settings focus reveal
+
+Settings buttons now retain focus handles by element ID while rendered. A newly focused control scrolls into view with its padding and focus border; an already focused control does not pull the view back after manual scrolling. Registry entries disappear when their controls leave the rendered view. Geometry tests cover already visible controls, controls above and below the viewport, controls taller than the viewport, and both scroll limits.
+
+In a separate native .app with a disposable LOCALAPPDATA profile, Control-Shift-Tab twice opened Settings from Updates. Shift-Tab focused the last snapshot control and automatically revealed its full focus border near the bottom. Home then returned to the theme button without snapping back. Another Shift-Tab focused the preceding bandwidth control and revealed it. Leaving and reentering Settings preserved keyboard navigation and rebuilt controls for the current Settings view. No setting was activated, no snapshot collection was enabled and no download or install was started.
+
+The first interactive run caught a rendering issue that geometry tests alone did not cover: `Window::refresh` ignores requests during prepaint. The corrected implementation schedules the redraw on the next frame; the native smoke test then passed. VoiceOver speech/navigation, very large custom Settings lists, high contrast and Windows interactive execution remain unverified.

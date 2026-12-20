@@ -1,4 +1,5 @@
 mod badge;
+mod controls;
 mod icons;
 mod instance;
 mod menu;

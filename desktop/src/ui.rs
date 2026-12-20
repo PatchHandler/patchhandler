@@ -107,6 +107,7 @@ pub struct Desktop {
     cursor: Option<usize>,
     details_scroll: gpui::ScrollHandle,
     settings_scroll: gpui::ScrollHandle,
+    settings_controls: std::cell::RefCell<crate::controls::Registry>,
     scroll: gpui::ScrollHandle,
     offset: usize,
 }
@@ -240,6 +241,7 @@ impl Desktop {
             cursor: None,
             details_scroll: gpui::ScrollHandle::new(),
             settings_scroll: gpui::ScrollHandle::new(),
+            settings_controls: Default::default(),
             scroll: gpui::ScrollHandle::new(),
             offset: 0,
         };
@@ -323,6 +325,17 @@ impl Desktop {
             }
         }
         cx.notify();
+    }
+    fn settings_button(
+        &self,
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<gpui::SharedString>,
+        c: Palette,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let id = id.into();
+        let control = self.settings_controls.borrow_mut().bind(id.clone(), cx);
+        button_with_control(id, label, c, Some((control, self.settings_scroll.clone())))
     }
     fn retry_preferences(&mut self, cx: &mut Context<Self>) {
         if self.demo || self.busy {
@@ -1205,9 +1218,25 @@ fn button(
     label: impl Into<gpui::SharedString>,
     c: Palette,
 ) -> gpui::Stateful<gpui::Div> {
+    button_with_control(id, label, c, None)
+}
+fn button_with_control(
+    id: impl Into<gpui::ElementId>,
+    label: impl Into<gpui::SharedString>,
+    c: Palette,
+    control: Option<(crate::controls::Control, gpui::ScrollHandle)>,
+) -> gpui::Stateful<gpui::Div> {
     let label = label.into();
-    div()
-        .id(id)
+    let focus = control.as_ref().map(|(control, _)| control.focus.clone());
+    let base = if let Some((control, scroll)) = control {
+        div().on_children_prepainted(move |bounds, window, _| {
+            control.reveal(&bounds, &scroll, window)
+        })
+    } else {
+        div()
+    };
+    base.id(id)
+        .when_some(focus, |button, focus| button.track_focus(&focus))
         .role(gpui::Role::Button)
         .aria_label(label.clone())
         .border_2()
@@ -1227,6 +1256,7 @@ fn button(
 }
 impl Render for Desktop {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.settings_controls.borrow_mut().begin_frame();
         if self.details.is_none() {
             self.details_scroll.set_offset(Default::default());
         }
@@ -1605,7 +1635,7 @@ impl Render for Desktop {
             }
         } else if self.tab == 5 {
             let mut settings = div().flex().flex_col().gap_3();
-            settings=settings.child(button("theme",if self.prefs.light{"Use dark theme"}else{"Use light theme"},c).on_click(cx.listener(|this,_,_,cx|{this.preference(Change::Theme,cx)})))
+            settings=settings.child(self.settings_button("theme",if self.prefs.light{"Use dark theme"}else{"Use light theme"},c, cx).on_click(cx.listener(|this,_,_,cx|{this.preference(Change::Theme,cx)})))
  .child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab moves between controls. Control-Tab switches sections. Escape focuses the main view; type to filter, use arrows to move, Enter for details and Space to select updates or apps. Page Up/Down and Home/End scroll Settings. F5 checks for updates. F6 opens downloads."));
             if !self.demo {
                 if let Some(folders) = &self.data.folders {
@@ -1636,46 +1666,48 @@ impl Render for Desktop {
                                         .text_sm()
                                         .child(folder.display().to_string()),
                                 )
-                                .child(button(("remove-folder", index), "Remove", c).on_click(
-                                    cx.listener(move |this, _, _, cx| {
-                                        this.edit_folder(path.clone(), false, cx)
-                                    }),
-                                )),
+                                .child(
+                                    self.settings_button(("remove-folder", index), "Remove", c, cx)
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.edit_folder(path.clone(), false, cx)
+                                        })),
+                                ),
                         );
                     }
                     if !self.busy && folders.len() < 12 {
-                        panel = panel.child(div().flex().child(
-                            button("add-folder", "Add folder", c).on_click(cx.listener(
-                                |this, _, _, cx| {
-                                    if this.busy || this.demo || this.tab != 5 {
-                                        return;
-                                    }
-                                    let picker = cx.prompt_for_paths(gpui::PathPromptOptions {
-                                        files: false,
-                                        directories: true,
-                                        multiple: false,
-                                        prompt: Some("Scan folder".into()),
-                                    });
-                                    cx.spawn(async move |this, cx| match picker.await {
-                                        Ok(Ok(Some(mut paths))) if paths.len() == 1 => {
-                                            let path = paths.remove(0);
-                                            let _ = this.update(cx, |view, cx| {
-                                                view.edit_folder(path, true, cx)
-                                            });
+                        panel = panel.child(
+                            div().flex().child(
+                                self.settings_button("add-folder", "Add folder", c, cx)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if this.busy || this.demo || this.tab != 5 {
+                                            return;
                                         }
-                                        Ok(Ok(_)) => (),
-                                        _ => {
-                                            let _ = this.update(cx, |view, cx| {
-                                                view.data.summary =
-                                                    "Folder picker unavailable".into();
-                                                cx.notify()
-                                            });
-                                        }
-                                    })
-                                    .detach();
-                                },
-                            )),
-                        ));
+                                        let picker = cx.prompt_for_paths(gpui::PathPromptOptions {
+                                            files: false,
+                                            directories: true,
+                                            multiple: false,
+                                            prompt: Some("Scan folder".into()),
+                                        });
+                                        cx.spawn(async move |this, cx| match picker.await {
+                                            Ok(Ok(Some(mut paths))) if paths.len() == 1 => {
+                                                let path = paths.remove(0);
+                                                let _ = this.update(cx, |view, cx| {
+                                                    view.edit_folder(path, true, cx)
+                                                });
+                                            }
+                                            Ok(Ok(_)) => (),
+                                            _ => {
+                                                let _ = this.update(cx, |view, cx| {
+                                                    view.data.summary =
+                                                        "Folder picker unavailable".into();
+                                                    cx.notify()
+                                                });
+                                            }
+                                        })
+                                        .detach();
+                                    })),
+                            ),
+                        );
                     }
                     settings = settings.child(panel);
                 }
@@ -1683,20 +1715,23 @@ impl Render for Desktop {
                     let mut actions = div().flex().flex_wrap().gap_2();
                     for (index, report) in self.reports.iter().copied().enumerate() {
                         actions = actions.child(
-                            button(("host-report", index), report.title, c).on_click(
-                                cx.listener(move |this, _, _, cx| this.open_report(report, cx)),
-                            ),
+                            self.settings_button(("host-report", index), report.title, c, cx)
+                                .on_click(
+                                    cx.listener(move |this, _, _, cx| this.open_report(report, cx)),
+                                ),
                         );
                     }
                     if let Some(action) = self.action {
-                        actions = actions.child(button("host-action", action.title, c).on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                if !this.busy && !this.demo && !this.daily_wait && this.tab == 5 {
-                                    this.details = Some(action.prompt.to_owned());
-                                    cx.notify();
-                                }
-                            }),
-                        ));
+                        actions = actions.child(
+                            self.settings_button("host-action", action.title, c, cx)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if !this.busy && !this.demo && !this.daily_wait && this.tab == 5
+                                    {
+                                        this.details = Some(action.prompt.to_owned());
+                                        cx.notify();
+                                    }
+                                })),
+                        );
                     }
                     settings = settings.child(actions);
                 }
@@ -1717,44 +1752,47 @@ impl Render for Desktop {
                             Some(Ok(Some(hour))) => {
                                 controls = controls
                                     .child(format!("Daily at {hour:02}:00 local time"))
-                                    .child(button("daily-off", "Turn off", c).on_click(
-                                        cx.listener(|this, _, _, cx| {
-                                            this.daily_action(crate::DailyAction::Disable, cx)
-                                        }),
-                                    ));
+                                    .child(
+                                        self.settings_button("daily-off", "Turn off", c, cx)
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.daily_action(crate::DailyAction::Disable, cx)
+                                            })),
+                                    );
                             }
                             Some(Ok(None)) => {
                                 controls = controls
                                     .child("Off")
-                                    .child(button("earlier", "Earlier", c).on_click(cx.listener(
-                                        |this, _, _, cx| {
-                                            this.daily_hour = (this.daily_hour + 23) % 24;
-                                            cx.notify()
-                                        },
-                                    )))
+                                    .child(
+                                        self.settings_button("earlier", "Earlier", c, cx).on_click(
+                                            cx.listener(|this, _, _, cx| {
+                                                this.daily_hour = (this.daily_hour + 23) % 24;
+                                                cx.notify()
+                                            }),
+                                        ),
+                                    )
                                     .child(format!("{:02}:00", self.daily_hour))
-                                    .child(button("later", "Later", c).on_click(cx.listener(
-                                        |this, _, _, cx| {
+                                    .child(self.settings_button("later", "Later", c, cx).on_click(
+                                        cx.listener(|this, _, _, cx| {
                                             this.daily_hour = (this.daily_hour + 1) % 24;
                                             cx.notify()
-                                        },
-                                    )))
-                                    .child(button("daily-on", "Enable daily", c).on_click(
-                                        cx.listener(|this, _, _, cx| {
-                                            this.daily_action(
-                                                crate::DailyAction::Enable(this.daily_hour),
-                                                cx,
-                                            )
                                         }),
-                                    ));
+                                    ))
+                                    .child(
+                                        self.settings_button("daily-on", "Enable daily", c, cx)
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.daily_action(
+                                                    crate::DailyAction::Enable(this.daily_hour),
+                                                    cx,
+                                                )
+                                            })),
+                                    );
                             }
                             _ => {
                                 controls = controls.child("Schedule unavailable").child(
-                                    button("schedule-retry", "Check again", c).on_click(
-                                        cx.listener(|this, _, _, cx| {
+                                    self.settings_button("schedule-retry", "Check again", c, cx)
+                                        .on_click(cx.listener(|this, _, _, cx| {
                                             this.daily_action(crate::DailyAction::Status, cx)
-                                        }),
-                                    ),
+                                        })),
                                 );
                             }
                         }
@@ -1763,7 +1801,7 @@ impl Render for Desktop {
                     settings = settings.child(panel);
                 } else {
                     settings = settings.child(
-                        button(
+                        self.settings_button(
                             "refresh-timer",
                             if self.refresh {
                                 "Four-hour checks on for this session. Turn off"
@@ -1771,6 +1809,7 @@ impl Render for Desktop {
                                 "Check online every four hours while open"
                             },
                             c,
+                            cx,
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.refresh = !this.refresh;
@@ -1813,7 +1852,7 @@ impl Render for Desktop {
                 ] {
                     let label = format!("{title}   {}", if enabled { "On" } else { "Off" });
                     alerts =
-                        alerts.child(button(key, label, c).on_click(
+                        alerts.child(self.settings_button(key, label, c, cx).on_click(
                             cx.listener(move |this, _, _, cx| this.preference(change, cx)),
                         ));
                 }
@@ -1823,10 +1862,12 @@ impl Render for Desktop {
                         ("quiet-start", "From", start, Change::QuietStart),
                         ("quiet-end", "Until", end, Change::QuietEnd),
                     ] {
-                        alerts =
-                            alerts.child(button(key, format!("{title} {hour:02}:00"), c).on_click(
-                                cx.listener(move |this, _, _, cx| this.preference(change, cx)),
-                            ));
+                        alerts = alerts.child(
+                            self.settings_button(key, format!("{title} {hour:02}:00"), c, cx)
+                                .on_click(
+                                    cx.listener(move |this, _, _, cx| this.preference(change, cx)),
+                                ),
+                        );
                     }
                 }
                 settings=settings.child(div().flex_none().flex().flex_col().gap_2().p_3().rounded_md().bg(rgb(c.panel))
@@ -1838,28 +1879,33 @@ impl Render for Desktop {
                 } else {
                     format!("{} MiB/s", self.prefs.limits().bytes_per_second / 1048576)
                 };
-                settings = settings.child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap_2()
-                        .child(
-                            button(
-                                "workers",
-                                format!("Parallel downloads: {}", self.prefs.limits().workers),
-                                c,
+                settings =
+                    settings.child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_2()
+                            .child(
+                                self.settings_button(
+                                    "workers",
+                                    format!("Parallel downloads: {}", self.prefs.limits().workers),
+                                    c,
+                                    cx,
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| this.preference(Change::Workers, cx),
+                                )),
                             )
-                            .on_click(
-                                cx.listener(|this, _, _, cx| this.preference(Change::Workers, cx)),
+                            .child(
+                                self.settings_button("rate", format!("Bandwidth: {rate}"), c, cx)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.preference(Change::Speed, cx)
+                                    })),
                             ),
-                        )
-                        .child(button("rate", format!("Bandwidth: {rate}"), c).on_click(
-                            cx.listener(|this, _, _, cx| this.preference(Change::Speed, cx)),
-                        )),
-                );
+                    );
                 if let Some(enabled) = self.data.snapshots {
                     settings = settings.child(
-                        button(
+                        self.settings_button(
                             "snapshots",
                             if enabled {
                                 "Stop recording versions (keep history)"
@@ -1867,6 +1913,7 @@ impl Render for Desktop {
                                 "Save mapped app and runtime versions locally"
                             },
                             c,
+                            cx,
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if this.busy {
@@ -1917,11 +1964,12 @@ impl Render for Desktop {
                                     .justify_between()
                                     .py_2()
                                     .child(format!("{}   /   {}", r.id, r.description()))
-                                    .child(button(("remove-rule", i), "Remove", c).on_click(
-                                        cx.listener(move |this, _, _, cx| {
-                                            this.change_rule(rule.clone(), true, cx)
-                                        }),
-                                    )),
+                                    .child(
+                                        self.settings_button(("remove-rule", i), "Remove", c, cx)
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                this.change_rule(rule.clone(), true, cx)
+                                            })),
+                                    ),
                             );
                         }
                     }
@@ -2293,7 +2341,7 @@ impl Render for Desktop {
                 );
             }
         }
-        div()
+        let view = div()
             .id("desktop")
             .role(gpui::Role::Application)
             .aria_label("PatchHandler")
@@ -2442,7 +2490,9 @@ impl Render for Desktop {
                         .text_color(rgb(c.muted))
                         .child(format!("v{}", counts.revision)),
                 )
-            }))
+            }));
+        self.settings_controls.borrow_mut().finish_frame();
+        view
     }
 }
 
