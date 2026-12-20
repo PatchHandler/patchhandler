@@ -120,7 +120,39 @@ fn chrome_evidence_and_fix_boundary() {
             serde_json::to_value(&before).unwrap()["findings"][0]["details"]["remediation"],
             "listed_update"
         );
-        assert_eq!(before.findings.len(), 3);
+        let catalog: patchhandler::advisory::Feed = serde_json::from_str(include_str!(
+            "../catalog/vulnerabilities/google.chrome.json"
+        ))
+        .unwrap();
+        let mut expected = vec![155242, 155243, 155244];
+        if catalog.entries.len() > 3 {
+            expected.extend((155245..=155257).filter(|n| *n != 155255));
+        }
+        let mut ids = before
+            .findings
+            .iter()
+            .map(|f| f.cve.clone())
+            .collect::<Vec<_>>();
+        ids.sort();
+        assert_eq!(
+            ids,
+            expected
+                .iter()
+                .map(|n| format!("CVE-2026-{n}"))
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            before
+                .findings
+                .windows(2)
+                .all(|pair| pair[0].priority() <= pair[1].priority())
+        );
+        assert!(
+            before
+                .findings
+                .iter()
+                .all(|f| f.details.description.is_some())
+        );
         assert!(
             before
                 .findings
@@ -128,8 +160,11 @@ fn chrome_evidence_and_fix_boundary() {
                 .all(|f| f.status == "unverified" && f.details.affected.is_empty())
         );
         assert_eq!(before.findings[0].severity, "critical");
-        assert!(before.findings[1].details.score > before.findings[2].details.score);
-        let assisted = &before.findings[1];
+        let position = |id: &str| before.findings.iter().position(|f| f.cve == id).unwrap();
+        let assisted = &before.findings[position("CVE-2026-155243")];
+        let downloads = &before.findings[position("CVE-2026-155244")];
+        assert!(assisted.details.score > downloads.details.score);
+        assert!(position(&assisted.cve) < position(&downloads.cve));
         assert_eq!(assisted.cve, "CVE-2026-155243");
         assert_eq!(assisted.details.discovery, "ai_assisted");
         assert!(assisted.details.reference.ends_with(&assisted.cve));

@@ -1,4 +1,5 @@
 # Unreleased
+Check all reviewed Chrome desktop findings, descriptions and priority order in both the original and expanded bulletin.
 Warn when scheduled times overlap quiet hours in desktop Settings and CLI schedule previews.
 Add a one-time native notification test to Settings and the CLI without enabling scheduled alerts.
 Explain scheduled notification outcomes in local History and recover repeat alerts after clock rollback.
