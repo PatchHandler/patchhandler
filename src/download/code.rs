@@ -112,6 +112,9 @@ impl InstallRequest {
         let location = Location::new(&home, uid)?;
         let review =
             updates::install_preview(folder, cache, &["microsoft.visualstudiocode".into()])?;
+        if review.states == [InstallState::PendingVerification] {
+            return Err(InstallState::PendingVerification.message().into());
+        }
         if review.states != [InstallState::NoCopyDetected] {
             return Err(
                 "Fresh install unavailable. Check install-plan microsoft.visualstudiocode".into(),

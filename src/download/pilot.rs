@@ -183,6 +183,9 @@ impl InstallRequest {
         #[cfg(windows)]
         system_directory()?;
         let review = updates::install_preview(folder, cache, &["mozilla.firefox".into()])?;
+        if review.states == [InstallState::PendingVerification] {
+            return Err(InstallState::PendingVerification.message().into());
+        }
         if review.states == [InstallState::UnsignedImage] {
             return Err(super::UNSIGNED_IMAGE.into());
         }

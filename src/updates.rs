@@ -948,6 +948,7 @@ fn status(
 #[serde(rename_all = "snake_case")]
 pub enum InstallState {
     BlockedAffected,
+    PendingVerification,
     UnsignedImage,
     NoCopyDetected,
     ExistingCopy,
@@ -974,6 +975,9 @@ impl InstallState {
     pub fn message(self) -> &'static str {
         match self {
             Self::BlockedAffected => "This release matches a published affected range.",
+            Self::PendingVerification => {
+                "A previous install is awaiting verification. Run a complete scan before trying again."
+            }
             Self::UnsignedImage => crate::download::UNSIGNED_IMAGE,
             Self::NoCopyDetected => "No existing copy detected in the checked locations.",
             Self::ExistingCopy => {
@@ -1120,10 +1124,29 @@ impl InstallPreview {
 
 fn bind_review(
     plan: plan::Plan,
-    states: Vec<InstallState>,
+    mut states: Vec<InstallState>,
     inv: &inventory::Inventory,
     limits: crate::download::Limits,
+    cache: &Path,
 ) -> Result<InstallPreview> {
+    if plan.items().len() != states.len() {
+        return Err("Mismatched installation decisions".into());
+    }
+    // A second approval must not outlive another handoff for a selected
+    // product, even if the installer exited before inventory changed.
+    let history = results::history(cache)?;
+    let mut previous = Vec::new();
+    for (item, state) in plan.items().iter().zip(&mut states) {
+        let last = history.iter().rev().find(|r| r.artifact.id == item.id);
+        if matches!(
+            state,
+            InstallState::NoCopyDetected | InstallState::ExistingCopy
+        ) && last.is_some_and(|r| r.state == results::State::Pending)
+        {
+            *state = InstallState::PendingVerification;
+        }
+        previous.push(last);
+    }
     let selected: Vec<_> = inv
         .instances
         .iter()
@@ -1137,7 +1160,15 @@ fn bind_review(
     .into_iter()
     .map(|k| std::env::var_os(k).map(|s| s.as_encoded_bytes().to_vec()))
     .collect();
-    let bytes = serde_json::to_vec(&("local-install-v1", &plan, &states, selected, roots, limits))?;
+    let bytes = serde_json::to_vec(&(
+        "local-install-v2",
+        &plan,
+        &states,
+        selected,
+        roots,
+        limits,
+        previous,
+    ))?;
     let digest = ring::digest::digest(&ring::digest::SHA256, &bytes);
     let review_id = Some(digest.as_ref().iter().map(|b| format!("{b:02x}")).collect());
     Ok(InstallPreview {
@@ -1562,6 +1593,7 @@ fn local_review(
         states,
         inv,
         crate::preferences::Preferences::load(cache)?.limits(),
+        cache,
     )
 }
 fn review_ids(
@@ -2165,6 +2197,68 @@ fn package_evidence_can_only_restrict() {
 }
 
 #[test]
+fn local_binding_tracks_only_selected_installer_attempts() -> Result<()> {
+    use InstallState::*;
+    let folder = Path::new("catalog");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(folder.join("publication.json"))?)?;
+    let now = manifest["issued"].as_u64().unwrap();
+    for platform in ["windows", "macos"] {
+        let d = tempfile::tempdir()?;
+        let dir = d.path();
+        let plan_for =
+            |id: &str| plan::preview(folder, dir, platform, "x64", &[id.to_owned()], now);
+        let plan = plan_for("mozilla.firefox")?;
+        let other = plan_for("microsoft.visualstudiocode")?;
+        let target = plan.items()[0].artifact.as_ref().unwrap();
+        let review = |state| {
+            bind_review(
+                plan.clone(),
+                vec![state],
+                &inventory::Inventory::default(),
+                crate::download::Limits {
+                    workers: 1,
+                    bytes_per_second: 0,
+                },
+                dir,
+            )
+        };
+        let key = review(ExistingCopy)?.review_id().unwrap().to_owned();
+        results::record_exit(
+            dir,
+            other.items()[0].artifact.as_ref().unwrap(),
+            now,
+            Some(0),
+        )?;
+        assert_eq!(review(ExistingCopy)?.review_id(), Some(key.as_str()));
+        let attempt = results::begin_attempt(dir, target)?;
+        let started = review(ExistingCopy)?.review_id().unwrap().to_owned();
+        assert_ne!(started, key);
+        let at = results::history(dir)?.last().unwrap().started().unwrap();
+        attempt.finish(at + 1, Some(1))?;
+        let failed = review(ExistingCopy)?;
+        assert_eq!(failed.states, [ExistingCopy]);
+        assert_ne!(failed.review_id(), Some(started.as_str()));
+        assert!(failed.validate(dir, &key, now + 2).is_err());
+        results::record_exit(dir, target, at + 3, Some(0))?;
+        for state in [NoCopyDetected, ExistingCopy] {
+            let held = review(state)?;
+            assert_eq!(held.states, [PendingVerification]);
+            let preview = held.preview_json()?;
+            assert_eq!(preview["decisions"][0]["state"], "pending_verification");
+            assert!(!preview.to_string().contains("started_ns"));
+            let own = held.review_id().unwrap().to_owned();
+            assert!(held.validate(dir, &own, now + 4).is_err());
+        }
+        assert_eq!(review(Running)?.states, [Running]);
+        results::reconcile(dir, &inventory::Inventory::default(), at + 5)?;
+        assert_eq!(review(ExistingCopy)?.states, [ExistingCopy]);
+        assert_ne!(review(ExistingCopy)?.review_id(), Some(key.as_str()));
+    }
+    Ok(())
+}
+
+#[test]
 fn local_binding_rejects_changed_target() -> Result<()> {
     use InstallState::*;
     let folder = Path::new("catalog");
@@ -2190,6 +2284,7 @@ fn local_binding_rejects_changed_target() -> Result<()> {
                 workers,
                 bytes_per_second: 0,
             },
+            dir,
         )
     };
     let mut inv = inventory::Inventory::default();

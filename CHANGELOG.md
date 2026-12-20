@@ -1,5 +1,7 @@
 # Unreleased
 
+Prevent repeat direct installations while verification is pending and invalidate approvals after a new attempt for the same product.
+
 Retry an active schedule from Settings without changing the next trigger. Recheck the native registration before using online or local mode.
 
 Keep other apps available for review when one installer record is missing from a mixed update batch. Reject altered records.
