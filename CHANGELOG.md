@@ -1,4 +1,6 @@
 # Unreleased
+Map the credited Rust logo to the three exact Windows Rust toolchains.
+
 Recheck Windows installations after a wait error and keep the original error in History. Show recovery guidance in desktop receipts.
 
 Show Windows and WinGet diagnostics and recovery guidance in inventory-authorized MCP installation history.

@@ -17,6 +17,7 @@ OpenBao.OpenBao.svg	c966b9358f1f084620d1b6e3683f4a24faeccbe7ede8930a18cb859c689b
 OpenJS.NodeJS.svg	3c88b1a2261132b11d242fe8831525be051450e1149c965d5a5f1ded63e9b50d	OpenJS.NodeJS,OpenJS.NodeJS.10,OpenJS.NodeJS.12,OpenJS.NodeJS.14,OpenJS.NodeJS.15,OpenJS.NodeJS.16,OpenJS.NodeJS.17,OpenJS.NodeJS.18,OpenJS.NodeJS.19,OpenJS.NodeJS.20,OpenJS.NodeJS.21,OpenJS.NodeJS.22,OpenJS.NodeJS.23,OpenJS.NodeJS.24,OpenJS.NodeJS.4,OpenJS.NodeJS.6,OpenJS.NodeJS.7,OpenJS.NodeJS.8,OpenJS.NodeJS.LTS
 Python.Python.svg	baec8662a1461c2cacc326b54d2727cb2f1ce07ba02d00f5b826d035104f649f	Python.Python.2,Python.Python.3.0,Python.Python.3.1,Python.Python.3.10,Python.Python.3.11,Python.Python.3.12,Python.Python.3.13,Python.Python.3.14,Python.Python.3.15,Python.Python.3.2,Python.Python.3.3,Python.Python.3.4,Python.Python.3.5,Python.Python.3.6,Python.Python.3.7,Python.Python.3.8,Python.Python.3.9
 RProject.R.svg	d5b1245ebccd6fafa219f2afd946cc005443a6d54e00225fab5cc61dcc27d285	RProject.R,macos:r-app
+Rustlang.Rust.svg	840941e53f1f3ae8acbdbf41df54f02f8da55ce6bdb08ce68c9ceb11263fe3b3	Rustlang.Rust.GNU,Rustlang.Rust.GNU.LLVM,Rustlang.Rust.MSVC
 Vivaldi.Vivaldi.svg	2256538e34e60bae0f24d38028da62f8187eba9a1bfbff810eb6ecbeb0b3df18	Vivaldi.Vivaldi,macos:vivaldi
 Yarn.Yarn.svg	683406caba9c47fb2ea29e6ffe7fc951da41e6678e40100acb7d62073a7c64a3	Yarn.Yarn
 getzola.zola.svg	23f492652c361b26145864c31116b4633d15a7217f31a155bdcb1bdef8863193	getzola.zola

@@ -45,6 +45,7 @@ impl Icons {
     }
     pub fn needs_backplate(&self, icon: &Arc<Image>) -> bool {
         [
+            "Rustlang.Rust.MSVC",
             "macos:kiwix",
             "Vivaldi.Vivaldi",
             "KandoMenu.Kando",
@@ -84,6 +85,17 @@ fn exact_icons_and_credits() {
         for id in fields[2].split(',') {
             assert!(icons.get(id).is_some());
         }
+    }
+    let rust = icons.update_artwork("Rustlang.Rust.MSVC").unwrap();
+    assert!(icons.needs_backplate(&rust));
+    for id in ["Rustlang.Rust.GNU", "Rustlang.Rust.GNU.LLVM"] {
+        assert!(Arc::ptr_eq(
+            &rust,
+            &icons.for_row(3, None, Some(Listing::WinGet(id))).unwrap()
+        ));
+    }
+    for id in ["Rustlang.Rustup", "Rustlang.rust-analyzer"] {
+        assert!(icons.update_artwork(id).is_none());
     }
     assert!(icons.update_artwork("Git.Git").is_some());
     assert!(icons.update_artwork("Git.Git.Beta").is_none());
