@@ -51,6 +51,14 @@ fn run(local: bool) -> Vec<Value> {
         (exact.clone(), false),
         (unrelated, false),
         (exact, true),
+        (
+            Rule::new("windows:Python.Python.3.11", "all", None).unwrap(),
+            false,
+        ),
+        (
+            Rule::new("macos:inkscape", "version", Some("1.2,34")).unwrap(),
+            false,
+        ),
     ] {
         Policy::edit(&cache, rule, remove).unwrap();
     }
@@ -114,6 +122,13 @@ fn run(local: bool) -> Vec<Value> {
  ("tools/call",json!({"name":"export_installed_with_python","arguments":{"path":"other"}})),
  ("tools/call",json!({"name":"export_software_list","arguments":{"ids":["windows:Git.Git","macos:godot@3"]}})),
  ("tools/call",json!({"name":"export_software_list","arguments":{"ids":["windows:Git.Git","windows:Git.Git"]}})),
+ ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"windows:Python.Python.3.11","version":"3.11.2"}})),
+ ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"windows:Python.Python.3.14","version":"3.14.2"}})),
+ ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"macos:inkscape","version":"1.2,34"}})),
+ ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"macos:inkscape","version":"1.2,35"}})),
+ ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"macos:firefox","version":"162.1,35"}})),
+ ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"macos:../firefox","version":"162.1"}})),
+ ("tools/call",json!({"name":"explain_update_exclusion","arguments":{"id":"macos:firefox","version":"162.1,bad"}})),
  ].into_iter().enumerate(){
  let mut request=json!({"jsonrpc":"2.0","method":method,"params":params});
  if i!=3{request["id"]=json!(i)}
@@ -137,7 +152,24 @@ fn run(local: bool) -> Vec<Value> {
 fn stdio_boundaries() {
     for local in [false, true] {
         let r = run(local);
-        assert_eq!(r.len(), 46);
+        assert_eq!(r.len(), 53);
+        assert_eq!(r[51]["error"]["code"], -32602);
+        if local {
+            for (i, expected) in [(46, true), (47, false), (48, true), (49, false), (50, true)] {
+                let data = &r[i]["result"]["structuredContent"];
+                assert_eq!(data["excluded"], expected, "{data}");
+                assert!(!data.to_string().contains("google.chrome"));
+            }
+            assert_eq!(
+                r[50]["result"]["structuredContent"]["id"],
+                "mozilla.firefox"
+            );
+            assert_eq!(r[52]["result"]["isError"], true);
+        } else {
+            for row in &r[46..] {
+                assert_eq!(row["error"]["code"], -32602);
+            }
+        }
         assert_eq!(
             r[44]["result"]["structuredContent"]["text"],
             "# PatchHandler package list v1\nmacos:godot@3\nwindows:Git.Git\n"

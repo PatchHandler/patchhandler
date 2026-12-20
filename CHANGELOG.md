@@ -1,4 +1,6 @@
 # Unreleased
+Explain exact Windows and Mac listing exclusions in inventory-authorized MCP sessions. Share Mac build parsing across desktop, CLI and MCP.
+
 Flag local all-version exclusions in directory imports and skip them when grouping Windows installation reviews.
 
 Exclude individual directory suggestions by exact version or listing on Windows and Mac. Keep runtime branches independent.

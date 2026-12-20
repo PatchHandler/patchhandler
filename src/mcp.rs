@@ -61,8 +61,8 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
     if local {
         add(
             "explain_update_exclusion",
-            "Check active local exclusions for one product and numeric candidate version. Matching recent rule changes are newest first and may be incomplete. This does not determine installation eligibility.",
-            json!({"id":id,"version":{"type":"string","maxLength":43}}),
+            "Check local exclusions by product ID or exact listing (windows:Git.Git or macos:inkscape). Use a numeric product version or an exact listing version including any build. History may be incomplete. This does not determine installation eligibility.",
+            json!({"id":{"type":"string","maxLength":246},"version":{"type":"string","maxLength":128}}),
         );
         add(
             "check_rollback",
@@ -272,10 +272,13 @@ fn call(
             now,
         )?)?),
         "explain_update_exclusion" => {
+            let rule =
+                patchhandler::exclusions::Rule::new(arg("id"), "version", Some(arg("version")))?;
             let policy = patchhandler::exclusions::Policy::load(cache)?;
-            Ok(serde_json::to_value(
-                policy.explain(arg("id"), arg("version"))?,
-            )?)
+            Ok(serde_json::to_value(policy.explain(
+                &rule.id,
+                rule.target.as_deref().ok_or("missing version")?,
+            )?)?)
         }
         "prepare_update" | "prepare_all_updates" => {
             let ids: Vec<String> = if name == "prepare_all_updates" {
@@ -481,7 +484,11 @@ impl Session<'_> {
                 };
                 let empty = json!({});
                 let args = p.get("arguments").unwrap_or(&empty);
-                if !valid(&tool["inputSchema"], args) {
+                if !valid(&tool["inputSchema"], args)
+                    || (tool["name"] == "explain_update_exclusion"
+                        && patchhandler::exclusions::Rule::new(args["id"].as_str()?, "all", None)
+                            .is_err())
+                {
                     return invalid();
                 }
                 match call(

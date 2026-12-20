@@ -30,6 +30,23 @@ pub fn listing_id(platform: &str, token: &str) -> String {
         .unwrap_or_else(|| format!("{platform}:{token}"))
 }
 
+/// A reviewed Mac product tracks the release independently of the receipt build.
+pub fn mac_release(label: &str) -> Option<(&str, bool)> {
+    match label.split_once(',') {
+        None => Some((label, false)),
+        Some((core, build))
+            if !build.is_empty()
+                && build.len() <= 48
+                && build
+                    .split('.')
+                    .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())) =>
+        {
+            Some((core, true))
+        }
+        _ => None,
+    }
+}
+
 fn exact_label(label: &str) -> bool {
     !label.is_empty()
         && label.len() <= 128
@@ -47,10 +64,17 @@ impl Rule {
             "version" => Match::Version,
             _ => return Err("expected all, major, minor or version".into()),
         };
+        let canonical = crate::portable::listing(id)
+            .map(|(os, key)| listing_id(os, key))
+            .unwrap_or_else(|| id.into());
+        let target =
+            if id.starts_with("macos:") && !canonical.contains(':') && kind == Match::Version {
+                target.and_then(|label| mac_release(label).map(|(release, _)| release))
+            } else {
+                target
+            };
         let rule = Self {
-            id: crate::portable::listing(id)
-                .map(|(os, key)| listing_id(os, key))
-                .unwrap_or_else(|| id.into()),
+            id: canonical,
             kind,
             target: target.map(str::to_owned),
         };

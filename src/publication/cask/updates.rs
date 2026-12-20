@@ -147,21 +147,7 @@ fn receipt(folder: &Path) -> Result<String> {
 // A cask's second field can be a build, not an ordered release number.
 // Keep the original labels for display and never infer a build-only update.
 fn release_pair<'a>(recorded: &'a str, available: &'a str) -> Option<(&'a str, &'a str)> {
-    fn parts(label: &str) -> Option<(&str, bool)> {
-        match label.split_once(',') {
-            None => Some((label, false)),
-            Some((core, build))
-                if !build.is_empty()
-                    && build.len() <= 48
-                    && build
-                        .split('.')
-                        .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())) =>
-            {
-                Some((core, true))
-            }
-            _ => None,
-        }
-    }
+    use crate::exclusions::mac_release as parts;
     let (old, a) = parts(recorded)?;
     let (new, b) = parts(available)?;
     (a == b).then_some((old, new))

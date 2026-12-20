@@ -1607,7 +1607,8 @@ fn cask_update_row(
         if id.starts_with("macos:") {
             available
         } else {
-            available.split(',').next().unwrap_or(available)
+            patchhandler::exclusions::mac_release(available)
+                .map_or(available, |(release, _)| release)
         }
         .into(),
     );
