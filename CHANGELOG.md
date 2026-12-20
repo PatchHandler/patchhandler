@@ -1,5 +1,7 @@
 # Unreleased
 
+Dismiss pending reviews on Mac Hide and prevent late archive checks from reopening a dismissed review on either desktop.
+
 Clear expired download and direct installation reviews on Windows and Mac using the signed plan deadline.
 
 Show the Windows installation confirmation only during its review window. Recheck expired batches in the original order with fresh consent.

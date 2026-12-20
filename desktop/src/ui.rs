@@ -598,8 +598,14 @@ fn schedule_summary_distinguishes_preview_from_active_checks() {
     );
 }
 
-fn take_list_result(active: &mut bool, tab: usize, details: Option<&str>, message: &str) -> bool {
-    std::mem::take(active) && tab == 3 && details == Some(message)
+fn take_visible_result(
+    active: &mut bool,
+    expected_tab: usize,
+    tab: usize,
+    details: Option<&str>,
+    message: &str,
+) -> bool {
+    std::mem::take(active) && tab == expected_tab && details == Some(message)
 }
 
 #[test]
@@ -614,10 +620,34 @@ fn list_results_require_the_original_visible_review_once() {
         (true, 3, Some(message), true),
     ] {
         assert_eq!(
-            take_list_result(&mut active, tab, details, message),
+            take_visible_result(&mut active, 3, tab, details, message),
             expected
         );
-        assert!(!take_list_result(&mut active, 3, Some(message), message));
+        assert!(!take_visible_result(
+            &mut active,
+            3,
+            3,
+            Some(message),
+            message
+        ));
+    }
+}
+
+#[test]
+fn archive_review_cannot_return_after_hide_or_tab_change() {
+    let message = "Checking the release signature and archive...";
+    for (mut active, tab, expected) in [(false, 5, false), (true, 3, false), (true, 5, true)] {
+        assert_eq!(
+            take_visible_result(&mut active, 5, tab, Some(message), message),
+            expected
+        );
+        assert!(!take_visible_result(
+            &mut active,
+            5,
+            5,
+            Some(message),
+            message
+        ));
     }
 }
 
@@ -630,25 +660,30 @@ impl Desktop {
             cx.quit();
         }
     }
-    fn hide_to_tray(&mut self, _window: &Window, _cx: &mut Context<Self>) -> bool {
-        if !self.resident || !self.tray.ready() {
-            return false;
-        }
+    pub(crate) fn dismiss_for_hide(&mut self) {
         let checking = self.preflight || self.viewing_progress;
         self.viewing_progress = false;
         self.retry.clear();
+        self.detail_target = None;
         self.pending = None;
         self.clear_install_reviews();
         self.preflight = false;
         #[cfg(windows)]
         {
             self.manager_review = None;
+            self.manager_timer = None;
         }
         #[cfg(windows)]
         let checking = checking || self.manager_results.working;
         if checking || !self.busy {
             self.details = None;
         }
+    }
+    fn hide_to_tray(&mut self, _window: &Window, _cx: &mut Context<Self>) -> bool {
+        if !self.resident || !self.tray.ready() {
+            return false;
+        }
+        self.dismiss_for_hide();
         _cx.notify();
         #[cfg(windows)]
         {
@@ -901,6 +936,9 @@ impl Desktop {
             ("Saving the verified archive...", Some((request, displayed)))
         };
         self.clear_install_reviews();
+        // A pending offer can be dismissed. An approved save continues independently.
+        let preparing = folder.is_some();
+        self.preflight = preparing;
         self.busy = true;
         self.details_scroll.set_offset(Default::default());
         self.details = Some(message.into());
@@ -916,20 +954,40 @@ impl Desktop {
                 _ => Err("Release selection changed.".to_string()),
             }
         });
-        cx.spawn(async move |this,cx|{
-            let result=work.await;
-            let _=this.update(cx,|view,cx|{
-                view.busy=false;
-                if view.tab==5 && view.details.as_deref()==Some(message) {
-                    view.details=Some(match result {
-                        Ok(Some(offer))=>{let summary=offer.summary();view.archive=Some(offer);summary}
-                        Ok(None)=>"Verified archive saved. PatchHandler is still running the current version.".into(),
-                        Err(e)=>format!("Release unavailable. {e}"),
+        cx.spawn(async move |this, cx| {
+            let result = work.await;
+            let _ = this.update(cx, |view, cx| {
+                view.busy = false;
+                let visible = if preparing {
+                    take_visible_result(
+                        &mut view.preflight,
+                        5,
+                        view.tab,
+                        view.details.as_deref(),
+                        message,
+                    )
+                } else {
+                    view.tab == 5 && view.details.as_deref() == Some(message)
+                };
+                if visible {
+                    view.details = Some(match result {
+                        Ok(Some(offer)) => {
+                            let summary = offer.summary();
+                            view.archive = Some(offer);
+                            summary
+                        }
+                        Ok(None) => concat!(
+                            "Verified archive saved. PatchHandler is still running ",
+                            "the current version."
+                        )
+                        .into(),
+                        Err(e) => format!("Release unavailable. {e}"),
                     });
                 }
                 cx.notify();
             });
-        }).detach();
+        })
+        .detach();
         cx.notify();
     }
     fn check_saved_update(&mut self, cx: &mut Context<Self>) {
@@ -1868,8 +1926,9 @@ impl Desktop {
             let _ = this.update(cx, |view, cx| {
                 view.busy = false;
                 // Dismissed reviews must never reopen or write to the clipboard.
-                if take_list_result(
+                if take_visible_result(
                     &mut view.preflight,
+                    3,
                     view.tab,
                     view.details.as_deref(),
                     message,

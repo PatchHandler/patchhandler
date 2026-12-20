@@ -23,7 +23,17 @@ pub(crate) fn install(cx: &mut gpui::App) {
             cx.quit();
         }
     });
-    cx.on_action(|_: &Hide, cx| cx.hide());
+    cx.on_action(|_: &Hide, cx| {
+        for window in cx.windows() {
+            if let Ok(view) = window.read(cx, |view: gpui::Entity<crate::ui::Desktop>, _| view) {
+                view.update(cx, |desktop, cx| {
+                    desktop.dismiss_for_hide();
+                    cx.notify();
+                });
+            }
+        }
+        cx.hide();
+    });
     cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
     cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
     cx.bind_keys([
