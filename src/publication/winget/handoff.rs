@@ -208,6 +208,102 @@ impl Offer {
         Ok(args)
     }
 }
+/// A single desktop confirmation freezes the order and exact text of every offer.
+pub struct Batch {
+    reviews: Vec<Review>,
+    summary: String,
+    ready: Instant,
+}
+
+impl Batch {
+    pub const LIMIT: usize = 5;
+    pub fn prepare(folder: &Path, cache: &Path, ids: &[String]) -> Result<Self> {
+        let _guard = crate::schedule::guard(cache)?;
+        Self::collect(ids, |id| {
+            Review::from_offer(offer(folder, cache, id)?, |o| installed(&o.exe, &o.id))
+        })
+    }
+
+    fn collect(ids: &[String], mut prepare: impl FnMut(&str) -> Result<Review>) -> Result<Self> {
+        let mut seen = std::collections::BTreeSet::new();
+        if ids.is_empty()
+            || ids.len() > Self::LIMIT
+            || ids
+                .iter()
+                .any(|id| id.is_empty() || !seen.insert(id.to_ascii_lowercase()))
+        {
+            return Err("Choose one to five distinct apps.".into());
+        }
+        let mut reviews = Vec::new();
+        let mut summaries = Vec::new();
+        for id in ids {
+            let review = prepare(id).map_err(|e| format!("{id} — {e}"))?;
+            if review.offer.id != *id {
+                return Err("Package selection changed.".into());
+            }
+            summaries.push(review.summary.clone());
+            reviews.push(review);
+        }
+        let mut summary = summaries.join("\n\n");
+        if reviews.len() > 1 {
+            summary = format!(
+                "Install {} apps in order. Windows may prompt for each app. Unstarted offers expire after five minutes.\n\n{summary}",
+                reviews.len()
+            );
+        }
+        Ok(Self {
+            reviews,
+            summary,
+            ready: Instant::now(),
+        })
+    }
+
+    pub fn summary(&self) -> &str {
+        &self.summary
+    }
+
+    pub fn install(
+        self,
+        folder: &Path,
+        cache: &Path,
+        displayed: &str,
+        mut progress: impl FnMut(usize, usize, &str),
+    ) -> Result<String> {
+        self.run(cache, displayed, |review, lock, index, count| {
+            progress(index, count, &review.offer.id);
+            let text = review.summary.clone();
+            review.install_locked(folder, (cache, lock), &text)
+        })
+    }
+
+    fn run(
+        self,
+        cache: &Path,
+        displayed: &str,
+        mut install: impl FnMut(Review, &crate::ProfileLock, usize, usize) -> Result<State>,
+    ) -> Result<String> {
+        if displayed != self.summary || !(1..300).contains(&self.ready.elapsed().as_secs()) {
+            return Err("Review the selected apps again before installing.".into());
+        }
+        let lock = crate::schedule::guard(cache)?;
+        let count = self.reviews.len();
+        let mut results = Vec::new();
+        for (index, review) in self.reviews.into_iter().enumerate() {
+            let id = review.offer.id.clone();
+            let outcome = if review.shown.elapsed().as_secs() >= 300 {
+                "Skipped. Review expired.".to_string()
+            } else {
+                match install(review, &lock, index + 1, count) {
+                    Ok(state) => state.label().to_owned(),
+                    Err(e) => e.to_string(),
+                }
+            };
+            results.push(format!("{id} — {outcome}"));
+        }
+        Ok(results.join("\n\n"))
+    }
+}
+
 impl Review {
     pub fn prepare(folder: &Path, cache: &Path, id: &str) -> Result<Self> {
         let _review = crate::schedule::guard(cache)
@@ -238,9 +334,20 @@ impl Review {
         &self.summary
     }
     pub fn install(self, folder: &Path, cache: &Path, displayed: &str) -> Result<State> {
+        let lock = crate::schedule::guard(cache)?;
+        self.install_locked(folder, (cache, &lock), displayed)
+    }
+    fn install_locked(
+        self,
+        folder: &Path,
+        profile: (&Path, &crate::ProfileLock),
+        displayed: &str,
+    ) -> Result<State> {
         use std::os::windows::process::CommandExt;
-        self.execute(
-            cache,
+        let cache = profile.0;
+        let shown = self.shown;
+        self.execute_at(
+            profile,
             displayed,
             |id| offer(folder, cache, id),
             |o| installed(&o.exe, &o.id),
@@ -252,9 +359,11 @@ impl Review {
                     .status()
                     .is_ok_and(|s| s.success())
             },
+            || shown.elapsed().as_secs(),
         )
     }
 
+    #[cfg(test)]
     fn execute(
         self,
         cache: &Path,
@@ -264,13 +373,18 @@ impl Review {
         start: impl FnOnce(&Offer) -> bool,
     ) -> Result<State> {
         let shown = self.shown;
-        self.execute_at(cache, displayed, recheck, list, start, || {
-            shown.elapsed().as_secs()
-        })
+        self.execute_at(
+            (cache, &crate::schedule::guard(cache)?),
+            displayed,
+            recheck,
+            list,
+            start,
+            || shown.elapsed().as_secs(),
+        )
     }
     fn execute_at(
         self,
-        cache: &Path,
+        (cache, _lock): (&Path, &crate::ProfileLock),
         displayed: &str,
         recheck: impl FnOnce(&str) -> Result<Offer>,
         mut list: impl FnMut(&Offer) -> Result<Option<Vec<u8>>>,
@@ -280,7 +394,6 @@ impl Review {
         if displayed != self.summary || !(1..300).contains(&age()) {
             return Err("Review the package again before installing.".into());
         }
-        let _guard = crate::schedule::guard(cache)?;
         let o = self.offer;
         if recheck(&o.id)? != o {
             return Err("Package or installed runtimes changed. Review again.".into());
@@ -426,6 +539,57 @@ mod workflow {
         }
     }
     #[test]
+    fn batch_approval_order_and_failure_isolation() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let cache = temp.path();
+        let ids = ["Demo.App".into(), "Demo.Other".into(), "Demo.Last".into()];
+        let prepare = |id: &str| {
+            let mut r = review(2);
+            r.offer.id = id.into();
+            r.summary = format!("Review {id}");
+            Ok(r)
+        };
+        for bad in [
+            vec![],
+            vec!["Demo.App".into(), "demo.app".into()],
+            (0..6).map(|i| i.to_string()).collect(),
+        ] {
+            assert!(Batch::collect(&bad, |_| panic!()).is_err());
+        }
+        let batch = || {
+            let mut b = Batch::collect(&ids, prepare).unwrap();
+            b.ready -= std::time::Duration::from_secs(2);
+            b
+        };
+        assert!(
+            batch()
+                .run(cache, "changed", |_, _, _, _| panic!())
+                .is_err()
+        );
+        let mut b = batch();
+        let text = b.summary.clone();
+        assert!(text.contains("Review Demo.Last"));
+        b.reviews[1].shown -= std::time::Duration::from_secs(301);
+        let mut calls = Vec::new();
+        let result = b.run(cache, &text, |r, _, i, n| {
+            assert!(crate::schedule::guard(cache).is_err());
+            assert_eq!(n, 3);
+            calls.push(r.offer.id);
+            if i == 1 {
+                Err("offline".into())
+            } else {
+                Ok(State::VersionObserved)
+            }
+        })?;
+        assert_eq!(calls, ["Demo.App", "Demo.Last"]);
+        assert!(
+            result.contains("offline")
+                && result.contains("Review expired")
+                && result.contains("Version detected")
+        );
+        Ok(())
+    }
+    #[test]
     fn no_handoff_without_current_approval() -> Result<()> {
         let tmp = tempfile::tempdir()?;
         let cache = tmp.path();
@@ -446,7 +610,7 @@ mod workflow {
         assert!(
             review(2)
                 .execute_at(
-                    cache,
+                    (cache, &crate::schedule::guard(cache)?),
                     "review",
                     |_| Ok(sample()),
                     |_| {

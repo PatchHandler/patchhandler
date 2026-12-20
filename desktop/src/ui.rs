@@ -100,7 +100,11 @@ pub struct Desktop {
     chosen_updates: BTreeSet<&'static str>,
     queue: BTreeSet<&'static str>,
     #[cfg(windows)]
-    manager_review: Option<patchhandler::publication::winget::handoff::Review>,
+    manager_results: Option<String>,
+    #[cfg(windows)]
+    manager_ids: Vec<String>,
+    #[cfg(windows)]
+    manager_review: Option<patchhandler::publication::winget::handoff::Batch>,
     details: Option<String>,
     update_target: Option<(&'static str, String)>,
     cursor: Option<usize>,
@@ -226,6 +230,10 @@ impl Desktop {
             query: String::new(),
             chosen_updates: BTreeSet::new(),
             queue: BTreeSet::new(),
+            #[cfg(windows)]
+            manager_results: None,
+            #[cfg(windows)]
+            manager_ids: Vec::new(),
             #[cfg(windows)]
             manager_review: None,
             details: None,
@@ -474,25 +482,17 @@ impl Desktop {
         cx.notify();
     }
     #[cfg(windows)]
-    fn manager_action(&mut self, index: Option<usize>, cx: &mut Context<Self>) {
+    fn manager_action(&mut self, selection: Option<Vec<String>>, cx: &mut Context<Self>) {
         if self.tab != 3 || self.busy || self.demo || self.prefs_error {
             return;
         }
         let Ok(cache) = model::cache() else { return };
         let folder = model::catalog();
-        let (offer, approval) = if let Some(index) = index {
-            if self.details.is_some() {
+        let (offer, approval) = if let Some(ids) = selection {
+            if self.details.is_some() || ids.is_empty() {
                 return;
             }
-            let Some(p) = self
-                .data
-                .winget
-                .as_ref()
-                .and_then(|d| d.packages.get(index))
-            else {
-                return;
-            };
-            (Some(p.id.clone()), None)
+            (Some(ids), None)
         } else {
             let Some(review) = self.manager_review.take() else {
                 return;
@@ -511,18 +511,22 @@ impl Desktop {
         self.select(3);
         self.details = Some(title.into());
         enum Outcome {
-            Review(Box<patchhandler::publication::winget::handoff::Review>),
-            Finished(patchhandler::publication::winget::results::State),
+            Review(Box<patchhandler::publication::winget::handoff::Batch>),
+            Finished(String),
         }
         let approval_was_given = approval.is_some();
+        let (tx, rx) =
+            async_channel::bounded(patchhandler::publication::winget::handoff::Batch::LIMIT);
         let job = cx.background_executor().spawn(async move {
-            if let Some(id) = offer {
-                patchhandler::publication::winget::handoff::Review::prepare(&folder, &cache, &id)
+            if let Some(ids) = offer {
+                patchhandler::publication::winget::handoff::Batch::prepare(&folder, &cache, &ids)
                     .map(|r| Outcome::Review(Box::new(r)))
                     .map_err(|e| e.to_string())
             } else if let Some((review, text)) = approval {
                 review
-                    .install(&folder, &cache, &text)
+                    .install(&folder, &cache, &text, |index,total,id|{
+                        let _=tx.try_send(format!("Processing {index} of {total} · {id}\n\nWindows may ask for confirmation. Closing this view does not stop the batch."));
+                    })
                     .map(Outcome::Finished)
                     .map_err(|e| e.to_string())
             } else {
@@ -530,10 +534,20 @@ impl Desktop {
             }
         });
         cx.spawn(async move |this, cx| {
+            let mut current = title.to_owned();
+            while let Ok(message) = rx.recv().await {
+                let _ = this.update(cx, |view, cx| {
+                    if view.tab == 3 && view.details.as_deref() == Some(current.as_str()) {
+                        view.details = Some(message.clone());
+                        cx.notify();
+                    }
+                });
+                current = message;
+            }
             let result = job.await;
             let _ = this.update(cx, |view, cx| {
                 view.busy = false;
-                let active = view.tab == 3 && view.details.as_deref() == Some(title);
+                let active = view.tab == 3 && view.details.as_deref() == Some(current.as_str());
                 if active && approval_was_given {
                     view.scan_mode(false, false, cx);
                 }
@@ -544,11 +558,16 @@ impl Desktop {
                         summary
                     }
                     Ok(Outcome::Review(_)) => "Review cancelled".into(),
-                    Ok(Outcome::Finished(state)) => state.label().into(),
+                    Ok(Outcome::Finished(message)) => {
+                        view.manager_ids.clear();
+                        message
+                    }
                     Err(e) => e,
                 };
                 if active {
                     view.details = Some(message)
+                } else if approval_was_given {
+                    view.manager_results = Some(message);
                 } else {
                     view.data.summary = message
                 }
@@ -1302,6 +1321,18 @@ impl Render for Desktop {
                     .text_color(rgb(c.muted))
                     .child(self.data.summary.clone()),
             );
+        #[cfg(windows)]
+        if !self.busy && self.manager_results.is_some() && self.details.is_none() {
+            content = content.child(
+                button("install-results", "View installation results", c).on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.select(3);
+                        this.details = this.manager_results.take();
+                        cx.notify();
+                    },
+                )),
+            );
+        }
         if !self.busy && self.unread_results.is_some() && self.details.is_none() {
             content = content.child(
                 button("download-results", "View download results", c)
@@ -1912,6 +1943,31 @@ impl Render for Desktop {
                                 .on_click(cx.listener(|this, _, _, cx| this.copy_list(cx))),
                         )
                     })
+                    .when(self.tab == 3 && !self.busy, |el| {
+                        #[cfg(windows)]
+                        if !self.manager_ids.is_empty() {
+                            return el
+                                .child(
+                                    button(
+                                        "manager-batch",
+                                        format!("Review installs ({})", self.manager_ids.len()),
+                                        c,
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.manager_action(Some(this.manager_ids.clone()), cx);
+                                        },
+                                    )),
+                                )
+                                .child(button("manager-clear", "Clear", c).on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.manager_ids.clear();
+                                        cx.notify();
+                                    },
+                                )));
+                        }
+                        el
+                    })
                     .when(self.tab == 3, |el| {
                         el.child(
                             button("paste-list", "Import app list", c)
@@ -2031,15 +2087,49 @@ impl Render for Desktop {
                                     && !self.prefs_error
                             }),
                             |row, index| {
-                                row.child(button(("manager-review", ix), "Install…", c).on_click(
-                                    cx.listener(move |this, _, _, cx| {
-                                        cx.stop_propagation();
-                                        #[cfg(windows)]
-                                        this.manager_action(Some(index), cx);
-                                        #[cfg(not(windows))]
-                                        let _ = (this, index);
-                                    }),
-                                ))
+                                #[cfg(windows)]
+                                if let Some(package) = self
+                                    .data
+                                    .winget
+                                    .as_ref()
+                                    .and_then(|d| d.packages.get(index))
+                                {
+                                    let key = package.id.clone();
+                                    let selected = self.manager_ids.contains(&key);
+                                    let mut row = row;
+                                    if self.manager_ids.is_empty() {
+                                        let single = key.clone();
+                                        let install = button(("manager-review", ix), "Install…", c);
+                                        row = row.child(install.on_click(cx.listener(
+                                            move |this, _, _, cx| {
+                                                cx.stop_propagation();
+                                                this.manager_action(Some(vec![single.clone()]), cx);
+                                            },
+                                        )));
+                                    }
+                                    let limit =
+                                        patchhandler::publication::winget::handoff::Batch::LIMIT;
+                                    if selected || self.manager_ids.len() < limit {
+                                        let label = if selected { "Remove" } else { "Add" };
+                                        let toggle = button(("manager-add", ix), label, c);
+                                        row = row.child(toggle.on_click(cx.listener(
+                                            move |this, _, _, cx| {
+                                                cx.stop_propagation();
+                                                if let Some(i) =
+                                                    this.manager_ids.iter().position(|k| k == &key)
+                                                {
+                                                    this.manager_ids.remove(i);
+                                                } else if this.manager_ids.len() < limit {
+                                                    this.manager_ids.push(key.clone());
+                                                }
+                                                cx.notify();
+                                            },
+                                        )));
+                                    }
+                                    return row;
+                                }
+                                let _ = index;
+                                row
                             },
                         )
                         .when_some(

@@ -1,4 +1,5 @@
 # Unreleased
+Review up to five Windows package installs in Discover, track sequential progress and see combined outcomes.
 Require matching Windows Firefox registry and executable metadata for update compatibility and receipt checks.
 Check previous Python registrations during recovery of interrupted Windows installs.
 Recheck runtime inventory before Windows handoff and require separate registration of a new Python series.

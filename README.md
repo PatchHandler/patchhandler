@@ -344,3 +344,11 @@ The desktop embeds [reviewed application artwork](icons/) locally. Run `cargo te
 Windows repeats the runtime scan after checking for existing packages. Following a successful Python series install it requires every prior interpreter record plus one new PEP 514 registration matching the requested version at a distinct recorded path. Registration checks do not establish binary identity or PATH order. Missing or conflicting evidence requires manual review. Run `cargo test --locked side_by_side_requires_new_registered_target` for offline checks.
 
 History rechecks for Python series installs require the exact WinGet version, a separate target registration and a match against the reviewed interpreter set. The local manager receipt stores a SHA-256 fingerprint of that set without individual interpreter paths. Older receipts without a fingerprint and changes to the interpreter set require manual review. This verifies registrations only. Run `cargo test --locked interrupted_python` for recovery fixtures.
+
+### Install several Windows apps
+
+In Discover, use Add on up to five packages, then Review installs. Remove edits the selection. Clear discards it. Install continues to offer a single app when the selection is empty. If an offer cannot be prepared, remove that item and review again. No installation begins during review.
+
+Confirm the displayed set once. Each package is rechecked in selection order under the same activity lock and its own five-minute review deadline. Windows may still prompt for each installer. Failures and expired offers appear in the combined results. The next eligible item can continue. Leaving the view does not cancel installation. Use View installation results afterward. Review failed items again before retrying. WinGet manages its own transfers. This workflow is for fresh installations only.
+
+Run `cargo test --locked batch_approval_order_and_failure_isolation` on Windows for the simulated handoff. No installer is launched by this test.
