@@ -1,4 +1,6 @@
 # Unreleased
+Keep skipped apps and their reasons in mixed update verification results.
+
 Keep apps skipped while open in update results and offer a fresh review after closing them.
 
 Keep distinct CVE, CISA KEV and advisory coverage counts in local check history.

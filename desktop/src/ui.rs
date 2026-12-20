@@ -153,9 +153,14 @@ fn code_update_requires_exact_selection() {
 }
 
 impl Pending {
-    fn update(request: Review, _selected: usize) -> std::io::Result<Self> {
+    fn update(
+        request: Review,
+        _selected: usize,
+        preflight_skips: Vec<patchhandler::download::Skipped>,
+    ) -> std::io::Result<Self> {
         Ok(Self {
             tab: 1,
+            preflight_skips,
             summary: String::new(),
             #[cfg(all(
                 feature = "firefox-pilot",
@@ -180,6 +185,7 @@ impl Pending {
     }
 }
 struct Pending {
+    preflight_skips: Vec<patchhandler::download::Skipped>,
     tab: usize,
     summary: String,
     #[cfg(all(
@@ -884,7 +890,7 @@ impl Desktop {
         text.push_str(&format!(
             "\nTo verify   {}     Skipped   {}",
             pending.request.items().len(),
-            pending.request.skipped().len()
+            pending.request.skipped().len() + pending.preflight_skips.len()
         ));
         if pending.request.items().len() > 1 {
             text.push_str(&format!(
@@ -1021,13 +1027,20 @@ impl Desktop {
                                 .into_iter()
                                 .map(model::Retry::Open)
                                 .collect();
+                            let preflight_skips = review.preflight_skips();
                             let mut text = review.desktop_summary();
                             let pending =
                                 review
                                     .verification(view.prefs.limits())
                                     .and_then(|request| {
                                         request
-                                            .map(|request| Pending::update(request, reviewed.len()))
+                                            .map(|request| {
+                                                Pending::update(
+                                                    request,
+                                                    reviewed.len(),
+                                                    preflight_skips,
+                                                )
+                                            })
                                             .transpose()
                                     });
                             match pending {
@@ -1658,7 +1671,7 @@ impl Desktop {
                 .items()
                 .iter()
                 .map(|i| format!("{} {}", i.name, i.version)),
-            pending.request.skipped().len(),
+            pending.request.skipped().len() + pending.preflight_skips.len(),
         );
         self.details = Some(progress.text());
         self.viewing_progress = true;
@@ -1668,10 +1681,11 @@ impl Desktop {
         self.unread_results = None;
         // Four transitions per approved item, no byte payloads or blocking UI callbacks.
         let (tx, rx) = async_channel::bounded(pending.request.items().len() * 4);
+        let mut skipped = pending.preflight_skips;
+        skipped.extend_from_slice(pending.request.skipped());
         let work = cx.background_executor().spawn(async move {
             let path = model::cache()?;
             let source = pending.request.source();
-            let skipped = pending.request.skipped().to_vec();
             let results = pending
                 .request
                 .verify_with_stop(&path, &pending.fingerprint, &stop, |index, stage| {
@@ -1679,7 +1693,7 @@ impl Desktop {
                 })
                 .map_err(|e| e.to_string())?;
             Ok::<_, String>((
-                model::batch_summary(&results, &skipped),
+                model::verification_summary(&results),
                 model::retry_ids(&results)
                     .into_iter()
                     .map(|id| model::Retry::new(id, source))
@@ -1704,7 +1718,8 @@ impl Desktop {
                 view.busy = false;
                 let (mut text, mut retry) = result
                     .unwrap_or_else(|e| (format!("Verification incomplete. {e}"), Vec::new()));
-                model::include_open_apps(&mut text, &mut retry, &open_apps);
+                model::append_skipped(&mut text, &skipped);
+                retry.extend(open_apps);
                 if std::mem::take(&mut view.viewing_progress) {
                     view.retry = retry;
                     view.details = Some(text)
@@ -1823,6 +1838,7 @@ impl Desktop {
                         let fingerprint = request.fingerprint()?;
                         Ok(Pending {
                             tab: 3,
+                            preflight_skips: vec![],
                             summary: String::new(),
                             #[cfg(all(
                                 feature = "firefox-pilot",

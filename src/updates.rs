@@ -29,7 +29,73 @@ struct Decision {
     source: Option<&'static str>,
     status: &'static str,
 }
+impl Decision {
+    fn guidance(&self) -> &'static str {
+        match self.status {
+            "current" => "Already current.",
+            "ahead_of_catalog" => "Installed version is newer than the catalog.",
+            "not_installed" => "No matching installation found.",
+            "store_conflict" => {
+                "A similar Microsoft Store app was found. Check which copy needs updating."
+            }
+            "possible_conflict" => {
+                "Another edition may be installed. Check each copy before updating."
+            }
+            "incomplete_scan" => "Some apps could not be read. Scan again before updating.",
+            "review_install_source" => {
+                "Check the original package manager before updating this app."
+            }
+            "update_staged" => {
+                "Chrome has a pending replacement. Save your work, open Help > About Google Chrome and relaunch when prompted. Check again afterward."
+            }
+            "running" => {
+                "Skipped while open. Save your work and close the app before checking again."
+            }
+            "running_state_unknown" => "Could not check whether this app is open.",
+            "multiple_installations" => "Multiple copies found. Update each copy separately.",
+            "update_excluded" => "Skipped by your update settings.",
+            "local_copy_unverified" => {
+                "Could not verify the installed VS Code file and Microsoft signature. Check the installation before updating."
+            }
+            "architecture_mismatch"
+            | "architecture_unverified"
+            | "variant_unverified"
+            | "scope_mismatch" => "Use the app's own updater to keep your current edition.",
+            "unsupported_installer" if self.id == "google.chrome" => {
+                "In Chrome, open Help > About Google Chrome to update."
+            }
+            "unsupported_installer" if self.id == "microsoft.visualstudiocode" => {
+                "In VS Code, open Help > Check for Updates on Windows or Code > Check for Updates on Mac."
+            }
+            "unsupported_installer" => "Use the app's own updater or its official website.",
+            "verify_only" => "User setup matches. Update from Help > Check for Updates in VS Code.",
+            "preview_only" => "Installation is manual.",
+            _ => "Could not confirm the installed version.",
+        }
+    }
+    fn can_verify(&self) -> bool {
+        matches!(self.status, "preview_only" | "verify_only")
+    }
+}
 impl Review {
+    /// Display-only context for the results of a mixed verification batch.
+    pub fn preflight_skips(&self) -> Vec<crate::download::Skipped> {
+        let Some(plan) = &self.targets else {
+            return vec![];
+        };
+        self.decisions
+            .iter()
+            .zip(plan.items())
+            .filter(|(d, t)| d.id == t.id && !d.can_verify())
+            .map(|(d, t)| crate::download::Skipped {
+                id: t.id.clone(),
+                name: t.name.clone(),
+                version: t.version.clone(),
+                reason: d.guidance(),
+            })
+            .collect()
+    }
+
     pub fn fingerprint(&self) -> Result<String> {
         let hash = ring::digest::digest(&ring::digest::SHA256, &serde_json::to_vec(self)?);
         Ok(hash.as_ref().iter().map(|b| format!("{b:02x}")).collect())
@@ -57,7 +123,7 @@ impl Review {
         plan.retain_for_verification(|item| {
             self.decisions
                 .iter()
-                .any(|d| d.id == item.id && matches!(d.status, "preview_only" | "verify_only"))
+                .any(|d| d.id == item.id && d.can_verify())
         });
         if plan.items().is_empty() {
             return Ok(None);
@@ -98,49 +164,10 @@ impl Review {
         let mut count = 0;
         if let Some(plan) = &self.targets {
             for (d, t) in self.decisions.iter().zip(plan.items()) {
-                let advice = match d.status {
-                    "current" | "ahead_of_catalog" | "not_installed" => continue,
-                    "store_conflict" => {
-                        "A similar Microsoft Store app was found. Check which copy needs updating."
-                    }
-                    "possible_conflict" => {
-                        "Another edition may be installed. Check each copy before updating."
-                    }
-                    "incomplete_scan" => "Some apps could not be read. Scan again before updating.",
-                    "review_install_source" => {
-                        "Check the original package manager before updating this app."
-                    }
-                    "update_staged" => {
-                        "Chrome has a pending replacement. Save your work, open Help > About Google Chrome and relaunch when prompted. Check again afterward."
-                    }
-                    "running" => {
-                        "Skipped while open. Save your work and close the app before checking again."
-                    }
-                    "running_state_unknown" => "Could not check whether this app is open.",
-                    "multiple_installations" => {
-                        "Multiple copies found. Update each copy separately."
-                    }
-                    "update_excluded" => "Skipped by your update settings.",
-                    "local_copy_unverified" => {
-                        "Could not verify the installed VS Code file and Microsoft signature. Check the installation before updating."
-                    }
-                    "architecture_mismatch"
-                    | "architecture_unverified"
-                    | "variant_unverified"
-                    | "scope_mismatch" => "Use the app's own updater to keep your current edition.",
-                    "unsupported_installer" if d.id == "google.chrome" => {
-                        "In Chrome, open Help > About Google Chrome to update."
-                    }
-                    "unsupported_installer" if d.id == "microsoft.visualstudiocode" => {
-                        "In VS Code, open Help > Check for Updates on Windows or Code > Check for Updates on Mac."
-                    }
-                    "unsupported_installer" => "Use the app's own updater or its official website.",
-                    "verify_only" => {
-                        "User setup matches. Update from Help > Check for Updates in VS Code."
-                    }
-                    "preview_only" => "Installation is manual.",
-                    _ => "Could not confirm the installed version.",
-                };
+                if matches!(d.status, "current" | "ahead_of_catalog" | "not_installed") {
+                    continue;
+                }
+                let advice = d.guidance();
                 count += 1;
                 text.push_str(&format!(
                     "\n\n{}    {}  \u{2192}  {}\n{}",
@@ -2160,7 +2187,12 @@ fn update_verification_keeps_only_reviewed_targets() {
         "possible_conflict",
         "unknown",
     ] {
-        let request = review(status).verification(limits).unwrap().unwrap();
+        let review = review(status);
+        let skipped = review.preflight_skips();
+        assert_eq!(skipped.len(), 1);
+        assert_eq!(skipped[0].id, "mozilla.firefox");
+        assert!(!skipped[0].reason.is_empty());
+        let request = review.verification(limits).unwrap().unwrap();
         assert_eq!(request.items().len(), 1);
         assert_eq!(request.items()[0].id, "microsoft.visualstudiocode");
     }

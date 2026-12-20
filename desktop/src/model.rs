@@ -1020,20 +1020,6 @@ fn import_review_filters_by_identity_installation_and_artifact() {
             .is_empty()
     );
 }
-pub fn include_open_apps(text: &mut String, retry: &mut Vec<Retry>, skipped: &[Retry]) {
-    for &item in skipped {
-        if let Retry::Open(id) = item
-            && !retry.contains(&item)
-        {
-            text.push_str(&format!(
-                "\n\n{} was open and skipped. Save your work and close it before reviewing again.",
-                product_name(id)
-            ));
-            retry.push(item);
-        }
-    }
-}
-
 pub fn retry_selection(
     retry: &[Retry],
 ) -> Option<(usize, std::collections::BTreeSet<&'static str>)> {
@@ -1054,11 +1040,7 @@ fn retries_preserve_review_context() {
     let update = Retry::new("mozilla.firefox", Source::DesktopUpdates);
     let download = Retry::new("mozilla.firefox", Source::Desktop);
     let open = Retry::Open("microsoft.visualstudiocode");
-    let mut rows = vec![update];
-    let mut text = String::new();
-    include_open_apps(&mut text, &mut rows, &[open, open, download]);
-    assert_eq!(rows, vec![update, open]);
-    assert!(text.contains("Visual Studio Code") && text.contains("skipped"));
+    let rows = vec![update, open];
     assert_eq!(retry_selection(&rows).unwrap().1.len(), 2);
     assert_eq!(retry_selection(&[open]).unwrap().0, 1);
     assert!(retry_selection(&[open, download]).is_none());
@@ -1082,18 +1064,13 @@ pub fn retry_ids(results: &[patchhandler::download::Outcome]) -> Vec<&'static st
         .filter_map(|item| retry_id(&item.id, item.result.err()?))
         .collect()
 }
-pub fn batch_summary(
-    results: &[patchhandler::download::Outcome],
-    skipped: &[patchhandler::download::Skipped],
-) -> String {
-    let mut text = verification_summary(results);
+pub fn append_skipped(text: &mut String, skipped: &[patchhandler::download::Skipped]) {
     for item in skipped {
         text.push_str(&format!(
             "\n\n{} {}    /    Skipped\n{}",
             item.name, item.version, item.reason
         ));
     }
-    text
 }
 
 pub fn verification_summary(results: &[patchhandler::download::Outcome]) -> String {
@@ -1117,19 +1094,20 @@ pub fn verification_summary(results: &[patchhandler::download::Outcome]) -> Stri
 #[test]
 fn mixed_verification_results() {
     use patchhandler::download::{Failure, Outcome};
-    let result = batch_summary(
-        &[
-            Outcome {
-                id: "first".into(),
-                version: "2.0".into(),
-                result: Err(Failure::DigestMismatch),
-            },
-            Outcome {
-                id: "second".into(),
-                version: "3.0".into(),
-                result: Ok(100),
-            },
-        ],
+    let mut result = verification_summary(&[
+        Outcome {
+            id: "first".into(),
+            version: "2.0".into(),
+            result: Err(Failure::DigestMismatch),
+        },
+        Outcome {
+            id: "second".into(),
+            version: "3.0".into(),
+            result: Ok(100),
+        },
+    ]);
+    append_skipped(
+        &mut result,
         &[patchhandler::download::Skipped {
             id: "google.chrome".into(),
             name: "Google Chrome".into(),
