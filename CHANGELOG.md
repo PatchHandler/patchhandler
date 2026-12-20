@@ -1,4 +1,5 @@
 # Unreleased
+Find separate macOS app copies in nested Applications folders with bounded traversal; keep bundle helpers and links outside inventory and flag truncated scans as incomplete.
 Open desktop Settings from the native macOS application menu or Command-comma; use the existing navigation path to clear pending reviews and restore keyboard focus.
 Offer a separately confirmed fresh user-scoped VS Code installation in the opt-in Mac desktop; bind consent to destination directory identities and share progress handling with Firefox.
 Reveal newly focused Settings controls automatically while preserving manual scrolling and stable keyboard focus.

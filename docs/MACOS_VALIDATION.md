@@ -70,3 +70,9 @@ The source Dock mark matches current main. A fresh iconset build generated all t
 ## Native Settings entry point
 
 The macOS application menu includes Settings… with Command-comma. Its window action uses the same Settings selection path as section navigation, discards pending reviews, focuses the main view and refreshes read-only schedule status. It does not apply settings or register a schedule. In a separate demo .app with a disposable LOCALAPPDATA profile, Command-comma changed the selected section and heading to Settings. Control-Tab returned to Installed; choosing Settings… from the application menu returned to Settings. The test app was then quit. Desktop formatting, Clippy with warnings denied and all 17 default tests passed.
+
+## Nested Applications inventory
+
+`cargo test --locked inventory::app_paths` verifies separate top-level/nested app paths, no bundled helper traversal, no link cycle, missing roots, invalid roots and entry/folder/depth truncation. `python3 scripts/check_macos.py` now creates two distinct user-scoped Code plist fixtures, one nested two folders deep, plus a bundled helper and a folder link. The real native scan returned exactly the two expected user locations and versions with their existing catalog identity; it omitted the helper and link. The same run passed all nine side-by-side runtime fixtures, platform listings and read-only schedule preview. Fixtures contain metadata only; no app executable is launched or installed.
+
+Traversal is limited per Applications root to four folder levels, 256 folders and 4096 entries. A skipped deeper directory or exceeded bound marks the scan incomplete. Links remain outside the checked locations. This is bounded discovery, not a whole-disk inventory guarantee. Root formatting, Clippy and 121 default tests passed (four native/operator fixtures ignored); the desktop default suite passed all 17 tests.
