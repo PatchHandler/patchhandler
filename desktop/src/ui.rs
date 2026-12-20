@@ -175,8 +175,97 @@ fn update_requires_exact_selection() {
     }
 }
 
+fn separate_update<'a>(
+    pilot: Option<(&'static str, &'static str)>,
+    source: audit::Source,
+    ready: impl Iterator<Item = &'a str>,
+    skipped: impl Iterator<Item = &'a str>,
+) -> Option<(&'static str, &'static str)> {
+    let (id, label) = pilot?;
+    if source != audit::Source::DesktopUpdates {
+        return None;
+    }
+    let mut matches = 0;
+    let mut other = false;
+    for item in ready {
+        if item == id {
+            matches += 1;
+        } else {
+            other = true;
+        }
+    }
+    for item in skipped {
+        if item == id {
+            return None;
+        }
+        other = true;
+    }
+    (matches == 1 && other).then_some((id, label))
+}
+
+#[test]
+fn separate_update_requires_one_ready_copy_in_a_mixed_review() {
+    use audit::Source::{Desktop, DesktopUpdates};
+    for id in ["mozilla.firefox", "microsoft.visualstudiocode"] {
+        let pilot = Some((id, "Review only"));
+        let check = |ready: &[&str], skipped: &[&str]| {
+            separate_update(
+                pilot,
+                DesktopUpdates,
+                ready.iter().copied(),
+                skipped.iter().copied(),
+            )
+        };
+        assert_eq!(check(&[id], &["google.chrome"]), pilot);
+        assert_eq!(check(&["google.chrome", id], &[]), pilot);
+        assert_eq!(check(&[id], &[]), None);
+        assert_eq!(check(&[id, id], &["google.chrome"]), None);
+        assert_eq!(check(&[id, "google.chrome"], &[id]), None);
+        assert_eq!(check(&["google.chrome"], &[id]), None);
+        assert_eq!(
+            separate_update(
+                pilot,
+                Desktop,
+                [id, "other"].into_iter(),
+                std::iter::empty()
+            ),
+            None
+        );
+        assert_eq!(
+            separate_update(
+                None,
+                DesktopUpdates,
+                [id, "other"].into_iter(),
+                std::iter::empty()
+            ),
+            None
+        );
+    }
+}
+
 impl Pending {
+    fn separate(&self) -> Option<(&'static str, &'static str)> {
+        let pilot = if cfg!(all(windows, target_arch = "x86_64", feature = "code-pilot")) {
+            Some(("microsoft.visualstudiocode", "Review VS Code only"))
+        } else if cfg!(all(target_os = "macos", feature = "firefox-pilot")) {
+            Some(("mozilla.firefox", "Review Firefox only"))
+        } else {
+            None
+        };
+        separate_update(
+            pilot,
+            self.request.source(),
+            self.request.items().iter().map(|i| i.id.as_str()),
+            self.preflight_skips
+                .iter()
+                .chain(self.request.skipped())
+                .map(|i| i.id.as_str()),
+        )
+    }
     fn update_choices(&self) -> &'static str {
+        if self.separate().is_some() {
+            return "\n\nReview one app separately for setup. Retryable skips are saved for this session. Download and verify only checks the ready files without installing.";
+        }
         #[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
         if self.code_eligible {
             return "\n\nReview VS Code update shows the setup details. You must confirm separately before setup starts.\nDownload and verify only checks a temporary file and never opens setup.";
@@ -1551,6 +1640,27 @@ impl Desktop {
         })
         .detach();
         cx.notify();
+    }
+    fn review_separate_update(&mut self, cx: &mut Context<Self>) {
+        if self.busy || self.demo || self.prefs_error || self.tab != 1 || self.expire_review(cx) {
+            return;
+        }
+        let Some((id, _)) = self
+            .pending
+            .as_ref()
+            .filter(|p| p.visible(self.tab, self.details.as_deref()))
+            .and_then(Pending::separate)
+        else {
+            return;
+        };
+        let selected = BTreeSet::from([id]);
+        if model::review_ids(&self.data.sections[1], &self.query, &selected) != [id] {
+            return;
+        }
+        self.deferred.save(&self.retry);
+        self.select(1);
+        self.chosen_updates = selected;
+        self.review_updates(cx);
     }
     fn review_updates(&mut self, cx: &mut Context<Self>) {
         if self.busy || self.demo {
@@ -3409,6 +3519,14 @@ impl Render for Desktop {
                 && !self.demo
             {
                 let actions = div().flex().items_center().justify_between();
+                let actions =
+                    if let Some((_, label)) = self.pending.as_ref().and_then(Pending::separate) {
+                        actions.child(button("review-one-update", label, c).on_click(
+                            cx.listener(|this, _, _, cx| this.review_separate_update(cx)),
+                        ))
+                    } else {
+                        actions
+                    };
                 #[cfg(all(
                     feature = "firefox-pilot",
                     any(target_os = "macos", all(windows, target_arch = "x86_64"))

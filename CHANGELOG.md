@@ -1,5 +1,7 @@
 # Unreleased
 
+Start a separate single-app review from a mixed desktop pilot batch and keep retryable skips in the session.
+
 Recognize 13 additional VS Code advisories, including a Windows-only disclosure. Keep the three previous records on their separate fix boundary.
 
 Merge the explicit-tag unsigned Mac preview workflow without creating a tag or publishing a release.
