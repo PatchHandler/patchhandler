@@ -492,7 +492,7 @@ pub fn scan(demo: bool) -> Result<Data, String> {
                             "{} {}\n{}\nReviewed SHA-256 {}",
                             e.id,
                             e.version,
-                            e.state.label(),
+                            e.description(),
                             e.sha256
                         ),
                     );

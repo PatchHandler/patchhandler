@@ -7,6 +7,8 @@ const FILE: &str = "manager-actions.jsonl";
 pub enum State {
     Approved,
     Failed,
+    LaunchFailed,
+    WaitFailed,
     VerificationPending,
     VersionObserved,
     ObservedLater,
@@ -21,6 +23,8 @@ impl State {
                 "Check runtimes. The expected installations could not be confirmed."
             }
             Self::Approved => "No result recorded",
+            Self::LaunchFailed => "Windows could not start WinGet",
+            Self::WaitFailed => "WinGet status unknown. Check for a running installer.",
             Self::Failed => "Installer failed",
             Self::VerificationPending => "Pending verification",
             Self::ObservedLater => "Version detected on recheck",
@@ -39,7 +43,36 @@ pub struct Event {
     pub sha256: String,
     pub state: State,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manager_code: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     python_baseline: Option<String>,
+}
+
+impl Event {
+    pub fn description(&self) -> String {
+        let label = self.state.label();
+        let Some(code) = self.manager_code else {
+            return label.to_owned();
+        };
+        let kind = if matches!(self.state, State::LaunchFailed | State::WaitFailed) {
+            "Windows error"
+        } else {
+            "WinGet exit"
+        };
+        format!("{label} · {kind} {code} (0x{code:08X})")
+    }
+    fn valid_code(&self) -> bool {
+        match self.state {
+            State::Approved | State::ExistingCopy | State::ObservedLater => {
+                self.manager_code.is_none()
+            }
+            State::Failed | State::LaunchFailed | State::WaitFailed => self.manager_code != Some(0),
+            State::VerificationPending | State::VersionObserved | State::Unconfirmed => {
+                self.manager_code.is_none_or(|n| n == 0)
+            }
+            State::CheckRuntimes => true,
+        }
+    }
 }
 
 pub fn history(cache: &Path) -> Result<Vec<Event>> {
@@ -51,7 +84,8 @@ pub fn history(cache: &Path) -> Result<Vec<Event>> {
     let mut events = Vec::new();
     for line in std::str::from_utf8(&raw)?.lines() {
         let event: Event = serde_json::from_str(line)?;
-        if !safe(&event.id, 160)
+        if !event.valid_code()
+            || !safe(&event.id, 160)
             || !safe(&event.version, 240)
             || event.python_baseline.as_ref().is_some_and(|h| {
                 !event.id.starts_with("Python.Python.")
@@ -75,6 +109,7 @@ pub(super) fn record(
     sha: &str,
     state: State,
     baseline: Option<&str>,
+    manager_code: Option<u32>,
 ) -> Result<()> {
     let mut rows = history(cache)?;
     let at = std::time::SystemTime::now()
@@ -87,7 +122,11 @@ pub(super) fn record(
         sha256: sha.into(),
         python_baseline: baseline.map(str::to_owned),
         state,
+        manager_code,
     };
+    if !next.valid_code() {
+        return Err("Inconsistent manager result".into());
+    }
     if rows.last().is_some_and(|e| {
         e.id == id
             && e.version == version
@@ -96,7 +135,11 @@ pub(super) fn record(
                 (e.state, state),
                 (
                     State::Approved,
-                    State::Failed | State::VerificationPending | State::CheckRuntimes
+                    State::Failed
+                        | State::LaunchFailed
+                        | State::WaitFailed
+                        | State::VerificationPending
+                        | State::CheckRuntimes
                 ) | (
                     State::VerificationPending,
                     State::VersionObserved | State::Unconfirmed
@@ -165,7 +208,15 @@ fn recheck_with_scan(
     } else {
         State::ObservedLater
     };
-    record(cache, id, &last.version, &last.sha256, state, baseline)?;
+    record(
+        cache,
+        id,
+        &last.version,
+        &last.sha256,
+        state,
+        baseline,
+        None,
+    )?;
     Ok(state)
 }
 
@@ -295,7 +346,7 @@ fn exact_version_only() {
 fn completed_and_interrupted_actions() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let dir = tmp.path();
-    let write = |state| record(dir, "App.Id", "2.0", &"a".repeat(64), state, None);
+    let write = |state| record(dir, "App.Id", "2.0", &"a".repeat(64), state, None, None);
     write(State::Approved)?;
     write(State::Approved)?;
     write(State::VerificationPending)?;
@@ -323,7 +374,7 @@ fn recheck_preserves_original_receipt() -> Result<()> {
         State::VerificationPending,
         State::Unconfirmed,
     ] {
-        record(dir, "App.Id", "2.0", &sha, state, None)?;
+        record(dir, "App.Id", "2.0", &sha, state, None, None)?;
         let count = history(dir)?.len();
         assert!(recheck(dir, "App.Id", &[], || panic!()).is_err());
         assert!(recheck(dir, "App.Id", &versions, || Err("offline".into())).is_err());
@@ -342,8 +393,8 @@ fn recheck_preserves_original_receipt() -> Result<()> {
         assert_eq!(rows[count].state, State::ObservedLater);
         assert!(recheck(dir, "App.Id", &versions, || panic!()).is_err());
     }
-    record(dir, "App.Id", "2.0", &sha, State::Approved, None)?;
-    record(dir, "App.Id", "2.0", &sha, State::CheckRuntimes, None)?;
+    record(dir, "App.Id", "2.0", &sha, State::Approved, None, None)?;
+    record(dir, "App.Id", "2.0", &sha, State::CheckRuntimes, None, None)?;
     assert!(recheck(dir, "App.Id", &versions, || panic!()).is_err());
     Ok(())
 }
@@ -378,7 +429,7 @@ fn interrupted_python_receipt_retains_baseline() -> Result<()> {
             State::VerificationPending,
             State::Unconfirmed,
         ] {
-            record(dir, id, version, &sha, state, baseline)?;
+            record(dir, id, version, &sha, state, baseline, None)?;
         }
         assert_eq!(
             history(dir)?.last().unwrap().python_baseline.as_deref(),
@@ -401,5 +452,31 @@ fn interrupted_python_receipt_retains_baseline() -> Result<()> {
         assert_eq!(history(dir)?.last().unwrap().state, expected);
         assert!(!std::fs::read_to_string(dir.join(FILE))?.contains("fixture-local-path"));
     }
+    Ok(())
+}
+
+#[test]
+fn manager_code_consistency_and_legacy_receipts() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let write = |state, code| {
+        record(
+            dir.path(),
+            "App.Id",
+            "2.0",
+            &"a".repeat(64),
+            state,
+            None,
+            code,
+        )
+    };
+    write(State::Failed, None)?;
+    assert!(!std::fs::read_to_string(dir.path().join(FILE))?.contains("manager_code"));
+    write(State::Failed, Some(0x8A150001))?;
+    assert!(write(State::Failed, Some(0)).is_err());
+    assert!(write(State::Approved, Some(0)).is_err());
+    assert!(write(State::VersionObserved, Some(1)).is_err());
+    let rows = history(dir.path())?;
+    assert_eq!(rows.len(), 2);
+    assert!(rows[1].description().contains("0x8A150001"));
     Ok(())
 }

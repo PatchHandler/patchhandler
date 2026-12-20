@@ -1,4 +1,5 @@
 # Unreleased
+Record WinGet exit codes and Windows launch or wait errors. Skip remaining batch installs when process completion is unknown.
 Skip unavailable Windows offers before approval and retain failed or expired batch items for fresh review.
 Review up to five Windows package installs in Discover, track sequential progress and see combined outcomes.
 Require matching Windows Firefox registry and executable metadata for update compatibility and receipt checks.
