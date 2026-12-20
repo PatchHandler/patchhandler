@@ -1,4 +1,6 @@
 # Unreleased
+Embed publisher SVGs for the exact Windows Deno and Alacritty listings.
+
 Check a saved PatchHandler update from Settings in builds configured with an independent release key.
 
 Bind saved application archives to the exact reviewed offer and recheck them offline with verify-staged-release.

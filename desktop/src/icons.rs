@@ -46,6 +46,7 @@ impl Icons {
     }
     pub fn needs_backplate(&self, icon: &Arc<Image>) -> bool {
         [
+            "DenoLand.Deno",
             "Rustlang.Rust.MSVC",
             "macos:kiwix",
             "Vivaldi.Vivaldi",
@@ -86,6 +87,11 @@ fn exact_icons_and_credits() {
         for id in fields[2].split(',') {
             assert!(icons.get(id).is_some());
         }
+    }
+    for key in ["DenoLand.Deno", "Alacritty.Alacritty"] {
+        let image = icons.for_row(3, None, Some(Listing::WinGet(key))).unwrap();
+        assert_eq!(icons.needs_backplate(&image), key == "DenoLand.Deno");
+        assert!(icons.get(&format!("{key}.Preview")).is_none());
     }
     let rust = icons
         .update_artwork(&Listing::WinGet("Rustlang.Rust.MSVC"))

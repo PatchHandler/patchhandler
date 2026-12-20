@@ -313,6 +313,7 @@ def build(profile):
                 NSHighResolutionCapable=True)))
         shutil.copyfile(ROOT / "LICENSE", binaries / "LICENSE")
         shutil.copyfile(ROOT / "icons/README.md", binaries / "ICON-CREDITS.md")
+        shutil.copyfile(ROOT / "icons/Alacritty-LICENSE.txt", binaries / "Alacritty-LICENSE.txt")
         catalog = ROOT / "catalog"
         manifest = (catalog / "publication.json").read_bytes()
         for key in ["publication.json", "publication.sig", *json.loads(manifest)["files"]]:
