@@ -217,7 +217,7 @@ fn coverage_records(
     let point: Checkpoint = serde_json::from_slice(&read(&state.join("checkpoint"), 512)?)?;
     let cached = |os: &str, id: &str| -> Result<Bundle> {
         Ok(serde_json::from_slice(&read(
-            &state.join(format!("{os}-{id}.json")),
+            &state.join(point.member(&format!("{os}-{id}.json"))),
             480000,
         )?)?)
     };
@@ -361,10 +361,7 @@ pub fn verify_snapshot(folder: &Path, state: &Path, now: u64) -> Result<Snapshot
     if seen.len() != m.files.len() {
         return Err("unsupported additional catalog files".into());
     }
-    let checkpoint = Checkpoint {
-        sequence: m.sequence,
-        hash: snapshot.digest.clone(),
-    };
+    let checkpoint = Checkpoint::next(m.sequence, snapshot.digest.clone(), prior.as_ref());
     atomic(state, "checkpoint", &serde_json::to_vec(&checkpoint)?)?;
     Ok(snapshot)
 }
@@ -428,6 +425,7 @@ fn index_whole_publication() -> Result<()> {
     );
     assert!(verify_snapshot(catalog, dir.path(), meta.expires).is_err());
     let checkpoint = Checkpoint {
+        alternate: false,
         sequence: snapshot.sequence + 1,
         hash: snapshot.digest,
     };
@@ -484,6 +482,7 @@ fn refreshed_coverage_requires_one_signed_revision() -> Result<()> {
     assert!(discover_coverage(&missing, cache, "windows", now).is_err());
     assert!(discover_coverage(&missing, cache, "macos", meta.expires).is_err());
     let wrong = Checkpoint {
+        alternate: false,
         sequence: meta.sequence,
         hash: "0".repeat(64),
     };

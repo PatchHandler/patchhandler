@@ -214,12 +214,23 @@ fn batch_inner(
         }
         Ok(bytes)
     };
+    // This unlocked hint only saves network requests. Every reused byte must
+    // match the new signed manifest, and the final write rechecks the floor.
+    let hint = read(&cache.join("checkpoint"), 512)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Checkpoint>(&b).ok());
+    let existing = |file: &str| {
+        cache.join(
+            hint.as_ref()
+                .map_or_else(|| file.to_owned(), |p| p.member(file)),
+        )
+    };
     let mut staged = vec![];
     let mut installers = vec![];
     for id in ids {
         let name = path(platform, id)?;
         let cached = format!("{platform}-{id}.json");
-        let old = read(&cache.join(&cached), 480000)
+        let old = read(&existing(&cached), 480000)
             .ok()
             .and_then(|bytes| serde_json::from_slice::<Bundle>(&bytes).ok());
         let (old_shard, old_feed) = old
@@ -244,7 +255,7 @@ fn batch_inner(
                 &verified.files,
             ) {
                 let file = format!("artifact-{platform}-{arch}-{id}.json");
-                let bytes = part(&key, 4096, read(&cache.join(&file), 4096).ok())?;
+                let bytes = part(&key, 4096, read(&existing(&file), 4096).ok())?;
                 let actual: crate::installer::Artifact = serde_json::from_slice(&bytes)?;
                 if !actual.valid() || actual.path() != key || actual.version != record.version {
                     return Err("unexpected installer metadata".into());
@@ -288,11 +299,11 @@ fn batch_inner(
     }
     let checkpoint = point.ok_or("empty catalog response")?;
     for (file, bytes) in installers {
-        atomic(cache, &file, &bytes)?;
+        atomic(cache, &checkpoint.member(&file), &bytes)?;
     }
     for (_, cached, bundle) in staged {
         let data = serde_json::to_vec(&bundle)?;
-        atomic(cache, &cached, &data)?;
+        atomic(cache, &checkpoint.member(&cached), &data)?;
     }
     atomic(cache, "checkpoint", &serde_json::to_vec(&checkpoint)?)?;
     Ok(records)
@@ -389,5 +400,77 @@ fn immutable_fetch() -> Result<()> {
     }
     fs::remove_file(dir.join("checkpoint"))?;
     assert!(preview().is_err());
+    Ok(())
+}
+
+#[test]
+fn interrupted_slot_rotation_preserves_active_files() -> Result<()> {
+    let root = Path::new("catalog");
+    let meta: super::Manifest = serde_json::from_slice(&fs::read(root.join("publication.json"))?)?;
+    let clock = || Ok(meta.issued);
+    let sha = "b".repeat(40);
+    let fetch = |url: &str, _: usize| -> Result<Vec<u8>> {
+        if url == HEAD {
+            return Ok(sha.as_bytes().to_vec());
+        }
+        Ok(fs::read(root.join(url.split_once("/catalog/").unwrap().1))?)
+    };
+    let ids = ["mozilla.firefox", "videolan.vlc"];
+    for alternate in [false, true] {
+        let tmp = tempfile::tempdir()?;
+        let dir = tmp.path();
+        let prior = Checkpoint {
+            sequence: meta.sequence - 1,
+            hash: "a".repeat(64),
+            alternate,
+        };
+        let original = serde_json::to_vec(&prior)?;
+        if !alternate {
+            assert!(!String::from_utf8_lossy(&original).contains("alternate"));
+        }
+        fs::write(dir.join("checkpoint"), &original)?;
+        let destination = Checkpoint::next(meta.sequence, "b".repeat(64), Some(&prior));
+        let bundle = "windows-mozilla.firefox.json";
+        let artifact = "artifact-windows-x64-mozilla.firefox.json";
+        for name in [bundle, artifact] {
+            fs::write(dir.join(prior.member(name)), b"prior bytes")?;
+        }
+        // Force a late write failure after the first bundle and installer.
+        let blocked = dir.join(destination.member("windows-videolan.vlc.json"));
+        fs::create_dir(&blocked)?;
+        assert!(batch(dir, "windows", &ids, &fetch, clock).is_err());
+        assert_eq!(fs::read(dir.join("checkpoint"))?, original);
+        for name in [bundle, artifact] {
+            assert!(dir.join(destination.member(name)).is_file());
+            assert_eq!(fs::read(dir.join(prior.member(name)))?, b"prior bytes");
+        }
+        fs::remove_dir(blocked)?;
+        batch(dir, "windows", &ids, &fetch, clock)?;
+        let missing = dir.join("offline");
+        let (_, cached, feed) = super::lookup(&missing, dir, "windows", ids[0], meta.issued)?;
+        assert!(cached && feed.is_some());
+        let plan = super::plan::preview(
+            &missing,
+            dir,
+            "windows",
+            "x64",
+            &[ids[0].to_owned()],
+            meta.issued,
+        )?;
+        assert!(plan.items()[0].artifact.is_some());
+        let no_parts = |url: &str, n: usize| -> Result<Vec<u8>> {
+            assert!(
+                url == HEAD
+                    || url.ends_with("publication.json")
+                    || url.ends_with("publication.sig")
+            );
+            fetch(url, n)
+        };
+        batch(dir, "windows", &ids, no_parts, clock)?;
+        let active: Checkpoint = serde_json::from_slice(&fs::read(dir.join("checkpoint"))?)?;
+        assert_ne!(active.alternate, alternate);
+        assert_eq!(active.sequence, meta.sequence);
+        assert!(super::lookup(&missing, dir, "windows", ids[0], meta.expires).is_err());
+    }
     Ok(())
 }

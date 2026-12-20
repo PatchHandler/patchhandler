@@ -114,7 +114,7 @@ pub fn preview(
                     return Err(error);
                 };
                 let b: Bundle = serde_json::from_slice(&read(
-                    &cache.join(format!("{platform}-{id}.json")),
+                    &cache.join(checkpoint.member(&format!("{platform}-{id}.json"))),
                     480000,
                 )?)?;
                 let (record, point, _) = b.verify(&name, now, Some(checkpoint))?;
@@ -129,12 +129,13 @@ pub fn preview(
         }
         let manifest = Bundle::authenticate(&b.manifest, &b.signature)?;
         expires = expires.min(manifest.expires);
+        let artifact_name = point.member(&format!("artifact-{platform}-{arch}-{id}.json"));
         checkpoint = Some(point);
         let artifact = if let Some(relative) =
             Artifact::published_path(id, &record.version, platform, arch, &manifest.files)
         {
             let file = if cached {
-                cache.join(format!("artifact-{platform}-{arch}-{id}.json"))
+                cache.join(artifact_name)
             } else {
                 folder.join(&relative)
             };

@@ -82,8 +82,28 @@ fn optional_products_require_complete_pairs() -> Result<()> {
 }
 #[derive(Serialize, Deserialize)]
 struct Checkpoint {
+    // Legacy caches use unprefixed filenames. Only a new revision rotates slots.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    alternate: bool,
     sequence: u64,
     hash: String,
+}
+impl Checkpoint {
+    fn next(sequence: u64, hash: String, prior: Option<&Self>) -> Self {
+        let alternate = prior.is_some_and(|p| p.alternate ^ (p.hash != hash));
+        Self {
+            sequence,
+            hash,
+            alternate,
+        }
+    }
+    fn member(&self, name: &str) -> String {
+        if self.alternate {
+            format!("alternate-{name}")
+        } else {
+            name.into()
+        }
+    }
 }
 #[derive(Serialize, Deserialize)]
 pub struct Bundle {
@@ -153,10 +173,7 @@ impl Bundle {
         {
             return Err("invalid or expired publication".into());
         }
-        let checkpoint = Checkpoint {
-            sequence: m.sequence,
-            hash: hash(&self.manifest),
-        };
+        let checkpoint = Checkpoint::next(m.sequence, hash(&self.manifest), prior);
         if prior.is_some_and(|p| {
             p.sequence > m.sequence || (p.sequence == m.sequence && p.hash != checkpoint.hash)
         }) {
@@ -224,21 +241,23 @@ pub fn lookup(
     let cached = format!("{platform}-{id}.json");
     let candidate = Bundle::local(folder, platform, id).and_then(|b| {
         let (r, c, feed) = b.verify(&name, now, prior.as_ref())?;
-        Ok((b, r, c, feed))
+        atomic(cache, &c.member(&cached), &serde_json::to_vec(&b)?)?;
+        atomic(cache, "checkpoint", &serde_json::to_vec(&c)?)?;
+        Ok((r, false, feed))
     });
     match candidate {
-        Ok((b, r, c, feed)) => {
-            atomic(cache, "checkpoint", &serde_json::to_vec(&c)?)?;
-            atomic(cache, &cached, &serde_json::to_vec(&b)?)?;
-            Ok((r, false, feed))
-        }
+        Ok(value) => Ok(value),
         Err(e) => {
-            if prior.is_none() || !cache.join(&cached).try_exists()? {
+            let Some(active) = prior.as_ref() else {
+                return Err(e);
+            };
+            let cached = active.member(&cached);
+            if !cache.join(&cached).try_exists()? {
                 return Err(e);
             }
             let backup: Bundle = serde_json::from_slice(&read(&cache.join(cached), 480000)?)?;
             let (r, point, feed) = backup.verify(&name, now, prior.as_ref())?;
-            if prior.as_ref().is_none_or(|p| p.hash != point.hash) {
+            if active.hash != point.hash || active.sequence != point.sequence {
                 return Err("incomplete cache publication".into());
             }
             Ok((r, true, feed))

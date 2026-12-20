@@ -435,6 +435,17 @@ pub fn scan(demo: bool, record: bool) -> Result<Data, String> {
                 a.coverage
             ),
         );
+        if let Some(observed) = a.observed {
+            let source = if a.cached {
+                "Verified cache"
+            } else {
+                "Verified catalog"
+            };
+            row.detail.push_str(&format!(
+                "\n{source}    /    Version observed {} min ago",
+                time.saturating_sub(observed) / 60
+            ));
+        }
         if let Some(&p) = hints.get(&index)
             && let Some(d) = &directory
         {

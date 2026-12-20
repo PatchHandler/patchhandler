@@ -1,4 +1,5 @@
 # Unreleased
+Preserve the last committed catalog during interrupted refreshes, and show verified version age in desktop details.
 Check all reviewed Chrome desktop findings, descriptions and priority order in both the original and expanded bulletin.
 Warn when scheduled times overlap quiet hours in desktop Settings and CLI schedule previews.
 Add a one-time native notification test to Settings and the CLI without enabling scheduled alerts.
