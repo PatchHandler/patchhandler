@@ -6,6 +6,7 @@ use std::{collections::BTreeMap, fs};
 #[derive(Serialize)]
 pub struct Candidate {
     pub token: String,
+    bundle_matched: bool,
     pub name: String,
     pub recorded: String,
     pub available: String,
@@ -19,10 +20,49 @@ pub struct Report {
     pub unsupported: usize,
     pub excluded: usize,
     pub protected_branch: usize,
+    pub unconfirmed_receipts: usize,
 }
 impl Report {
+    // A receipt can outlive a bundle or predate a self-update. Exact app
+    // identities may veto stale hints but never create new update permissions.
+    fn reconcile(&mut self, scan: impl FnOnce() -> std::io::Result<crate::inventory::Inventory>) {
+        if !self.items.iter().any(|item| item.app_id().is_some()) {
+            return;
+        }
+        let inventory = scan().ok().filter(|inv| inv.unreadable == 0);
+        let before = self.items.len();
+        self.items.retain_mut(|item| {
+            let Some(id) = item.app_id() else {
+                return true;
+            };
+            let Some(inv) = &inventory else {
+                return false;
+            };
+            let mut copies = inv.instances.iter().filter(|app| app.id == Some(id));
+            let Some(copy) = copies.next() else {
+                return false;
+            };
+            if copies.next().is_some() || copy.source != "Info.plist" {
+                return false;
+            }
+            let Some(installed) = copy.version.as_deref().and_then(crate::numeric) else {
+                return false;
+            };
+            let core = item.recorded.split(',').next().unwrap_or_default();
+            item.bundle_matched = crate::numeric(core) == Some(installed);
+            item.bundle_matched
+        });
+        let removed = before - self.items.len();
+        self.unconfirmed_receipts += removed;
+        self.checked -= removed;
+    }
     pub fn skipped(&self) -> usize {
-        self.unreadable + self.ambiguous + self.unsupported + self.excluded + self.protected_branch
+        self.unreadable
+            + self.ambiguous
+            + self.unsupported
+            + self.excluded
+            + self.protected_branch
+            + self.unconfirmed_receipts
     }
     pub fn summary(&self) -> String {
         format!(
@@ -34,8 +74,13 @@ impl Report {
     }
     pub fn reasons(&self) -> String {
         format!(
-            "{} unavailable entries, {} duplicate tokens, {} unsupported listings or versions, {} excluded, {} protected runtime branches. Receipt versions may differ from self-updated apps.",
-            self.unreadable, self.ambiguous, self.unsupported, self.excluded, self.protected_branch
+            "{} unavailable entries, {} duplicate tokens, {} unsupported listings or versions, {} excluded, {} protected runtime branches, {} receipts without a single matching installed version. Check Installed for apps that updated themselves.",
+            self.unreadable,
+            self.ambiguous,
+            self.unsupported,
+            self.excluded,
+            self.protected_branch,
+            self.unconfirmed_receipts
         )
     }
 }
@@ -111,6 +156,15 @@ fn runtime_family(token: &str) -> Option<&str> {
     .then_some(base)
 }
 impl Candidate {
+    fn app_id(&self) -> Option<&'static str> {
+        crate::known_products()
+            .find(|p| p.2 == self.token)
+            .map(|p| p.0)
+    }
+    pub fn checked_bundle(&self) -> bool {
+        self.bundle_matched
+    }
+
     pub fn protected_runtime(&self) -> bool {
         runtime_family(&self.token).is_some()
     }
@@ -216,6 +270,7 @@ fn compare(
         if old < new {
             report.items.push(Candidate {
                 token,
+                bundle_matched: false,
                 name: name.clone(),
                 recorded,
                 available: available.clone(),
@@ -238,7 +293,7 @@ pub fn available_updates(folder: &Path, cache: &Path) -> Result<Report> {
     }
     let version = std::str::from_utf8(&output.stdout)?.trim();
     let os = system(version.split('.').next().unwrap_or_default())?;
-    compare(
+    let mut report = compare(
         &directory,
         &[
             (Path::new("/opt/homebrew/Caskroom"), true),
@@ -246,7 +301,9 @@ pub fn available_updates(folder: &Path, cache: &Path) -> Result<Report> {
         ],
         os,
         |id, v| policy.excluded(id, v),
-    )
+    )?;
+    report.reconcile(crate::inventory::native_apps);
+    Ok(report)
 }
 
 #[test]
@@ -358,4 +415,67 @@ fn cask_versions_preserve_branches_and_build_labels() -> Result<()> {
         assert_eq!(check(false)?.unsupported, 1);
     }
     Ok(())
+}
+
+#[test]
+fn stale_cask_receipts_never_override_installed_bundles() {
+    use crate::inventory::{Instance, Inventory};
+    let candidate = |token: &str| Candidate {
+        token: token.into(),
+        bundle_matched: false,
+        name: "Example".into(),
+        recorded: "2.0.0,30".into(),
+        available: "3.0.0,50".into(),
+    };
+    let app = |version: Option<&str>| Instance {
+        id: Some("mozilla.firefox"),
+        version: version.map(str::to_owned),
+        staged_version: None,
+        name: "Firefox".into(),
+        identity: "org.mozilla.firefox".into(),
+        source: "Info.plist",
+        scope: "machine",
+        publisher: None,
+        location: Some("private-path".into()),
+    };
+    for (instances, unreadable, keep) in [
+        (vec![app(Some("2.0"))], 0, true),
+        (vec![app(Some("3.0"))], 0, false),
+        (vec![app(Some("1.0"))], 0, false),
+        (vec![app(None)], 0, false),
+        (vec![], 0, false),
+        (vec![app(Some("2.0")), app(Some("2.0"))], 0, false),
+        (vec![app(Some("2.0"))], 1, false),
+    ] {
+        let mut report = Report {
+            items: vec![candidate("firefox"), candidate("firefox@beta")],
+            checked: 2,
+            ..Default::default()
+        };
+        report.reconcile(|| {
+            Ok(Inventory {
+                instances,
+                unreadable,
+            })
+        });
+        assert_eq!(report.checked, 1 + usize::from(keep));
+        assert_eq!(report.items.len(), report.checked);
+        assert_eq!(report.skipped(), usize::from(!keep));
+        assert_eq!(report.items.iter().any(Candidate::checked_bundle), keep);
+        assert!(
+            !serde_json::to_string(&report)
+                .unwrap()
+                .contains("private-path")
+        );
+    }
+    let mut report = Report {
+        items: vec![candidate("inkscape")],
+        checked: 1,
+        ..Default::default()
+    };
+    report.reconcile(|| panic!("unmapped receipts do not need a native scan"));
+    report.items.push(candidate("firefox"));
+    report.checked += 1;
+    report.reconcile(|| Err(std::io::Error::other("unavailable")));
+    assert_eq!(report.unconfirmed_receipts, 1);
 }

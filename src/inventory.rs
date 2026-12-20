@@ -214,7 +214,7 @@ fn mac_id(bundle: &str, release: bool) -> Option<&'static str> {
     }
 }
 #[cfg(target_os = "macos")]
-fn native_apps() -> io::Result<Inventory> {
+pub(crate) fn native_apps() -> io::Result<Inventory> {
     use std::path::PathBuf;
     let home = std::env::var_os("HOME").ok_or_else(|| io::Error::other("HOME missing"))?;
     let mut result = Inventory::default();

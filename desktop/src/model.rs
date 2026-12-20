@@ -1288,6 +1288,11 @@ pub fn additional_updates() -> Result<AdditionalUpdates, String> {
     let skipped = (report.skipped() > 0).then(|| report.reasons());
     let mut rows = Vec::new();
     for item in report.items {
+        let evidence = if item.checked_bundle() {
+            "The installed app version matches the local Homebrew receipt."
+        } else {
+            "The local Homebrew receipt may be older than the app. Check the app's actual version."
+        };
         let mut row = Row::new(
             &item.name,
             format!("{}  →  {}", item.recorded, item.available),
@@ -1297,7 +1302,7 @@ pub fn additional_updates() -> Result<AdditionalUpdates, String> {
                 "Possible update"
             },
             format!(
-                "{}\nRecorded    {}\nCatalog    {}\n\nThe local Homebrew receipt may be older than the app. Check the app’s actual version and use its existing update method. No software was changed.",
+                "{}\nRecorded    {}\nCatalog    {}\n\n{evidence} Use the existing update method. No software was changed.",
                 item.token, item.recorded, item.available
             ),
         );
