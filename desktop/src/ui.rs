@@ -382,6 +382,7 @@ pub struct Desktop {
     progress: Option<model::VerificationProgress>,
     stop_queue: patchhandler::download::QueueStop,
     viewing_progress: bool,
+    deferred: model::DeferredReviews,
     download_results: SessionResults,
     preflight: bool,
     prefs: Preferences,
@@ -754,6 +755,7 @@ impl Desktop {
             progress: None,
             stop_queue: Default::default(),
             viewing_progress: false,
+            deferred: Default::default(),
             download_results: SessionResults::default(),
             preflight: false,
             prefs_error: prefs.is_err(),
@@ -2701,6 +2703,38 @@ impl Render for Desktop {
                     ),
             );
         }
+        let later = self.deferred.count(self.tab);
+        if later > 0 && self.details.is_none() && !self.busy && !self.demo && !self.prefs_error {
+            content = content.child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(
+                        button("resume-review", format!("Review deferred ({later})"), c).on_click(
+                            cx.listener(|this, _, _, cx| {
+                                if !this.busy
+                                    && !this.demo
+                                    && !this.prefs_error
+                                    && this.details.is_none()
+                                {
+                                    this.retry = this.deferred.take(this.tab);
+                                    this.review_retry(cx);
+                                    cx.notify();
+                                }
+                            }),
+                        ),
+                    )
+                    .child(
+                        button("forget-deferred", "Dismiss", c).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.deferred.take(this.tab);
+                                cx.notify();
+                            },
+                        )),
+                    ),
+            );
+        }
         if !self.busy && self.download_results.available(self.tab) && self.details.is_none() {
             content = content.child(
                 button("download-results", "View download results", c)
@@ -2992,6 +3026,23 @@ impl Render for Desktop {
                         cx.notify();
                     })),
                 );
+                if self.pending.is_none() && model::retry_selection(&self.retry).is_some() {
+                    content = content.child(
+                        button("defer-review", "Review later this session", c).on_click(
+                            cx.listener(|this, _, _, cx| {
+                                if !this.busy
+                                    && this.pending.is_none()
+                                    && !this.demo
+                                    && !this.prefs_error
+                                    && let Some(tab) = this.deferred.save(&this.retry)
+                                {
+                                    this.select(tab);
+                                    cx.notify();
+                                }
+                            }),
+                        ),
+                    );
+                }
             }
             if self
                 .pending

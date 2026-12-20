@@ -1,5 +1,7 @@
 # Unreleased
 
+Let users defer failed or skipped downloads and updates until later in the same desktop session. Keep the two review lists separate across later batches.
+
 Add separate Firefox update confirmation to the optional Mac desktop pilot. Block update actions for skipped or mixed selections and keep unsigned disk images blocked.
 
 Explain skipped Mac update suggestions by signed listing, including conflicting receipts, protected branches, affected releases and incomplete installed app evidence.

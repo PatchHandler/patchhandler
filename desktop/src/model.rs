@@ -1381,6 +1381,56 @@ fn import_review_filters_by_identity_installation_and_artifact() {
             .is_empty()
     );
 }
+/// Local to this process. Only product IDs survive deferral.
+#[derive(Default)]
+pub struct DeferredReviews {
+    groups: std::collections::BTreeMap<usize, std::collections::BTreeSet<&'static str>>,
+}
+impl DeferredReviews {
+    pub fn save(&mut self, retry: &[Retry]) -> Option<usize> {
+        let (tab, ids) = retry_selection(retry)?;
+        self.groups.entry(tab).or_default().extend(ids);
+        Some(tab)
+    }
+    pub fn count(&self, tab: usize) -> usize {
+        self.groups.get(&tab).map_or(0, |ids| ids.len())
+    }
+    pub fn take(&mut self, tab: usize) -> Vec<Retry> {
+        self.groups
+            .remove(&tab)
+            .unwrap_or_default()
+            .into_iter()
+            .map(if tab == 1 {
+                Retry::Update
+            } else {
+                Retry::Download
+            })
+            .collect()
+    }
+}
+#[test]
+fn deferred_reviews_preserve_separate_scopes_and_forget_duplicates() {
+    let mut queue = DeferredReviews::default();
+    let update = Retry::Update("mozilla.firefox");
+    let download = Retry::Download("mozilla.firefox");
+    assert_eq!(queue.save(&[update, download]), None);
+    assert_eq!(queue.save(&[]), None);
+    assert_eq!(queue.save(&[update]), Some(1));
+    assert_eq!(
+        queue.save(&[
+            Retry::Skipped("mozilla.firefox"),
+            Retry::Skipped("google.chrome")
+        ]),
+        Some(1)
+    );
+    assert_eq!(queue.save(&[download]), Some(3));
+    assert_eq!(queue.count(1), 2);
+    assert!(queue.take(4).is_empty());
+    assert_eq!(queue.take(1), [Retry::Update("google.chrome"), update]);
+    assert!(queue.take(1).is_empty());
+    assert_eq!(queue.take(3), [download]);
+}
+
 pub fn retry_selection(
     retry: &[Retry],
 ) -> Option<(usize, std::collections::BTreeSet<&'static str>)> {
