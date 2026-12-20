@@ -1,5 +1,7 @@
 # Unreleased
 
+Clear expired download and direct installation reviews on Windows and Mac using the signed plan deadline.
+
 Show the Windows installation confirmation only during its review window. Recheck expired batches in the original order with fresh consent.
 
 Exercise portable Python discovery and scan folder removal in the extracted Windows and Mac packages.

@@ -149,6 +149,9 @@ pub struct InstallRequest {
 }
 #[cfg(feature = "firefox-pilot")]
 impl InstallRequest {
+    pub fn review_seconds(&self, now: u64) -> u64 {
+        self.review.plan.review_seconds(now)
+    }
     pub fn summary(&self) -> &str {
         &self.summary
     }

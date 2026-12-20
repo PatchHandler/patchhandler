@@ -134,8 +134,15 @@ impl Plan {
     pub fn fingerprint(&self) -> Result<String> {
         Ok(hash(&serde_json::to_vec(self)?))
     }
+    pub(crate) fn review_seconds(&self, now: u64) -> u64 {
+        if now < self.created {
+            0
+        } else {
+            self.expires.saturating_sub(now)
+        }
+    }
     pub fn confirm(self, reviewed: &str, now: u64) -> Result<Confirmed> {
-        if now < self.created || now >= self.expires {
+        if self.review_seconds(now) == 0 {
             return Err("approval expired".into());
         }
         if self.fingerprint()? != reviewed {
@@ -375,6 +382,14 @@ fn approval_binds_selection() -> Result<()> {
         }
     }
     let list = make("windows", "x64", &ids)?;
+    assert_eq!(list.review_seconds(now - 1), 0);
+    assert_eq!(list.review_seconds(now), 600);
+    assert_eq!(list.review_seconds(now + 599), 1);
+    assert_eq!(list.review_seconds(now + 600), 0);
+    let mut early = make("windows", "x64", &ids)?;
+    early.expires = now + 3;
+    assert_eq!(early.review_seconds(now + 1), 2);
+    assert_eq!(early.review_seconds(now + 3), 0);
     let digest = list.fingerprint()?;
     assert!(
         make("windows", "x64", &ids[..1])?

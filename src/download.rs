@@ -607,6 +607,9 @@ impl Review {
         request.skipped = skipped;
         Ok(request)
     }
+    pub fn review_seconds(&self, now: u64) -> u64 {
+        self.plan.review_seconds(now)
+    }
     pub fn source(&self) -> audit::Source {
         self.source
     }

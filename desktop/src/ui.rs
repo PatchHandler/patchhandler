@@ -362,6 +362,7 @@ enum WindowsAction {
 pub struct Desktop {
     icons: crate::icons::Icons,
     dark_brand: std::sync::Arc<gpui::Image>,
+    review_timer: Option<gpui::Task<()>>,
     pending: Option<Pending>,
     #[cfg(all(
         feature = "firefox-pilot",
@@ -797,6 +798,7 @@ impl Desktop {
                 gpui::ImageFormat::Svg,
                 dark_mark().into_bytes(),
             )),
+            review_timer: None,
             pending: None,
             #[cfg(all(
                 feature = "firefox-pilot",
@@ -1023,7 +1025,63 @@ impl Desktop {
         .detach();
         cx.notify();
     }
+    fn review_seconds(&self) -> Option<u64> {
+        let now = model::now();
+        if let Some(pending) = &self.pending
+            && pending.visible(self.tab, self.details.as_deref())
+        {
+            return Some(pending.request.review_seconds(now));
+        }
+        #[cfg(all(
+            feature = "firefox-pilot",
+            any(target_os = "macos", all(windows, target_arch = "x86_64"))
+        ))]
+        if let Some((request, _, _)) = &self.install
+            && self.details.as_deref()
+                == Some(review_text(request.summary(), request.is_update()).as_str())
+        {
+            return Some(request.review_seconds(now));
+        }
+        #[cfg(all(
+            feature = "code-pilot",
+            any(target_os = "macos", all(windows, target_arch = "x86_64"))
+        ))]
+        if let Some((request, _, _)) = &self.code_install
+            && self.details.as_deref() == Some(code_review_text(request.summary()).as_str())
+        {
+            return Some(request.review_seconds(now));
+        }
+        None
+    }
+    fn expire_review(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.review_seconds() != Some(0) {
+            return false;
+        }
+        self.pending = None;
+        self.clear_install_reviews();
+        self.details_scroll.set_offset(Default::default());
+        self.details=Some("Review expired. Return to the list and review your selection again. Nothing was downloaded or installed.".into());
+        cx.notify();
+        true
+    }
+    fn watch_review(&mut self, cx: &mut Context<Self>) {
+        if self.expire_review(cx) {
+            return;
+        }
+        let Some(seconds) = self.review_seconds() else {
+            return;
+        };
+        self.review_timer = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_secs(seconds))
+                .await;
+            let _ = this.update(cx, |view, cx| {
+                view.watch_review(cx);
+            });
+        }));
+    }
     fn clear_install_reviews(&mut self) {
+        self.review_timer = None;
         self.evidence = None;
         self.archive = None;
         self.imported = None;
@@ -1432,6 +1490,7 @@ impl Desktop {
                             text
                         }
                     });
+                    view.watch_review(cx);
                 }
                 cx.notify()
             });
@@ -1937,6 +1996,9 @@ impl Desktop {
         any(target_os = "macos", all(windows, target_arch = "x86_64"))
     ))]
     fn review_firefox(&mut self, cx: &mut Context<Self>) {
+        if self.expire_review(cx) {
+            return;
+        }
         if self.busy
             || self.prefs_error
             || self.demo
@@ -1978,6 +2040,7 @@ impl Desktop {
                         }
                         Err(e) => format!("Installation unavailable. {e}"),
                     });
+                    view.watch_review(cx);
                 }
                 cx.notify();
             });
@@ -1994,6 +2057,9 @@ impl Desktop {
         any(target_os = "macos", all(windows, target_arch = "x86_64"))
     ))]
     fn install_firefox(&mut self, cx: &mut Context<Self>) {
+        if self.expire_review(cx) {
+            return;
+        }
         if self.busy || self.prefs_error || self.demo || self.pending.is_some() {
             return;
         }
@@ -2026,6 +2092,9 @@ impl Desktop {
         feature = "code-pilot"
     ))]
     fn review_code(&mut self, cx: &mut Context<Self>) {
+        if self.expire_review(cx) {
+            return;
+        }
         if self.busy
             || self.prefs_error
             || self.demo
@@ -2061,6 +2130,7 @@ impl Desktop {
                         }
                         Err(e) => format!("VS Code installation unavailable. {e}"),
                     });
+                    view.watch_review(cx);
                 }
                 cx.notify();
             });
@@ -2077,6 +2147,9 @@ impl Desktop {
         feature = "code-pilot"
     ))]
     fn install_code(&mut self, cx: &mut Context<Self>) {
+        if self.expire_review(cx) {
+            return;
+        }
         if self.busy
             || self.prefs_error
             || self.demo
@@ -2184,6 +2257,9 @@ impl Desktop {
         cx.notify();
     }
     fn verify(&mut self, cx: &mut Context<Self>) {
+        if self.expire_review(cx) {
+            return;
+        }
         if self.prefs_error || self.demo || self.busy || !matches!(self.tab, 1 | 3) {
             return;
         }
@@ -2311,6 +2387,7 @@ impl Desktop {
                 if view.preflight && view.tab == 3 {
                     view.preflight = false;
                     view.show_preview(arch, result);
+                    view.watch_review(cx);
                 }
                 cx.notify();
             });
