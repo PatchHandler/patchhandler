@@ -8,7 +8,7 @@ pub(crate) struct Preservation {
     family: &'static str,
     instances: Vec<Runtime>,
 }
-fn family(id: &str) -> Option<&'static str> {
+pub(crate) fn family(id: &str) -> Option<&'static str> {
     let product = id.split('.').take(2).collect::<Vec<_>>().join(".");
     Some(match product.as_str() {
         "Python.Python"
@@ -19,7 +19,12 @@ fn family(id: &str) -> Option<&'static str> {
         "PHP.PHP" => "php",
         "Microsoft.DotNet" if id.starts_with("Microsoft.DotNet.SDK.") => "dotnet-sdk",
         "Rustlang.Rust" | "Rustlang.Rustup" => "rust",
-        "EclipseAdoptium.Temurin"
+        "AdoptOpenJDK.OpenJDK"
+        | "IBM.Semeru"
+        | "OpenLogic.OpenJDK"
+        | "SAP.SapMachine"
+        | "ojdkbuild.openjdk"
+        | "EclipseAdoptium.Temurin"
         | "Azul.Zulu"
         | "Azul.ZuluFX"
         | "BellSoft.LibericaJDK"
@@ -423,6 +428,11 @@ mod tests {
             Preservation::check(family, id, version, scan)
         };
         for id in [
+            "AdoptOpenJDK.OpenJDK.17",
+            "IBM.Semeru.17.JDK",
+            "OpenLogic.OpenJDK.17.JDK",
+            "SAP.SapMachine.17.JRE",
+            "ojdkbuild.openjdk.17.jdk",
             "Azul.Zulu.17.JDK",
             "Azul.ZuluFX.17.JRE",
             "BellSoft.LibericaJDK.17.Full",

@@ -229,6 +229,21 @@ fn running(output: &str, windows: bool) -> Option<BTreeSet<&'static str>> {
         };
         count += 1;
         let id = match name.to_ascii_lowercase().as_str() {
+            "python.exe" | "pythonw.exe" | "python3.exe" | "python3w.exe" | "py.exe"
+            | "pyw.exe" | "pymanager.exe"
+                if windows =>
+            {
+                "python"
+            }
+            "java.exe" | "javaw.exe" | "javac.exe" | "jshell.exe" | "javadoc.exe" | "jar.exe"
+                if windows =>
+            {
+                "java"
+            }
+            "node.exe" if windows => "nodejs",
+            "php.exe" | "php-cgi.exe" | "php-win.exe" if windows => "php",
+            "rustc.exe" | "cargo.exe" | "rustup.exe" | "rustdoc.exe" if windows => "rust",
+            "dotnet.exe" | "msbuild.exe" | "vbcscompiler.exe" if windows => "dotnet-sdk",
             "7zfm.exe" | "7zg.exe" | "7z.exe" if windows => "7zip.7zip",
             "notepad++.exe" if windows => "Notepad++.Notepad++",
             "firefox.exe" | "firefox" | "firefox-bin" => "mozilla.firefox",
@@ -883,6 +898,10 @@ fn manager_checks(
         id
     } else if matches!(package, "7zip.7zip" | "Notepad++.Notepad++") {
         package
+    } else if let Some(family) = crate::runtime::parallel::family(package) {
+        // A launcher or shared tool may serve several installed branches.
+        // An image name can veto a handoff, never establish an installation.
+        family
     } else {
         return Ok(());
     };
@@ -2022,4 +2041,44 @@ fn update_verification_keeps_only_reviewed_targets() {
             .len(),
         2
     );
+}
+
+#[test]
+fn manager_runtime_handoffs_skip_shared_tools() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    for (package, exe) in [
+        ("Python.Python.3.14", "PythonW.exe"),
+        ("Python.Python.3.13", "py.exe"),
+        ("Python.PythonInstallManager", "python.exe"),
+        ("OpenJS.NodeJS.LTS", "node.exe"),
+        ("PHP.PHP.NTS.8.4", "php-cgi.exe"),
+        ("Rustlang.Rustup", "Cargo.exe"),
+        ("Microsoft.DotNet.SDK.9", "dotnet.exe"),
+        ("AdoptOpenJDK.OpenJDK.11", "javac.exe"),
+        ("IBM.Semeru.11.JRE", "javaw.exe"),
+        ("OpenLogic.OpenJDK.17.JDK", "java.exe"),
+        ("SAP.SapMachine.17.JRE", "javaw.exe"),
+        ("ojdkbuild.openjdk.11.jdk", "jshell.exe"),
+    ] {
+        let check = |output: &str| {
+            manager_checks(
+                tmp.path(),
+                package,
+                "1.2",
+                || panic!(),
+                || running(output, true),
+            )
+        };
+        let line = format!(r#""{exe}","12","Console""#);
+        assert!(
+            check(&line)
+                .unwrap_err()
+                .to_string()
+                .contains("Skipped while open"),
+            "{package}"
+        );
+        assert!(check("unavailable").is_err());
+        check(&format!(r#""other-{exe}","12","Console""#))?;
+    }
+    Ok(())
 }

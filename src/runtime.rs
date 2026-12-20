@@ -292,6 +292,26 @@ fn java_release(text: &str) -> Option<(String, Option<String>)> {
     Some((version.to_owned(), arch))
 }
 #[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, test))]
+fn windows_java(root: &Path, out: &mut Runtimes) {
+    for vendor in [
+        "Java",
+        "Microsoft",
+        "Eclipse Adoptium",
+        "Amazon Corretto",
+        "Zulu",
+        "BellSoft",
+        "AdoptOpenJDK",
+        "Semeru",
+        "IBM",
+        "OpenLogic",
+        "SapMachine",
+        "ojdkbuild",
+    ] {
+        java(&root.join(vendor), "machine", false, out);
+    }
+}
+
 fn java(root: &Path, scope: &'static str, mac: bool, out: &mut Runtimes) {
     use std::io::Read;
     if root
@@ -370,16 +390,7 @@ pub fn scan() -> Runtimes {
                 for path in directories(&php, &mut out) {
                     php::windows(&path, &mut out);
                 }
-                for vendor in [
-                    "Java",
-                    "Microsoft",
-                    "Eclipse Adoptium",
-                    "Amazon Corretto",
-                    "Zulu",
-                    "BellSoft",
-                ] {
-                    java(&dir.join(vendor), "machine", false, &mut out);
-                }
+                windows_java(&dir, &mut out);
                 sdks(&dir.join("dotnet"), "machine", &mut out)
             }
         }
@@ -568,6 +579,36 @@ fn java_side_by_side_without_execution() -> io::Result<()> {
             .unwrap()
             .1,
         None
+    );
+    Ok(())
+}
+
+#[test]
+fn windows_java_roots_require_release_and_launcher() -> io::Result<()> {
+    use std::fs;
+    let temp = tempfile::tempdir()?;
+    for vendor in [
+        "AdoptOpenJDK",
+        "Semeru",
+        "IBM",
+        "OpenLogic",
+        "SapMachine",
+        "ojdkbuild",
+        "Unrelated",
+    ] {
+        let dir = temp.path().join(vendor).join("jdk17");
+        fs::create_dir_all(dir.join("bin"))?;
+        fs::write(dir.join("bin/java.exe"), b"fixture")?;
+        fs::write(dir.join("release"), r#"JAVA_VERSION="17.0.11""#)?;
+        fs::create_dir_all(temp.path().join(vendor).join("unrelated"))?;
+    }
+    let mut out = Runtimes::default();
+    windows_java(temp.path(), &mut out);
+    assert_eq!(out.instances.len(), 6);
+    assert!(
+        out.instances
+            .iter()
+            .all(|v| v.policy == "preserve" && v.version.as_deref() == Some("17.0.11"))
     );
     Ok(())
 }
