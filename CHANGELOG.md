@@ -1,4 +1,6 @@
 # Unreleased
+Recheck a signed application release's validity after hashing the archive and before recording it as the latest offer.
+
 Keep the latest pending main push in CI while the active Windows, Mac and core checks finish.
 
 Skip Windows package handoffs for 26 more apps when their processes are running, including Signal, KeePass and Wireshark.

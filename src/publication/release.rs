@@ -106,7 +106,7 @@ pub fn review(folder: &Path, cache: &Path) -> Result<Review> {
         std::env::consts::OS,
         std::env::consts::ARCH,
         env!("CARGO_PKG_VERSION"),
-        SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+        || Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs()),
     )
 }
 
@@ -124,7 +124,14 @@ fn authenticate(key: &[u8; 32], sig: &[u8], raw: &[u8]) -> Result<Manifest> {
 }
 
 // Store the original signed offer so an expired checkpoint remains a verifiable floor.
-fn remember(cache: &Path, key: &[u8; 32], m: &Manifest, sig: &[u8], raw: &[u8]) -> Result<()> {
+fn remember(
+    cache: &Path,
+    key: &[u8; 32],
+    m: &Manifest,
+    sig: &[u8],
+    raw: &[u8],
+    clock: impl Fn() -> Result<u64>,
+) -> Result<()> {
     let dir = cache.join("application-releases");
     fs::create_dir_all(&dir)?;
     let _guard = crate::schedule::guard(&dir)?;
@@ -156,6 +163,10 @@ fn remember(cache: &Path, key: &[u8; 32], m: &Manifest, sig: &[u8], raw: &[u8]) 
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
         _ => return Err("invalid application release checkpoint".into()),
     }
+    // Hashing a large archive and waiting for the profile lock can outlast the offer.
+    if !(m.issued..m.expires).contains(&clock()?) {
+        return Err("Release outside its validity window after verification".into());
+    }
     super::atomic(&dir, &name, &candidate)
 }
 
@@ -166,7 +177,7 @@ fn verify(
     os: &str,
     arch: &str,
     current: &str,
-    now: u64,
+    clock: impl Fn() -> Result<u64>,
 ) -> Result<Review> {
     let file = |name: &str| -> Result<_> {
         let path = folder.join(name);
@@ -178,10 +189,10 @@ fn verify(
     let raw = read(&file("release.json")?, 4096)?;
     let sig = read(&file("release.sig")?, 64)?;
     let m = authenticate(key, &sig, &raw)?;
-    let review = eligible(&m, &raw, os, arch, current, now)?;
+    let review = eligible(&m, &raw, os, arch, current, clock()?)?;
     let path = file(archive_name(os)?)?;
     stream(fs::File::open(path)?, &m, std::io::sink())?;
-    remember(cache, key, &m, &sig, &raw)?;
+    remember(cache, key, &m, &sig, &raw, clock)?;
     Ok(review)
 }
 
@@ -441,7 +452,7 @@ mod tests {
             std::env::consts::OS,
             std::env::consts::ARCH,
             "0.0.0",
-            SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+            || Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs()),
         )?;
         assert_eq!(review.version, env!("CARGO_PKG_VERSION"));
         assert_eq!(review.action, "review_only");
@@ -495,7 +506,7 @@ mod tests {
             ("macos", "aarch64", "PatchHandler.tar.gz"),
         ] {
             let state = tmp.path().join("profile");
-            let check = || verify(root, &state, &key, os, arch, "0.1.0", now);
+            let check = || verify(root, &state, &key, os, arch, "0.1.0", || Ok(now));
             let original = json!({"schema":1,"product":"PatchHandler","channel":"stable","platform":os,
         "architecture":arch,"version":"0.2.0","issued":now,"expires":now+3600,"update":2,
         "size":bytes.len(),"sha256":super::super::hash(&bytes)});
@@ -575,7 +586,18 @@ mod tests {
             assert!(copy(&answer, now).is_err());
             assert_eq!(fs::read(&staged)?, b"damaged");
             fs::remove_file(&staged)?;
-            assert!(verify(root, &state, &super::super::PILOT, os, arch, "0.1.0", now).is_err());
+            assert!(
+                verify(
+                    root,
+                    &state,
+                    &super::super::PILOT,
+                    os,
+                    arch,
+                    "0.1.0",
+                    || Ok(now)
+                )
+                .is_err()
+            );
             fs::write(&path, vec![4; bytes.len()])?;
             assert!(check().is_err());
             fs::write(&path, b"short")?;
@@ -619,6 +641,15 @@ mod tests {
             fs::write(&path, b"incomplete")?;
             assert!(check().is_err());
             fs::write(&path, &bytes)?;
+            for finish in [now + 3600, now - 1] {
+                let first = std::cell::Cell::new(true);
+                let failure = verify(root, &state, &key, os, arch, "0.1.0", || {
+                    Ok(if first.replace(false) { now } else { finish })
+                })
+                .err()
+                .expect("offer became invalid during hashing");
+                assert!(failure.to_string().contains("after verification"));
+            }
             write(&original, DOMAIN)?;
             check()?; // Failed archive did not advance the checkpoint.
             copy(&answer, now)?;
@@ -648,7 +679,7 @@ mod tests {
             write(&next, DOMAIN)?;
             check()?;
             let tomorrow = now + 86400;
-            let later = || verify(root, &state, &key, os, arch, "0.1.0", tomorrow);
+            let later = || verify(root, &state, &key, os, arch, "0.1.0", || Ok(tomorrow));
             assert!(later().is_err(), "expired offer");
             let mut renewed = next.clone();
             renewed["update"] = json!(1);

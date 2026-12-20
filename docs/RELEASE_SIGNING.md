@@ -10,6 +10,8 @@ PatchHandler has unsigned development packages. No production release identity o
 
 ## Local archive checks
 
+Review checks the time before reading the archive and again under the profile lock just before writing the signed checkpoint. Expiration or a clock change to before issuance leaves the previous checkpoint intact. Run `cargo test --locked --lib signed_archive_review` for Windows and Mac fixtures using disposable keys. This review does not authorize installation.
+
 Before extracting a locally generated ZIP or tar.gz, `scripts/bundle.py` compares every member name, type and file size against staging. Missing, extra, duplicate and linked entries fail the build. After extraction, the script compares file digests before launching a packaged CLI. Run `python -m unittest discover -s scripts -p test_bundle.py` for synthetic archives on either host. This check relies on a trusted staging tree and does not authenticate a downloaded release.
 
 ## Windows candidate inspection
