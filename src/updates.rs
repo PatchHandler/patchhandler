@@ -182,6 +182,89 @@ impl Review {
     }
 }
 
+// These image names can only veto a Windows handoff. Shared executables
+// may block several editions and never identify the installed package.
+#[cfg(any(windows, target_os = "macos", test))]
+const MANAGER_IMAGES: &[(&str, &[&str])] = &[
+    ("7zip.7zip", &["7zfm.exe", "7zg.exe", "7z.exe"]),
+    ("Notepad++.Notepad++", &["notepad++.exe"]),
+    (
+        "Adobe.Acrobat.Reader.32-bit",
+        &["acrord32.exe", "acrobat.exe"],
+    ),
+    (
+        "Adobe.Acrobat.Reader.64-bit",
+        &["acrord32.exe", "acrobat.exe"],
+    ),
+    ("Adobe.Acrobat.Pro", &["acrobat.exe", "acrord32.exe"]),
+    ("Apple.iTunes", &["itunes.exe"]),
+    (
+        "Docker.DockerDesktop",
+        &["docker desktop.exe", "com.docker.backend.exe"],
+    ),
+    ("Dropbox.Dropbox", &["dropbox.exe"]),
+    ("Flameshot.Flameshot", &["flameshot.exe"]),
+    (
+        "GIMP.GIMP",
+        &["gimp-2.10.exe", "gimp-3.0.exe", "gimp-3.exe"],
+    ),
+    ("GIMP.GIMP.2", &["gimp-2.10.exe"]),
+    ("GIMP.GIMP.3", &["gimp-3.0.exe", "gimp-3.exe"]),
+    ("Git.Git", &["git.exe", "git-bash.exe", "git-cmd.exe"]),
+    ("GitHub.GitHubDesktop", &["githubdesktop.exe"]),
+    ("Google.GoogleDrive", &["googledrivefs.exe"]),
+    ("Inkscape.Inkscape", &["inkscape.exe"]),
+    ("KeePassXCTeam.KeePassXC", &["keepassxc.exe"]),
+    (
+        "Microsoft.PowerToys",
+        &["powertoys.exe", "powertoys.settings.exe"],
+    ),
+    ("Microsoft.Teams", &["ms-teams.exe", "teams.exe"]),
+    ("Microsoft.WindowsTerminal", &["windowsterminal.exe"]),
+    ("Mozilla.Thunderbird", &["thunderbird.exe"]),
+    ("Notion.Notion", &["notion.exe"]),
+    (
+        "PuTTY.PuTTY",
+        &[
+            "putty.exe",
+            "pageant.exe",
+            "plink.exe",
+            "pscp.exe",
+            "psftp.exe",
+            "puttygen.exe",
+        ],
+    ),
+    ("RARLab.WinRAR", &["winrar.exe", "rar.exe", "unrar.exe"]),
+    (
+        "RProject.R",
+        &["r.exe", "rgui.exe", "rterm.exe", "rscript.exe"],
+    ),
+    ("ShareX.ShareX", &["sharex.exe"]),
+    ("Spotify.Spotify", &["spotify.exe"]),
+    ("SumatraPDF.SumatraPDF", &["sumatrapdf.exe"]),
+    ("TeamViewer.TeamViewer", &["teamviewer.exe"]),
+    ("Telegram.TelegramDesktop", &["telegram.exe"]),
+    ("Valve.Steam", &["steam.exe", "steamwebhelper.exe"]),
+    ("Vivaldi.Vivaldi", &["vivaldi.exe"]),
+    ("WinSCP.WinSCP", &["winscp.exe"]),
+    ("qBittorrent.qBittorrent", &["qbittorrent.exe"]),
+    ("voidtools.Everything", &["everything.exe"]),
+];
+
+#[cfg(any(windows, test))]
+fn manager_image_key(package: &str) -> Option<&str> {
+    if MANAGER_IMAGES.iter().any(|(id, _)| *id == package) {
+        Some(package)
+    } else {
+        crate::runtime::parallel::family(package)
+    }
+}
+
+#[cfg(windows)]
+pub(crate) fn has_process_check(package: &str) -> bool {
+    crate::known_products().any(|p| p.1 == package) || manager_image_key(package).is_some()
+}
+
 #[cfg(any(windows, target_os = "macos", test))]
 fn running(output: &str, windows: bool) -> Option<BTreeSet<&'static str>> {
     let mut found = BTreeSet::new();
@@ -228,7 +311,15 @@ fn running(output: &str, windows: bool) -> Option<BTreeSet<&'static str>> {
             path.rsplit('/').next()?
         };
         count += 1;
-        let id = match name.to_ascii_lowercase().as_str() {
+        let image = name.to_ascii_lowercase();
+        if windows {
+            for &(package, names) in MANAGER_IMAGES {
+                if names.contains(&image.as_str()) {
+                    found.insert(package);
+                }
+            }
+        }
+        let id = match image.as_str() {
             "python.exe" | "pythonw.exe" | "python3.exe" | "python3w.exe" | "py.exe"
             | "pyw.exe" | "pymanager.exe"
                 if windows =>
@@ -244,8 +335,6 @@ fn running(output: &str, windows: bool) -> Option<BTreeSet<&'static str>> {
             "php.exe" | "php-cgi.exe" | "php-win.exe" if windows => "php",
             "rustc.exe" | "cargo.exe" | "rustup.exe" | "rustdoc.exe" if windows => "rust",
             "dotnet.exe" | "msbuild.exe" | "vbcscompiler.exe" if windows => "dotnet-sdk",
-            "7zfm.exe" | "7zg.exe" | "7z.exe" if windows => "7zip.7zip",
-            "notepad++.exe" if windows => "Notepad++.Notepad++",
             "firefox.exe" | "firefox" | "firefox-bin" => "mozilla.firefox",
             "chrome.exe" | "google chrome" => "google.chrome",
             "msedge.exe" | "microsoft edge" => "microsoft.edge",
@@ -896,9 +985,7 @@ fn manager_checks(
             return Err("Possible existing copy. Check Installed before trying again.".into());
         }
         id
-    } else if matches!(package, "7zip.7zip" | "Notepad++.Notepad++") {
-        package
-    } else if let Some(family) = crate::runtime::parallel::family(package) {
+    } else if let Some(family) = manager_image_key(package) {
         // A launcher or shared tool may serve several installed branches.
         // An image name can veto a handoff, never establish an installation.
         family
@@ -2081,4 +2168,41 @@ fn manager_runtime_handoffs_skip_shared_tools() -> Result<()> {
         check(&format!(r#""other-{exe}","12","Console""#))?;
     }
     Ok(())
+}
+
+#[test]
+fn manager_image_guards_match_catalog_and_exact_processes() -> Result<()> {
+    let packages: Vec<(String, String, String, u64, u64)> =
+        serde_json::from_str(include_str!("../winget/packages.json"))?;
+    let ids: BTreeSet<_> = packages.iter().map(|p| p.0.as_str()).collect();
+    let mut seen = BTreeSet::new();
+    let tmp = tempfile::tempdir()?;
+    for &(id, names) in MANAGER_IMAGES {
+        assert!(
+            ids.contains(id) && seen.insert(id) && !names.is_empty(),
+            "{id}"
+        );
+        let check = |output: &str| {
+            manager_checks(tmp.path(), id, "1.2", || panic!(), || running(output, true))
+        };
+        assert!(check("unavailable").is_err());
+        for name in names {
+            let row = format!(r#""{}","123","Console""#, name.to_uppercase());
+            assert!(
+                check(&row).unwrap_err().to_string().contains("while open"),
+                "{id}"
+            );
+            check(&format!(r#""other-{name}","123","Console""#))?;
+            assert!(!running(name, false).unwrap().contains(id));
+        }
+    }
+    assert!(manager_image_key("Spotify.Spotify.Beta").is_none());
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+fn native_windows_process_list_is_readable() {
+    let active = processes().expect("Windows task list unavailable or malformed");
+    eprintln!("Recognized {} process guard keys", active.len());
 }

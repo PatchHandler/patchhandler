@@ -1,4 +1,6 @@
 # Unreleased
+Skip 33 more Windows package IDs when matching apps are open and warn when running status cannot be checked.
+
 Add R artwork for Windows and Mac and Kiwix artwork for the Mac cask.
 
 Check Mac release signatures, developer team and notarization before distribution.

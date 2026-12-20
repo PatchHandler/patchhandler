@@ -363,6 +363,7 @@ impl Batch {
                 serde_json::json!({
                     "id":o.id,"version":o.version,"installer_type":o.kind,
                     "url":o.url,"sha256":o.sha,
+                    "process_check":crate::updates::has_process_check(&o.id),
                     "runtime_notice":o.preserve.as_ref().map(Preservation::notice),
                 })
             })
@@ -527,8 +528,13 @@ impl Review {
             .as_ref()
             .map(Preservation::notice)
             .unwrap_or_default();
+        let process_notice = if crate::updates::has_process_check(&o.id) {
+            ""
+        } else {
+            "Close this app first. PatchHandler cannot check whether it is open.\n\n"
+        };
         let summary = format!(
-            "Install {}  |  {}\n\n{notice}Windows Package Manager will run the {} installer. It may request administrator access, install dependencies or change PATH and defaults. No upgrade requested. No automatic rollback.\n\n{}\nSHA-256  {}\n\nWinGet handles download and verification. Publisher signature not independently checked by PatchHandler.",
+            "Install {}  |  {}\n\n{notice}{process_notice}Windows Package Manager will run the {} installer. It may request administrator access, install dependencies or change PATH and defaults. No upgrade requested. No automatic rollback.\n\n{}\nSHA-256  {}\n\nWinGet handles download and verification. Publisher signature not independently checked by PatchHandler.",
             o.id, o.version, o.kind, o.url, o.sha
         );
         Ok(Self {
@@ -751,6 +757,27 @@ mod workflow {
             sha: "e".repeat(64),
             kind: "msi".into(),
         }
+    }
+    #[test]
+    fn process_coverage_matches_visible_review_and_json() -> Result<()> {
+        for (id, covered) in [
+            ("Spotify.Spotify", true),
+            ("Mozilla.Firefox", true),
+            ("Python.Python.3.14", true),
+            ("Demo.App", false),
+        ] {
+            let batch = Batch::collect(&[id.to_string()], |package| {
+                let mut offer = sample();
+                offer.id = package.to_string();
+                Review::from_offer(offer, |_| Ok(None))
+            })?;
+            assert_eq!(batch.preview()["ready"][0]["process_check"], covered);
+            assert_eq!(
+                batch.summary().contains("cannot check whether it is open"),
+                !covered
+            );
+        }
+        Ok(())
     }
     #[test]
     fn existing_copy_cannot_get_an_install_confirmation() {
