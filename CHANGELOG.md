@@ -1,4 +1,6 @@
 # Unreleased
+Detect and preserve separate Conda Python environments on Windows and macOS without executing interpreters.
+
 Protect existing Python installations during Windows reviews for 15 additional distribution packages and skip ambiguous version suggestions.
 
 Keep Mac receipt suggestions for Flutter, Mono, Julia, R and additional SDKs within their major and minor series. Skip ambiguous Python distribution upgrades.
