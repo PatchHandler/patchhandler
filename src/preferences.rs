@@ -19,6 +19,8 @@ pub struct Preferences {
     pub security_alerts: bool,
     #[serde(default)]
     pub quiet_nights: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    quiet_hours: Option<[u8; 2]>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub plugged_in_only: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -35,6 +37,7 @@ impl Default for Preferences {
             update_alerts: false,
             security_alerts: false,
             quiet_nights: false,
+            quiet_hours: None,
             plugged_in_only: false,
             unmetered_only: false,
         }
@@ -46,6 +49,8 @@ pub enum Change {
     UpdateAlerts,
     SecurityAlerts,
     QuietNights,
+    QuietStart,
+    QuietEnd,
     PluggedInOnly,
     UnmeteredOnly,
     Theme,
@@ -54,6 +59,19 @@ pub enum Change {
 }
 
 impl Preferences {
+    pub fn quiet_hours(self) -> [u8; 2] {
+        self.quiet_hours.unwrap_or([22, 8])
+    }
+    pub fn quiet_at(self, hour: u8) -> bool {
+        let [start, end] = self.quiet_hours();
+        self.quiet_nights
+            && if start < end {
+                (start..end).contains(&hour)
+            } else {
+                hour >= start || hour < end
+            }
+    }
+
     pub fn load(dir: &Path) -> io::Result<Self> {
         let path = dir.join("preferences.json");
         if !path.try_exists()? {
@@ -68,7 +86,11 @@ impl Preferences {
             return Err(io::Error::other("preferences too large"));
         }
         let value: Self = serde_json::from_slice(&bytes)?;
-        if value.schema != 1
+        let [start, end] = value.quiet_hours();
+        if start >= 24
+            || end >= 24
+            || start == end
+            || value.schema != 1
             || !matches!(value.workers, 1 | 2 | 4)
             || !matches!(value.rate_mib, 0 | 1 | 5 | 10)
         {
@@ -91,6 +113,17 @@ impl Preferences {
             Change::UnmeteredOnly => self.unmetered_only = !self.unmetered_only,
             Change::PluggedInOnly => self.plugged_in_only = !self.plugged_in_only,
             Change::QuietNights => self.quiet_nights = !self.quiet_nights,
+            Change::QuietStart | Change::QuietEnd => {
+                let mut hours = self.quiet_hours();
+                let index = usize::from(matches!(change, Change::QuietEnd));
+                loop {
+                    hours[index] = (hours[index] + 1) % 24;
+                    if hours[0] != hours[1] {
+                        break;
+                    }
+                }
+                self.quiet_hours = (hours != [22, 8]).then_some(hours);
+            }
             Change::Theme => self.light = !self.light,
             Change::Workers => {
                 self.workers = match self.workers {
@@ -168,6 +201,37 @@ fn unsupported_preferences_are_preserved() -> io::Result<()> {
         std::fs::write(&path, &bad)?;
         assert!(Preferences::update(temp.path(), Change::Theme).is_err());
         assert_eq!(std::fs::read_to_string(&path)?, bad);
+    }
+    Ok(())
+}
+
+#[test]
+fn custom_quiet_hours() -> io::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let dir = temp.path();
+    assert!(!Preferences::default().quiet_at(23));
+    Preferences::update(dir, Change::QuietNights)?;
+    for _ in 0..2 {
+        Preferences::update(dir, Change::QuietStart)?;
+    }
+    Preferences::update(dir, Change::QuietEnd)?;
+    let prefs = Preferences::load(dir)?;
+    assert_eq!(prefs.quiet_hours(), [0, 9]);
+    assert!(prefs.quiet_at(0) && prefs.quiet_at(8));
+    assert!(!prefs.quiet_at(9) && !prefs.quiet_at(23));
+    let mut p = prefs;
+    for _ in 0..9 {
+        p = p.changed(Change::QuietStart);
+    }
+    assert_eq!(p.quiet_hours(), [10, 9]);
+    assert!(p.quiet_at(23) && p.quiet_at(0) && !p.quiet_at(9));
+    assert_eq!(p.changed(Change::QuietEnd).quiet_hours(), [10, 11]);
+    let path = dir.join("preferences.json");
+    for invalid in [[1, 1], [24, 8], [0, 25]] {
+        let mut bad = prefs;
+        bad.quiet_hours = Some(invalid);
+        std::fs::write(&path, serde_json::to_vec(&bad)?)?;
+        assert!(Preferences::load(dir).is_err());
     }
     Ok(())
 }

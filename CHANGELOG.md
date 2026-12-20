@@ -1,4 +1,5 @@
 # Unreleased
+Set local quiet hours for scheduled alerts in desktop Settings.
 Allow stopping queued verification downloads while active checks finish.
 Frame tray counts and the all-clear check with the PatchHandler window mark.
 Require a matching per-user Windows VS Code installation when checking installer history.
