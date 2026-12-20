@@ -1,4 +1,6 @@
 # Unreleased
+Add local signed release review and archive staging to Settings for clients with independent release trust configured.
+
 Show why a scheduled refresh used saved data in desktop History, CLI and inventory-authorized MCP history.
 
 Review eligible apps directly from an imported desktop list while keeping manual selections separate.

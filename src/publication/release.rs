@@ -37,6 +37,54 @@ pub struct Review {
     action: &'static str,
 }
 
+pub fn configured() -> bool {
+    RELEASE_KEY.is_some_and(|key| key != super::PILOT)
+}
+
+/// Bind a desktop confirmation to the signed offer, source and profile.
+pub struct ArchiveRequest {
+    folder: std::path::PathBuf,
+    cache: std::path::PathBuf,
+    reviewed: Review,
+}
+impl ArchiveRequest {
+    pub fn prepare(folder: std::path::PathBuf, cache: std::path::PathBuf) -> Result<Self> {
+        let reviewed = review(&folder, &cache)?;
+        Ok(Self {
+            folder,
+            cache,
+            reviewed,
+        })
+    }
+    pub fn summary(&self) -> String {
+        let r = &self.reviewed;
+        format!(
+            "PatchHandler {}   /   {}\n\n{} bytes\nSHA-256  {}\n\nSave a verified archive in your local PatchHandler profile. The running app and your settings will stay unchanged. Installation requires a separate platform signature check and approval.",
+            r.version, r.revision, r.size, r.sha256
+        )
+    }
+    pub fn save(self, displayed: &str) -> Result<()> {
+        let key = RELEASE_KEY.ok_or("No application release key")?;
+        if key == super::PILOT {
+            return Err("Catalog key cannot authorize application releases".into());
+        }
+        self.save_with(displayed, &key, || {
+            Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs())
+        })
+    }
+    fn save_with(
+        self,
+        displayed: &str,
+        key: &[u8; 32],
+        clock: impl Fn() -> Result<u64>,
+    ) -> Result<()> {
+        if self.summary() != displayed {
+            return Err("Release review changed".into());
+        }
+        stage_verified(&self.reviewed, &self.folder, &self.cache, key, clock)
+    }
+}
+
 pub fn review(folder: &Path, cache: &Path) -> Result<Review> {
     let key = RELEASE_KEY.ok_or("Application release trust is not configured in this build.")?;
     if key == super::PILOT {
@@ -228,6 +276,16 @@ fn stage(
     {
         return Err("Staging cancelled".into());
     }
+    stage_verified(review, folder, cache, key, clock)
+}
+
+fn stage_verified(
+    review: &Review,
+    folder: &Path,
+    cache: &Path,
+    key: &[u8; 32],
+    clock: impl Fn() -> Result<u64>,
+) -> Result<()> {
     let dir = cache.join("application-releases");
     let _guard = crate::schedule::guard(&dir)?;
     let regular = |path: &Path| -> Result<fs::File> {
@@ -383,6 +441,29 @@ mod tests {
                 .is_err()
             );
             assert!(!staged.exists());
+            let desktop = || -> Result<ArchiveRequest> {
+                Ok(ArchiveRequest {
+                    folder: root.into(),
+                    cache: state.clone(),
+                    reviewed: check()?,
+                })
+            };
+            let summary = desktop()?.summary();
+            assert!(summary.contains(&result.sha256));
+            assert!(
+                desktop()?
+                    .save_with("different review", &key, || Ok(now))
+                    .is_err()
+            );
+            assert!(
+                desktop()?
+                    .save_with(&summary, &key, || Ok(now + 3600))
+                    .is_err()
+            );
+            assert!(!staged.exists());
+            desktop()?.save_with(&summary, &key, || Ok(now))?;
+            assert_eq!(fs::read(&staged)?, bytes);
+            fs::remove_file(&staged)?;
             copy(&answer, now)?;
             copy(&answer, now)?;
             assert_eq!(fs::read(&staged)?, bytes);

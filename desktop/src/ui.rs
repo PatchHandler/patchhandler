@@ -268,6 +268,7 @@ pub struct Desktop {
 
     query: String,
     chosen_updates: BTreeSet<&'static str>,
+    archive: Option<patchhandler::publication::release::ArchiveRequest>,
     imported: Option<model::ImportedList>,
     queue: BTreeSet<&'static str>,
     #[cfg(windows)]
@@ -553,6 +554,7 @@ impl Desktop {
 
             query: String::new(),
             chosen_updates: BTreeSet::new(),
+            archive: None,
             imported: None,
             queue: BTreeSet::new(),
             #[cfg(windows)]
@@ -572,6 +574,67 @@ impl Desktop {
         };
         result.reload(cx);
         result
+    }
+    fn release_archive(&mut self, folder: Option<std::path::PathBuf>, cx: &mut Context<Self>) {
+        use patchhandler::publication::release::{ArchiveRequest, configured};
+        if !configured()
+            || !self.reports.is_empty()
+            || self.demo
+            || self.tab != 5
+            || self.busy
+            || self.daily_wait
+        {
+            return;
+        }
+        let (message, request) = if folder.is_some() {
+            if self.details.is_some() {
+                return;
+            }
+            ("Checking the release signature and archive...", None)
+        } else {
+            let Some(request) = self.archive.take() else {
+                return;
+            };
+            let Some(displayed) = self
+                .details
+                .clone()
+                .filter(|text| *text == request.summary())
+            else {
+                return;
+            };
+            ("Saving the verified archive...", Some((request, displayed)))
+        };
+        self.clear_install_reviews();
+        self.busy = true;
+        self.details_scroll.set_offset(Default::default());
+        self.details = Some(message.into());
+        let work = cx.background_executor().spawn(async move {
+            match (folder, request) {
+                (Some(path), None) => ArchiveRequest::prepare(path, model::cache()?)
+                    .map(Some)
+                    .map_err(|e| e.to_string()),
+                (None, Some((offer, displayed))) => offer
+                    .save(&displayed)
+                    .map(|_| None)
+                    .map_err(|e| e.to_string()),
+                _ => Err("Release selection changed.".to_string()),
+            }
+        });
+        cx.spawn(async move |this,cx|{
+            let result=work.await;
+            let _=this.update(cx,|view,cx|{
+                view.busy=false;
+                if view.tab==5 && view.details.as_deref()==Some(message) {
+                    view.details=Some(match result {
+                        Ok(Some(offer))=>{let summary=offer.summary();view.archive=Some(offer);summary}
+                        Ok(None)=>"Verified archive saved. PatchHandler is still running the current version.".into(),
+                        Err(e)=>format!("Release unavailable. {e}"),
+                    });
+                }
+                cx.notify();
+            });
+        }).detach();
+        cx.notify();
     }
     fn open_report(&mut self, report: crate::ReportView, cx: &mut Context<Self>) {
         self.host_task(report.title, "Reading report...", report.read, cx)
@@ -627,6 +690,7 @@ impl Desktop {
         cx.notify();
     }
     fn clear_install_reviews(&mut self) {
+        self.archive = None;
         self.imported = None;
         #[cfg(all(
             feature = "firefox-pilot",
@@ -2137,6 +2201,19 @@ impl Render for Desktop {
                         .rounded_md()
                         .child(details.clone()),
                 );
+            if self.tab == 5
+                && !self.busy
+                && self
+                    .archive
+                    .as_ref()
+                    .is_some_and(|r| r.summary() == *details)
+            {
+                content =
+                    content
+                        .child(button("save-release", "Save verified archive", c).on_click(
+                            cx.listener(|this, _, _, cx| this.release_archive(None, cx)),
+                        ));
+            }
             if let Some(list) = &self.imported
                 && self.tab == 3
                 && !self.busy
@@ -2375,6 +2452,44 @@ impl Render for Desktop {
             let mut settings = div().flex().flex_col().gap_3();
             settings = settings.child(div().p_4().bg(rgb(c.panel)).rounded_md().child("Checks\n\nAutomatic installs are off. Existing runtimes and developer tools are preserved. Scan history stores counts on this device.\n\nKeyboard: Tab moves between controls. Control-Tab switches sections. Escape focuses the main view; type to filter, use arrows to move, Enter for details and Space to select updates or apps. Page Up/Down and Home/End scroll Settings. F5 checks for updates. F6 opens downloads."));
             if !self.demo {
+                if self.reports.is_empty()
+                    && patchhandler::publication::release::configured()
+                    && !self.busy
+                    && !self.daily_wait
+                {
+                    settings = settings.child(
+                        div().p_4().bg(rgb(c.panel)).rounded_md().child(
+                            self.settings_button(
+                                "review-release",
+                                "Review PatchHandler update",
+                                c,
+                                cx,
+                            )
+                            .on_click(cx.listener(|_, _, _, cx| {
+                                let picker = cx.prompt_for_paths(gpui::PathPromptOptions {
+                                    files: false,
+                                    directories: true,
+                                    multiple: false,
+                                    prompt: Some("Choose release folder".into()),
+                                });
+                                cx.spawn(async move |this, cx| {
+                                    let picked = picker.await;
+                                    let _ = this.update(cx, |view, cx| match picked {
+                                        Ok(Ok(Some(mut paths))) if paths.len() == 1 => {
+                                            view.release_archive(paths.pop(), cx)
+                                        }
+                                        Ok(Ok(_)) => (),
+                                        _ => {
+                                            view.data.summary = "Folder picker unavailable".into();
+                                            cx.notify();
+                                        }
+                                    });
+                                })
+                                .detach();
+                            })),
+                        ),
+                    );
+                }
                 if let Some(folders) = &self.data.folders {
                     let mut panel =
                         div()
