@@ -229,6 +229,14 @@ fn scheduled_refresh_stays_offline_without_duplicate_history() {
     assert_eq!(ScanMode::Online { manual: true }.sync(false), Some(true));
     assert_eq!(ScanMode::Online { manual: false }.sync(true), None);
 }
+#[cfg(windows)]
+enum WindowsAction {
+    Selection,
+    Imported(Vec<String>),
+    Single(String),
+    Confirm,
+}
+
 pub struct Desktop {
     icons: crate::icons::Icons,
     dark_brand: std::sync::Arc<gpui::Image>,
@@ -285,7 +293,9 @@ pub struct Desktop {
     #[cfg(windows)]
     manager_ids: Vec<String>,
     #[cfg(windows)]
-    manager_review: Option<patchhandler::publication::winget::handoff::Batch>,
+    windows_groups: Option<model::WindowsGroups>,
+    #[cfg(windows)]
+    manager_review: Option<(patchhandler::publication::winget::handoff::Batch, bool)>,
     details: Option<String>,
     evidence: Option<(model::AdvisoryDetails, bool)>,
     detail_target: Option<(&'static str, String)>,
@@ -572,6 +582,8 @@ impl Desktop {
             manager_results: None,
             #[cfg(windows)]
             manager_ids: Vec::new(),
+            #[cfg(windows)]
+            windows_groups: None,
             #[cfg(windows)]
             manager_review: None,
             details: None,
@@ -1081,26 +1093,36 @@ impl Desktop {
         cx.notify();
     }
     #[cfg(windows)]
-    fn manager_action(&mut self, selection: Option<Vec<String>>, cx: &mut Context<Self>) {
+    fn manager_action(&mut self, action: WindowsAction, cx: &mut Context<Self>) {
         if self.tab != 3 || self.busy || self.demo || self.prefs_error {
             return;
         }
         let Ok(cache) = model::cache() else { return };
         let folder = model::catalog();
-        let (offer, approval) = if let Some(ids) = selection {
-            if self.details.is_some() || ids.is_empty() {
-                return;
+        let (offer, approval, from_selection) = match action {
+            WindowsAction::Confirm => {
+                let Some((review, from_selection)) = self.manager_review.take() else {
+                    return;
+                };
+                if self.details.as_deref() != Some(review.summary()) {
+                    return;
+                }
+                (
+                    None,
+                    Some((review, self.details.clone().unwrap())),
+                    from_selection,
+                )
             }
-            (Some(ids), None)
-        } else {
-            let Some(review) = self.manager_review.take() else {
-                return;
-            };
-            if self.details.as_deref() != Some(review.summary()) {
-                return;
-            }
-            (None, Some((review, self.details.clone().unwrap())))
+            _ if self.details.is_some() => return,
+            WindowsAction::Selection => (Some(self.manager_ids.clone()), None, true),
+            WindowsAction::Imported(ids) => (Some(ids), None, false),
+            WindowsAction::Single(id) => (Some(vec![id]), None, false),
         };
+        if offer.as_ref().is_some_and(|ids| {
+            ids.is_empty() || ids.len() > patchhandler::publication::winget::handoff::Batch::LIMIT
+        }) {
+            return;
+        }
         let title = if approval.is_some() {
             "Waiting for Windows installer…"
         } else {
@@ -1153,12 +1175,14 @@ impl Desktop {
                 let message = match result {
                     Ok(Outcome::Review(review)) if active => {
                         let summary = review.summary().to_owned();
-                        view.manager_review = Some(*review);
+                        view.manager_review = Some((*review, from_selection));
                         summary
                     }
                     Ok(Outcome::Review(_)) => "Review cancelled".into(),
                     Ok(Outcome::Finished(report)) => {
-                        view.manager_ids = report.retry;
+                        if from_selection || view.manager_ids.is_empty() {
+                            view.manager_ids = report.retry;
+                        }
                         report.message
                     }
                     Err(e) => e,
@@ -1442,6 +1466,11 @@ impl Desktop {
                     &self.data.sections[3],
                 );
                 let text = preview.text.clone();
+                #[cfg(windows)]
+                {
+                    self.windows_groups = model::WindowsGroups::new(preview.windows.clone())
+                        .filter(|groups| groups.count() > 1);
+                }
                 self.imported = Some(preview);
                 text
             }
@@ -2218,6 +2247,36 @@ impl Render for Desktop {
                 )),
             );
         }
+        #[cfg(windows)]
+        if self.tab == 3 && !self.busy && self.details.is_none() && self.windows_groups.is_some() {
+            content = content.child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(
+                        button("resume-groups", "Imported Windows groups", c).on_click(
+                            cx.listener(|this, _, _, cx| {
+                                if !this.busy && this.tab == 3 && this.details.is_none() {
+                                    this.select(3);
+                                    this.details = this
+                                        .windows_groups
+                                        .as_ref()
+                                        .map(model::WindowsGroups::text);
+                                    cx.notify();
+                                }
+                            }),
+                        ),
+                    )
+                    .child(
+                        button("clear-groups", "Clear import", c).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.windows_groups = None;
+                                cx.notify();
+                            },
+                        )),
+                    ),
+            );
+        }
         if !self.busy && self.unread_results.is_some() && self.details.is_none() {
             content = content.child(
                 button("download-results", "View results", c)
@@ -2335,34 +2394,84 @@ impl Render for Desktop {
                         ));
             }
             #[cfg(windows)]
-            if let Some(list) = &self.imported
-                && self.tab == 3
-                && !self.busy
-                && !self.demo
-                && !self.prefs_error
-                && list.text == *details
-                && !list.windows.is_empty()
-            {
-                content = content.child(
-                    button(
-                        "review-import-windows",
-                        format!("Review Windows installs ({})", list.windows.len()),
-                        c,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        if !this.busy
-                            && this.tab == 3
-                            && !this.demo
-                            && !this.prefs_error
-                            && let Some(list) = this.imported.take()
-                            && this.details.as_ref() == Some(&list.text)
-                            && !list.windows.is_empty()
-                        {
-                            this.details = None;
-                            this.manager_action(Some(list.windows), cx);
+            if self.tab == 3 && !self.busy && !self.demo && !self.prefs_error {
+                if let Some(groups) = &self.windows_groups
+                    && groups.text() == *details
+                {
+                    let mut buttons = div().flex().flex_wrap().gap_2();
+                    for (forward, key, label) in [
+                        (false, "group-prev", "Previous group"),
+                        (true, "group-next", "Next group"),
+                    ] {
+                        if groups.can_move(forward) {
+                            buttons = buttons.child(button(key, label, c).on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    if !this.busy
+                                        && let Some(groups) = &mut this.windows_groups
+                                        && let Some(visible) = this.details.as_deref()
+                                        && let Some(next) = groups.move_page(forward, visible)
+                                    {
+                                        this.details = Some(next);
+                                        this.details_scroll.set_offset(Default::default());
+                                        cx.notify();
+                                    }
+                                },
+                            )));
                         }
-                    })),
-                );
+                    }
+                    content = content.child(
+                        buttons.child(
+                            button(
+                                "review-group",
+                                format!("Review Windows installs ({})", groups.current().len()),
+                                c,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.tab == 3
+                                    && !this.busy
+                                    && !this.demo
+                                    && !this.prefs_error
+                                    && let Some(groups) = &this.windows_groups
+                                    && let Some(visible) = this.details.as_deref()
+                                    && let Some(ids) = groups.selection(visible)
+                                {
+                                    this.details = None;
+                                    this.manager_action(WindowsAction::Imported(ids), cx);
+                                }
+                            })),
+                        ),
+                    );
+                } else if let Some(list) = &self.imported
+                    && list.text == *details
+                    && !list.windows.is_empty()
+                {
+                    let label = if self.windows_groups.is_some() {
+                        "Choose Windows group".to_owned()
+                    } else {
+                        format!("Review Windows installs ({})", list.windows.len())
+                    };
+                    content = content.child(button("review-import-windows", label, c).on_click(
+                        cx.listener(|this, _, _, cx| {
+                            if !this.busy
+                                && this.tab == 3
+                                && !this.demo
+                                && !this.prefs_error
+                                && let Some(list) = this.imported.take()
+                                && this.details.as_ref() == Some(&list.text)
+                                && !list.windows.is_empty()
+                            {
+                                this.details_scroll.set_offset(Default::default());
+                                if let Some(groups) = &this.windows_groups {
+                                    this.details = Some(groups.text());
+                                    cx.notify();
+                                } else {
+                                    this.details = None;
+                                    this.manager_action(WindowsAction::Imported(list.windows), cx);
+                                }
+                            }
+                        }),
+                    ));
+                }
             }
             if let Some(list) = &self.imported
                 && self.tab == 3
@@ -2399,14 +2508,13 @@ impl Render for Desktop {
                 && self
                     .manager_review
                     .as_ref()
-                    .is_some_and(|r| r.summary() == details)
+                    .is_some_and(|(r, _)| r.summary() == details)
             {
-                content = content.child(
-                    div().flex().justify_end().child(
-                        button("manager-install", "Confirm installation", c)
-                            .on_click(cx.listener(|this, _, _, cx| this.manager_action(None, cx))),
-                    ),
-                );
+                content = content.child(div().flex().justify_end().child(
+                    button("manager-install", "Confirm installation", c).on_click(cx.listener(
+                        |this, _, _, cx| this.manager_action(WindowsAction::Confirm, cx),
+                    )),
+                ));
             }
             if let Some(action) = self.action
                 && self.tab == 5
@@ -3127,166 +3235,165 @@ impl Render for Desktop {
                     if rows.len() == 1 { "match" } else { "matches" }
                 )
             };
-            content = content.child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        div()
-                            .id("list-summary")
-                            .role(gpui::Role::Status)
-                            .aria_label(status.clone())
-                            .text_sm()
-                            .text_color(rgb(c.muted))
-                            .child(status),
-                    )
-                    .when(self.tab == 1 && !self.demo && !self.busy, |el| {
-                        #[cfg(any(windows, target_os = "macos"))]
-                        let el = el.when(
-                            self.extra.as_ref().is_some_and(|e| e.skipped.is_some()),
+            content =
+                content.child(
+                    div()
+                        .flex()
+                        .justify_between()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            div()
+                                .id("list-summary")
+                                .role(gpui::Role::Status)
+                                .aria_label(status.clone())
+                                .text_sm()
+                                .text_color(rgb(c.muted))
+                                .child(status),
+                        )
+                        .when(self.tab == 1 && !self.demo && !self.busy, |el| {
+                            #[cfg(any(windows, target_os = "macos"))]
+                            let el = el.when(
+                                self.extra.as_ref().is_some_and(|e| e.skipped.is_some()),
+                                |el| {
+                                    el.child(button("skipped-updates", "Why skipped?", c).on_click(
+                                        cx.listener(|this, _, _, cx| {
+                                            this.details =
+                                                this.extra.as_ref().and_then(|e| e.skipped.clone());
+                                            cx.notify();
+                                        }),
+                                    ))
+                                },
+                            );
+                            #[cfg(any(windows, target_os = "macos"))]
+                            return el.child(
+                                button(
+                                    "check-more",
+                                    if self.extra.is_some() {
+                                        "Back to updates"
+                                    } else {
+                                        "Check more apps"
+                                    },
+                                    c,
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| this.check_more(cx))),
+                            );
+                            #[cfg(not(any(windows, target_os = "macos")))]
+                            el
+                        })
+                        .when(
+                            self.tab == 1
+                                && self.extra.is_none()
+                                && !self.demo
+                                && !self.busy
+                                && count > 0,
                             |el| {
-                                el.child(button("skipped-updates", "Why skipped?", c).on_click(
+                                el.child(button("review-updates", review_label, c).on_click(
+                                    cx.listener(|this, _, _, cx| this.review_updates(cx)),
+                                ))
+                            },
+                        )
+                        .when(
+                            self.tab == 4 && cfg!(target_os = "macos") && !self.demo && !self.busy,
+                            |el| {
+                                el.child(
+                                    button(
+                                        "receipts",
+                                        if self.packages.is_some() {
+                                            "Scan history"
+                                        } else {
+                                            "Installer receipts"
+                                        },
+                                        c,
+                                    )
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| {
+                                            this.package_history(None, cx)
+                                        }),
+                                    ),
+                                )
+                            },
+                        )
+                        .when(
+                            self.tab == 0 && self.data.scan_details.is_some() && !self.busy,
+                            |el| {
+                                el.child(button("scan-coverage", "Scan coverage", c).on_click(
                                     cx.listener(|this, _, _, cx| {
-                                        this.details =
-                                            this.extra.as_ref().and_then(|e| e.skipped.clone());
+                                        let details = this.data.scan_details.clone();
+                                        this.select(0);
+                                        this.details = details;
                                         cx.notify();
                                     }),
                                 ))
                             },
-                        );
-                        #[cfg(any(windows, target_os = "macos"))]
-                        return el.child(
-                            button(
-                                "check-more",
-                                if self.extra.is_some() {
-                                    "Back to updates"
-                                } else {
-                                    "Check more apps"
-                                },
-                                c,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| this.check_more(cx))),
-                        );
-                        #[cfg(not(any(windows, target_os = "macos")))]
-                        el
-                    })
-                    .when(
-                        self.tab == 1
-                            && self.extra.is_none()
-                            && !self.demo
-                            && !self.busy
-                            && count > 0,
-                        |el| {
+                        )
+                        .when(self.tab == 0, |el| {
                             el.child(
-                                button("review-updates", review_label, c).on_click(
-                                    cx.listener(|this, _, _, cx| this.review_updates(cx)),
+                                button("copy-installed", "Copy app list", c).on_click(
+                                    cx.listener(|this, _, _, cx| this.copy_list(false, cx)),
                                 ),
                             )
-                        },
-                    )
-                    .when(
-                        self.tab == 4 && cfg!(target_os = "macos") && !self.demo && !self.busy,
-                        |el| {
+                        })
+                        .when(
+                            self.tab == 0
+                                && self.data.sections[0].iter().any(|r| r.python_id.is_some()),
+                            |el| {
+                                el.child(button("copy-python", "Copy with Python", c).on_click(
+                                    cx.listener(|this, _, _, cx| this.copy_list(true, cx)),
+                                ))
+                            },
+                        )
+                        .when(self.tab == 3 && !self.busy, |el| {
+                            #[cfg(windows)]
+                            if !self.manager_ids.is_empty() {
+                                return el
+                                    .child(
+                                        button(
+                                            "manager-batch",
+                                            format!("Review installs ({})", self.manager_ids.len()),
+                                            c,
+                                        )
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| {
+                                                this.manager_action(WindowsAction::Selection, cx);
+                                            }),
+                                        ),
+                                    )
+                                    .child(button("manager-clear", "Clear", c).on_click(
+                                        cx.listener(|this, _, _, cx| {
+                                            this.manager_ids.clear();
+                                            cx.notify();
+                                        }),
+                                    ));
+                            }
+                            el
+                        })
+                        .when(self.tab == 3, |el| {
+                            el.child(
+                                button("paste-list", "Import app list", c)
+                                    .on_click(cx.listener(|this, _, _, cx| this.paste_list(cx))),
+                            )
+                        })
+                        .when(self.tab == 3 && !self.selected_list().is_empty(), |el| {
                             el.child(
                                 button(
-                                    "receipts",
-                                    if self.packages.is_some() {
-                                        "Scan history"
-                                    } else {
-                                        "Installer receipts"
-                                    },
+                                    "copy-list",
+                                    format!("Copy list ({})", self.selected_list().len()),
                                     c,
                                 )
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| this.package_history(None, cx)),
-                                ),
-                            )
-                        },
-                    )
-                    .when(
-                        self.tab == 0 && self.data.scan_details.is_some() && !self.busy,
-                        |el| {
-                            el.child(button("scan-coverage", "Scan coverage", c).on_click(
-                                cx.listener(|this, _, _, cx| {
-                                    let details = this.data.scan_details.clone();
-                                    this.select(0);
-                                    this.details = details;
-                                    cx.notify();
-                                }),
-                            ))
-                        },
-                    )
-                    .when(self.tab == 0, |el| {
-                        el.child(
-                            button("copy-installed", "Copy app list", c)
                                 .on_click(cx.listener(|this, _, _, cx| this.copy_list(false, cx))),
-                        )
-                    })
-                    .when(
-                        self.tab == 0
-                            && self.data.sections[0].iter().any(|r| r.python_id.is_some()),
-                        |el| {
+                            )
+                        })
+                        .when(self.tab == 3 && !self.queue.is_empty(), |el| {
                             el.child(
-                                button("copy-python", "Copy with Python", c).on_click(
-                                    cx.listener(|this, _, _, cx| this.copy_list(true, cx)),
-                                ),
+                                button("review", format!("Review ({})", self.queue.len()), c)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.review(cx);
+                                        cx.notify()
+                                    })),
                             )
-                        },
-                    )
-                    .when(self.tab == 3 && !self.busy, |el| {
-                        #[cfg(windows)]
-                        if !self.manager_ids.is_empty() {
-                            return el
-                                .child(
-                                    button(
-                                        "manager-batch",
-                                        format!("Review installs ({})", self.manager_ids.len()),
-                                        c,
-                                    )
-                                    .on_click(cx.listener(
-                                        |this, _, _, cx| {
-                                            this.manager_action(Some(this.manager_ids.clone()), cx);
-                                        },
-                                    )),
-                                )
-                                .child(button("manager-clear", "Clear", c).on_click(cx.listener(
-                                    |this, _, _, cx| {
-                                        this.manager_ids.clear();
-                                        cx.notify();
-                                    },
-                                )));
-                        }
-                        el
-                    })
-                    .when(self.tab == 3, |el| {
-                        el.child(
-                            button("paste-list", "Import app list", c)
-                                .on_click(cx.listener(|this, _, _, cx| this.paste_list(cx))),
-                        )
-                    })
-                    .when(self.tab == 3 && !self.selected_list().is_empty(), |el| {
-                        el.child(
-                            button(
-                                "copy-list",
-                                format!("Copy list ({})", self.selected_list().len()),
-                                c,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| this.copy_list(false, cx))),
-                        )
-                    })
-                    .when(self.tab == 3 && !self.queue.is_empty(), |el| {
-                        el.child(
-                            button("review", format!("Review ({})", self.queue.len()), c).on_click(
-                                cx.listener(|this, _, _, cx| {
-                                    this.review(cx);
-                                    cx.notify()
-                                }),
-                            ),
-                        )
-                    }),
-            );
+                        }),
+                );
             let mut list = div()
                 .id(("list", self.tab))
                 .role(gpui::Role::List)
@@ -3424,7 +3531,10 @@ impl Render for Desktop {
                                         row = row.child(install.on_click(cx.listener(
                                             move |this, _, _, cx| {
                                                 cx.stop_propagation();
-                                                this.manager_action(Some(vec![single.clone()]), cx);
+                                                this.manager_action(
+                                                    WindowsAction::Single(single.clone()),
+                                                    cx,
+                                                );
                                             },
                                         )));
                                     }

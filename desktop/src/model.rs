@@ -934,8 +934,57 @@ impl Retry {
         }
     }
 }
-/// Clipboard data is never an approval. Only exact IDs with a verified
-/// platform artifact and an available discovery row reach local preflight.
+/// Session-only IDs. No offers, approvals or executable arguments are retained.
+#[cfg(windows)]
+pub(crate) struct WindowsGroups {
+    ids: Vec<String>,
+    page: usize,
+}
+#[cfg(windows)]
+impl WindowsGroups {
+    const SIZE: usize = publication::winget::handoff::Batch::LIMIT;
+    pub fn new(ids: Vec<String>) -> Option<Self> {
+        (!ids.is_empty() && ids.len() <= 256).then_some(Self { ids, page: 0 })
+    }
+    pub fn count(&self) -> usize {
+        self.ids.len().div_ceil(Self::SIZE)
+    }
+    pub fn current(&self) -> &[String] {
+        let start = self.page * Self::SIZE;
+        &self.ids[start..self.ids.len().min(start + Self::SIZE)]
+    }
+    pub fn text(&self) -> String {
+        format!(
+            "Windows group {} of {}\n\n{}\n\nReview checks these apps again. Each group requires separate confirmation. No other group will start automatically.",
+            self.page + 1,
+            self.count(),
+            self.current().join("\n")
+        )
+    }
+    pub fn selection(&self, visible: &str) -> Option<Vec<String>> {
+        (self.text() == visible).then(|| self.current().to_vec())
+    }
+    pub fn can_move(&self, forward: bool) -> bool {
+        if forward {
+            self.page + 1 < self.count()
+        } else {
+            self.page > 0
+        }
+    }
+    pub fn move_page(&mut self, forward: bool, visible: &str) -> Option<String> {
+        if !self.can_move(forward) || self.text() != visible {
+            return None;
+        }
+        if forward {
+            self.page += 1
+        } else {
+            self.page -= 1
+        }
+        Some(self.text())
+    }
+}
+
+/// Clipboard data is never an approval. Each review rechecks the selected IDs.
 pub(crate) struct ImportedList {
     #[cfg(windows)]
     pub windows: Vec<String>,
@@ -970,8 +1019,7 @@ impl ImportedList {
         if result.windows.len() > publication::winget::handoff::Batch::LIMIT {
             result
                 .text
-                .push_str("\nSplit Windows listings into groups of five or fewer for review.");
-            result.windows.clear();
+                .push_str("\nChoose a Windows group to review up to five apps at a time.");
         }
         for branch in &review.manual_python_series {
             let key = format!("python.series.{branch}");
@@ -1880,6 +1928,39 @@ fn imported_windows_reviews_are_separate_and_bounded() {
     assert!(list.ids.is_empty());
     review.listings.push("windows:App.5".into());
     let oversized = ImportedList::preview(&review, &[], &[]);
-    assert!(oversized.windows.is_empty() && oversized.ids.is_empty());
-    assert!(oversized.text.contains("Split Windows listings"));
+    assert!(oversized.ids.is_empty());
+    let mut groups = WindowsGroups::new(oversized.windows).unwrap();
+    let first = groups.text();
+    assert_eq!(groups.selection(&first).unwrap(), list.windows);
+    assert!(groups.move_page(false, &first).is_none());
+    let second = groups.move_page(true, &first).unwrap();
+    assert!(groups.selection(&first).is_none());
+    assert!(groups.move_page(false, &first).is_none());
+    assert_eq!(groups.selection(&second).unwrap(), ["App.5"]);
+    assert!(groups.move_page(true, &second).is_none());
+    assert_eq!(groups.move_page(false, &second).unwrap(), first);
+}
+
+#[cfg(windows)]
+#[test]
+fn imported_windows_groups_cover_each_entry_once() {
+    assert!(WindowsGroups::new(vec![]).is_none());
+    for length in [1, 5, 6, 10, 11, 255, 256, 257] {
+        let ids: Vec<_> = (0..length).map(|n| format!("Example.App{n}")).collect();
+        let Some(mut groups) = WindowsGroups::new(ids.clone()) else {
+            assert_eq!(length, 257);
+            continue;
+        };
+        let mut seen = vec![];
+        loop {
+            let text = groups.text();
+            let batch = groups.selection(&text).unwrap();
+            assert!((1..=5).contains(&batch.len()));
+            seen.extend(batch);
+            if groups.move_page(true, &text).is_none() {
+                break;
+            }
+        }
+        assert_eq!(seen, ids);
+    }
 }
