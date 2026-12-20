@@ -163,3 +163,6 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(any(target_os = "macos", test))]
+pub mod updates;

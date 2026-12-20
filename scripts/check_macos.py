@@ -62,6 +62,11 @@ def check(cli):
         def query(*args):
             return json.loads(run(*args, '--json').stdout)
 
+        hints = query('cask-updates')
+        if (set(hints) != {'items', 'checked', 'unreadable', 'ambiguous', 'unsupported', 'excluded'}
+                or len(hints['items']) > hints['checked']
+                or any(set(row) != {'token', 'name', 'recorded', 'available'} for row in hints['items'])):
+            raise RuntimeError('Unexpected local Mac update review output')
         inventory = query('runtimes')
         actual = {(r['family'], r['version']) for r in inventory['instances']
                   if r['scope'] == 'user' and Path(r['location']).is_relative_to(home)}

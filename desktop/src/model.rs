@@ -1274,10 +1274,38 @@ fn installed_listing_retains_identity() {
 }
 
 pub struct AdditionalUpdates {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     pub skipped: Option<String>,
     pub rows: Vec<Row>,
     pub summary: String,
+}
+
+#[cfg(target_os = "macos")]
+pub fn additional_updates() -> Result<AdditionalUpdates, String> {
+    let report = publication::cask::updates::available_updates(&catalog(), &cache()?)
+        .map_err(|e| e.to_string())?;
+    let summary = format!("{}  ·  Review only", report.summary());
+    let skipped = (report.skipped() > 0).then(|| report.reasons());
+    let mut rows = Vec::new();
+    for item in report.items {
+        let mut row = Row::new(
+            &item.name,
+            format!("{}  →  {}", item.recorded, item.available),
+            "Possible update",
+            format!(
+                "{}\nRecorded    {}\nCatalog    {}\n\nThe local Homebrew receipt may be older than the app. Check the app’s actual version and use its existing update method. No software was changed.",
+                item.token, item.recorded, item.available
+            ),
+        );
+        row.keywords = Some(format!("{} {} {}", item.name, item.token, row.meta).to_lowercase());
+        rows.push(row);
+    }
+    rows.sort_by_cached_key(|r| r.name.to_lowercase());
+    Ok(AdditionalUpdates {
+        rows,
+        summary,
+        skipped,
+    })
 }
 
 #[cfg(windows)]

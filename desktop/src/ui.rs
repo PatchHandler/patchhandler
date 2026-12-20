@@ -935,7 +935,7 @@ impl Desktop {
             self.review_ids(ids.into_iter().map(String::from).collect(), cx);
         }
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     fn check_more(&mut self, cx: &mut Context<Self>) {
         if self.busy || self.demo || self.tab != 1 || self.details.is_some() {
             return;
@@ -949,7 +949,7 @@ impl Desktop {
         }
         self.busy = true;
         self.preflight = true;
-        self.details = Some("Checking more Windows apps…".into());
+        self.details = Some("Checking more apps…".into());
         let job = cx
             .background_executor()
             .spawn(async { model::additional_updates() });
@@ -2967,7 +2967,7 @@ impl Render for Desktop {
                         },
                     ))
                     .when(self.tab == 1 && !self.demo && !self.busy, |el| {
-                        #[cfg(windows)]
+                        #[cfg(any(windows, target_os = "macos"))]
                         let el = el.when(
                             self.extra.as_ref().is_some_and(|e| e.skipped.is_some()),
                             |el| {
@@ -2980,7 +2980,7 @@ impl Render for Desktop {
                                 ))
                             },
                         );
-                        #[cfg(windows)]
+                        #[cfg(any(windows, target_os = "macos"))]
                         return el.child(
                             button(
                                 "check-more",
@@ -2993,7 +2993,7 @@ impl Render for Desktop {
                             )
                             .on_click(cx.listener(|this, _, _, cx| this.check_more(cx))),
                         );
-                        #[cfg(not(windows))]
+                        #[cfg(not(any(windows, target_os = "macos")))]
                         el
                     })
                     .when(
@@ -3495,7 +3495,7 @@ impl Render for Desktop {
                         );
                         scroll.set_offset(offset);
                     }
-                    #[cfg(windows)]
+                    #[cfg(any(windows,target_os="macos"))]
                     "f7" if !event.is_held => this.check_more(cx),
                     "f6" => this.show_downloads(cx),
                     "f5" => this.rescan(true, cx),

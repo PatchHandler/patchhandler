@@ -1,4 +1,6 @@
 # Unreleased
+Compare local Mac cask receipts with signed platform versions in Updates and the CLI.
+
 Explain skipped Windows updates per identified package in the desktop and CLI.
 
 Keep additional Windows update comparisons within protected runtime branches and SDK feature bands.
