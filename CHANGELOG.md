@@ -1,5 +1,7 @@
 # Unreleased
 
+Skip fresh ChatGPT installs on Windows when the existing desktop package family is present. Check for running ChatGPT, Zed and LibreOffice processes before WinGet handoff.
+
 Trim transparent borders from local browser icons so they align with other app artwork.
 
 Show local Chrome and Edge icons when available on Windows and Mac, plus Firefox on Mac.

@@ -351,6 +351,7 @@ const MANAGER_IMAGES: &[(&str, &[&str])] = &[
     ("Mozilla.Thunderbird", &["thunderbird.exe"]),
     ("Notepad++.Notepad++", &["notepad++.exe"]),
     ("Notion.Notion", &["notion.exe"]),
+    ("OpenAI.ChatGPT", &["chatgpt.exe", "codex.exe"]),
     ("OpenWhisperSystems.Signal", &["signal.exe"]),
     ("PeterPawlowski.foobar2000", &["foobar2000.exe"]),
     ("Postman.Postman", &["postman.exe"]),
@@ -376,6 +377,19 @@ const MANAGER_IMAGES: &[(&str, &[&str])] = &[
     ("SumatraPDF.SumatraPDF", &["sumatrapdf.exe"]),
     ("TeamViewer.TeamViewer", &["teamviewer.exe"]),
     ("Telegram.TelegramDesktop", &["telegram.exe"]),
+    (
+        "TheDocumentFoundation.LibreOffice",
+        &[
+            "soffice.exe",
+            "soffice.bin",
+            "swriter.exe",
+            "scalc.exe",
+            "simpress.exe",
+            "sdraw.exe",
+            "sbase.exe",
+            "smath.exe",
+        ],
+    ),
     (
         "TortoiseGit.TortoiseGit",
         &[
@@ -405,6 +419,7 @@ const MANAGER_IMAGES: &[(&str, &[&str])] = &[
         "calibre.calibre",
         &["calibre.exe", "ebook-viewer.exe", "ebook-edit.exe"],
     ),
+    ("ZedIndustries.Zed", &["zed.exe"]),
     ("dotPDN.PaintDotNet", &["paintdotnet.exe"]),
     ("qBittorrent.qBittorrent", &["qbittorrent.exe"]),
     ("shinchiro.mpv", &["mpv.exe"]),
@@ -1190,6 +1205,17 @@ fn destination(id: &str) -> Clear {
 fn destination(_: &str) -> Clear {
     Err(InstallState::DestinationUnknown)
 }
+// The ChatGPT desktop manifest uses a Codex MSIX family. Display names
+// can change independently. The separate Codex CLI ID is not an alias.
+#[cfg(any(windows, test))]
+fn chatgpt_copy(item: &Instance) -> bool {
+    let full = item.identity.to_ascii_lowercase();
+    (item.source == "msix-store"
+        && full.starts_with("openai.codex_")
+        && full.ends_with("_2p2nqsd0c76g0"))
+        || item.name.eq_ignore_ascii_case("ChatGPT")
+}
+
 // A process or inventory hint can veto a fresh handoff, never authorize it.
 #[cfg(any(windows, test))]
 fn manager_checks(
@@ -1215,6 +1241,15 @@ fn manager_checks(
         }
         id
     } else if let Some(family) = manager_image_key(package) {
+        if package == "OpenAI.ChatGPT" {
+            let inv = inventory()?;
+            if inv.unreadable != 0 {
+                return Err("Local scan incomplete. Check Installed before trying again.".into());
+            }
+            if inv.instances.iter().any(chatgpt_copy) {
+                return Err("A ChatGPT or Codex desktop copy may already be installed. Check Installed before trying again.".into());
+            }
+        }
         // A launcher or shared tool may serve several installed branches.
         // An image name can veto a handoff, never establish an installation.
         family
@@ -2586,7 +2621,13 @@ fn manager_image_guards_match_catalog_and_exact_processes() -> Result<()> {
             "{id}"
         );
         let check = |output: &str| {
-            manager_checks(tmp.path(), id, "1.2", || panic!(), || running(output, true))
+            manager_checks(
+                tmp.path(),
+                id,
+                "1.2",
+                || Ok(inventory::Inventory::default()),
+                || running(output, true),
+            )
         };
         assert!(check("unavailable").is_err());
         for name in names {
@@ -2600,6 +2641,13 @@ fn manager_image_guards_match_catalog_and_exact_processes() -> Result<()> {
         }
     }
     assert!(manager_image_key("Spotify.Spotify.Beta").is_none());
+    for package in [
+        "ZedIndustries.Zed",
+        "OpenAI.ChatGPT",
+        "TheDocumentFoundation.LibreOffice",
+    ] {
+        assert!(seen.contains(package));
+    }
     Ok(())
 }
 
@@ -2608,4 +2656,63 @@ fn manager_image_guards_match_catalog_and_exact_processes() -> Result<()> {
 fn native_windows_process_list_is_readable() {
     let active = processes().expect("Windows task list unavailable or malformed");
     eprintln!("Recognized {} process guard keys", active.len());
+}
+
+#[test]
+fn manager_chatgpt_family_is_a_veto_only() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let check = |identity: &str, name: &str, unreadable| {
+        manager_checks(
+            tmp.path(),
+            "OpenAI.ChatGPT",
+            "1.2",
+            || {
+                Ok(inventory::Inventory {
+                    instances: vec![Instance {
+                        name: name.into(),
+                        publisher: None,
+                        version: None,
+                        staged_version: None,
+                        id: None,
+                        scope: "user",
+                        source: "msix-store",
+                        identity: identity.into(),
+                        location: None,
+                    }],
+                    unreadable,
+                })
+            },
+            || Some(BTreeSet::new()),
+        )
+    };
+    for arch in ["x64", "arm64"] {
+        let full = format!("OpenAI.Codex_1.2.3.4_{arch}__2p2nqsd0c76g0");
+        assert!(
+            check(&full, "Renamed", 0)
+                .unwrap_err()
+                .to_string()
+                .contains("already")
+        );
+    }
+    assert!(check("other", "ChatGPT", 0).is_err());
+    assert!(check("other", "Other", 1).is_err());
+    check("OpenAI.CodexPreview_1.2.3.4_x64__2p2nqsd0c76g0", "Other", 0)?;
+    check("OpenAI.Codex_1.2.3.4_x64__other", "Other", 0)?;
+    assert!(manager_image_key("OpenAI.Codex").is_none());
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "manual check on a machine with the OpenAI.Codex desktop package"]
+fn native_chatgpt_collision() -> Result<()> {
+    let inv = inventory::scan()?;
+    assert!(
+        inv.instances
+            .iter()
+            .any(|item| item.identity.starts_with("OpenAI.Codex_") && chatgpt_copy(item))
+    );
+    let tmp = tempfile::tempdir()?;
+    assert!(manager_checks(tmp.path(), "OpenAI.ChatGPT", "1.2", || Ok(inv), || panic!()).is_err());
+    Ok(())
 }
