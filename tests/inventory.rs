@@ -313,7 +313,7 @@ fn advisory_counts_distinguish_copies_and_unknown_coverage() {
         severity: "high".into(),
         fixed: None,
         evidence: String::new(),
-        kev_added: None,
+        kev_added: (cve != "B" || status == "unverified").then(|| "2026-01-01".into()),
         details: Default::default(),
     };
     let assessment = |findings| report::Assessment {
@@ -350,6 +350,7 @@ fn advisory_counts_distinguish_copies_and_unknown_coverage() {
             installations: 4,
             with_advisories: 2,
             confirmed_cves: 2,
+            confirmed_kev_cves: 1,
             unverified_only_cves: 1
         }
     );

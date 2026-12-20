@@ -324,7 +324,9 @@ fn notice_row(f: &report::Notice, name: &str, version: &str, time: u64) -> Row {
     let exploited = f
         .kev_added
         .as_ref()
-        .map(|date| format!("CISA lists this issue as exploited since {date}."))
+        .map(|date| {
+            format!("CISA added this CVE to its Known Exploited Vulnerabilities catalog on {date}.")
+        })
         .unwrap_or_else(|| "Exploitation status unknown.".into());
     let discovery = match d.discovery.as_str() {
         "ai_assisted" => "AI-assisted discovery",
@@ -352,8 +354,14 @@ fn notice_row(f: &report::Notice, name: &str, version: &str, time: u64) -> Row {
     let mut row = Row::new(
         &title,
         format!(
-            "{name} {version}    /    {}    /    CVSS {:.1}",
-            f.severity, d.score
+            "{name} {version}    /    {}    /    CVSS {:.1}{}",
+            f.severity,
+            d.score,
+            if f.kev_added.is_some() {
+                "    /    CISA KEV"
+            } else {
+                ""
+            }
         ),
         status,
         format!("{summary}{reason}\n\n{fix}\n\n{exploited}"),
@@ -1775,11 +1783,14 @@ fn advisory_summary_separates_fix_status_and_technical_evidence() {
                 && evidence.contains(&finding.details.vector)
         );
     }
+    finding.kev_added = Some("2026-01-02".into());
     finding.status = "unverified";
     finding.details.affected.clear();
     let row = notice_row(&finding, "Example", "1.1", 100);
     assert!(!row.alert);
     assert_eq!(row.status, "Unverified");
+    assert!(row.meta.contains("CISA KEV"));
+    assert!(row.detail.contains("catalog on 2026-01-02"));
     assert!(
         row.evidence
             .unwrap()

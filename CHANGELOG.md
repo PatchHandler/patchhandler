@@ -1,4 +1,6 @@
 # Unreleased
+Surface CISA KEV counts in vulnerability reviews and detect new listings during the alert repeat window.
+
 Apply scheduled alert preferences and record refresh outcomes for the standalone desktop timer.
 
 Retry scheduled checks briefly while the desktop is busy and reject duplicate scheduled triggers.

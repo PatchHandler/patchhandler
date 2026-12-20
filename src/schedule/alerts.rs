@@ -18,6 +18,8 @@ struct Sent {
 struct Findings {
     updates: BTreeSet<(String, String)>,
     security: BTreeSet<(String, String)>,
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    kev: BTreeSet<String>,
 }
 impl Findings {
     fn collect(report: &Report, prefs: Preferences) -> Self {
@@ -34,6 +36,9 @@ impl Findings {
                 for f in &assessment.findings {
                     if f.status == "affected" {
                         output.security.insert((id.into(), f.cve.clone()));
+                        if f.kev_added.is_some() {
+                            output.kev.insert(f.cve.clone());
+                        }
                     }
                 }
             }
@@ -50,11 +55,16 @@ impl Findings {
                 .collect::<BTreeSet<_>>()
                 .len();
             parts.push(format!(
-                "{n} {}",
+                "{n} {}{}",
                 if n == 1 {
                     "vulnerability"
                 } else {
                     "vulnerabilities"
+                },
+                if self.kev.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({} in CISA KEV)", self.kev.len())
                 }
             ));
         }
@@ -237,7 +247,7 @@ mod tests {
             dir.path().join("preferences.json"),
             br#"{"schema":1,"workers":2,"light":true,"rate_mib":0}"#,
         )?;
-        let report = Report {
+        let mut report = Report {
             inventory: Inventory {
                 instances: (0..3)
                     .map(|_| Instance {
@@ -301,6 +311,48 @@ mod tests {
         assert_eq!(
             current()?.unwrap(),
             "1 update found. Open PatchHandler to review."
+        );
+        let prefs = Preferences::default().changed(Change::SecurityAlerts);
+        let original = Findings::collect(&report, prefs);
+        assert_eq!(
+            deliver(dir.path(), &original, 100, false, |_| Ok(()))?,
+            Outcome::Requested
+        );
+        report.assessments[1].findings[0].kev_added = Some("2026-01-02".into());
+        assert_eq!(
+            deliver(
+                dir.path(),
+                &Findings::collect(&report, prefs),
+                101,
+                false,
+                |_| panic!()
+            )?,
+            Outcome::Repeat
+        );
+        report.assessments[0].findings[0].kev_added = Some("2026-01-02".into());
+        report.assessments[1].findings[0].status = "affected";
+        let elevated = Findings::collect(&report, prefs);
+        assert_eq!(
+            deliver(dir.path(), &elevated, 102, true, |_| panic!())?,
+            Outcome::QuietHours
+        );
+        assert_eq!(
+            deliver(dir.path(), &elevated, 103, false, |msg| {
+                assert_eq!(
+                    msg,
+                    "1 vulnerability (1 in CISA KEV) found. Open PatchHandler to review."
+                );
+                Ok(())
+            })?,
+            Outcome::Requested
+        );
+        assert_eq!(
+            deliver(dir.path(), &elevated, 104, false, |_| panic!())?,
+            Outcome::Repeat
+        );
+        assert_eq!(
+            Findings::collect(&report, Preferences::default()).message(),
+            None
         );
         Ok(())
     }

@@ -227,13 +227,19 @@ pub struct AdvisorySummary {
     pub installations: usize,
     pub with_advisories: usize,
     pub confirmed_cves: usize,
+    pub confirmed_kev_cves: usize,
     pub unverified_only_cves: usize,
 }
 impl AdvisorySummary {
     pub fn label(&self) -> String {
         format!(
-            "{} confirmed CVEs  /  {} unverified only  /  Advisory data for {} of {} installations",
+            "{} confirmed CVEs{}  /  {} unverified only  /  Advisory data for {} of {} installations",
             self.confirmed_cves,
+            if self.confirmed_kev_cves > 0 {
+                format!(" ({} in CISA KEV)", self.confirmed_kev_cves)
+            } else {
+                String::new()
+            },
             self.unverified_only_cves,
             self.with_advisories,
             self.installations
@@ -243,6 +249,7 @@ impl AdvisorySummary {
 impl Report {
     pub fn advisory_summary(&self) -> AdvisorySummary {
         let mut confirmed = std::collections::BTreeSet::new();
+        let mut kev = std::collections::BTreeSet::new();
         let mut uncertain = std::collections::BTreeSet::new();
         let mut with_advisories = 0;
         for (item, assessment) in self.inventory.instances.iter().zip(&self.assessments) {
@@ -256,6 +263,9 @@ impl Report {
                 match finding.status {
                     "affected" => {
                         confirmed.insert(&finding.cve);
+                        if finding.kev_added.is_some() {
+                            kev.insert(&finding.cve);
+                        }
                     }
                     "unverified" => {
                         uncertain.insert(&finding.cve);
@@ -268,6 +278,7 @@ impl Report {
             installations: self.inventory.instances.len(),
             with_advisories,
             confirmed_cves: confirmed.len(),
+            confirmed_kev_cves: kev.len(),
             unverified_only_cves: uncertain.difference(&confirmed).count(),
         }
     }

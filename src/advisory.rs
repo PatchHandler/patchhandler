@@ -234,6 +234,58 @@ pub struct Feed {
     pub kev_source: String,
     pub entries: Vec<Advisory>,
 }
+fn valid_kev_date(date: &str, verified: u64) -> bool {
+    if date.len() != 10 {
+        return false;
+    }
+    let mut parts = date.split('-');
+    let (Some(y), Some(m), Some(d), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return false;
+    };
+    if y.len() != 4
+        || m.len() != 2
+        || d.len() != 2
+        || !y
+            .bytes()
+            .chain(m.bytes())
+            .chain(d.bytes())
+            .all(|b| b.is_ascii_digit())
+    {
+        return false;
+    }
+    let (Ok(year), Ok(month), Ok(day)) = (y.parse::<u64>(), m.parse::<usize>(), d.parse::<u64>())
+    else {
+        return false;
+    };
+    if year < 1970 || !(1..=12).contains(&month) {
+        return false;
+    }
+    let leaps = |n: u64| n / 4 - n / 100 + n / 400;
+    let lengths = [
+        31,
+        28 + leaps(year) - leaps(year - 1),
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
+    if day == 0 || day > lengths[month - 1] {
+        return false;
+    }
+    let elapsed = (year - 1970) * 365 + leaps(year - 1) - leaps(1969)
+        + lengths[..month - 1].iter().sum::<u64>()
+        + day
+        - 1;
+    elapsed <= verified / 86400
+}
 impl Feed {
     pub fn valid(&self, issued: u64) -> bool {
         let mut ids = std::collections::BTreeSet::new();
@@ -250,6 +302,9 @@ impl Feed {
             && !self.entries.is_empty()
             && self.entries.iter().all(|a| {
                 ids.insert(&a.cve)
+                    && a.kev_added
+                        .as_deref()
+                        .is_none_or(|date| valid_kev_date(date, self.verified))
                     && a.valid_source(&self.id)
                     && a.evidence == format!("https://www.cve.org/CVERecord?id={}", a.cve)
                     && !a.platforms.is_empty()
@@ -282,6 +337,34 @@ impl Feed {
             })
     }
 }
+#[test]
+fn kev_date_must_be_real_and_observed() {
+    let mut feed: Feed = serde_json::from_str(include_str!(
+        "../catalog/vulnerabilities/google.chrome.json"
+    ))
+    .unwrap();
+    let issued = feed.verified;
+    for date in ["2024-02-29", "2000-02-29"] {
+        feed.entries[0].kev_added = Some(date.into());
+        assert!(feed.valid(issued));
+    }
+    for date in [
+        "2025-02-29",
+        "2024-04-31",
+        "2026-00-00",
+        "2026-1-01",
+        "2026-01-01\n",
+        "9999-01-01",
+        "",
+    ] {
+        feed.entries[0].kev_added = Some(date.into());
+        assert!(!feed.valid(issued));
+    }
+    assert!(valid_kev_date("1970-01-01", 0));
+    assert!(!valid_kev_date("1970-01-02", 86399));
+    assert!(valid_kev_date("1970-01-02", 86400));
+}
+
 #[test]
 fn boundaries() {
     for l in [false, true] {
