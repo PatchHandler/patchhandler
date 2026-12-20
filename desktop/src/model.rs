@@ -1649,6 +1649,25 @@ pub struct AdditionalUpdates {
 }
 
 impl AdditionalUpdates {
+    #[cfg(any(windows, target_os = "macos", test))]
+    pub fn remove_primary_updates(&mut self, primary: &[Row]) {
+        let shown: std::collections::BTreeSet<_> = primary
+            .iter()
+            .filter(|row| row.available && row.id.is_some())
+            .filter_map(Row::detail_target)
+            .collect();
+        let before = self.rows.len();
+        self.rows
+            .retain(|row| !row.detail_target().is_some_and(|key| shown.contains(&key)));
+        let repeated = before - self.rows.len();
+        if repeated > 0 {
+            self.summary = format!(
+                "{} additional updates  ·  {repeated} already in Updates  ·  Review only",
+                self.rows.len()
+            );
+        }
+    }
+
     pub fn apply_exclusions(
         &mut self,
         policy: &patchhandler::exclusions::Policy,
@@ -1716,6 +1735,42 @@ fn additional_exclusions_keep_other_suggestions() {
     assert!(extra.summary.contains("2 hidden since check"));
     #[cfg(any(windows, target_os = "macos"))]
     assert_eq!(extra.skipped.as_deref(), Some("Original check"));
+}
+
+#[test]
+fn additional_updates_keep_distinct_releases_and_identities() {
+    let mut primary = Row::new("Mozilla Firefox", String::new(), "", String::new());
+    primary.id = Some("mozilla.firefox");
+    primary.target = Some("131.0".into());
+    let mut windows = Row::new("Firefox", String::new(), "", String::new());
+    windows.update_artwork = Some(Listing::WinGet("Mozilla.Firefox".into()));
+    windows.target = primary.target.clone();
+    let mac = |token: &str, target: &str| {
+        cask_update_row("Firefox", token.into(), "130.0", target, true, false)
+    };
+    let mut extra = AdditionalUpdates {
+        hidden_since_check: 0,
+        #[cfg(any(windows, target_os = "macos"))]
+        skipped: Some("Earlier skips".into()),
+        rows: vec![
+            windows,
+            mac("firefox", "131.0,42"),
+            mac("firefox", "132.0"),
+            mac("firefox@beta", "131.0"),
+        ],
+        summary: String::new(),
+    };
+    extra.remove_primary_updates(std::slice::from_ref(&primary));
+    assert_eq!(extra.rows.len(), 4);
+    primary.available = true;
+    extra.remove_primary_updates(&[primary]);
+    assert_eq!(extra.rows.len(), 2);
+    assert_eq!(extra.rows[0].target.as_deref(), Some("132.0"));
+    assert_eq!(
+        extra.rows[1].detail_target().unwrap().0,
+        "macos:firefox@beta"
+    );
+    assert!(extra.summary.contains("2 already in Updates"));
 }
 
 #[cfg(any(target_os = "macos", test))]
@@ -1885,6 +1940,10 @@ fn additional_rows(
             (
                 report.reasons.security_unavailable,
                 "Security data could not be verified.",
+            ),
+            (
+                report.reasons.unconfirmed_installation,
+                "Windows could not confirm a single matching installation without a pending update.",
             ),
             (report.reasons.excluded, "Hidden by your exclusions."),
             (

@@ -1193,7 +1193,8 @@ impl Desktop {
                 view.busy = false;
                 if std::mem::take(&mut view.preflight) && view.tab == 1 {
                     match result {
-                        Ok(extra) => {
+                        Ok(mut extra) => {
+                            extra.remove_primary_updates(&view.data.sections[1]);
                             view.extra = Some(extra);
                             view.details = None;
                             view.query.clear();

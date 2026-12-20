@@ -1,4 +1,6 @@
 # Unreleased
+Check more apps now counts releases already offered in Updates separately on Windows and Mac. Windows also explains unconfirmed installations in Why skipped?
+
 Windows explains skipped update suggestions when a reviewed app has multiple copies, a pending update or conflicting installation evidence.
 
 Show affected installation counts in scheduled security alerts and recheck repeat suppression when another copy becomes affected.
