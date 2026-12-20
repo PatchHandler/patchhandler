@@ -118,18 +118,21 @@ fn version(path: &Path) -> Option<String> {
     {
         return None;
     }
-    let out = std::process::Command::new("/usr/bin/plutil")
-        .args([
-            "-extract",
-            "CFBundleShortVersionString",
-            "raw",
-            "-o",
-            "-",
-            "--",
-        ])
-        .arg(plist)
-        .output()
-        .ok()?;
+    let out = crate::query::run(
+        std::process::Command::new("/usr/bin/plutil")
+            .args([
+                "-extract",
+                "CFBundleShortVersionString",
+                "raw",
+                "-o",
+                "-",
+                "--",
+            ])
+            .arg(plist),
+        std::time::Duration::from_secs(10),
+        4096,
+    )
+    .ok()?;
     let s = String::from_utf8(out.stdout).ok()?.trim().to_string();
     (out.status.success() && s.len() <= 128 && clean(&s)).then_some(s)
 }

@@ -226,11 +226,14 @@ pub(crate) fn native_apps() -> io::Result<Inventory> {
             let contents = path.join("Contents");
             let plist = contents.join("Info.plist");
             let get = |field: &str| -> Option<String> {
-                let out = std::process::Command::new("/usr/bin/plutil")
-                    .args(["-extract", field, "raw", "-o", "-", "--"])
-                    .arg(&plist)
-                    .output()
-                    .ok()?;
+                let out = crate::query::run(
+                    std::process::Command::new("/usr/bin/plutil")
+                        .args(["-extract", field, "raw", "-o", "-", "--"])
+                        .arg(&plist),
+                    std::time::Duration::from_secs(10),
+                    4096,
+                )
+                .ok()?;
                 if !out.status.success() {
                     return None;
                 }

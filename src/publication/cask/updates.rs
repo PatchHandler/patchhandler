@@ -307,9 +307,11 @@ pub fn available_updates(folder: &Path, cache: &Path) -> Result<Report> {
     let _guard = crate::schedule::guard(cache)?;
     let directory = Directory::current(folder, cache)?;
     let policy = crate::exclusions::Policy::load(cache)?;
-    let output = std::process::Command::new("/usr/bin/sw_vers")
-        .arg("-productVersion")
-        .output()?;
+    let output = crate::query::run(
+        std::process::Command::new("/usr/bin/sw_vers").arg("-productVersion"),
+        std::time::Duration::from_secs(10),
+        4096,
+    )?;
     if !output.status.success() {
         return Err("Cannot determine macOS version.".into());
     }

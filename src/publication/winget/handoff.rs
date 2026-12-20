@@ -29,48 +29,12 @@ pub struct Review {
 const QUERY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(45);
 const QUERY_LIMIT: usize = 1024 * 1024;
 
-// Only for read-only queries. An approved installer must never be killed on this timer.
 fn query(
     cmd: &mut Command,
     timeout: std::time::Duration,
 ) -> Result<(std::process::ExitStatus, Vec<u8>)> {
-    use std::{
-        io::Read, os::windows::process::CommandExt, process::Stdio, sync::mpsc, time::Duration,
-    };
-    let mut child = cmd
-        .creation_flags(0x08000000)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .stdout(Stdio::piped())
-        .spawn()?;
-    let start = Instant::now();
-    let result = (|| -> Result<_> {
-        let stdout = child.stdout.take().ok_or("Missing query output")?;
-        let (tx, rx) = mpsc::channel();
-        std::thread::Builder::new().spawn(move || {
-            let mut bytes = Vec::new();
-            let read = stdout.take(QUERY_LIMIT as u64 + 1).read_to_end(&mut bytes);
-            let _ = tx.send(read.map(|_| bytes));
-        })?;
-        let timed_out = "Windows package lookup timed out. Review again.";
-        let bytes = rx.recv_timeout(timeout).map_err(|_| timed_out)??;
-        if bytes.len() > QUERY_LIMIT {
-            return Err("Windows package response too large.".into());
-        }
-        loop {
-            if start.elapsed() >= timeout {
-                return Err(timed_out.into());
-            }
-            if let Some(status) = child.try_wait()? {
-                return Ok((status, bytes));
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-    })();
-    if result.is_err() && child.kill().is_ok() {
-        let _ = child.wait();
-    }
-    result
+    let out = crate::query::run(cmd, timeout, QUERY_LIMIT)?;
+    Ok((out.status, out.stdout))
 }
 
 fn run(cmd: &mut Command) -> Result<String> {

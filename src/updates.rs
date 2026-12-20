@@ -420,22 +420,27 @@ fn running(output: &str, windows: bool) -> Option<BTreeSet<&'static str>> {
 }
 #[cfg(any(windows, target_os = "macos"))]
 fn processes() -> Option<BTreeSet<&'static str>> {
-    #[cfg(windows)]
-    use std::os::windows::process::CommandExt;
     use std::process::Command;
     #[cfg(windows)]
-    let output = Command::new(
-        std::path::PathBuf::from(std::env::var_os("SystemRoot")?).join("System32/tasklist.exe"),
-    )
-    .creation_flags(0x08000000)
-    .args(["/FO", "CSV", "/NH"])
-    .output()
-    .ok()?;
+    let mut command = {
+        let mut cmd = Command::new(
+            std::path::PathBuf::from(std::env::var_os("SystemRoot")?).join("System32/tasklist.exe"),
+        );
+        cmd.args(["/FO", "CSV", "/NH"]);
+        cmd
+    };
     #[cfg(target_os = "macos")]
-    let output = Command::new("/bin/ps")
-        .args(["-axww", "-o", "comm="])
-        .output()
-        .ok()?;
+    let mut command = {
+        let mut cmd = Command::new("/bin/ps");
+        cmd.args(["-axww", "-o", "comm="]);
+        cmd
+    };
+    let output = crate::query::run(
+        &mut command,
+        std::time::Duration::from_secs(15),
+        4 * 1024 * 1024,
+    )
+    .ok()?;
     if !output.status.success() {
         return None;
     }
@@ -669,11 +674,14 @@ fn compatible(item: &Instance, a: &crate::installer::Artifact) -> Option<bool> {
 }
 #[cfg(target_os = "macos")]
 fn mac_arch(binary: &Path, arch: &str) -> Option<bool> {
-    let output = std::process::Command::new("/usr/bin/lipo")
-        .arg("-archs")
-        .arg(binary)
-        .output()
-        .ok()?;
+    let output = crate::query::run(
+        std::process::Command::new("/usr/bin/lipo")
+            .arg("-archs")
+            .arg(binary),
+        std::time::Duration::from_secs(10),
+        4096,
+    )
+    .ok()?;
     let names = std::str::from_utf8(&output.stdout).ok()?;
     if !output.status.success() || names.trim().is_empty() {
         return None;

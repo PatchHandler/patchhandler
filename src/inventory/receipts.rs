@@ -57,44 +57,18 @@ fn parse(id: &str, raw: &str) -> io::Result<Receipt> {
     })
 }
 #[cfg(target_os = "macos")]
-fn query(args: &[&str], limit: u64) -> io::Result<String> {
-    use std::{
-        io::{Read, Seek},
-        process::{Command, Stdio},
-        time::{Duration, Instant},
-    };
-    let mut output = tempfile::tempfile()?;
-    let mut child = Command::new("/usr/sbin/pkgutil")
-        .args(args)
-        .env("LC_ALL", "C")
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .stdout(output.try_clone()?)
-        .spawn()?;
-    let start = Instant::now();
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) if status.success() => break,
-            Ok(None)
-                if start.elapsed() < Duration::from_secs(15)
-                    && output.metadata().is_ok_and(|m| m.len() <= limit) =>
-            {
-                std::thread::sleep(Duration::from_millis(25))
-            }
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(io::Error::other("macOS receipt query failed"));
-            }
-        }
+fn query(args: &[&str], limit: usize) -> io::Result<String> {
+    let output = crate::query::run(
+        std::process::Command::new("/usr/sbin/pkgutil")
+            .args(args)
+            .env("LC_ALL", "C"),
+        std::time::Duration::from_secs(15),
+        limit,
+    )?;
+    if !output.status.success() {
+        return Err(io::Error::other("macOS receipt query failed"));
     }
-    output.rewind()?;
-    let mut text = String::new();
-    output.take(limit + 1).read_to_string(&mut text)?;
-    if text.len() as u64 > limit {
-        return Err(io::Error::other("receipt response too large"));
-    }
-    Ok(text)
+    String::from_utf8(output.stdout).map_err(io::Error::other)
 }
 pub fn list() -> io::Result<Vec<String>> {
     #[cfg(target_os = "macos")]
