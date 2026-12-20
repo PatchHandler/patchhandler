@@ -3507,6 +3507,32 @@ impl Render for Desktop {
                                     .text_sm()
                                     .child(warning),
                             );
+                            if active.is_none()
+                                && !self.busy
+                                && !self.demo
+                                && let Some(time) = calendar.alert_time_suggestion(self.prefs)
+                            {
+                                panel = panel.child(
+                                    self.settings_button(
+                                        "alert-time-preview",
+                                        format!("Preview {time}"),
+                                        c,
+                                        cx,
+                                    )
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            if !this.daily_wait
+                                                && !this.busy
+                                                && !this.prefs_error
+                                                && matches!(this.daily_state, Some(Ok(None)))
+                                            {
+                                                this.daily_time = time;
+                                                cx.notify();
+                                            }
+                                        },
+                                    )),
+                                );
+                            }
                         }
                     }
                     settings = settings.child(panel);

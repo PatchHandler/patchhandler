@@ -188,6 +188,18 @@ impl Calendar {
     fn times(&self) -> impl Iterator<Item = (u8, u8)> + '_ {
         (0..(24 / self.frequency)).map(|n| ((self.hour + n * self.frequency) % 24, self.minute))
     }
+    /// Suggest a preview only when every fixed check would be muted.
+    pub fn alert_time_suggestion(
+        &self,
+        prefs: crate::preferences::Preferences,
+    ) -> Option<daily::Time> {
+        ((prefs.update_alerts || prefs.security_alerts)
+            && self.times().all(|(hour, _)| prefs.quiet_at(hour)))
+        .then(|| daily::Time {
+            hour: prefs.quiet_hours()[1],
+            minute: self.minute,
+        })
+    }
     /// Only fixed local times can be predicted. Login and delayed runs
     /// use the actual local hour when requesting a notification.
     pub fn quiet_warning(&self, prefs: crate::preferences::Preferences) -> Option<String> {
@@ -210,8 +222,23 @@ impl Calendar {
         } else {
             format!("{muted} of {count} scheduled times fall")
         };
+        let options = if let Some(time) = self.alert_time_suggestion(prefs) {
+            format!("For alerts, try {time} after quiet hours.")
+        } else {
+            let mut allowed = self
+                .times()
+                .filter(|(hour, _)| !prefs.quiet_at(*hour))
+                .collect::<Vec<_>>();
+            allowed.sort_unstable();
+            let hours = allowed
+                .into_iter()
+                .map(|(h, m)| format!("{h:02}:{m:02}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!("Checks outside quiet hours run at {hours}.")
+        };
         Some(format!(
-            "{which} in quiet hours ({start:02}:00 to {end:02}:00). Checks run, but alerts are silenced during that time."
+            "{which} in quiet hours ({start:02}:00 to {end:02}:00). Checks still run. {options}"
         ))
     }
     pub fn description(&self) -> String {
@@ -615,6 +642,37 @@ fn quiet_hours_calendar_preview() -> Result<()> {
     let muted = Preferences::default().changed(Change::QuietNights);
     let on = muted.changed(Change::SecurityAlerts);
     let daily = Calendar::parse("22:00", "24", false)?;
+    assert_eq!(daily.alert_time_suggestion(muted), None);
+    assert_eq!(
+        daily.alert_time_suggestion(on),
+        Some(daily::Time { hour: 8, minute: 0 })
+    );
+    let shifted = on.changed(Change::QuietEnd);
+    let early = Calendar::parse("08:45", "24", true)?;
+    assert_eq!(early.alert_time_suggestion(on), None);
+    assert_eq!(
+        early.alert_time_suggestion(shifted),
+        Some(daily::Time {
+            hour: 9,
+            minute: 45
+        })
+    );
+    assert!(early.quiet_warning(shifted).unwrap().contains("09:45"));
+    let mixed = Calendar::parse("17:45", "6", false)?;
+    assert_eq!(mixed.alert_time_suggestion(on), None);
+    assert!(mixed.quiet_warning(on).unwrap().contains("11:45, 17:45"));
+    for interval in ["4", "6", "8", "12", "24"] {
+        for h in 0..24 {
+            let cal = Calendar::parse(&format!("{h:02}:15"), interval, false)?;
+            if let Some(time) = cal.alert_time_suggestion(on) {
+                assert!(!on.quiet_at(time.hour));
+                assert_eq!(time.minute, 15);
+                assert!(cal.times().all(|(hour, _)| on.quiet_at(hour)));
+            } else {
+                assert!(cal.times().any(|(hour, _)| !on.quiet_at(hour)));
+            }
+        }
+    }
     assert!(daily.quiet_warning(muted).is_none());
     assert!(daily.quiet_warning(on).unwrap().contains("22:00 to 08:00"));
     assert!(

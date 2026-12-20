@@ -1,5 +1,7 @@
 # Unreleased
 
+Suggest an alert-friendly check time for fully muted schedules and list remaining alert times for partially muted schedules.
+
 Reject redirected application release folders and lock files before staging, including Windows reparse points.
 
 Explain failed setup exits in History, CLI and MCP while keeping restart requests and unknown outcomes separate.

@@ -314,6 +314,8 @@ Run `cargo test --locked --lib schedule::` for cross-platform job fixtures and o
 ### Scheduled notifications
 Run `patchhandler history --json` or open a scheduled event in History to check notification status. The local notification field can be disabled, no_matches, quiet_hours, repeat, requested or unavailable. A future-dated receipt cannot suppress an alert after a clock correction. Test offline with `cargo test --locked notification_outcome` and `cargo test --locked quiet_hours`.
 
+If every fixed check falls in quiet hours, Settings and the CLI suggest a time in the first hour after quiet hours, keeping the selected minute. With scheduling off, choose **Preview** to try it before enabling the schedule. Mixed schedules list fixed times outside quiet hours. Silenced notifications are not queued. A later check evaluates current findings.
+
 When update or security notifications are on, Settings and `schedule preview` flag checks inside quiet hours. This warning leaves the schedule unchanged. Sign-in and delayed checks use the actual local hour. Test with `cargo test --locked quiet_hours_calendar_preview`.
 When another operation holds the profile, `scheduled-check` waits 1, 2 and 4 seconds between attempts. A second scheduled trigger exits immediately during this window or an active scheduled check. After seven seconds of waiting a busy profile skips this run without recording a scan or sending notifications. The next regular schedule remains in effect. This retry applies only before scanning. It never repeats a transfer or installation. Run `cargo test --locked scheduled_contention` for the lock and retry tests.
 
