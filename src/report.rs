@@ -245,6 +245,8 @@ pub fn check(
 #[derive(Serialize, Deserialize, PartialEq, Eq)]
 pub struct Event {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refresh_deferred: Option<crate::schedule::power::Deferral>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notification: Option<crate::schedule::alerts::Outcome>,
     pub schema: u8,
     pub timestamp: u64,
@@ -268,6 +270,7 @@ pub fn history(dir: &Path) -> Result<Vec<Event>> {
     let events: Vec<Event> = serde_json::from_slice(&fs::read(path)?)?;
     if events.iter().any(|e| {
         e.schema != 1
+            || (e.refresh_deferred.is_some() && e.operation != "scheduled-refresh-deferred")
             || !matches!(
                 e.operation.as_str(),
                 "scan"
@@ -316,6 +319,23 @@ pub fn record_notification(
 }
 
 pub fn record(dir: &Path, operation: &str, now: u64, report: &Report) -> Result<Event> {
+    record_event(dir, operation, now, report, None)
+}
+pub fn record_deferred(
+    dir: &Path,
+    now: u64,
+    report: &Report,
+    reason: crate::schedule::power::Deferral,
+) -> Result<Event> {
+    record_event(dir, "scheduled-refresh-deferred", now, report, Some(reason))
+}
+fn record_event(
+    dir: &Path,
+    operation: &str,
+    now: u64,
+    report: &Report,
+    refresh_deferred: Option<crate::schedule::power::Deferral>,
+) -> Result<Event> {
     fs::create_dir_all(dir)?;
     let lock = fs::File::options()
         .write(true)
@@ -326,6 +346,7 @@ pub fn record(dir: &Path, operation: &str, now: u64, report: &Report) -> Result<
     let _guard = crate::ProfileLock(lock);
     let mut events = history(dir)?;
     events.push(Event {
+        refresh_deferred,
         notification: None,
         schema: 1,
         timestamp: now,

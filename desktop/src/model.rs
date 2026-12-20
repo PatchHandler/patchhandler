@@ -366,7 +366,7 @@ fn sync_catalog(manual: bool, installed: &inventory::Inventory) -> Option<String
             .map(|_| "Some listings could not refresh. Using saved data.".into());
     }
     if let Some(reason) = patchhandler::schedule::power::deferred(&dir) {
-        return Some(reason.into());
+        return Some(reason.label().into());
     }
     let ids = installed
         .instances
@@ -745,14 +745,25 @@ pub fn scan(demo: bool, record: bool, sync: Option<bool>) -> Result<Data, String
     if !demo && let Ok(events) = report::history(&cache) {
         for e in events.into_iter().rev() {
             data.sections[4].push(Row::new(
-                &format!("{}  ·  {} entries", e.operation, e.instances),
+                &format!("{}  ·  {} entries", match e.operation.as_str(){
+                    "scan"=>"Software scan",
+                    "check"=>"Update check",
+                    "vulnerabilities"=>"Security check",
+                    "scheduled-check"=>"Scheduled local check",
+                    "scheduled-no-matches"=>"Scheduled check · No supported apps",
+                    "scheduled-refresh-deferred"=>"Scheduled check · Refresh skipped",
+                    "scheduled-refreshed"=>"Scheduled check · Catalog refreshed",
+                    "scheduled-refresh-failed"=>"Scheduled check · Refresh failed",
+                    other=>other,
+                }, e.instances),
                 format!(
                     "{} mapped    /    {} affected    /    {} unreadable",
                     e.mapped, e.affected, e.unreadable
                 ),
                 &format!("{} min ago", time.saturating_sub(e.timestamp) / 60),
                 format!(
-                    "UTC epoch {}\n{} catalog or exclusion checks unavailable\n{} updates listed{}",
+                    "{}UTC epoch {}\n{} catalog or exclusion checks unavailable\n{} updates listed{}",
+                    e.refresh_deferred.map(|r|format!("{}\n",r.label())).unwrap_or_default(),
                     e.timestamp,
                     e.unavailable,
                     e.updates

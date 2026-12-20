@@ -355,6 +355,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let _activity = patchhandler::schedule::guard(&cache)?;
             let inventory = inventory::scan()?;
             let platform = std::env::consts::OS;
+            let mut deferred = None;
             let mode = if flags.is_empty() {
                 "scheduled-check"
             } else {
@@ -366,7 +367,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if ids.is_empty() {
                     "scheduled-no-matches"
                 } else if let Some(reason) = patchhandler::schedule::power::deferred(&cache) {
-                    eprintln!("{reason}");
+                    eprintln!("{}", reason.label());
+                    deferred = Some(reason);
                     "scheduled-refresh-deferred"
                 } else if patchhandler::publication::refresh_installed(
                     folder, &cache, platform, &ids,
@@ -382,7 +384,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .duration_since(std::time::UNIX_EPOCH)?
                 .as_secs();
             let result = report::check(inventory, folder, &cache, platform, checked);
-            let event = report::record(&cache, mode, checked, &result)?;
+            let event = match deferred {
+                Some(reason) => report::record_deferred(&cache, checked, &result, reason)?,
+                None => report::record(&cache, mode, checked, &result)?,
+            };
             let notification = patchhandler::schedule::alerts::notify(&cache, &result, checked)
                 .unwrap_or_else(|e| {
                     eprintln!("Check saved. Notification status unavailable. {e}");
@@ -394,7 +399,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if json {
                 println!(
                     "{}",
-                    serde_json::json!({"operation":event.operation,"updates":event.updates,"affected":event.affected,"unavailable":event.unavailable,"unreadable":event.unreadable,"notification":notification})
+                    serde_json::json!({"operation":event.operation,"refresh_deferred":event.refresh_deferred,"updates":event.updates,"affected":event.affected,"unavailable":event.unavailable,"unreadable":event.unreadable,"notification":notification})
                 )
             }
             drop(_activity);
@@ -858,7 +863,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             } else {
                 for e in events {
                     println!(
-                        "{} {} | {} instances | {} mapped | {} unreadable | {} unavailable | {} affected{}",
+                        "{} {} | {} instances | {} mapped | {} unreadable | {} unavailable | {} affected{}{}",
                         e.timestamp,
                         e.operation,
                         e.instances,
@@ -866,6 +871,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         e.unreadable,
                         e.unavailable,
                         e.affected,
+                        e.refresh_deferred
+                            .map(|r| format!(" | {}", r.label()))
+                            .unwrap_or_default(),
                         e.notification
                             .map(|n| format!(" | {}", n.label()))
                             .unwrap_or_default()

@@ -1,4 +1,6 @@
 # Unreleased
+Show why a scheduled refresh used saved data in desktop History, CLI and inventory-authorized MCP history.
+
 Review eligible apps directly from an imported desktop list while keeping manual selections separate.
 
 Stop active verification downloads from Downloads, including stalled connections and single-item checks.

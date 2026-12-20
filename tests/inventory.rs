@@ -276,4 +276,17 @@ fn notification_outcome_belongs_to_one_scheduled_event() {
     assert_eq!(history[0].notification, None);
     assert_eq!(history[1].notification, None);
     assert_eq!(history[2].notification, Some(Outcome::QuietHours));
+    use patchhandler::schedule::power::Deferral;
+    let saved = report::record_deferred(dir, 103, &empty, Deferral::NetworkLimited).unwrap();
+    report::record_notification(dir, &saved, Outcome::Disabled).unwrap();
+    let history = report::history(dir).unwrap();
+    assert_eq!(history[2].refresh_deferred, None);
+    assert_eq!(history[3].refresh_deferred, Some(Deferral::NetworkLimited));
+    assert_eq!(history[3].notification, Some(Outcome::Disabled));
+    let mut json = serde_json::to_value(history).unwrap();
+    assert_eq!(json[3]["refresh_deferred"], "network_limited");
+    assert!(json[0].get("refresh_deferred").is_none());
+    json[0]["refresh_deferred"] = "battery".into();
+    fs::write(dir.join("history.json"), json.to_string()).unwrap();
+    assert!(report::history(dir).is_err());
 }

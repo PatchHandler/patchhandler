@@ -2,7 +2,28 @@
 use crate::preferences::Preferences;
 use std::path::Path;
 
-pub fn deferred(cache: &Path) -> Option<&'static str> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Deferral {
+    Battery,
+    PowerUnknown,
+    NetworkLimited,
+    NetworkUnknown,
+    SettingsUnavailable,
+}
+impl Deferral {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Battery => "On battery. Using saved data.",
+            Self::PowerUnknown => "Power source unknown. Using saved data.",
+            Self::NetworkLimited => "Limited network. Using saved data.",
+            Self::NetworkUnknown => "Network cost unknown. Using saved data.",
+            Self::SettingsUnavailable => "Settings unavailable. Using saved data.",
+        }
+    }
+}
+
+pub fn deferred(cache: &Path) -> Option<Deferral> {
     policy(Preferences::load(cache), external_power, unmetered)
 }
 
@@ -10,14 +31,14 @@ fn policy(
     prefs: std::io::Result<Preferences>,
     power: impl FnOnce() -> Option<bool>,
     network: impl FnOnce() -> Option<bool>,
-) -> Option<&'static str> {
+) -> Option<Deferral> {
     let restricted = prefs.as_ref().is_ok_and(|p| p.unmetered_only);
     reason(prefs, power).or_else(|| {
         if restricted {
             match network() {
                 Some(true) => None,
-                Some(false) => Some("Limited network. Using saved data."),
-                None => Some("Network cost unknown. Using saved data."),
+                Some(false) => Some(Deferral::NetworkLimited),
+                None => Some(Deferral::NetworkUnknown),
             }
         } else {
             None
@@ -69,13 +90,13 @@ fn unmetered() -> Option<bool> {
 fn reason(
     prefs: std::io::Result<Preferences>,
     probe: impl FnOnce() -> Option<bool>,
-) -> Option<&'static str> {
+) -> Option<Deferral> {
     match prefs {
-        Err(_) => Some("Settings unavailable. Using saved data."),
+        Err(_) => Some(Deferral::SettingsUnavailable),
         Ok(prefs) if prefs.plugged_in_only => match probe() {
             Some(true) => None,
-            Some(false) => Some("On battery. Using saved data."),
-            None => Some("Power source unknown. Using saved data."),
+            Some(false) => Some(Deferral::Battery),
+            None => Some(Deferral::PowerUnknown),
         },
         Ok(_) => None,
     }
@@ -128,8 +149,8 @@ fn background_power_policy() -> std::io::Result<()> {
     assert!(reason(prefs(), || panic!()).is_none());
     Preferences::update(dir.path(), crate::preferences::Change::PluggedInOnly)?;
     assert!(reason(prefs(), || Some(true)).is_none());
-    assert!(reason(prefs(), || Some(false)).is_some());
-    assert!(reason(prefs(), || None).is_some());
+    assert_eq!(reason(prefs(), || Some(false)), Some(Deferral::Battery));
+    assert_eq!(reason(prefs(), || None), Some(Deferral::PowerUnknown));
     assert_eq!(
         parse_mac("Now drawing from 'AC Power'\nBattery discharging"),
         Some(true)
@@ -142,7 +163,10 @@ fn background_power_policy() -> std::io::Result<()> {
     Preferences::update(dir.path(), crate::preferences::Change::PluggedInOnly)?;
     assert!(reason(prefs(), || panic!()).is_none());
     std::fs::write(dir.path().join("preferences.json"), b"bad")?;
-    assert!(reason(prefs(), || panic!()).is_some());
+    assert_eq!(
+        reason(prefs(), || panic!()),
+        Some(Deferral::SettingsUnavailable)
+    );
     Ok(())
 }
 
@@ -154,8 +178,14 @@ fn network_limits_are_opt_in() -> std::io::Result<()> {
     assert!(policy(prefs(), || panic!(), || panic!()).is_none());
     Preferences::update(dir.path(), Change::UnmeteredOnly)?;
     assert!(policy(prefs(), || panic!(), || Some(true)).is_none());
-    assert!(policy(prefs(), || panic!(), || Some(false)).is_some());
-    assert!(policy(prefs(), || panic!(), || None).is_some());
+    assert_eq!(
+        policy(prefs(), || panic!(), || Some(false)),
+        Some(Deferral::NetworkLimited)
+    );
+    assert_eq!(
+        policy(prefs(), || panic!(), || None),
+        Some(Deferral::NetworkUnknown)
+    );
     Preferences::update(dir.path(), Change::PluggedInOnly)?;
     assert!(policy(prefs(), || Some(false), || panic!()).is_some());
     assert!(policy(prefs(), || Some(true), || Some(false)).is_some());

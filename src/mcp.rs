@@ -107,7 +107,7 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
         );
         add(
             "get_audit_history",
-            "Local scan timestamps and aggregate counts.",
+            "Local scan timestamps, aggregate counts, refresh deferrals and notification status.",
             json!({}),
         );
     }
