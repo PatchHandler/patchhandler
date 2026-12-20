@@ -42,6 +42,7 @@ struct Manifest {
     expires: u64,
     files: BTreeMap<String, String>,
 }
+pub mod release;
 mod revision;
 pub use revision::Revision;
 impl Manifest {

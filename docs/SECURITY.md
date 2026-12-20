@@ -45,3 +45,11 @@ Require deep signature validation and Gatekeeper, Microsoft team UBF8T346G9, com
 ## Windows directory
 
 The winget directory is a separate read-only snapshot of upstream facts. Its detached Ed25519 signature covers the exact prefix `PatchHandler WinGet directory v1`, a newline and the index.json bytes. Verify size-limited files against the signed SHA-256 map. Catalog version comparisons, installs and security claims never use this data. Only a source Git commit identifies its age. A previous valid directory can be replayed, so do not treat it as current update evidence. The original catalog has independent expiry and sequence checks.
+
+## Application release review
+
+`patchhandler review-release FOLDER [--json]` fails closed in the pilot. No release trust root is provisioned. A future reviewed build must pin an independent Ed25519 public key. Neither the catalog pilot key nor any user-specified key can grant application release trust.
+
+The offline format uses a 64-byte raw release.sig over the ASCII prefix `PatchHandler application release v1` followed by one LF and the exact release.json bytes (up to 4096). Schema 1 binds product PatchHandler, stable channel, a newer three-component numeric version, native platform and architecture, issued and expires Unix seconds (at most seven days apart), positive daily update number, size in bytes and lowercase SHA-256. The revision display uses the UTC issue date and update number. The archive must be PatchHandler.zip on Windows or PatchHandler.tar.gz on macOS and at most 512 MiB.
+
+Run `cargo test --locked signed_archive_review` for offline fixtures. Review validates metadata and streamed bytes only. It cannot authorize extraction, installation or replacement. Before enabling updates, implement rollback protection across offers, platform signature and identity checks, explicit approval by default, immutable staging, safe post-exit replacement and recovery preserving settings and audit records.
