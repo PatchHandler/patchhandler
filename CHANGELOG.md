@@ -1,4 +1,5 @@
 # Unreleased
+Remove the duplicate status line below the sidebar totals. Keep counts beside their tabs and retain the tray tooltip.
 Share the optional Windows x64 VS Code User update request across CLI and desktop with separate review and confirmation.
 Add an opt-in interactive Windows x64 VS Code User update pilot with signed package checks and immediate receipt verification.
 Explain skipped Windows update suggestions and compare padded Bambu Studio and LightBurn versions and Unity final builds.

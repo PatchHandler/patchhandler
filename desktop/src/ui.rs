@@ -1756,7 +1756,6 @@ impl Render for Desktop {
         nav = nav
             .child(div().flex_1())
             .child(catalog)
-            .child(div().text_sm().child(self.data.badge.label()))
             .when(self.demo, |nav| nav.child("Demo inventory"));
         let mut content = div()
             .relative()
