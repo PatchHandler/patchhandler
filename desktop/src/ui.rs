@@ -1725,7 +1725,7 @@ impl Render for Desktop {
                     ),
                     (
                         "quiet-nights",
-                        "Quiet 22:00-08:00",
+                        "Quiet hours",
                         self.prefs.quiet_nights,
                         Change::QuietNights,
                     ),
@@ -1735,6 +1735,18 @@ impl Render for Desktop {
                         alerts.child(button(key, label, c).on_click(
                             cx.listener(move |this, _, _, cx| this.preference(change, cx)),
                         ));
+                }
+                if self.prefs.quiet_nights {
+                    let [start, end] = self.prefs.quiet_hours();
+                    for (key, title, hour, change) in [
+                        ("quiet-start", "From", start, Change::QuietStart),
+                        ("quiet-end", "Until", end, Change::QuietEnd),
+                    ] {
+                        alerts =
+                            alerts.child(button(key, format!("{title} {hour:02}:00"), c).on_click(
+                                cx.listener(move |this, _, _, cx| this.preference(change, cx)),
+                            ));
+                    }
                 }
                 settings=settings.child(div().flex_none().flex().flex_col().gap_2().p_3().rounded_md().bg(rgb(c.panel))
                     .child("Background checks and notifications")

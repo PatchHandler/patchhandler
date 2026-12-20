@@ -229,7 +229,7 @@ Checks run in the signed-in user's context without requiring an open desktop. Th
 Run `cargo test --locked --lib schedule::` for cross-platform job fixtures and overlap tests. Actual OS registration and removal need an approved test profile.
 
 ### Scheduled notifications
-Enable Updates or Security independently in Settings. Both default to off. Only scheduled checks request notifications. Updates count distinct app and target version pairs after exclusions. Security counts distinct CVEs assessed as affected, including for apps with excluded updates. Alerts show counts only. Quiet nights suppress delivery from 22:00 until 08:00 local time. Checks still run. A check scheduled entirely within quiet hours will never send alerts.
+Enable Updates or Security independently in Settings. Both default to off. Only scheduled checks request notifications. Updates count distinct app and target version pairs after exclusions. Security counts distinct CVEs assessed as affected, including for apps with excluded updates. Alerts show counts only. Enable Quiet hours to silence alerts from 22:00 until 08:00 local time by default. Click From or Until to advance either hour. The end hour resumes alerts. Run `cargo test --locked quiet_hours` to check daytime and overnight intervals. Checks still run. A check scheduled entirely within quiet hours will never send alerts.
 
 Only the last requested findings digest and timestamp are saved in last-alert.json. An unchanged digest suppresses repeat requests for 24 hours. The OS may mute or discard requests. No delivery receipt is available. Run `cargo test --locked schedule::alerts` for mock delivery tests.
 

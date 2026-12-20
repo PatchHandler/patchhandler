@@ -78,17 +78,23 @@ pub fn notify(dir: &Path, report: &Report, now: u64) -> io::Result<()> {
         return Ok(());
     }
     let hour = prefs.quiet_nights.then(local_hour).transpose()?;
-    deliver(dir, &findings, now, hour, show)
+    deliver(
+        dir,
+        &findings,
+        now,
+        hour.is_some_and(|h| prefs.quiet_at(h)),
+        show,
+    )
 }
 
 fn deliver(
     dir: &Path,
     findings: &Findings,
     now: u64,
-    hour: Option<u8>,
+    quiet: bool,
     send: impl FnOnce(&str) -> io::Result<()>,
 ) -> io::Result<()> {
-    if hour.is_some_and(|h| !(8..22).contains(&h)) {
+    if quiet {
         return Ok(());
     }
     let Some(message) = findings.message() else {
@@ -268,28 +274,29 @@ mod tests {
         let dir = temp.path();
         let mut f = Findings::default();
         f.updates.insert(("private-app".into(), "1".into()));
+        let prefs = Preferences::default().changed(Change::QuietNights);
         for h in [22, 23, 0, 7] {
-            deliver(dir, &f, 100, Some(h), |_| panic!())?;
+            deliver(dir, &f, 100, prefs.quiet_at(h), |_| panic!())?;
         }
         assert!(
-            deliver(dir, &f, 101, Some(8), |_| Err(io::Error::other(
+            deliver(dir, &f, 101, prefs.quiet_at(8), |_| Err(io::Error::other(
                 "unavailable"
             )))
             .is_err()
         );
         assert!(!dir.join("last-alert.json").exists());
-        deliver(dir, &f, 102, Some(8), |_| Ok(()))?;
+        deliver(dir, &f, 102, prefs.quiet_at(8), |_| Ok(()))?;
         let saved = std::fs::read_to_string(dir.join("last-alert.json"))?;
         assert!(!saved.contains("private-app"));
-        deliver(dir, &f, 102 + 86399, None, |_| panic!())?;
+        deliver(dir, &f, 102 + 86399, false, |_| panic!())?;
         let mut count = 0;
-        deliver(dir, &f, 102 + 86400, Some(21), |_| {
+        deliver(dir, &f, 102 + 86400, prefs.quiet_at(21), |_| {
             count += 1;
             Ok(())
         })?;
         f.security
             .insert(("private-app".into(), "CVE-2026-1234".into()));
-        deliver(dir, &f, 102 + 86401, None, |_| {
+        deliver(dir, &f, 102 + 86401, false, |_| {
             count += 1;
             Ok(())
         })?;
