@@ -12,6 +12,7 @@ use std::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 #[derive(Debug, PartialEq)]
 struct Offer {
+    security: Option<Security>,
     preserve: Option<Preservation>,
     exe: PathBuf,
     id: String,
@@ -149,6 +150,80 @@ fn confirm_selection(text: &str, offer: &Offer) -> Result<()> {
     Ok(())
 }
 
+#[derive(Debug, PartialEq, serde::Serialize)]
+struct Security {
+    #[serde(skip)]
+    fingerprint: String,
+    verified: u64,
+    fixed: usize,
+    earlier: usize,
+    unknown: Vec<String>,
+}
+
+impl Security {
+    fn lookup(
+        folder: &Path,
+        cache: &Path,
+        id: &str,
+        version: &str,
+        now: u64,
+    ) -> Result<Option<Self>> {
+        let Some((product, _, _, _)) = crate::known_products().find(|p| p.1 == id) else {
+            return Ok(None);
+        };
+        if !matches!(
+            product,
+            "mozilla.firefox" | "google.chrome" | "microsoft.visualstudiocode"
+        ) {
+            return Ok(None);
+        }
+        let (_, _, feed) = crate::publication::lookup(folder, cache, "windows", product, now)
+            .map_err(
+                |_| "Unable to verify security data. Refresh the catalog before installing.",
+            )?;
+        feed.map(|feed| Self::check(&feed, version)).transpose()
+    }
+
+    fn check(feed: &crate::advisory::Feed, version: &str) -> Result<Self> {
+        use crate::advisory::ReleaseStatus::*;
+        if crate::numeric(version).is_none() {
+            return Err("Cannot compare the installer version with security advisories.".into());
+        }
+        let mut result = Self {
+            fingerprint: crate::publication::hash(&serde_json::to_vec(feed)?),
+            verified: feed.verified,
+            fixed: 0,
+            earlier: 0,
+            unknown: vec![],
+        };
+        let mut affected = vec![];
+        for a in &feed.entries {
+            match a.release_status("windows", version) {
+                Some(Affected) => affected.push(a.cve.as_str()),
+                Some(Unknown) => result.unknown.push(a.cve.clone()),
+                Some(Fixed) => result.fixed += 1,
+                Some(Earlier) => result.earlier += 1,
+                None => (),
+            }
+        }
+        if !affected.is_empty() {
+            return Err(format!("Version {version} matches a published affected range for {}. Choose a newer release.",affected.join(", ")).into());
+        }
+        Ok(result)
+    }
+    fn notice(&self) -> String {
+        let unknown = if self.unknown.is_empty() {
+            String::new()
+        } else {
+            format!(" Impact unverified for {}.", self.unknown.join(", "))
+        };
+        format!(
+            "Partial security coverage. Fixes in this release: {}. Earlier fixes: {}.{unknown}\n\n",
+            self.fixed, self.earlier
+        )
+    }
+}
+
 fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
     let d = Directory::current(folder, cache)?;
     let p = d
@@ -184,6 +259,15 @@ fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
         );
     }
     let offer = Offer {
+        security: Security::lookup(
+            folder,
+            cache,
+            id,
+            version,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_secs(),
+        )?,
         preserve: Preservation::capture(id, version)?,
         exe,
         id: id.into(),
@@ -363,6 +447,7 @@ impl Batch {
                 serde_json::json!({
                     "id":o.id,"version":o.version,"installer_type":o.kind,
                     "url":o.url,"sha256":o.sha,
+                    "security":o.security,
                     "process_check":crate::updates::has_process_check(&o.id),
                     "runtime_notice":o.preserve.as_ref().map(Preservation::notice),
                 })
@@ -533,13 +618,18 @@ impl Review {
             .as_ref()
             .map(Preservation::notice)
             .unwrap_or_default();
+        let security = o
+            .security
+            .as_ref()
+            .map(Security::notice)
+            .unwrap_or_else(|| "Security coverage unavailable for this installer.\n\n".into());
         let process_notice = if crate::updates::has_process_check(&o.id) {
             ""
         } else {
             "Close this app first. PatchHandler cannot check whether it is open.\n\n"
         };
         let summary = format!(
-            "Install {}  |  {}\n\n{notice}{process_notice}Windows Package Manager will run the {} installer. It may request administrator access, install dependencies or change PATH and defaults. No upgrade requested. No automatic rollback.\n\n{}\nSHA-256  {}\n\nWinGet handles download and verification. Publisher signature not independently checked by PatchHandler.",
+            "Install {}  |  {}\n\n{security}{notice}{process_notice}Windows Package Manager will run the {} installer. It may request administrator access, install dependencies or change PATH and defaults. No upgrade requested. No automatic rollback.\n\n{}\nSHA-256  {}\n\nWinGet handles download and verification. Publisher signature not independently checked by PatchHandler.",
             o.id, o.version, o.kind, o.url, o.sha
         );
         Ok(Self {
@@ -634,7 +724,9 @@ impl Review {
         }
         let o = self.offer;
         if recheck(&o.id)? != o {
-            return Err("Package or installed runtimes changed. Review again.".into());
+            return Err(
+                "Package, security data or installed runtimes changed. Review again.".into(),
+            );
         }
         let baseline = if results::needs_baseline(&o.id) {
             Some(
@@ -720,6 +812,7 @@ impl Review {
 #[test]
 fn exact_install_arguments() {
     let o = Offer {
+        security: None,
         preserve: None,
         exe: "winget.exe".into(),
         id: "Python.Python.3.12".into(),
@@ -754,6 +847,7 @@ mod workflow {
     use super::*;
     fn sample() -> Offer {
         Offer {
+            security: None,
             preserve: None,
             exe: "fixture.exe".into(),
             id: "Demo.App".into(),
@@ -763,6 +857,69 @@ mod workflow {
             kind: "msi".into(),
         }
     }
+    #[test]
+    fn installer_security_uses_exact_package_and_fresh_signed_evidence() -> Result<()> {
+        let cache = tempfile::tempdir()?;
+        let folder = Path::new("catalog");
+        let manifest: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(folder.join("publication.json"))?)?;
+        let now = manifest["issued"].as_u64().unwrap();
+        let check =
+            |id: &str, version: &str| Security::lookup(folder, cache.path(), id, version, now);
+        assert!(
+            check("Mozilla.Firefox", "131.0.1")
+                .unwrap_err()
+                .to_string()
+                .contains("CVE-2024-9680")
+        );
+        assert!(check("Mozilla.Firefox.ESR", "131.0.1")?.is_none());
+        assert!(check("Google.Chrome.Beta", "159.0.8154.111")?.is_none());
+        assert!(check("Google.Chrome", "unknown").is_err());
+        let before = check("Google.Chrome", "159.0.8154.111")?.unwrap();
+        assert!(before.unknown.iter().any(|s| s == "CVE-2026-155242"));
+        assert!(before.notice().contains("Impact unverified"));
+        let exact = check("Google.Chrome", "159.0.8154.112")?.unwrap();
+        assert!(exact.fixed >= 3);
+        assert!(check("Google.Chrome", "159.0.8154.113")?.unwrap().earlier >= 3);
+        assert!(
+            Security::lookup(
+                folder,
+                cache.path(),
+                "Google.Chrome",
+                "159.0.8154.112",
+                manifest["expires"].as_u64().unwrap()
+            )
+            .is_err()
+        );
+        let mut original = review(2);
+        original.offer.security = Some(exact);
+        let mut changed = sample();
+        changed.security = check("Google.Chrome", "159.0.8154.112")?;
+        changed.security.as_mut().unwrap().fingerprint = "different".into();
+        let error = original
+            .execute(
+                cache.path(),
+                "review",
+                |_| Ok(changed),
+                |_| panic!("stale review"),
+                |_| panic!("unexpected installer"),
+            )
+            .unwrap_err();
+        assert!(error.to_string().contains("security data"));
+        let batch = Batch::collect(&["Google.Chrome".into()], |id| {
+            let mut o = sample();
+            o.id = id.into();
+            o.version = "159.0.8154.111".into();
+            o.security = check(id, &o.version)?;
+            Review::from_offer(o, |_| Ok(None))
+        })?;
+        assert!(batch.summary().contains("CVE-2026-155242"));
+        let json = batch.preview();
+        assert!(json["ready"][0]["security"]["unknown"].is_array());
+        assert!(!json.to_string().contains("fingerprint"));
+        Ok(())
+    }
+
     #[test]
     fn process_coverage_matches_visible_review_and_json() -> Result<()> {
         for (id, covered) in [

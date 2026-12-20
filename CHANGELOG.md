@@ -1,4 +1,6 @@
 # Unreleased
+Check signed advisories for the exact Windows installer version and block published affected ranges before handoff.
+
 Show platform-specific security fixes and searchable CVEs in Discover release details.
 
 Reopen the latest download or direct installation report from History or F6, including after hiding the window.
