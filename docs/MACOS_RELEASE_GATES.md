@@ -19,6 +19,8 @@ The broader Phase 1 website, communications, catalog renewal/key rotation and du
 
 ## Reproduction and next actions
 
+The [live validation plan](MACOS_LIVE_TEST_PLAN.md) identifies the current local default candidate and separates read-only checks from a separately approved pilot installation on a named clean/disposable Mac. The target is still unselected.
+
 Run the locked root and desktop formatting, Clippy and test commands in [MACOS_VALIDATION.md](MACOS_VALIDATION.md), then `python3 scripts/check_macos.py` and `python3 scripts/bundle.py`. The packager builds the default native feature set, verifies both executable architectures with lipo and checks the extracted archive. `--debug` selects the debug variant. These commands register no schedule, install no third-party app and publish nothing.
 
 Track the existing GitHub CI run rather than restarting a slow job. Inspect Intel core and desktop outcomes separately, including extracted-package completion. Continue fixing build/test failures without treating a queued runner as a platform pass.
