@@ -72,6 +72,17 @@ def check(cli):
                   if r['scope'] == 'user' and Path(r['location']).is_relative_to(home)}
         if not expected.issubset(actual):
             raise RuntimeError(f'Missing fixture versions {expected - actual}')
+        setup = home / 'Python series.txt'
+        query('export', setup, '--include-python')
+        entries = setup.read_text(encoding='utf-8').splitlines()
+        series = {v.rsplit('.', 1)[0] for family, v in expected if family == 'python'}
+        if (not {'python.series.' + branch for branch in series}.issubset(entries)
+                or any('/' in line or str(home) in line for line in entries)):
+            raise RuntimeError('Portable Python export omitted a fixture or included a path')
+        review = query('import', setup, 'windows', 'x64')
+        if (not series.issubset(review['manual_python_series'])
+                or any(row['id'].startswith('python.') for row in (review['plan'] or {}).get('items', []))):
+            raise RuntimeError('Python reminders were dropped or entered an installation plan')
         inventory = query('scan')['inventory']
         actual = {(r['location'], r['version'], r['id']) for r in inventory['instances']
                   if r['scope'] == 'user' and r.get('location')

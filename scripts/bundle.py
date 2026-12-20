@@ -60,6 +60,54 @@ def check_windows_bundle(binaries, gui, cli, host):
                 raise ValueError(f"Unexpected Windows subsystem: {name}")
 
 
+def check_portable(exe, work, env):
+    """Exercise both target platforms from an extracted package without installing."""
+    path = work / "Portable & QA.txt"
+    entries = ["windows:Mozilla.Firefox", "macos:visual-studio-code",
+               "windows:Git.Git", "macos:godot@3", "python.series.3.11",
+               "python.series.3.14", "windows:Git.Git"]
+
+    def probe(*args, reject=False):
+        result = subprocess.run([exe, *args, "--json"], cwd=work, env=env,
+                                stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+        if reject:
+            if not result.returncode or result.stdout:
+                raise RuntimeError("Unexpected portable list acceptance")
+            return
+        if result.returncode or result.stderr:
+            raise RuntimeError("Packaged portable list command failed")
+        return json.loads(result.stdout)
+
+    if probe("export", path, *entries) != {"exported": len(set(entries))}:
+        raise RuntimeError("Unexpected portable export count")
+    expected = ["# PatchHandler package list v1", *sorted(set(entries))]
+    probe("export", path, "mozilla.firefox", reject=True)
+    if path.read_text(encoding="utf-8").splitlines() != expected:
+        raise RuntimeError("Export differs from selected IDs or allowed overwrite")
+    for target, arch, mapped, source, native, other in [
+        ("windows", "x64", "microsoft.visualstudiocode", entries[1], [entries[0], entries[2]], entries[3]),
+        ("macos", "arm64", "mozilla.firefox", entries[0], [entries[1], entries[3]], entries[2]),
+    ]:
+        review = probe("import", path, target, arch)
+        plan = review["plan"]
+        if (review["unsupported"] or review["other_platform"] != [other]
+                or review["listings"] != sorted(native)
+                or review["manual_python_series"] != ["3.11", "3.14"]
+                or review["mappings"] != [{"source": source, "target": mapped}]
+                or plan["platform"] != target or plan["architecture"] != arch
+                or [row["id"] for row in plan["items"]] != [mapped]):
+            raise RuntimeError("Unexpected cross-platform portable review")
+    for relative in ("winget/index.sig", "cask/directory.sig"):
+        signature = exe.parent / relative
+        original = signature.read_bytes()
+        try:
+            signature.write_bytes(bytes(len(original)))
+            probe("import", path, "windows", "x64", reject=True)
+        finally:
+            signature.write_bytes(original)
+    print("Verified portable imports, duplicate handling, Python reminders and directory signature rejection")
+
+
 def check_windows_scheduled(exe, work):
     """Exercise the shipped CLI in a disposable profile, without registering a task."""
     import msvcrt
@@ -305,6 +353,7 @@ def build(profile):
             if probe.stderr:
                 raise RuntimeError(probe.stderr)
             return json.loads(probe.stdout)
+        check_portable(extracted / cli, work, env)
         totals = query("catalog-counts")
         if cask.is_dir() and query("verify-cask") != totals["homebrew"]:
             raise RuntimeError("Mac directory verification failed")

@@ -1,4 +1,6 @@
 # Unreleased
+Exercise portable lists and damaged directory signatures in extracted packages. Check four Python series in the native Mac fixture.
+
 Resolve reviewed Windows and Mac aliases across portable lists and show each conversion before review.
 
 Review large Windows imports in separate groups of up to five without replacing unrelated Discover selections.
