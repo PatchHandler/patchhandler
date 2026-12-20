@@ -102,7 +102,9 @@ def check(cli):
             if (result['operation'] != 'scheduled-check' or result['unavailable'] != 0
                     or len(events) != len(previous) + 1
                     or events[:-1] != previous
-                    or events[-1]['operation'] != 'scheduled-check'):
+                    or events[-1]['operation'] != 'scheduled-check'
+                    or result['notification'] != 'disabled'
+                    or events[-1]['notification'] != result['notification']):
                 raise RuntimeError('Offline scheduled check did not preserve and append history')
             if (activation.exists() != resident
                     or (resident and any(activation.iterdir()))

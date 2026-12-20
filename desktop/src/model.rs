@@ -677,12 +677,15 @@ pub fn scan(demo: bool, record: bool) -> Result<Data, String> {
                 ),
                 &format!("{} min ago", time.saturating_sub(e.timestamp) / 60),
                 format!(
-                    "UTC epoch {}\n{} catalog or exclusion checks unavailable\n{} updates listed",
+                    "UTC epoch {}\n{} catalog or exclusion checks unavailable\n{} updates listed{}",
                     e.timestamp,
                     e.unavailable,
                     e.updates
                         .map(|n| n.to_string())
-                        .unwrap_or_else(|| "Unknown".into())
+                        .unwrap_or_else(|| "Unknown".into()),
+                    e.notification
+                        .map(|n| format!("\n{}", n.label()))
+                        .unwrap_or_default()
                 ),
             ));
         }

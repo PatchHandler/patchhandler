@@ -92,9 +92,10 @@ def check_windows_scheduled(exe, work):
         result = json.loads(probe.stdout)
         events = json.loads(history.read_bytes())
         if (result["operation"] != "scheduled-check" or result["unavailable"] != 0
+                or result["notification"] != "disabled"
                 or len(events) != len(previous) + 1 or events[:-1] != previous
                 or any(events[-1][key] != result[key] for key in
-                       ("operation", "updates", "affected", "unavailable", "unreadable"))):
+                       ("operation", "updates", "affected", "unavailable", "unreadable", "notification"))):
             raise RuntimeError("Scheduled check did not append exactly one matching event")
         if (activation.exists() != resident or (resident and any(activation.iterdir()))
                 or (cache / "last-alert.json").exists()):

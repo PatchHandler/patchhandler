@@ -360,14 +360,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .as_secs();
             let result = report::check(inventory, folder, &cache, platform, checked);
             let event = report::record(&cache, mode, checked, &result)?;
+            let notification = patchhandler::schedule::alerts::notify(&cache, &result, checked)
+                .unwrap_or_else(|e| {
+                    eprintln!("Check saved. Notification status unavailable. {e}");
+                    patchhandler::schedule::alerts::Outcome::Unavailable
+                });
+            if report::record_notification(&cache, &event, notification).is_err() {
+                eprintln!("Check saved. Could not save notification status.");
+            }
             if json {
                 println!(
                     "{}",
-                    serde_json::json!({"operation":event.operation,"updates":event.updates,"affected":event.affected,"unavailable":event.unavailable,"unreadable":event.unreadable})
+                    serde_json::json!({"operation":event.operation,"updates":event.updates,"affected":event.affected,"unavailable":event.unavailable,"unreadable":event.unreadable,"notification":notification})
                 )
-            }
-            if let Err(e) = patchhandler::schedule::alerts::notify(&cache, &result, checked) {
-                eprintln!("Scheduled check saved. Notification unavailable. {e}");
             }
             drop(_activity);
             if patchhandler::schedule::notify_desktop(&cache).is_err() {
@@ -822,14 +827,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             } else {
                 for e in events {
                     println!(
-                        "{} {} | {} instances | {} mapped | {} unreadable | {} unavailable | {} affected",
+                        "{} {} | {} instances | {} mapped | {} unreadable | {} unavailable | {} affected{}",
                         e.timestamp,
                         e.operation,
                         e.instances,
                         e.mapped,
                         e.unreadable,
                         e.unavailable,
-                        e.affected
+                        e.affected,
+                        e.notification
+                            .map(|n| format!(" | {}", n.label()))
+                            .unwrap_or_default()
                     );
                 }
             }

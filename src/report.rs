@@ -242,8 +242,10 @@ pub fn check(
         assessments,
     }
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq, Eq)]
 pub struct Event {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notification: Option<crate::schedule::alerts::Outcome>,
     pub schema: u8,
     pub timestamp: u64,
     pub operation: String,
@@ -282,6 +284,37 @@ pub fn history(dir: &Path) -> Result<Vec<Event>> {
     }
     Ok(events)
 }
+fn save_events(dir: &Path, events: &[Event]) -> Result<()> {
+    let mut file = tempfile::NamedTempFile::new_in(dir)?;
+    file.write_all(&serde_json::to_vec(
+        &events[events.len().saturating_sub(100)..],
+    )?)?;
+    file.as_file().sync_all()?;
+    file.persist(dir.join("history.json"))?;
+    Ok(())
+}
+
+/// The scan is durable before requesting a native alert. Attach the outcome
+/// only to that same event while the scheduled caller still holds activity.lock.
+pub fn record_notification(
+    dir: &Path,
+    saved: &Event,
+    outcome: crate::schedule::alerts::Outcome,
+) -> Result<()> {
+    let lock = fs::File::options()
+        .write(true)
+        .open(dir.join("history.lock"))?;
+    lock.lock()?;
+    let _guard = crate::ProfileLock(lock);
+    let mut events = history(dir)?;
+    let last = events.last_mut().ok_or("empty scan history")?;
+    if last != saved || !last.operation.starts_with("scheduled-") || last.notification.is_some() {
+        return Err("scheduled history changed".into());
+    }
+    last.notification = Some(outcome);
+    save_events(dir, &events)
+}
+
 pub fn record(dir: &Path, operation: &str, now: u64, report: &Report) -> Result<Event> {
     fs::create_dir_all(dir)?;
     let lock = fs::File::options()
@@ -293,6 +326,7 @@ pub fn record(dir: &Path, operation: &str, now: u64, report: &Report) -> Result<
     let _guard = crate::ProfileLock(lock);
     let mut events = history(dir)?;
     events.push(Event {
+        notification: None,
         schema: 1,
         timestamp: now,
         operation: operation.into(),
@@ -322,14 +356,7 @@ pub fn record(dir: &Path, operation: &str, now: u64, report: &Report) -> Result<
             .filter(|a| a.findings.iter().any(|f| f.status == "affected"))
             .count(),
     });
-    let tmp = dir.join(format!("history-{}.tmp", std::process::id()));
-    let mut file = fs::File::create_new(&tmp)?;
-    file.write_all(&serde_json::to_vec(
-        &events[events.len().saturating_sub(100)..],
-    )?)?;
-    file.sync_all()?;
-    drop(file);
-    fs::rename(tmp, dir.join("history.json"))?;
+    save_events(dir, &events)?;
     crate::updates::results::reconcile(dir, &report.inventory, now)?;
     crate::observations::observe(dir, &report.inventory, now)?;
     events.pop().ok_or_else(|| "missing history entry".into())

@@ -71,11 +71,37 @@ impl Findings {
     }
 }
 
-pub fn notify(dir: &Path, report: &Report, now: u64) -> io::Result<()> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome {
+    Disabled,
+    NoMatches,
+    QuietHours,
+    Repeat,
+    Requested,
+    Unavailable,
+}
+impl Outcome {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Disabled => "Notifications off",
+            Self::NoMatches => "No matching alerts",
+            Self::QuietHours => "Quiet hours",
+            Self::Repeat => "Repeat alert suppressed",
+            Self::Requested => "Notification requested",
+            Self::Unavailable => "Notification status unavailable",
+        }
+    }
+}
+
+pub fn notify(dir: &Path, report: &Report, now: u64) -> io::Result<Outcome> {
     let prefs = Preferences::load(dir)?;
+    if !prefs.update_alerts && !prefs.security_alerts {
+        return Ok(Outcome::Disabled);
+    }
     let findings = Findings::collect(report, prefs);
     if findings.message().is_none() {
-        return Ok(());
+        return Ok(Outcome::NoMatches);
     }
     let hour = prefs.quiet_nights.then(local_hour).transpose()?;
     deliver(
@@ -93,12 +119,12 @@ fn deliver(
     now: u64,
     quiet: bool,
     send: impl FnOnce(&str) -> io::Result<()>,
-) -> io::Result<()> {
+) -> io::Result<Outcome> {
     if quiet {
-        return Ok(());
+        return Ok(Outcome::QuietHours);
     }
     let Some(message) = findings.message() else {
-        return Ok(());
+        return Ok(Outcome::NoMatches);
     };
     let digest = crate::publication::hash(&serde_json::to_vec(findings)?);
     let path = dir.join("last-alert.json");
@@ -108,8 +134,12 @@ fn deliver(
             return Err(io::Error::other("invalid alert history"));
         }
         let prior: Sent = serde_json::from_slice(&std::fs::read(&path)?)?;
-        if prior.digest == digest && now.saturating_sub(prior.at) < 86400 {
-            return Ok(());
+        if prior.digest == digest
+            && now
+                .checked_sub(prior.at)
+                .is_some_and(|elapsed| elapsed < 86400)
+        {
+            return Ok(Outcome::Repeat);
         }
     }
     send(&message)?;
@@ -117,7 +147,7 @@ fn deliver(
     temp.write_all(&serde_json::to_vec(&Sent { digest, at: now })?)?;
     temp.as_file().sync_all()?;
     temp.persist(path)?;
-    Ok(())
+    Ok(Outcome::Requested)
 }
 
 #[cfg(windows)]
@@ -251,6 +281,7 @@ mod tests {
             Ok::<_, io::Error>(Findings::collect(&report, Preferences::load(dir.path())?).message())
         };
         assert_eq!(current()?, None);
+        assert_eq!(notify(dir.path(), &report, 99)?, Outcome::Disabled);
         Preferences::update(dir.path(), Change::SecurityAlerts)?;
         assert_eq!(
             current()?.unwrap(),
@@ -276,7 +307,10 @@ mod tests {
         f.updates.insert(("private-app".into(), "1".into()));
         let prefs = Preferences::default().changed(Change::QuietNights);
         for h in [22, 23, 0, 7] {
-            deliver(dir, &f, 100, prefs.quiet_at(h), |_| panic!())?;
+            assert_eq!(
+                deliver(dir, &f, 100, prefs.quiet_at(h), |_| panic!())?,
+                Outcome::QuietHours
+            );
         }
         assert!(
             deliver(dir, &f, 101, prefs.quiet_at(8), |_| Err(io::Error::other(
@@ -285,10 +319,16 @@ mod tests {
             .is_err()
         );
         assert!(!dir.join("last-alert.json").exists());
-        deliver(dir, &f, 102, prefs.quiet_at(8), |_| Ok(()))?;
+        assert_eq!(
+            deliver(dir, &f, 102, prefs.quiet_at(8), |_| Ok(()))?,
+            Outcome::Requested
+        );
         let saved = std::fs::read_to_string(dir.join("last-alert.json"))?;
         assert!(!saved.contains("private-app"));
-        deliver(dir, &f, 102 + 86399, false, |_| panic!())?;
+        assert_eq!(
+            deliver(dir, &f, 102 + 86399, false, |_| panic!())?,
+            Outcome::Repeat
+        );
         let mut count = 0;
         deliver(dir, &f, 102 + 86400, prefs.quiet_at(21), |_| {
             count += 1;
@@ -301,6 +341,11 @@ mod tests {
             Ok(())
         })?;
         assert_eq!(count, 2);
+        assert_eq!(deliver(dir, &f, 99, false, |_| Ok(()))?, Outcome::Requested);
+        assert_eq!(
+            deliver(dir, &Findings::default(), 100, false, |_| panic!())?,
+            Outcome::NoMatches
+        );
         Ok(())
     }
 }

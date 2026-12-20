@@ -216,3 +216,29 @@ fn scheduled_history_counts_unavailable_exclusion_policy() {
         serde_json::to_value(&history[0]).unwrap()
     );
 }
+
+#[test]
+fn notification_outcome_belongs_to_one_scheduled_event() {
+    use patchhandler::schedule::alerts::Outcome;
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    let empty = report::Report {
+        inventory: Inventory {
+            instances: vec![],
+            unreadable: 0,
+        },
+        assessments: vec![],
+    };
+    let scan = report::record(dir, "scan", 100, &empty).unwrap();
+    assert!(report::record_notification(dir, &scan, Outcome::Disabled).is_err());
+    let first = report::record(dir, "scheduled-check", 101, &empty).unwrap();
+    let second = report::record(dir, "scheduled-check", 102, &empty).unwrap();
+    assert!(report::record_notification(dir, &first, Outcome::Requested).is_err());
+    report::record_notification(dir, &second, Outcome::QuietHours).unwrap();
+    assert!(report::record_notification(dir, &second, Outcome::Requested).is_err());
+    let history = report::history(dir).unwrap();
+    assert_eq!(history.len(), 3);
+    assert_eq!(history[0].notification, None);
+    assert_eq!(history[1].notification, None);
+    assert_eq!(history[2].notification, Some(Outcome::QuietHours));
+}
