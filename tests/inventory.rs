@@ -79,6 +79,13 @@ fn local_assessments_and_history() {
     .unwrap();
     assert_eq!(excluded.status, "update_excluded");
     assert!(excluded.findings.iter().any(|a| a.status == "affected"));
+    assert!(
+        excluded
+            .findings
+            .iter()
+            .any(|a| a.status == "affected"
+                && a.details.remediation == report::Remediation::Excluded)
+    );
     let events = report::history(&cache).unwrap();
     assert_eq!(events.len(), 2);
     assert_eq!(events[1].affected, 1);
@@ -109,6 +116,10 @@ fn chrome_evidence_and_fix_boundary() {
         };
         let before = assess("159.0.8154.111");
         assert_eq!(before.coverage, "partial");
+        assert_eq!(
+            serde_json::to_value(&before).unwrap()["findings"][0]["details"]["remediation"],
+            "listed_update"
+        );
         assert_eq!(before.findings.len(), 3);
         assert!(
             before

@@ -1,4 +1,5 @@
 # Unreleased
+Explain whether the listed release covers each fix and whether an exclusion applies in desktop, CLI and MCP findings.
 Read short Chrome titles and summaries from verified feeds while retaining built-in descriptions for legacy records.
 Recognize 12 additional Chrome desktop advisory IDs from December 17. Exclude Android-only CVE-2026-155255.
 Add a full exit control in Settings and Ctrl+Q on Windows. Disable tray exit during scheduled task changes as well as active checks and installations.

@@ -23,6 +23,7 @@ pub struct Notice {
 }
 #[derive(Default, Serialize, Debug)]
 pub struct Evidence {
+    pub remediation: Remediation,
     pub description: Option<crate::advisory::Description>,
     pub published: String,
     pub updated: String,
@@ -34,6 +35,71 @@ pub struct Evidence {
     pub discovery: String,
     pub reference: String,
     pub affected: Vec<crate::advisory::Interval>,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Remediation {
+    #[default]
+    CheckPublisher,
+    NoFixListed,
+    ListedUpdate,
+    Excluded,
+    PolicyUnavailable,
+    ListedVersionInsufficient,
+}
+impl Remediation {
+    fn for_release(
+        advisory: &crate::advisory::Advisory,
+        platform: &str,
+        channel: &str,
+        assessment: &Assessment,
+    ) -> Self {
+        let Some(fixed) = advisory.fixed.as_deref() else {
+            return Self::NoFixListed;
+        };
+        let Some(latest) = assessment.latest.as_deref() else {
+            return Self::CheckPublisher;
+        };
+        let (Some(fix), Some(candidate)) = (numeric(fixed), numeric(latest)) else {
+            return Self::CheckPublisher;
+        };
+        if candidate < fix {
+            return Self::ListedVersionInsufficient;
+        }
+        match advisory.assess(platform, channel, latest) {
+            Finding::Affected => return Self::ListedVersionInsufficient,
+            Finding::OutsideRange => {}
+            _ => return Self::CheckPublisher,
+        }
+        match assessment.status {
+            "newer_version_listed" => Self::ListedUpdate,
+            "update_excluded" => Self::Excluded,
+            "policy_unavailable" => Self::PolicyUnavailable,
+            _ => Self::CheckPublisher,
+        }
+    }
+    pub fn guidance(self) -> &'static str {
+        match self {
+            Self::ListedUpdate => {
+                "The listed update includes this fix. Check the app's updater for availability."
+            }
+            Self::Excluded => {
+                "Your exclusion covers the update containing this fix. Review the exclusion before updating."
+            }
+            Self::PolicyUnavailable => {
+                "The listed update includes this fix. Check your exclusion settings before updating."
+            }
+            Self::ListedVersionInsufficient => {
+                "The catalog version does not cover this fix. Check the publisher for a newer release."
+            }
+            Self::NoFixListed => {
+                "No fixed version listed. Check the publisher advisory for workarounds."
+            }
+            Self::CheckPublisher => {
+                "Check the publisher advisory for a fix that applies to your version."
+            }
+        }
+    }
 }
 type Priority<'a> = (
     bool,
@@ -118,6 +184,7 @@ pub fn assess(
                 Finding::Unknown => "unverified",
                 _ => continue,
             };
+            let remediation = Remediation::for_release(&a, platform, &r.channel, &out);
             let description = a.description(id);
             out.findings.push(Notice {
                 cve: a.cve,
@@ -127,6 +194,7 @@ pub fn assess(
                 evidence: a.vendor_advisory,
                 kev_added: a.kev_added,
                 details: Evidence {
+                    remediation,
                     description,
                     published: a.published,
                     updated: a.updated,
@@ -265,4 +333,40 @@ pub fn record(dir: &Path, operation: &str, now: u64, report: &Report) -> Result<
     crate::updates::results::reconcile(dir, &report.inventory, now)?;
     crate::observations::observe(dir, &report.inventory, now)?;
     Ok(())
+}
+
+#[test]
+fn remediation_requires_a_suitable_release_and_policy() {
+    use Remediation::*;
+    let mut feed: crate::advisory::Feed = serde_json::from_str(include_str!(
+        "../catalog/vulnerabilities/google.chrome.json"
+    ))
+    .unwrap();
+    let a = &mut feed.entries[0];
+    let check = |a: &crate::advisory::Advisory, version: &str, status: &'static str| {
+        let mut assessment = Assessment::unknown(status);
+        assessment.latest = Some(version.into());
+        Remediation::for_release(a, "windows", "stable", &assessment)
+    };
+    let listed = "newer_version_listed";
+    let fixed = "159.0.8154.112";
+    assert_eq!(
+        check(a, "159.0.8154.111", listed),
+        ListedVersionInsufficient
+    );
+    assert_eq!(check(a, fixed, listed), ListedUpdate);
+    assert_eq!(check(a, fixed, "update_excluded"), Excluded);
+    assert_eq!(check(a, fixed, "policy_unavailable"), PolicyUnavailable);
+    assert_eq!(check(a, fixed, "ahead_of_catalog"), CheckPublisher);
+    assert_eq!(check(a, "159.0.8154.113-beta", listed), CheckPublisher);
+    a.affected.push(crate::advisory::Interval {
+        start: Some("160.0".into()),
+        include_start: true,
+        end: Some("161.0".into()),
+        include_end: false,
+    });
+    assert_eq!(check(a, "160.0", listed), ListedVersionInsufficient);
+    assert_eq!(check(a, "161.0", listed), ListedUpdate);
+    a.fixed = None;
+    assert_eq!(check(a, "161.0", listed), NoFixListed);
 }

@@ -31,6 +31,7 @@ fn print_assessment(a: &Assessment) {
                 ""
             }
         );
+        println!("    {}", f.details.remediation.guidance());
     }
 }
 fn main() -> Result<(), Box<dyn std::error::Error>> {

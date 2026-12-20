@@ -217,13 +217,10 @@ fn notice_row(f: &report::Notice, name: &str, version: &str, time: u64) -> Row {
             "The available evidence does not confirm whether your version is affected."
         }
     };
-    let fix = f
-        .fixed
-        .as_ref()
-        .map(|v| {
-            format!("Fixed in {v}. Use the app's updater to install the latest stable version.")
-        })
-        .unwrap_or_else(|| "No fixed version listed. See the publisher advisory.".into());
+    let fix = match &f.fixed {
+        Some(v) => format!("Fixed in {v}. {}", d.remediation.guidance()),
+        None => d.remediation.guidance().to_owned(),
+    };
     let exploited = f
         .kev_added
         .as_ref()
