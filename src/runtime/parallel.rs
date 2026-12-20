@@ -560,6 +560,21 @@ mod tests {
         let mut after = inventory(&["3.10.1", "3.11.2", "3.12.3", "3.13.2"]);
         assert!(!p.unchanged(&after));
         assert!(verified(&after));
+        after.instances[3].source = "pyenv-header";
+        assert!(!verified(&after));
+        assert!(
+            Preservation::check(
+                "python",
+                id,
+                "3.13.2",
+                Runtimes {
+                    instances: after.instances.clone(),
+                    unreadable: 0
+                }
+            )
+            .is_err()
+        );
+        after.instances[3].source = "pep514-64";
         after.unreadable = 1;
         assert!(!p.unchanged(&after));
         assert!(!verified(&after));

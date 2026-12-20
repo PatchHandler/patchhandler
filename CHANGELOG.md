@@ -1,5 +1,7 @@
 # Unreleased
 
+Detect and preserve side-by-side pyenv Python installations on Windows and Mac without running interpreters or changing defaults.
+
 Compare direct installer receipts with current inventory from History, CLI and inventory-authorized MCP without changing the original result.
 
 Share scheduled check results across Settings, `schedule last` and inventory-authorized MCP audit history.

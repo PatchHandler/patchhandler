@@ -286,7 +286,7 @@ fn observation_row(change: &patchhandler::observations::Change, time: u64) -> Ro
     row
 }
 
-fn conda_display(value: &str) -> String {
+fn environment_display(value: &str) -> String {
     value.chars().map(|c| {
         if c.is_control() || matches!(c, '\u{061c}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}') {
             '�'
@@ -344,8 +344,16 @@ fn runtime_row(item: &inventory::Instance) -> Option<Row> {
     if family == "rust" {
         row.meta = format!("{scope}    /    {}", item.identity);
     }
+    if item.source == "pyenv-header" {
+        row.meta = format!("pyenv · {scope}");
+        row.detail = format!(
+            "{label} {version}\n{}\n{}\n\nManage this interpreter in pyenv. PatchHandler keeps each version separate.",
+            row.meta,
+            environment_display(location)
+        );
+    }
     if item.source == "conda-meta" {
-        let path = conda_display(location);
+        let path = environment_display(location);
         row.meta = conda_label(&path);
         row.detail = format!(
             "{label} {version}\n{}\n{scope}\n{path}\n\nManage this interpreter in Conda. PatchHandler keeps each environment separate.",
@@ -2271,6 +2279,11 @@ fn conda_rows_distinguish_local_environments_without_exporting_names() {
 #[test]
 fn parallel_python_rows_keep_identity_without_install_actions() {
     for (source, scope, location) in [
+        (
+            "pyenv-header",
+            "user",
+            "/Users/Example/.pyenv/versions/3.11.9/bin/python3.11",
+        ),
         ("pep514-64", "machine", "C:/Python311/python.exe"),
         ("pep514-64", "user", "C:/Users/Example/Python311/python.exe"),
         (
@@ -2313,7 +2326,9 @@ fn parallel_python_rows_keep_identity_without_install_actions() {
         assert!(row.matches(&location.to_lowercase()));
         assert_eq!(
             row.meta,
-            if scope == "user" {
+            if source == "pyenv-header" {
+                "pyenv · Current user"
+            } else if scope == "user" {
                 "Current user"
             } else {
                 "All users"

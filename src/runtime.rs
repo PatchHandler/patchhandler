@@ -8,6 +8,8 @@ mod node;
 pub(crate) mod parallel;
 #[cfg(any(windows, target_os = "macos", test))]
 mod php;
+#[cfg(any(windows, target_os = "macos", test))]
+mod pyenv;
 mod rustup;
 #[cfg(windows)]
 pub(crate) mod windows_version;
@@ -61,7 +63,7 @@ fn dotnet_version(version: &str) -> Option<[u32; 4]> {
 impl Runtime {
     /// A proposal never grants permission to replace an existing interpreter.
     pub fn proposal(&self, candidate: &str) -> Decision {
-        if self.source == "conda-meta" {
+        if matches!(self.source, "conda-meta" | "pyenv-header") {
             return Decision::Keep;
         }
         let Some(current) = self.version.as_deref() else {
@@ -336,7 +338,9 @@ pub(crate) fn snapshot_version(source: &str, v: &str) -> bool {
 }
 pub(crate) fn family(source: &str) -> Option<&'static str> {
     match source {
-        "pep514-64" | "pep514-32" | "python-framework" | "conda-meta" => Some("python"),
+        "pep514-64" | "pep514-32" | "python-framework" | "conda-meta" | "pyenv-header" => {
+            Some("python")
+        }
         "dotnet-core" => Some("dotnet-runtime"),
         "dotnet-aspnet" => Some("aspnet-runtime"),
         "dotnet-desktop" => Some("windowsdesktop-runtime"),
@@ -509,7 +513,10 @@ pub fn scan() -> Runtimes {
     if let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
         let home = PathBuf::from(home);
         #[cfg(any(windows, target_os = "macos"))]
-        conda::scan(&home, cfg!(windows), "user", &mut out);
+        {
+            conda::scan(&home, cfg!(windows), "user", &mut out);
+            pyenv::scan(&home, cfg!(windows), &mut out);
+        }
         if cfg!(any(windows, target_os = "macos")) {
             let rustup = std::env::var_os("RUSTUP_HOME")
                 .map(PathBuf::from)

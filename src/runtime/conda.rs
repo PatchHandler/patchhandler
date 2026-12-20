@@ -7,7 +7,7 @@ use std::{
     path::Path,
 };
 
-fn directory(path: &Path) -> io::Result<bool> {
+pub(super) fn directory(path: &Path) -> io::Result<bool> {
     match path.symlink_metadata() {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
         Ok(m) if m.is_dir() && ordinary(&m) => Ok(true),
@@ -16,7 +16,7 @@ fn directory(path: &Path) -> io::Result<bool> {
     }
 }
 
-fn regular(path: &Path) -> io::Result<()> {
+pub(super) fn regular(path: &Path) -> io::Result<()> {
     let meta = path.symlink_metadata()?;
     if !meta.is_file() || !ordinary(&meta) {
         return Err(io::Error::other("Unexpected environment file"));
