@@ -296,3 +296,6 @@ mod tests {
 
 #[cfg(windows)]
 pub mod handoff;
+
+#[cfg(any(windows, test))]
+pub mod updates;

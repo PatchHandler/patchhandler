@@ -92,6 +92,18 @@ fn manager() -> Result<PathBuf> {
     }
     Ok(exe)
 }
+pub fn available_updates(folder: &Path, cache: &Path) -> Result<super::updates::Report> {
+    let _guard = crate::schedule::guard(cache)?;
+    let directory = Directory::current(folder, cache)?;
+    let text = run(Command::new(manager()?).args([
+        "list",
+        "--source",
+        "winget",
+        "--upgrade-available",
+        "--disable-interactivity",
+    ]))?;
+    super::updates::review(&directory, &text)
+}
 fn field<'a>(text: &'a str, key: &str) -> Result<&'a str> {
     let mut values = text
         .lines()
