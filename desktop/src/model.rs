@@ -657,9 +657,17 @@ fn release_security(
 
 use patchhandler::schedule::BackgroundCheck;
 
-fn scheduled_notice(operation: Option<&str>) -> Option<&'static str> {
+fn scheduled_notice(operation: Option<&str>, incomplete: bool, more: bool) -> Option<&'static str> {
     match operation {
-        Some("scheduled-refreshed" | "scheduled-check" | "scheduled-no-matches") => None,
+        Some("scheduled-refreshed" | "scheduled-check" | "scheduled-no-matches") => {
+            if incomplete {
+                Some("Scheduled check incomplete. See History.")
+            } else if more {
+                Some("Scheduled check found more updates. Use Check more apps in Updates.")
+            } else {
+                None
+            }
+        }
         Some("scheduled-refresh-failed") => Some("Scheduled refresh failed. Using saved data."),
         Some("scheduled-refresh-deferred") => Some("Scheduled refresh deferred. Using saved data."),
         _ => Some("Scheduled result unavailable. Using saved data."),
@@ -673,15 +681,25 @@ fn scheduled_notice_requires_a_known_check_result() {
         "scheduled-refreshed",
         "scheduled-no-matches",
     ] {
-        assert!(scheduled_notice(Some(operation)).is_none());
+        assert!(scheduled_notice(Some(operation), false, false).is_none());
     }
+    assert!(
+        scheduled_notice(Some("scheduled-no-matches"), true, false)
+            .unwrap()
+            .contains("incomplete")
+    );
+    assert!(
+        scheduled_notice(Some("scheduled-refreshed"), false, true)
+            .unwrap()
+            .contains("more updates")
+    );
     for operation in [
         Some("scheduled-refresh-failed"),
         Some("scheduled-refresh-deferred"),
         Some("check"),
         None,
     ] {
-        assert!(scheduled_notice(operation).is_some());
+        assert!(scheduled_notice(operation, false, false).is_some());
     }
 }
 
@@ -796,7 +814,12 @@ pub fn scan(
     use patchhandler::schedule::Background;
     let background = match run_online {
         Some(false) => Some(Background::Offline),
-        Some(true) => Some(Background::refresh(&folder, &cache, &inventory)),
+        Some(true) => Some(Background::desktop_refresh(
+            &folder,
+            &cache,
+            &inventory,
+            _scheduled.is_some(),
+        )),
         None => None,
     };
     let status = if !demo && sync == Some(true) {
@@ -1198,11 +1221,13 @@ pub fn scan(
     // A scheduled signal triggers a local rescan. Keep the refresh outcome
     // from the scheduler without performing a second network request.
     let status = if !demo && !record {
+        let latest = events.as_ref().and_then(|rows| rows.last());
         scheduled_notice(
-            events
-                .as_ref()
-                .and_then(|rows| rows.last())
-                .map(|event| event.operation.as_str()),
+            latest.map(|event| event.operation.as_str()),
+            latest.is_some_and(|e| e.unavailable > 0 || e.unreadable > 0),
+            latest
+                .and_then(|e| e.updates)
+                .is_some_and(|n| n > report.available_updates().len()),
         )
     } else {
         status
@@ -1215,7 +1240,7 @@ pub fn scan(
                     "check"=>"Update check",
                     "vulnerabilities"=>"Security check",
                     "scheduled-check"=>"Scheduled local check",
-                    "scheduled-no-matches"=>"Scheduled check · No supported apps",
+                    "scheduled-no-matches"=>"Scheduled check · No primary matches",
                     "scheduled-refresh-deferred"=>"Scheduled check · Refresh skipped",
                     "scheduled-refreshed"=>"Scheduled check · Catalog refreshed",
                     "scheduled-refresh-failed"=>"Scheduled check · Refresh failed",
@@ -1311,7 +1336,10 @@ fn allow_extra_check(
         && (sync == Some(true)
             || matches!(
                 background,
-                Some(patchhandler::schedule::Background::Refreshed)
+                Some(
+                    patchhandler::schedule::Background::Refreshed
+                        | patchhandler::schedule::Background::PackagesOnly
+                )
             ))
 }
 
@@ -1320,6 +1348,8 @@ fn extra_checks_follow_successful_online_desktop_refreshes_only() {
     use patchhandler::schedule::Background::*;
     assert!(allow_extra_check(false, Some(true), None, true));
     assert!(allow_extra_check(false, None, Some(Refreshed), true));
+    assert!(allow_extra_check(false, None, Some(PackagesOnly), true));
+    assert!(!allow_extra_check(false, None, Some(NoMatches), true));
     assert!(allow_extra_check(false, Some(false), Some(Refreshed), true));
     assert!(!allow_extra_check(false, None, None, true));
     assert!(!allow_extra_check(false, None, Some(Offline), true));

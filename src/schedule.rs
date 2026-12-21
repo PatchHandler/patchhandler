@@ -55,6 +55,7 @@ fn wait_for_scan(
 pub enum Background {
     Offline,
     NoMatches,
+    PackagesOnly,
     Deferred(power::Deferral),
     Refreshed,
     Failed,
@@ -62,15 +63,35 @@ pub enum Background {
 
 impl Background {
     pub fn refresh(folder: &Path, cache: &Path, inventory: &crate::inventory::Inventory) -> Self {
+        Self::refresh_for(folder, cache, inventory, |prefs| prefs.daily_more_apps)
+    }
+    pub fn desktop_refresh(
+        folder: &Path,
+        cache: &Path,
+        inventory: &crate::inventory::Inventory,
+        run_daily: bool,
+    ) -> Self {
+        Self::refresh_for(folder, cache, inventory, |prefs| {
+            prefs.more_apps || (run_daily && prefs.daily_more_apps)
+        })
+    }
+    fn refresh_for(
+        folder: &Path,
+        cache: &Path,
+        inventory: &crate::inventory::Inventory,
+        enabled: impl FnOnce(crate::preferences::Preferences) -> bool,
+    ) -> Self {
         let ids = inventory
             .instances
             .iter()
             .filter_map(|item| item.id)
             .collect::<Vec<_>>();
-        if ids.is_empty() {
+        if ids.is_empty() && !crate::preferences::Preferences::load(cache).is_ok_and(enabled) {
             Self::NoMatches
         } else if let Some(reason) = power::deferred(cache) {
             Self::Deferred(reason)
+        } else if ids.is_empty() {
+            Self::PackagesOnly
         } else if crate::publication::refresh_installed(folder, cache, std::env::consts::OS, &ids)
             .is_ok()
         {
@@ -89,7 +110,9 @@ impl Background {
         use crate::report;
         let event = match self {
             Self::Offline => report::record(cache, "scheduled-check", now, report),
-            Self::NoMatches => report::record(cache, "scheduled-no-matches", now, report),
+            Self::NoMatches | Self::PackagesOnly => {
+                report::record(cache, "scheduled-no-matches", now, report)
+            }
             Self::Deferred(reason) => report::record_deferred(cache, now, report, reason),
             Self::Refreshed => report::record(cache, "scheduled-refreshed", now, report),
             Self::Failed => report::record(cache, "scheduled-refresh-failed", now, report),
@@ -759,7 +782,7 @@ impl BackgroundCheck {
             } => {
                 let outcome = match operation {
                     ScheduledOperation::ScheduledCheck => "Local check",
-                    ScheduledOperation::ScheduledNoMatches => "No supported apps",
+                    ScheduledOperation::ScheduledNoMatches => "No primary matches",
                     ScheduledOperation::ScheduledRefreshDeferred => "Refresh deferred",
                     ScheduledOperation::ScheduledRefreshed => "Catalog refreshed",
                     ScheduledOperation::ScheduledRefreshFailed => "Refresh failed",

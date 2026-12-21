@@ -27,7 +27,7 @@ impl Additional {
         _activity: &ProfileLock,
         report: &Report,
     ) -> Self {
-        if mode != Background::Refreshed
+        if !matches!(mode, Background::Refreshed | Background::PackagesOnly)
             || !Preferences::load(cache).is_ok_and(|p| p.daily_more_apps)
         {
             return Self::default();
@@ -105,7 +105,7 @@ impl Additional {
 }
 
 #[test]
-fn daily_checks_require_separate_consent_and_successful_refresh() -> super::Result<()> {
+fn daily_checks_require_separate_consent_and_online_policy() -> super::Result<()> {
     use crate::preferences::Change;
     let tmp = tempfile::tempdir()?;
     let dir = tmp.path();
@@ -119,9 +119,28 @@ fn daily_checks_require_separate_consent_and_successful_refresh() -> super::Resu
         additional: Default::default(),
     };
     Preferences::update(dir, Change::MoreApps)?;
-    let check = |mode| Additional::daily(mode, dir, dir, &activity, &report);
+    let folder = dir.join("catalog");
+    assert_eq!(
+        Background::refresh(&folder, dir, &report.inventory),
+        Background::NoMatches
+    );
+    let mode = Background::desktop_refresh(&folder, dir, &report.inventory, false);
+    assert_eq!(mode, Background::PackagesOnly);
+    let check = |mode| Additional::daily(mode, &folder, dir, &activity, &report);
+    assert!(!check(mode).failed());
     assert!(!check(Background::Refreshed).failed());
+    Preferences::update(dir, Change::MoreApps)?;
     Preferences::update(dir, Change::DailyMoreApps)?;
+    assert_eq!(
+        Background::desktop_refresh(&folder, dir, &report.inventory, false),
+        Background::NoMatches
+    );
+    assert_eq!(
+        Background::desktop_refresh(&folder, dir, &report.inventory, true),
+        Background::PackagesOnly
+    );
+    let mode = Background::refresh(&folder, dir, &report.inventory);
+    assert_eq!(mode, Background::PackagesOnly);
     for mode in [
         Background::Offline,
         Background::NoMatches,
@@ -131,9 +150,15 @@ fn daily_checks_require_separate_consent_and_successful_refresh() -> super::Resu
         assert!(!check(mode).failed());
     }
     // Missing signed directory fails before any manager process can run.
-    report.additional = check(Background::Refreshed);
+    assert!(check(Background::Refreshed).failed());
+    report.additional = check(mode);
     assert!(report.additional.failed());
-    let event = crate::report::record(dir, "scheduled-refreshed", 91, &report)?;
+    let (event, _, _) = mode.finish(dir, 91, &report)?;
+    assert_eq!(event.operation, "scheduled-no-matches");
+    assert!(matches!(
+        super::BackgroundCheck::latest(Some(&crate::report::history(dir)?)),
+        super::BackgroundCheck::Recorded { partial: true, .. }
+    ));
     assert_eq!(event.unavailable, 1);
     Ok(())
 }
