@@ -5,15 +5,15 @@ This is a development preview. Milestone work overlaps. No production installer 
 | Milestone | Available for evaluation | Remaining work |
 | --- | --- | --- |
 | M0 Foundation | Rust client, separate desktop, locked dependencies, multi-platform CI and schema tests | Finalize licensing, dependency and release policy |
-| M1 Catalog | Signed pilot publication 2026.12.20.1 covers fifteen products on Windows and macOS | Broaden verified sources, automate safe renewal and key rotation |
+| M1 Catalog | Signed pilot publication 2026.12.20.1 covers fifteen mapped products. Signed Windows and Mac directories add searchable listings and version history. The private collector reports renewal deadlines | Broaden verified sources, automate safe renewal and key rotation |
 | M2 Security | 31 selected Firefox, Chrome and VS Code advisories, affected ranges, fix information and exploitation flags | Expand products and attributed disclosures, review uncertain version ranges |
 | M3 Inventory | Native scans, Edge and WebView2 separation, runtime protection, opt-in local snapshots, nested app discovery, coverage explanations and selective signed refresh | Increase identity coverage and validate persistence/recovery on additional machines |
 | M4 Updates | Plan review, bounded verification queue, publisher checks, exclusions, local receipts and live arm64 VS Code ZIP verification | Validate remaining publisher files; obtain Mac DMGs satisfying signature policy; validate approved installations, result verification and rollback |
 | M5 Desktop | Six GPUI views, native status icon, batch preview, keyboard list/button navigation, accessible control labels, live verification and Firefox/VS Code pilot installation stages, settings recovery and exclusion management | Live installation progress validation, broader error recovery and full assistive technology verification |
-| M6 Automation | Opt-in scheduling, CLI, MCP previews, installation results, macOS Firefox pilot recovery review and portable lists | Live registration tests, notifications, automatic policy and signed self-update |
+| M6 Automation | Opt-in native scheduling, count-only notifications, CLI, MCP previews, portable lists and cached daily suggestions | Live registration and notification delivery on both platforms, automatic policy and signed self-update |
 | M7 Website | Public pilot catalog and publisher links | Expand coverage, deploy refreshed pages after review and validate caching |
 | M8 Communications | Public support address and RSS | Review workflow and communications tooling |
-| M9 Release | Unsigned Windows x64 and Mac arm64 candidates, Intel Mac CI, extracted-package checks and [signing assessment](RELEASE_SIGNING.md) | Verified publisher identities, signing and notarization, clean-machine installation and recovery, release trust key and approved distribution |
+| M9 Release | Unsigned Windows x64 candidates and published Mac arm64 preview, Intel Mac CI, extracted-package checks and [signing assessment](RELEASE_SIGNING.md) | Verified publisher identities, signing and notarization, clean-machine installation and recovery, release trust key and approved distribution |
 
 Run the locked root tests and the separate desktop suite as documented in README.md. Keep enterprise and Linux implementation deferred.
 
