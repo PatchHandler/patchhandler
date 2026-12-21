@@ -398,6 +398,20 @@ pub mod power;
 pub fn native(job: Option<&Calendar>, apply: bool, work: &Path) -> Result<String> {
     native_for(job, apply, &std::env::current_exe()?, work)
 }
+/// Writes a UTF-16 task definition and closes it. schtasks opens the file
+/// without write sharing, so an open handle makes registration fail. The
+/// returned path is removed when it drops.
+#[cfg(windows)]
+fn task_definition(body: &str) -> Result<tempfile::TempPath> {
+    let mut file = tempfile::Builder::new().suffix(".xml").tempfile()?;
+    let bytes: Vec<_> = std::iter::once(0xfeffu16)
+        .chain(body.encode_utf16())
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    file.write_all(&bytes)?;
+    file.as_file().sync_all()?;
+    Ok(file.into_temp_path())
+}
 #[cfg(windows)]
 fn native_for(job: Option<&Calendar>, apply: bool, exe: &Path, work: &Path) -> Result<String> {
     use std::os::windows::process::CommandExt;
@@ -431,16 +445,10 @@ fn native_for(job: Option<&Calendar>, apply: bool, exe: &Path, work: &Path) -> R
         if !apply {
             return Ok(body);
         }
-        let mut file = tempfile::Builder::new().suffix(".xml").tempfile()?;
-        let bytes: Vec<_> = std::iter::once(0xfeffu16)
-            .chain(body.encode_utf16())
-            .flat_map(u16::to_le_bytes)
-            .collect();
-        file.write_all(&bytes)?;
-        file.as_file().sync_all()?;
+        let file = task_definition(&body)?;
         if !cmd
             .args(["/Create", "/TN", &name, "/XML"])
-            .arg(file.path())
+            .arg(&file)
             .status()?
             .success()
         {
@@ -840,4 +848,25 @@ fn background_check_ignores_manual_scans_and_handles_clock_changes() {
         BackgroundCheck::latest(None),
         BackgroundCheck::Unavailable
     ));
+}
+
+#[cfg(windows)]
+#[test]
+fn task_definition_is_closed_for_schtasks() -> Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+    let path = task_definition("<Task/>")?;
+    // schtasks reads with read-only sharing. An open writer would refuse this.
+    let mut opened = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(&path)?;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut opened, &mut bytes)?;
+    drop(opened);
+    assert_eq!(&bytes[..2], &[0xff, 0xfe]);
+    assert_eq!(bytes.len(), 2 + "<Task/>".len() * 2);
+    let kept = path.to_path_buf();
+    drop(path);
+    assert!(!kept.exists());
+    Ok(())
 }
