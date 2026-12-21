@@ -128,6 +128,10 @@ pub struct Event {
 }
 
 impl Event {
+    pub fn fingerprint(&self) -> Result<String> {
+        Ok(crate::publication::hash(&serde_json::to_vec(self)?))
+    }
+
     pub fn code_source(&self) -> Option<&'static str> {
         self.manager_code.map(|_| match self.state {
             State::LaunchFailed | State::WaitFailed => "windows",

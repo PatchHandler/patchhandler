@@ -2174,7 +2174,7 @@ impl Desktop {
         cx.notify();
     }
     #[cfg(windows)]
-    fn recheck_manager(&mut self, id: String, cx: &mut Context<Self>) {
+    fn recheck_manager(&mut self, id: String, receipt: String, cx: &mut Context<Self>) {
         if self.tab != 4 || self.busy || self.demo || self.details.is_some() {
             return;
         }
@@ -2183,14 +2183,19 @@ impl Desktop {
         let title = format!("Checking {id}…");
         self.details = Some(title.clone());
         let job = cx.background_executor().spawn(async move {
-            patchhandler::publication::winget::handoff::recheck(&model::catalog(), &cache, &id)
-                .map(|state| {
-                    format!(
-                        "{id}\n{}\n\nNo installer was run. The original result is preserved.",
-                        state.recheck_message()
-                    )
-                })
-                .unwrap_or_else(|error| error.to_string())
+            patchhandler::publication::winget::handoff::recheck_selected(
+                &model::catalog(),
+                &cache,
+                &id,
+                &receipt,
+            )
+            .map(|state| {
+                format!(
+                    "{id}\n{}\n\nNo installer was run. The original result is preserved.",
+                    state.recheck_message()
+                )
+            })
+            .unwrap_or_else(|error| error.to_string())
         });
         cx.spawn(async move |this, cx| {
             let message = job.await;
@@ -5179,16 +5184,18 @@ impl Render for Desktop {
                             },
                         )
                         .when_some(
-                            (self.tab == 4 && r.can_recheck && !self.demo && !self.busy)
-                                .then(|| r.name.clone()),
-                            |row, id| {
+                            r.manager_receipt
+                                .as_ref()
+                                .filter(|_| self.tab == 4 && !self.demo && !self.busy)
+                                .map(|receipt| (r.name.clone(), receipt.clone())),
+                            |row, (id, receipt)| {
                                 row.child(button(("recheck", ix), "Recheck", c).on_click(
                                     cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
                                         #[cfg(windows)]
-                                        this.recheck_manager(id.clone(), cx);
+                                        this.recheck_manager(id.clone(), receipt.clone(), cx);
                                         #[cfg(not(windows))]
-                                        let _ = (this, &id);
+                                        let _ = (this, &id, &receipt);
                                     }),
                                 ))
                             },

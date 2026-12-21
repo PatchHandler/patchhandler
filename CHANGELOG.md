@@ -1,5 +1,7 @@
 # Unreleased
 
+Bind Windows History rechecks to the displayed receipt so a newer attempt cannot silently replace the selection.
+
 Recheck one unresolved Windows upgrade during opted-in online daily package checks. Preserve the original result and record a later exact version match separately.
 
 Keep unverified SDK and toolchain replacements out of Windows installer handoff and Windows and Mac update suggestions. Preserve searchable version history.

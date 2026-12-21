@@ -30,7 +30,7 @@ pub struct Row {
     pub retry: Option<Retry>,
     pub recovery: Option<&'static str>,
     pub target: Option<String>,
-    pub can_recheck: bool,
+    pub manager_receipt: Option<String>,
     pub direct_receipt: Option<std::sync::Arc<patchhandler::updates::results::Receipt>>,
     pub installed: bool,
     pub winget_index: Option<usize>,
@@ -58,7 +58,7 @@ impl Row {
             retry: None,
             recovery: None,
             target: None,
-            can_recheck: false,
+            manager_receipt: None,
             direct_receipt: None,
             installed: false,
             winget_index: None,
@@ -1129,9 +1129,12 @@ pub fn scan(
                             e.sha256
                         ),
                     );
-                    row.can_recheck = cfg!(windows)
+                    if cfg!(windows)
                         && seen.insert(e.id.to_ascii_lowercase())
-                        && e.state.can_recheck();
+                        && e.state.can_recheck()
+                    {
+                        row.manager_receipt = e.fingerprint().ok();
+                    }
                     data.sections[4].push(row);
                 }
             }

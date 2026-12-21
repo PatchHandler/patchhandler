@@ -42,7 +42,7 @@ fn prior_receipt(cache: &Path, id: &str) -> Result<Option<String>> {
     else {
         return Ok(None);
     };
-    Ok(Some(crate::publication::hash(&serde_json::to_vec(last)?)))
+    Ok(Some(last.fingerprint()?))
 }
 const QUERY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(45);
 const QUERY_LIMIT: usize = 1024 * 1024;
@@ -96,6 +96,18 @@ fn installed(exe: &Path, id: &str, scope: Option<&str>) -> Result<Option<Vec<u8>
 
 pub fn recheck(folder: &Path, cache: &Path, id: &str) -> Result<State> {
     let _guard = crate::schedule::guard(cache)?;
+    recheck_locked(folder, cache, id)
+}
+
+pub fn recheck_selected(folder: &Path, cache: &Path, id: &str, expected: &str) -> Result<State> {
+    let _guard = crate::schedule::guard(cache)?;
+    if prior_receipt(cache, id)?.as_deref() != Some(expected) {
+        return Err("Installation history changed. Refresh History and try again.".into());
+    }
+    recheck_locked(folder, cache, id)
+}
+
+fn recheck_locked(folder: &Path, cache: &Path, id: &str) -> Result<State> {
     let directory = Directory::current(folder, cache)?;
     let package = directory
         .packages
@@ -226,6 +238,14 @@ fn daily_observation_requires_exact_scope_and_signed_target() -> Result<()> {
     let history = results::history(dir)?;
     assert_eq!(history.len(), 2);
     assert_eq!(history[1].state, State::ObservedLater);
+    let stale = history[0].fingerprint()?;
+    assert_ne!(history[1].fingerprint()?, stale);
+    assert!(
+        recheck_selected(dir, dir, id, &stale)
+            .unwrap_err()
+            .to_string()
+            .contains("history changed")
+    );
     observe_upgrade(dir, &directory, now, |_, _| panic!())?;
     Ok(())
 }
