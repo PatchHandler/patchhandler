@@ -170,6 +170,7 @@ class MacRelease(unittest.TestCase):
         self.app = Path(folder.name) / "Patch Handler.app"
         binaries = self.app / "Contents/MacOS"
         binaries.mkdir(parents=True)
+        (self.app / "Contents/Resources/catalog").mkdir(parents=True)
         self.cli = binaries / "patchhandler"
         self.cli.write_bytes(b"fixture")
         self.gui = binaries / "patchhandler-desktop"
@@ -224,19 +225,27 @@ class MacRelease(unittest.TestCase):
         self.run_tool.assert_not_called()
 
     def test_unexpected_mac_package_members(self):
-        for bad in ("extra.dylib", "catalog/extra.sh", "plugins/extra.json"):
+        for bad in ("MacOS/extra.dylib", "MacOS/LICENSE", "MacOS/catalog/index.json",
+                    "Resources/extra.dylib", "Resources/catalog/extra.sh",
+                    "Resources/plugins/extra.json"):
             with self.subTest(bad=bad):
-                path = self.cli.parent / bad
+                path = self.app / "Contents" / bad
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b"inert")
                 with self.assertRaisesRegex(ValueError, "Unexpected package"):
                     self.check()
                 self.run_tool.assert_not_called()
                 path.unlink()
+                if path.parent.name == "plugins" or path.parent.parent.name == "MacOS":
+                    path.parent.rmdir()
+                self.check()
+                self.run_tool.reset_mock()
 
     @unittest.skipIf(sys.platform == "win32", "POSIX links")
     def test_linked_catalog_never_reaches_tools(self):
-        (self.cli.parent / "catalog").symlink_to(self.app, target_is_directory=True)
+        catalog = self.app / "Contents/Resources/catalog"
+        catalog.rmdir()
+        catalog.symlink_to(self.app, target_is_directory=True)
         with self.assertRaisesRegex(ValueError, "Linked package"):
             self.check()
         self.run_tool.assert_not_called()

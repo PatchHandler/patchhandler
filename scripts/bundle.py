@@ -19,6 +19,12 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def data_dir(exe):
+    """Bundled data folder: Contents/Resources in a Mac app, else beside the executable."""
+    exe = Path(exe)
+    return exe.parent.parent / "Resources" if exe.parent.name == "MacOS" else exe.parent
+
+
 def version(folder):
     return tomllib.loads((folder / "Cargo.toml").read_text())["package"]["version"]
 
@@ -221,7 +227,7 @@ def check_portable(exe, work, env):
         raise RuntimeError("Removing an exclusion did not restore native review")
     print("Verified local import exclusions, removal and unchanged shared lists")
     for relative in ("winget/index.sig", "cask/directory.sig"):
-        signature = exe.parent / relative
+        signature = data_dir(exe) / relative
         original = signature.read_bytes()
         try:
             signature.write_bytes(bytes(len(original)))
@@ -533,7 +539,7 @@ def check_receipt_recovery(cli, work, env, mac):
     cache.mkdir(parents=True)
     test_env = dict(env, HOME=str(home), LOCALAPPDATA=str(home))
     other = "windows" if mac else "macos"
-    folder = cli.parent / "catalog" / "installers" / other / "x64"
+    folder = data_dir(cli) / "catalog" / "installers" / other / "x64"
     artifact = json.loads((folder / "microsoft.visualstudiocode.json").read_bytes())
     interrupted = json.loads((folder / "mozilla.firefox.json").read_bytes())
     receipts = [
@@ -617,9 +623,11 @@ def build(profile, pilot=False):
                 CFBundleIconFile="PatchHandler.icns", CFBundleName="PatchHandler", CFBundlePackageType="APPL",
                 CFBundleShortVersionString=v, CFBundleVersion=v,
                 NSHighResolutionCapable=True)))
-        shutil.copyfile(ROOT / "LICENSE", binaries / "LICENSE")
-        shutil.copyfile(ROOT / "icons/README.md", binaries / "ICON-CREDITS.md")
-        shutil.copyfile(ROOT / "icons/Alacritty-LICENSE.txt", binaries / "Alacritty-LICENSE.txt")
+        # Mac code signing seals only code in Contents/MacOS, so data lives in Resources.
+        data = binaries.parent / "Resources" if mac else binaries
+        shutil.copyfile(ROOT / "LICENSE", data / "LICENSE")
+        shutil.copyfile(ROOT / "icons/README.md", data / "ICON-CREDITS.md")
+        shutil.copyfile(ROOT / "icons/Alacritty-LICENSE.txt", data / "Alacritty-LICENSE.txt")
         catalog = ROOT / "catalog"
         manifest = (catalog / "publication.json").read_bytes()
         for key in ["publication.json", "publication.sig", *json.loads(manifest)["files"]]:
@@ -628,19 +636,19 @@ def build(profile, pilot=False):
                     or key != src.relative_to(catalog).as_posix() or ".." in src.parts
                     or ":" in key or src.is_symlink()):
                 raise ValueError("Invalid catalog path")
-            dest = binaries / "catalog" / key
+            dest = data / "catalog" / key
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dest)
         cask = ROOT / "cask"
         if cask.is_dir():
-            (binaries / "cask").mkdir()
+            (data / "cask").mkdir()
             for key in ("directory.json", "directory.sig", "LICENSE.txt"):
                 if (cask / key).is_symlink():
                     raise ValueError("Invalid cask path")
-                shutil.copyfile(cask / key, binaries / "cask" / key)
+                shutil.copyfile(cask / key, data / "cask" / key)
         winget = ROOT / "winget"
         if winget.is_dir():
-            directory = binaries / "winget"
+            directory = data / "winget"
             directory.mkdir()
             for key in ["index.json", "index.sig", "packages.json", "LICENSE.txt", *(f"versions-{i:02}.json" for i in range(64))]:
                 source = winget / key
@@ -653,6 +661,7 @@ def build(profile, pilot=False):
         check_archive_members(archive, stage, mac)
         shutil.unpack_archive(archive, unpack)
         extracted = unpack / relative
+        extracted_data = extracted.parent / "Resources" if mac else extracted
         for item in stage.rglob("*"):
             if item.is_file() and digest(item) != digest(unpack / item.relative_to(stage)):
                 raise ValueError("Archive content mismatch")
@@ -702,11 +711,11 @@ def build(profile, pilot=False):
             raise RuntimeError("Extracted directory and catalog totals differ")
         if totals["apps"] != len(query("search", "")):
             raise RuntimeError("Combined catalog does not match searchable listings")
-        cve = json.loads((extracted / "catalog/vulnerabilities/google.chrome.json").read_bytes())["entries"][0]["cve"]
+        cve = json.loads((extracted_data / "catalog/vulnerabilities/google.chrome.json").read_bytes())["entries"][0]["cve"]
         fresh = query("advisory", cve)
         if fresh["cached"] or fresh["advisory"]["cve"] != cve:
             raise RuntimeError("Expected bundled advisory")
-        (extracted / "catalog/publication.sig").write_bytes(bytes(64))
+        (extracted_data / "catalog/publication.sig").write_bytes(bytes(64))
         rejection = verify()
         if not rejection.returncode or "untrusted catalog signature" not in rejection.stderr:
             raise RuntimeError("Expected signature rejection")

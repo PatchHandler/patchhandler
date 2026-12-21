@@ -172,8 +172,8 @@ fn normalized(time: Time, options: Options) -> (Time, Options) {
 }
 
 #[cfg(any(windows, target_os = "macos", test))]
-fn paired(exe: &Path) -> Result<&Path> {
-    let root = exe.parent().ok_or("missing application folder")?;
+fn paired(exe: &Path) -> Result<std::path::PathBuf> {
+    let root = crate::bundled_data(exe).ok_or("missing application folder")?;
     if !exe.is_absolute()
         || !exe.symlink_metadata()?.is_file()
         || !root.join("catalog/publication.json").is_file()
@@ -304,6 +304,7 @@ fn run(action: Action, options: Options, daily_only: bool) -> Result<Option<(Tim
         "patchhandler"
     });
     let root = paired(&cli)?;
+    let root = root.as_path();
     let prior = status(&cli, root)?;
     if daily_only && prior.is_some_and(|(_, found)| found != Options::default()) {
         return Err("different schedule settings".into());

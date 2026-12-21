@@ -1,6 +1,6 @@
 # Release signing and validation
 
-PatchHandler has unsigned development packages. No production release identity or application update key is configured. This assessment makes no purchase or enrollment.
+PatchHandler has unsigned development packages and a locally signed and notarized Apple silicon Mac candidate. No Windows release identity or application update key is configured. This assessment makes no purchase or enrollment.
 
 Release review and staging reject linked source folders, profile roots, application-releases folders and lock files. Windows also rejects reparse points on these entries and release files. Checks apply to the named entries only. They do not cover all ancestors, hard links or concurrent path replacement. Run `cargo test --locked release_guard` and `cargo test --locked signed_archive_review`.
 
@@ -16,7 +16,7 @@ Review checks the time before reading the archive and again under the profile lo
 
 Before extracting a locally generated ZIP or tar.gz, `scripts/bundle.py` compares every member name, type and file size against staging. Missing, extra, duplicate and linked entries fail the build. After extraction, the script compares file digests before launching a packaged CLI. Run `python -m unittest discover -s scripts -p test_bundle.py` for synthetic archives on either host. This check relies on a trusted staging tree and does not authenticate a downloaded release.
 
-Both extracted-package checks inspect the executable directory before invoking signature tools. Only the two launchers, the three shipped license and credit files and catalog, winget and cask data directories are allowed beside the executables. Subdirectories are limited to four levels including the data root. Data files must have approved JSON, signature or license names. Links and Windows reparse points are rejected. This layout check does not verify metadata contents, detect all hard links or prove the complete archive is present. Verify the archive digest and signed catalogs independently. Run `python -m unittest discover -s scripts -p test_bundle.py` on Windows and Mac to exercise the platform-specific cases.
+Both extracted-package checks inspect the package layout before invoking signature tools. On Windows, only the two launchers, the three shipped license and credit files and catalog, winget and cask data directories are allowed beside the executables. On macOS, `Contents/MacOS` holds only the two executables, because code signing treats every file there as code. The license and credit files, app icon and the catalog, winget and cask directories live in `Contents/Resources`. Subdirectories are limited to four levels including the data root. Data files must have approved JSON, signature or license names. Links and Windows reparse points are rejected. This layout check does not verify metadata contents, detect all hard links or prove the complete archive is present. Verify the archive digest and signed catalogs independently. Run `python -m unittest discover -s scripts -p test_bundle.py` on Windows and Mac to exercise the platform-specific cases.
 
 ## Windows candidate inspection
 
@@ -36,6 +36,18 @@ Titan's x64 candidate from d3b1fcd returned NotSigned on both files. The unsigne
 ## Mac candidate inspection
 
 Sign the CLI first with identifier `com.patchhandler.cli`, then sign the enclosing app with identifier `com.patchhandler.desktop`. Both must use the reviewed Developer ID team. After notarization and stapling, verify each extracted single-architecture package with `python3 scripts/check_mac_release.py PatchHandler.app --team TEAM_ID --version X.Y.Z --architecture arm64` or use `--architecture x86_64` for Intel. The app and CLI must be distinct executable files. Both architecture checks run before signature verification. Run `python -m unittest discover -s scripts -p test_bundle.py` for offline tool simulations. A signed candidate still needs native verification.
+
+The 0.1.0 Apple silicon candidate was built locally with `python3 scripts/bundle.py` after the Mac data moved to `Contents/Resources`. The unsigned archive passed every packaging check. The CLI and then the app were signed with the team 64N4NXMEE2 Developer ID Application certificate, hardened runtime and a secure timestamp:
+
+```sh
+codesign --force --timestamp --options runtime --identifier com.patchhandler.cli --sign "Developer ID Application: … (64N4NXMEE2)" PatchHandler.app/Contents/MacOS/patchhandler
+codesign --force --timestamp --options runtime --identifier com.patchhandler.desktop --sign "Developer ID Application: … (64N4NXMEE2)" PatchHandler.app
+ditto -c -k --keepParent PatchHandler.app PatchHandler-notarize.zip
+xcrun notarytool submit PatchHandler-notarize.zip --keychain-profile PROFILE --wait
+xcrun stapler staple PatchHandler.app
+```
+
+Apple accepted submission 9d40304d-6e59-4ed1-b0f9-9f45e5248eb4. `spctl` reported a notarized Developer ID source. `check_mac_release.py --team 64N4NXMEE2 --version 0.1.0 --architecture arm64` passed on the stapled app and again on a fresh extraction of the signed tar.gz. The signed CLI verified catalog 2026.12.20.1 in a disposable profile. The archive is not published. Intel signing, clean-machine launch and Gatekeeper prompts on a downloaded copy remain outstanding. Notary credentials stay in the operator's Keychain and are never committed.
 
 ## Before public distribution
 

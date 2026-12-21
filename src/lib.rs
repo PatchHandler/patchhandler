@@ -162,6 +162,37 @@ fn schema() {
     r.url.push('x');
     assert!(!r.valid());
 }
+/// Folder holding the bundled catalog, directories and licenses beside an executable.
+///
+/// Mac code signing treats every file in `Contents/MacOS` as code, so a Mac app keeps
+/// its data in `Contents/Resources`. Other layouts keep data beside the executable.
+pub fn bundled_data(exe: &std::path::Path) -> Option<std::path::PathBuf> {
+    let dir = exe.parent()?;
+    Some(
+        if cfg!(target_os = "macos") && dir.file_name() == Some("MacOS".as_ref()) {
+            dir.with_file_name("Resources")
+        } else {
+            dir.to_owned()
+        },
+    )
+}
+#[test]
+fn bundled_data_uses_mac_resources() {
+    use std::path::Path;
+    let app = Path::new("/Applications/PatchHandler.app/Contents/MacOS/patchhandler");
+    let expected = if cfg!(target_os = "macos") {
+        "/Applications/PatchHandler.app/Contents/Resources"
+    } else {
+        "/Applications/PatchHandler.app/Contents/MacOS"
+    };
+    assert_eq!(bundled_data(app).unwrap(), Path::new(expected));
+    let portable = Path::new("/opt/PatchHandler/patchhandler");
+    assert_eq!(
+        bundled_data(portable).unwrap(),
+        Path::new("/opt/PatchHandler")
+    );
+    assert!(bundled_data(Path::new("")).is_none());
+}
 /// Explicitly release the lock even when another thread has just forked a subprocess.
 pub struct ProfileLock(std::fs::File);
 impl Drop for ProfileLock {

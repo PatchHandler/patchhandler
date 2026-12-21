@@ -9,16 +9,26 @@ import subprocess
 import sys
 
 
-def check_layout(binaries):
-    """Constrain files beside the executables without following links."""
-    names = {"patchhandler", "patchhandler-desktop", "LICENSE", "ICON-CREDITS.md",
-             "Alacritty-LICENSE.txt"}
+def check_layout(contents):
+    """Keep code alone in MacOS and constrain Resources without following links.
+
+    Mac code signing treats every file in Contents/MacOS as code, so data lives in Resources.
+    """
+    binaries, resources = contents / "MacOS", contents / "Resources"
+    for entry in binaries.iterdir():
+        if entry.is_symlink():
+            raise ValueError("Linked package member")
+        if entry.name not in ("patchhandler", "patchhandler-desktop") or not entry.is_file():
+            raise ValueError("Unexpected package file")
+    if resources.is_symlink() or not resources.is_dir():
+        raise ValueError("Expected a regular Mac resources directory")
+    names = {"PatchHandler.icns", "LICENSE", "ICON-CREDITS.md", "Alacritty-LICENSE.txt"}
     roots = {"catalog", "winget", "cask"}
-    pending = [binaries]
+    pending = [resources]
     while pending:
         folder = pending.pop()
         for entry in folder.iterdir():
-            path = entry.relative_to(binaries)
+            path = entry.relative_to(resources)
             if entry.is_symlink():
                 raise ValueError("Linked package member")
             if entry.is_dir():
@@ -27,7 +37,7 @@ def check_layout(binaries):
                     raise ValueError("Unexpected package directory")
                 pending.append(entry)
             elif (not entry.is_file() or
-                  (entry.name not in names if folder == binaries else
+                  (entry.name not in names if folder == resources else
                    not re.fullmatch(r"(?:[a-z0-9.-]+[.](?:json|sig)|LICENSE[.]txt)", entry.name))):
                 raise ValueError("Unexpected package file")
 
@@ -73,7 +83,7 @@ def verify(app, team, version, run=subprocess.run, *, architecture=None):
     if any(metadata.get(k) != v for k, v in expected.items()):
         raise ValueError("App identity or version mismatch")
 
-    check_layout(binaries)
+    check_layout(contents)
     check_executables(gui, cli, platform.machine() if architecture is None else architecture, run)
     requirement = ("-R=anchor apple generic and "
                    "certificate 1[field.1.2.840.113635.100.6.2.6] exists and "

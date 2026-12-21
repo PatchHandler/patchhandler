@@ -47,10 +47,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         args.pop();
     }
     let executable = std::env::current_exe()?;
-    let bundled = executable
-        .parent()
-        .ok_or("missing executable directory")?
-        .join("catalog");
+    let data = patchhandler::bundled_data(&executable).ok_or("missing executable directory")?;
+    let bundled = data.join("catalog");
     let folder = if bundled.try_exists()? {
         bundled.as_path()
     } else {
@@ -66,10 +64,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let schedule_work = |legacy: bool| -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
         if !legacy && folder == bundled {
-            Ok(executable
-                .parent()
-                .ok_or("missing executable directory")?
-                .to_owned())
+            Ok(data.clone())
         } else {
             Ok(std::env::current_dir()?)
         }

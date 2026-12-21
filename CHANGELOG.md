@@ -1,5 +1,7 @@
 # Unreleased
 
+Move bundled Mac data into `PatchHandler.app/Contents/Resources` so the app can be Developer ID signed and notarized. `Contents/MacOS` now holds only the CLI and desktop executables. Limitation: a daily LaunchAgent enabled from an earlier Mac preview uses `Contents/MacOS` as its working folder and no longer matches the expected registration. Removing and re-enabling it in this build has not been verified.
+
 Add a tag-triggered Windows x64 unsigned-preview workflow that mirrors the macOS one: it checks the shared client and desktop, builds and verifies the release archive on a native runner, confirms it cannot pass the release signature check, then publishes a labeled GitHub prerelease. Tags beginning `windows-preview-v` trigger it.
 
 Point the macOS download at preview v0.1.0.2, built from 101af0d like the current Windows x64 candidate. Its published archive matches the CI build output. It remains unsigned and unnotarized.

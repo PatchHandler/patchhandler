@@ -124,10 +124,12 @@ def check(cli):
         if not description.strip() or not marker:
             raise RuntimeError('Missing schedule description or LaunchAgent XML')
         job = plistlib.loads(marker + xml)
+        # App bundles keep data in Contents/Resources; the LaunchAgent runs from there.
+        data = cli.parent.parent / 'Resources' if cli.parent.name == 'MacOS' else cli.parent
         if (job.get('Label') != 'com.patchhandler.check'
                 or job.get('ProgramArguments') != [str(cli), 'scheduled-check', '--refresh']
                 or Path(job.get('WorkingDirectory', '')).resolve() != (
-                    cli.parent if (cli.parent / 'catalog').exists() else ROOT).resolve()
+                    data if (data / 'catalog').exists() else ROOT).resolve()
                 or job.get('StartCalendarInterval') != [{'Hour': 9, 'Minute': 0}]
                 or job.get('RunAtLoad') is not False
                 or (home / 'Library/LaunchAgents').exists()):
