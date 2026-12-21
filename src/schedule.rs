@@ -63,7 +63,9 @@ pub enum Background {
 
 impl Background {
     pub fn refresh(folder: &Path, cache: &Path, inventory: &crate::inventory::Inventory) -> Self {
-        Self::refresh_for(folder, cache, inventory, |prefs| prefs.daily_more_apps)
+        Self::refresh_for(cache, inventory, None, |ids, packages| {
+            crate::publication::catalog::refresh_background(folder, cache, ids, packages)
+        })
     }
     pub fn desktop_refresh(
         folder: &Path,
@@ -71,33 +73,35 @@ impl Background {
         inventory: &crate::inventory::Inventory,
         run_daily: bool,
     ) -> Self {
-        Self::refresh_for(folder, cache, inventory, |prefs| {
-            prefs.more_apps || (run_daily && prefs.daily_more_apps)
+        Self::refresh_for(cache, inventory, Some(run_daily), |ids, packages| {
+            crate::publication::catalog::refresh_background(folder, cache, ids, packages)
         })
     }
     fn refresh_for(
-        folder: &Path,
         cache: &Path,
         inventory: &crate::inventory::Inventory,
-        enabled: impl FnOnce(crate::preferences::Preferences) -> bool,
+        desktop: Option<bool>,
+        refresh: impl FnOnce(&[&str], bool) -> Result<()>,
     ) -> Self {
         let ids = inventory
             .instances
             .iter()
             .filter_map(|item| item.id)
             .collect::<Vec<_>>();
-        if ids.is_empty() && !crate::preferences::Preferences::load(cache).is_ok_and(enabled) {
+        let packages = crate::preferences::Preferences::load(cache).is_ok_and(|p| match desktop {
+            None => p.daily_more_apps,
+            Some(run_daily) => p.more_apps || (run_daily && p.daily_more_apps),
+        });
+        if ids.is_empty() && !packages {
             Self::NoMatches
         } else if let Some(reason) = power::deferred(cache) {
             Self::Deferred(reason)
+        } else if refresh(&ids, packages).is_err() {
+            Self::Failed
         } else if ids.is_empty() {
             Self::PackagesOnly
-        } else if crate::publication::refresh_installed(folder, cache, std::env::consts::OS, &ids)
-            .is_ok()
-        {
-            Self::Refreshed
         } else {
-            Self::Failed
+            Self::Refreshed
         }
     }
 

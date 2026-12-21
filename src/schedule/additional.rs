@@ -123,11 +123,17 @@ fn daily_checks_require_separate_consent_and_online_policy() -> super::Result<()
     };
     Preferences::update(dir, Change::MoreApps)?;
     let folder = dir.join("catalog");
+    let refresh = |desktop| {
+        Background::refresh_for(dir, &report.inventory, desktop, |ids, packages| {
+            assert!(ids.is_empty() && packages);
+            Ok(())
+        })
+    };
     assert_eq!(
         Background::refresh(&folder, dir, &report.inventory),
         Background::NoMatches
     );
-    let mode = Background::desktop_refresh(&folder, dir, &report.inventory, false);
+    let mode = refresh(Some(false));
     assert_eq!(mode, Background::PackagesOnly);
     let check = |mode| Additional::daily(mode, &folder, dir, &activity, &report);
     assert!(!check(mode).failed());
@@ -138,11 +144,14 @@ fn daily_checks_require_separate_consent_and_online_policy() -> super::Result<()
         Background::desktop_refresh(&folder, dir, &report.inventory, false),
         Background::NoMatches
     );
+    assert_eq!(refresh(Some(true)), Background::PackagesOnly);
     assert_eq!(
-        Background::desktop_refresh(&folder, dir, &report.inventory, true),
-        Background::PackagesOnly
+        Background::refresh_for(dir, &report.inventory, None, |_, _| Err(
+            "bad signature".into()
+        )),
+        Background::Failed
     );
-    let mode = Background::refresh(&folder, dir, &report.inventory);
+    let mode = refresh(None);
     assert_eq!(mode, Background::PackagesOnly);
     for mode in [
         Background::Offline,

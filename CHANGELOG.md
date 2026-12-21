@@ -1,5 +1,7 @@
 # Unreleased
 
+Refresh the local platform directory alongside installed records during opted-in online background checks. Reuse verified files and skip package lookups after a refresh failure.
+
 Keep other ready apps when splitting a mixed setup review. Show both eligible Mac setup choices and preserve remaining matches when a deferred update disappears.
 
 Bind Windows History rechecks to the displayed receipt so a newer attempt cannot silently replace the selection.

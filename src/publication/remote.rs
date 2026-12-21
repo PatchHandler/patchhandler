@@ -191,7 +191,7 @@ pub(super) fn batch(
 ) -> Result<Vec<Record>> {
     batch_inner(cache, platform, ids, false, None, fetch, clock)
 }
-fn batch_inner(
+pub(super) fn batch_inner(
     cache: &Path,
     platform: &str,
     ids: &[&str],

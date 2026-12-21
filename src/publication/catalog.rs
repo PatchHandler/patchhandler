@@ -195,6 +195,136 @@ fn aliases_are_explicit() {
     );
 }
 
+/// Scheduled refreshes never fetch the other platform's directory.
+pub(crate) fn refresh_background(
+    folder: &std::path::Path,
+    cache: &std::path::Path,
+    ids: &[&str],
+    packages: bool,
+) -> Result<()> {
+    background_with(
+        folder,
+        cache,
+        std::env::consts::OS,
+        ids,
+        packages,
+        super::remote::get,
+        || {
+            Ok(std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_secs())
+        },
+    )
+}
+
+fn background_with(
+    folder: &std::path::Path,
+    cache: &std::path::Path,
+    platform: &str,
+    ids: &[&str],
+    packages: bool,
+    fetch: impl Fn(&str, usize) -> Result<Vec<u8>>,
+    clock: impl Fn() -> Result<u64>,
+) -> Result<()> {
+    use super::remote;
+    if ids.is_empty() && !packages {
+        return Ok(());
+    }
+    let head = fetch(remote::HEAD, 64)?;
+    let get = |url: &str, n: usize| {
+        if url == remote::HEAD {
+            Ok(head.clone())
+        } else {
+            fetch(url, n)
+        }
+    };
+    remote::batch_inner(cache, platform, ids, true, Some(folder), get, clock)?;
+    if packages {
+        match platform {
+            "windows" => {
+                winget::refresh::sync(folder, cache, &super::PILOT, get)?;
+            }
+            "macos" => {
+                super::cask::refresh::sync(folder, cache, get)?;
+            }
+            _ => return Err("Unsupported package directory".into()),
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn scheduled_refresh_pins_requested_platform_and_reuses_verified_bytes() -> Result<()> {
+    use std::{cell::RefCell, fs, path::Path};
+    let folder = Path::new("catalog");
+    let manifest: super::Manifest =
+        serde_json::from_slice(&fs::read(folder.join("publication.json"))?)?;
+    let sha = "b".repeat(40);
+    let prefix = format!("https://raw.githubusercontent.com/PatchHandler/patchhandler/{sha}/");
+    for (platform, sig) in [
+        ("windows", "winget/index.sig"),
+        ("macos", "cask/directory.sig"),
+    ] {
+        for mapped in [false, true] {
+            for enabled in [false, true] {
+                let tmp = tempfile::tempdir()?;
+                let paths = RefCell::new(Vec::new());
+                let ids: &[&str] = if mapped { &["mozilla.firefox"] } else { &[] };
+                background_with(
+                    folder,
+                    tmp.path(),
+                    platform,
+                    ids,
+                    enabled,
+                    |url, _| {
+                        if url == super::remote::HEAD {
+                            paths.borrow_mut().push("head".to_owned());
+                            return Ok(sha.as_bytes().to_vec());
+                        }
+                        let path = url.strip_prefix(&prefix).unwrap();
+                        paths.borrow_mut().push(path.to_owned());
+                        Ok(fs::read(path)?)
+                    },
+                    || Ok(manifest.issued),
+                )?;
+                let mut expected = Vec::new();
+                if mapped || enabled {
+                    expected.push("head");
+                }
+                if mapped {
+                    expected.extend(["catalog/publication.json", "catalog/publication.sig"]);
+                }
+                if enabled {
+                    expected.push(sig);
+                }
+                assert_eq!(paths.into_inner(), expected);
+            }
+        }
+        let tmp = tempfile::tempdir()?;
+        assert!(
+            background_with(
+                folder,
+                tmp.path(),
+                platform,
+                &[],
+                true,
+                |url, _| {
+                    if url == super::remote::HEAD {
+                        return Ok(sha.as_bytes().to_vec());
+                    }
+                    if url.ends_with(sig) {
+                        return Ok(vec![0; 64]);
+                    }
+                    Ok(fs::read(url.strip_prefix(&prefix).unwrap())?)
+                },
+                || Ok(manifest.issued)
+            )
+            .is_err()
+        );
+    }
+    Ok(())
+}
+
 /// Pin a manual refresh to one Git revision. Each component retains its own fallback.
 pub fn refresh(
     folder: &std::path::Path,
