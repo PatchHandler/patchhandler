@@ -19,6 +19,10 @@ python scripts/bundle.py --debug --installer-pilot
 
 The tests run the extracted CLI with disposable profiles. Both download commands must reject closed input and captured stderr in text and JSON mode before creating profile state. A synthetic interrupted attempt stays unknown. An observation of a receipt from another platform must leave history byte-identical. A complete scan records a platform mismatch for the pending receipt. An incomplete scan must leave it pending. These tests never start setup.
 
+## Daily check evidence
+
+On Titan, unsigned build `9e10297` ran `scheduled-check --refresh --json` with broader daily checks enabled in a disposable profile. It found eight updates and saved six package suggestions. The command did not register a daily task. The Windows package check on `b2c3156` verified that an offline check neither creates nor overwrites the saved suggestions file.
+
 ## Live gates
 
 1. Use a disposable x64 Windows environment with a restorable snapshot. Keep the original account settings, PATH, default interpreters and runtime versions as a private baseline. Windows Sandbox was unavailable on Titan during this check. Do not enable Windows features or change that host for this test.
