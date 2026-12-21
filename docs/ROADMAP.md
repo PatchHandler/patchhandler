@@ -13,7 +13,7 @@ This is a development preview. Milestone work overlaps. No production installer 
 | M6 Automation | Opt-in native scheduling, count-only notifications, CLI, MCP previews, portable lists and cached daily suggestions | Live registration and notification delivery on both platforms, automatic policy and signed self-update |
 | M7 Website | Public pilot catalog and publisher links | Expand coverage, deploy refreshed pages after review and validate caching |
 | M8 Communications | Public support address and RSS | Review workflow and communications tooling |
-| M9 Release | Unsigned Windows x64 candidates and published Mac arm64 preview, Intel Mac CI, extracted-package checks and [signing assessment](RELEASE_SIGNING.md) | Verified publisher identities, signing and notarization, clean-machine installation and recovery, release trust key and approved distribution |
+| M9 Release | Unsigned Windows x64 candidate and published Mac arm64 preview [macos-preview-v0.1.0.2](https://github.com/PatchHandler/patchhandler/releases/tag/macos-preview-v0.1.0.2), both from 101af0d, Intel Mac CI, extracted-package checks and [signing assessment](RELEASE_SIGNING.md) | Verified publisher identities, signing and notarization, clean-machine installation and recovery, release trust key and approved distribution |
 
 Run the locked root tests and the separate desktop suite as documented in README.md. Keep enterprise and Linux implementation deferred.
 

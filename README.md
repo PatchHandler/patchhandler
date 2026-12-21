@@ -7,7 +7,7 @@
 
 ## Try the desktop preview
 
-1. On Windows, extract the entire test archive and open `patchhandler-desktop.exe`. On Apple silicon, use the [macOS preview release](https://github.com/PatchHandler/patchhandler/releases/tag/macos-preview-v0.1.0.1) and its release instructions. Keep the bundled files beside the app. The published Mac preview predates the latest Windows test build.
+1. On Windows, extract the entire test archive and open `patchhandler-desktop.exe`. On Apple silicon, use the [macOS preview release](https://github.com/PatchHandler/patchhandler/releases/tag/macos-preview-v0.1.0.2) and its release instructions. Keep the bundled files beside the app. The published Mac preview predates the latest Windows test build.
 2. Choose **Check for updates**. Open **Updates** to review proposed versions and **Vulnerabilities** to see findings for your installed software. **Discover** searches the wider catalog.
 3. In **Settings**, preview the daily schedule before enabling it. Turn on notifications separately if you want them.
 

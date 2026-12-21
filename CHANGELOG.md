@@ -1,5 +1,7 @@
 # Unreleased
 
+Point the macOS download at preview v0.1.0.2, built from 101af0d like the current Windows x64 candidate. Its published archive matches the CI build output. It remains unsigned and unnotarized.
+
 Clear restored suggestions immediately when daily package checks are disabled in Settings.
 
 Wrap update review controls in narrow desktop windows.
