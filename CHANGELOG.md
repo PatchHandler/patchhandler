@@ -1,5 +1,7 @@
 # Unreleased
 
+Verify that packaged Windows offline checks leave daily suggestions untouched.
+
 Expire saved daily suggestions while the desktop stays open and refresh the tray count.
 
 Restore recent opted-in daily package suggestions in Updates on offline reload. Revalidate signed targets and exclusions before display and keep installer approval separate.

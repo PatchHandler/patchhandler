@@ -372,8 +372,18 @@ def check_windows_scheduled(exe, work):
                 or history.exists() or activation.exists()):
             raise RuntimeError("Scheduled check failed to respect the desktop activity lock")
 
+    # Even with daily package checks enabled, an offline task must leave
+    # package suggestions alone. Its newer history event supersedes the cache.
+    (cache / "preferences.json").write_text(
+        json.dumps({"schema": 1, "workers": 2, "rate_mib": 0, "daily_more_apps": True}),
+        encoding="utf-8",
+    )
+    suggestions = cache / "daily-suggestions.json"
+    saved = b'[100,{"windows:Git.Git":"2.0"}]'
     previous = []
     for resident in (False, True):
+        if resident:
+            suggestions.write_bytes(saved)
         if resident:
             activation.mkdir()
         probe = run()
@@ -390,8 +400,12 @@ def check_windows_scheduled(exe, work):
         if (activation.exists() != resident or (resident and any(activation.iterdir()))
                 or (cache / "last-alert.json").exists()):
             raise RuntimeError("Scheduled check left unexpected activation or alert state")
+        if resident and suggestions.read_bytes() != saved:
+            raise RuntimeError("Offline check changed existing daily suggestions")
+        if not resident and suggestions.exists():
+            raise RuntimeError("Offline check created daily suggestions")
         previous = events
-    print("Verified Windows daily preview, activity lock, offline check history and desktop signal cleanup")
+    print("Verified Windows daily preview, activity lock, offline history, suggestions isolation and desktop signal cleanup")
 
 
 def check_macos_bundle(binaries, gui, cli, v, work, host):
