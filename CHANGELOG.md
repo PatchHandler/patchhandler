@@ -1,5 +1,7 @@
 # Unreleased
 
+Add `scripts/sign_mac.py` to Developer ID sign, notarize, staple and verify an unsigned Mac archive from `scripts/bundle.py` in one step. Notary credentials stay in a Keychain profile.
+
 Point the macOS download at the Developer ID signed and notarized Apple silicon preview macos-signed-v0.1.0.3, built on a Mac from 95bb782 (archive SHA-256 be83eea801d7d8c7be2c128fa1b1fc347a133d73cfb2f2b47aff5ff681888e94). Clean-machine launch, Gatekeeper on a downloaded copy and Intel signing are not yet verified. The Windows preview stays unsigned.
 
 Move bundled Mac data into `PatchHandler.app/Contents/Resources` so the app can be Developer ID signed and notarized. `Contents/MacOS` now holds only the CLI and desktop executables. Limitation: a daily LaunchAgent enabled from an earlier Mac preview uses `Contents/MacOS` as its working folder and no longer matches the expected registration. Removing and re-enabling it in this build has not been verified.
