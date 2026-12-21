@@ -7,7 +7,7 @@
 
 ## Try the desktop preview
 
-1. Download the [Windows x64 preview](https://github.com/PatchHandler/patchhandler/releases/tag/windows-preview-v0.1.0.1) or the [signed and notarized Mac preview](https://github.com/PatchHandler/patchhandler/releases/tag/macos-signed-v0.1.0.3) and follow its release instructions. The Mac release has separate Apple silicon (`aarch64`) and Intel (`x86_64`) archives. Move `PatchHandler.app` into Applications with Finder before opening it, so a daily schedule does not point at a temporary translocated copy. On Windows, extract the entire archive and open `patchhandler-desktop.exe`. Keep the bundled files beside the app.
+1. Download the [Windows x64 preview](https://github.com/PatchHandler/patchhandler/releases/tag/windows-preview-v0.1.0.4) or the [signed and notarized Mac preview](https://github.com/PatchHandler/patchhandler/releases/tag/macos-signed-v0.1.0.3) and follow its release instructions. The Mac release has separate Apple silicon (`aarch64`) and Intel (`x86_64`) archives. Move `PatchHandler.app` into Applications with Finder before opening it, so a daily schedule does not point at a temporary translocated copy. On Windows, extract the entire archive and open `patchhandler-desktop.exe`. Keep the bundled files beside the app.
 2. Choose **Check for updates**. Open **Updates** to review proposed versions and **Vulnerabilities** to see findings for your installed software. **Discover** searches the wider catalog.
 3. In **Settings**, preview the daily schedule before enabling it. Turn on notifications separately if you want them.
 

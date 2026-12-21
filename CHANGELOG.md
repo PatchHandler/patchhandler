@@ -1,5 +1,7 @@
 # Unreleased
 
+Publish windows-preview-v0.1.0.4 from 5ebdba5 (Actions run 50722964975) with the schedule registration fix. Its archive SHA-256 ad50b38e727bc4e8562418f42fb0496bc8591255a1fa5ac6e59b813adf769864 equals the runner output. It remains unsigned and was not run on a clean machine. windows-preview-v0.1.0.1 cannot enable daily checks.
+
 Add Developer ID signed and notarized Intel archives to macos-signed-v0.1.0.3 (SHA-256 c64ef72936aeaa288b55afb5867569d6492fb4149b7100c8a5f3d99aff5351b5). Verify live daily-schedule registration, one calendar run with an alert request, and removal with the signed app.
 
 Add `scripts/sign_mac.py` to Developer ID sign, notarize, staple and verify an unsigned Mac archive from `scripts/bundle.py` in one step. Notary credentials stay in a Keychain profile.
