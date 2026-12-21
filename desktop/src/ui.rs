@@ -1648,8 +1648,15 @@ impl Desktop {
                                 .timer(std::time::Duration::from_secs(delay))
                                 .await;
                             let Ok(Some(next)) = this.update(cx, |view, cx| {
+                                let restored = view.data.restored_window;
                                 let next = view.data.check_badge_time(model::now());
-                                if next.is_none() {
+                                let expired =
+                                    restored.is_some() && view.data.restored_window.is_none();
+                                if expired {
+                                    view.clear_update_selection();
+                                    view.reset_list();
+                                }
+                                if next.is_none() || expired {
                                     if !view.tray.show(view.data.tray_badge()) {
                                         view.data.summary.push_str(" | Tray unavailable");
                                     }
@@ -1786,6 +1793,7 @@ impl Desktop {
                     match result {
                         Ok(mut extra) => {
                             extra.remove_primary_updates(&view.data.sections[1]);
+                            view.data.restored_window = None;
                             extra.sync_review_rows(&mut view.data.sections[1]);
                             if !view.tray.show(view.data.tray_badge()) {
                                 view.data.summary.push_str(" | Tray unavailable");

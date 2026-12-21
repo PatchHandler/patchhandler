@@ -104,6 +104,7 @@ pub struct Data {
     pub background: BackgroundCheck,
     pub folders: Option<Vec<PathBuf>>,
     pub badge: crate::badge::Badge,
+    pub restored_window: Option<(u64, u64)>,
     pub badge_window: Option<(u64, u64)>,
     pub snapshots: Option<bool>,
     pub exclusions: Option<Vec<patchhandler::exclusions::Rule>>,
@@ -190,6 +191,24 @@ impl Data {
     }
 
     pub fn check_badge_time(&mut self, now: u64) -> Option<u64> {
+        let restored = if let Some((start, end)) = self.restored_window {
+            if (start..end).contains(&now) {
+                Some((end - now).min(60))
+            } else {
+                self.restored_window = None;
+                self.sections[1].retain(|row| row.additional_id.is_none());
+                None
+            }
+        } else {
+            None
+        };
+        self.check_catalog_badge_time(now)
+            .into_iter()
+            .chain(restored)
+            .min()
+    }
+
+    fn check_catalog_badge_time(&mut self, now: u64) -> Option<u64> {
         use crate::badge::Badge;
         if !matches!(
             self.badge,
@@ -1235,6 +1254,7 @@ pub fn scan(
             &folder, &cache, history, time, &report, guard,
         )
     {
+        data.restored_window = saved.restored_window();
         #[cfg(windows)]
         if let Some(directory) = &data.winget {
             let mut rows = Vec::new();
@@ -3284,4 +3304,22 @@ fn protected_toolchains_keep_signed_history_and_search() {
                 .contains(" versions")
         );
     }
+}
+
+#[test]
+fn restored_suggestions_expire_with_desktop_open() {
+    let mut data = Data {
+        badge: crate::badge::Badge::Current,
+        badge_window: Some((100, 300)),
+        restored_window: Some((100, 200)),
+        ..Default::default()
+    };
+    let mut row = Row::new("Git", String::new(), "Possible update", String::new());
+    row.additional_id = Some("windows:Git.Git".into());
+    data.sections[1].push(row);
+    assert_eq!(data.check_badge_time(199), Some(1));
+    assert_eq!(data.update_count(), 1);
+    assert_eq!(data.check_badge_time(200), Some(60));
+    assert_eq!(data.update_count(), 0);
+    assert_eq!(data.tray_badge(), crate::badge::Badge::Current);
 }

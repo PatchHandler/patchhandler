@@ -4,6 +4,7 @@ use std::{collections::BTreeMap, path::Path};
 
 #[derive(Default)]
 pub struct Additional {
+    restored_at: Option<u64>,
     targets: BTreeMap<String, String>,
     failed: bool,
     #[cfg(windows)]
@@ -13,6 +14,10 @@ pub struct Additional {
 }
 
 impl Additional {
+    pub fn restored_window(&self) -> Option<(u64, u64)> {
+        self.restored_at.map(|at| (at, at.saturating_add(86400)))
+    }
+
     pub fn failed(&self) -> bool {
         self.failed
     }
@@ -248,7 +253,7 @@ impl Additional {
         report: &Report,
         _guard: &ProfileLock,
     ) -> super::Result<Self> {
-        let (_at, targets) = Self::recent(cache, events, now)?;
+        let (at, targets) = Self::recent(cache, events, now)?;
         if targets.is_empty() {
             return Ok(Self::default());
         }
@@ -269,18 +274,20 @@ impl Additional {
                     && !policy.excluded(&key, &version)
                     && !history
                         .iter()
-                        .any(|e| e.id.eq_ignore_ascii_case(id) && e.at >= _at)
+                        .any(|e| e.id.eq_ignore_ascii_case(id) && e.at >= at)
                     && directory.versions(id)?.contains(&version)
                 {
                     output.insert(report, key, &version);
                 }
             }
+            output.restored_at = Some(at);
             Ok(output)
         }
         #[cfg(target_os = "macos")]
         {
             // Mac receipts can be checked without contacting a package manager.
             let mut output = Self::read(folder, cache, report)?;
+            output.restored_at = Some(at);
             output.targets.retain(|id, v| targets.get(id) == Some(v));
             Ok(output)
         }
