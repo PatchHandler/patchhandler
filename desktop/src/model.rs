@@ -335,7 +335,7 @@ pub fn catalog() -> PathBuf {
     }
     let next = std::env::current_exe()
         .ok()
-        .and_then(|e| e.parent().map(|p| p.join("catalog")));
+        .and_then(|e| patchhandler::bundled_data(&e).map(|p| p.join("catalog")));
     next.filter(|p| p.is_dir()).unwrap_or_else(|| {
         std::env::current_exe()
             .ok()
