@@ -458,7 +458,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let checked = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)?
                 .as_secs();
-            let result = report::check(inventory, folder, &cache, platform, checked);
+            let mut result = report::check(inventory, folder, &cache, platform, checked);
+            result.additional = patchhandler::schedule::Additional::daily(
+                mode,
+                folder,
+                &cache,
+                &_activity.0,
+                &result,
+            );
             let (event, notification, saved) = mode.finish(&cache, checked, &result)?;
             if !saved {
                 eprintln!("Check saved. Could not save notification status.");
@@ -1009,6 +1016,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let result = if op == "scan" {
                 Report {
                     inventory,
+                    additional: Default::default(),
                     assessments: vec![],
                 }
             } else {

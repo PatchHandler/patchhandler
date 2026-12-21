@@ -132,7 +132,7 @@ pub fn available_updates(folder: &Path, cache: &Path) -> Result<super::updates::
     updates_locked(folder, cache)
 }
 
-fn updates_locked(folder: &Path, cache: &Path) -> Result<super::updates::Report> {
+pub(crate) fn updates_locked(folder: &Path, cache: &Path) -> Result<super::updates::Report> {
     let directory = Directory::current(folder, cache)?;
     let text = run(Command::new(manager()?).args([
         "list",

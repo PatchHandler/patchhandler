@@ -311,6 +311,8 @@ fn assess_copy(
 pub struct Report {
     pub inventory: Inventory,
     pub assessments: Vec<Assessment>,
+    #[serde(skip)]
+    pub additional: crate::schedule::Additional,
 }
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -352,6 +354,7 @@ impl Report {
                 }
                 Some((item.id?, a.latest.as_deref()?))
             })
+            .chain(self.additional.targets())
             .collect()
     }
     pub fn advisory_summary(&self) -> AdvisorySummary {
@@ -438,6 +441,7 @@ pub fn check_with_expiry(
         Report {
             inventory,
             assessments,
+            additional: Default::default(),
         },
         earliest,
     )
@@ -572,7 +576,8 @@ fn record_event(
             .assessments
             .iter()
             .filter(|a| matches!(a.status, "catalog_unavailable" | "policy_unavailable"))
-            .count(),
+            .count()
+            + usize::from(report.additional.failed()),
         updates: (operation != "scan").then(|| report.available_updates().len()),
         affected: report
             .assessments

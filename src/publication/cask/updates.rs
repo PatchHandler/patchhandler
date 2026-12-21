@@ -444,6 +444,11 @@ pub fn local_tag() -> Result<String> {
 #[cfg(target_os = "macos")]
 pub fn available_updates(folder: &Path, cache: &Path) -> Result<Report> {
     let _guard = crate::schedule::guard(cache)?;
+    updates_locked(folder, cache)
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn updates_locked(folder: &Path, cache: &Path) -> Result<Report> {
     let directory = Directory::current(folder, cache)?;
     let policy = crate::exclusions::Policy::load(cache)?;
     let os = local_system()?;

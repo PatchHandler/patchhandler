@@ -1,5 +1,7 @@
 # Unreleased
 
+Add a separate daily opt-in for eligible Windows and Mac package updates in scheduled history and notifications. Run now shares the same lookup with Updates.
+
 Add an optional broader online desktop check for Windows and macOS. Clear old package suggestions and selections when a scheduled result arrives.
 
 Keep Windows updates available for fresh review when every app is open or a process starts during approval. CLI JSON errors identify retryable process checks.

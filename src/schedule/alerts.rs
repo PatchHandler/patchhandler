@@ -301,6 +301,7 @@ mod tests {
                     .collect(),
                 unreadable: 0,
             },
+            additional: Default::default(),
             assessments: [
                 "update_excluded",
                 "newer_version_listed",
@@ -339,6 +340,23 @@ mod tests {
         let blocked = Findings::collect(&report, both);
         assert!(blocked.updates.is_empty());
         assert_eq!(blocked.security.len(), 1);
+        let mut extra = crate::schedule::Additional::default();
+        extra.insert(&report, "mozilla.firefox".into(), "3");
+        assert_eq!(extra.targets().count(), 0);
+        extra.insert(&report, "windows:Git.Git".into(), "2");
+        extra.insert(&report, "windows:Git.Git".into(), "2");
+        report.additional = extra;
+        assert_eq!(Findings::collect(&report, both).updates.len(), 1);
+        assert!(
+            Findings::collect(&report, Preferences::default())
+                .updates
+                .is_empty()
+        );
+        let saved = crate::report::record(dir.path(), "scheduled-refreshed", 89, &report).unwrap();
+        assert_eq!(saved.updates, Some(1));
+        assert!(!serde_json::to_string(&saved)?.contains("Git.Git"));
+        assert!(!serde_json::to_string(&report)?.contains("Git.Git"));
+        report.additional = Default::default();
         let event = crate::report::record(dir.path(), "scheduled-check", 90, &report).unwrap();
         assert_eq!(event.updates, Some(0));
         assert_eq!(event.affected, 1);

@@ -2,6 +2,8 @@
 use std::{fs, io, path::Path};
 #[cfg(any(windows, target_os = "macos"))]
 use std::{io::Write, process::Command};
+mod additional;
+pub use additional::Additional;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub fn guard(dir: &Path) -> io::Result<crate::ProfileLock> {
@@ -110,6 +112,7 @@ fn background_history_tracks_alerts_and_deferrals() -> Result<()> {
             instances: vec![],
             unreadable: 0,
         },
+        additional: Default::default(),
         assessments: vec![],
     };
     let empty = Background::refresh(dir, dir, &report.inventory);

@@ -29,6 +29,8 @@ pub struct Preferences {
     pub unmetered_only: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub more_apps: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub daily_more_apps: bool,
 }
 
 impl Default for Preferences {
@@ -45,6 +47,7 @@ impl Default for Preferences {
             plugged_in_only: false,
             unmetered_only: false,
             more_apps: false,
+            daily_more_apps: false,
         }
     }
 }
@@ -52,6 +55,7 @@ impl Default for Preferences {
 #[derive(Clone, Copy)]
 pub enum Change {
     MoreApps,
+    DailyMoreApps,
     UpdateAlerts,
     SecurityAlerts,
     QuietNights,
@@ -113,6 +117,7 @@ impl Preferences {
 
     pub fn changed(mut self, change: Change) -> Self {
         match change {
+            Change::DailyMoreApps => self.daily_more_apps = !self.daily_more_apps,
             Change::MoreApps => self.more_apps = !self.more_apps,
             Change::UpdateAlerts => self.update_alerts = !self.update_alerts,
             Change::SecurityAlerts => self.security_alerts = !self.security_alerts,

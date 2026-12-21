@@ -4364,6 +4364,12 @@ impl Render for Desktop {
                         Change::MoreApps,
                     ),
                     (
+                        "daily-more-apps",
+                        "Include more apps in online daily checks",
+                        self.prefs.daily_more_apps,
+                        Change::DailyMoreApps,
+                    ),
+                    (
                         "updates-alert",
                         "Updates",
                         self.prefs.update_alerts,
@@ -4436,7 +4442,7 @@ impl Render for Desktop {
                 settings=settings.child(div().flex_none().flex().flex_col().gap_2().p_3().rounded_md().bg(rgb(c.panel))
                     .child("Background checks and notifications")
                     .child(alerts)
-                    .child(div().text_sm().text_color(rgb(c.muted)).child("Extra checks may contact your package source while the app is open. Alerts show counts only. Power and network limits apply to background refreshes. Manual checks still work.")));
+                    .child(div().text_sm().text_color(rgb(c.muted)).child("Daily checks can contact your package source even with the app closed. Alerts show counts only. Power and network limits apply to background refreshes. Manual checks still work.")));
                 let rate = if self.prefs.limits().bytes_per_second == 0 {
                     "Unlimited".into()
                 } else {

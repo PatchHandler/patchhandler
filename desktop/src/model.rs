@@ -810,7 +810,11 @@ pub fn scan(
         }
     };
     let time = now();
-    let (report, expires) = report::check_with_expiry(inventory, &folder, &cache, os, time);
+    let (mut report, expires) = report::check_with_expiry(inventory, &folder, &cache, os, time);
+    if let (Some(mode), Some((activity, _))) = (background, &_scheduled) {
+        report.additional =
+            patchhandler::schedule::Additional::daily(mode, &folder, &cache, activity, &report);
+    }
     let directory = publication::winget::Directory::current(&folder, &cache).ok();
     let mac = publication::cask::Directory::current(&folder, &cache).ok();
     let mut data = Data {
@@ -1264,12 +1268,27 @@ pub fn scan(
         data.summary = format!("{message}   |   {}", data.summary);
     }
     #[cfg(any(windows, target_os = "macos"))]
-    if allow_extra_check(demo, sync, background, status.is_none())
-        && patchhandler::preferences::Preferences::load(&cache).is_ok_and(|p| p.more_apps)
+    if report.additional.failed() {
+        data.badge = data.badge.incomplete_refresh();
+        data.summary.push_str(" | Could not check more apps");
+    } else if report.additional.packages.is_some()
+        || (allow_extra_check(demo, sync, background, status.is_none())
+            && patchhandler::preferences::Preferences::load(&cache).is_ok_and(|p| p.more_apps))
     {
-        // The package reader acquires its own activity guard.
-        drop((_activity, _scheduled));
-        match additional_updates() {
+        let result = if let Some(packages) = report.additional.packages.take() {
+            package_rows(packages).map(|mut extra| {
+                extra.rows.retain(|row| {
+                    row.additional_id
+                        .as_deref()
+                        .is_some_and(|id| report.additional.targets().any(|(key, _)| key == id))
+                });
+                extra
+            })
+        } else {
+            drop((_activity, _scheduled));
+            additional_updates()
+        };
+        match result {
             Ok(extra) => extra.sync_review_rows(&mut data.sections[1]),
             Err(_) => {
                 data.badge = data.badge.incomplete_refresh();
@@ -2393,6 +2412,11 @@ fn cask_update_artwork_does_not_enable_installation() {
 pub fn additional_updates() -> Result<AdditionalUpdates, String> {
     let report = publication::cask::updates::available_updates(&catalog(), &cache()?)
         .map_err(|e| e.to_string())?;
+    package_rows(report)
+}
+
+#[cfg(target_os = "macos")]
+fn package_rows(report: publication::cask::updates::Report) -> Result<AdditionalUpdates, String> {
     let summary = format!("{}  ·  Review only", report.summary());
     let skipped = (report.skipped() > 0).then(|| report.reasons());
     let mut rows = Vec::new();
@@ -2421,6 +2445,13 @@ pub fn additional_updates() -> Result<AdditionalUpdates, String> {
     let folder = catalog();
     let report = publication::winget::handoff::available_updates(&folder, &cache)
         .map_err(|e| e.to_string())?;
+    package_rows(report)
+}
+
+#[cfg(windows)]
+fn package_rows(report: publication::winget::updates::Report) -> Result<AdditionalUpdates, String> {
+    let cache = cache()?;
+    let folder = catalog();
     let policy = patchhandler::exclusions::Policy::load(&cache)
         .map_err(|_| "Check your update exclusions before trying again.")?;
     let directory = publication::winget::Directory::current(&folder, &cache)

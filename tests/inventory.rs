@@ -319,6 +319,7 @@ fn notification_outcome_belongs_to_one_scheduled_event() {
             instances: vec![],
             unreadable: 0,
         },
+        additional: Default::default(),
         assessments: vec![],
     };
     let scan = report::record(dir, "scan", 100, &empty).unwrap();
@@ -375,6 +376,7 @@ fn advisory_counts_distinguish_copies_and_unknown_coverage() {
             instances: vec![app(), app(), instance("1.0", None), app()],
             unreadable: 0,
         },
+        additional: Default::default(),
         assessments: vec![
             assessment(vec![notice("A", "affected"), notice("B", "unverified")]),
             assessment(vec![

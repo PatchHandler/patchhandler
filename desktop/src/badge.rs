@@ -306,6 +306,7 @@ mod tests {
                 instances: vec![app],
                 unreadable: 0,
             },
+            additional: Default::default(),
             assessments: vec![assessment],
         }
     }
