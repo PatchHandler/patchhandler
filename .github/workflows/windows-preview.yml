@@ -1,0 +1,90 @@
+name: Windows unsigned preview
+on:
+  push:
+    tags: ['windows-preview-v*']
+permissions:
+  contents: read
+concurrency:
+  group: windows-preview-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check native architecture
+        run: python scripts/check_native_target.py windows-latest "${{ runner.arch }}"
+      - name: Check shared client
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - name: Check native desktop
+        working-directory: desktop
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - name: Build and verify unsigned native archive
+        run: python scripts/bundle.py
+      - name: Confirm the archive is unsigned and cannot pass release signature checks
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archives = @(Get-ChildItem target/bundles/*-x86_64-pc-windows-msvc-release-unsigned.zip)
+          if ($archives.Count -ne 1) { throw 'Expected one release archive' }
+          $stage = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
+          Expand-Archive -LiteralPath $archives[0].FullName -DestinationPath $stage
+          $package = Join-Path $stage PatchHandler
+          scripts/check_windows.ps1 -Folder $package -ExpectUnsigned
+          try {
+            scripts/check_windows.ps1 -Folder $package | Out-Null
+            throw 'Unsigned release accepted'
+          } catch {
+            if ($_.Exception.Message -notlike 'Release signature check failed.*') { throw }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-unsigned-preview
+          path: |
+            target/bundles/*-x86_64-pc-windows-msvc-release-unsigned.zip
+            target/bundles/*-x86_64-pc-windows-msvc-release-unsigned.zip.sha256
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-unsigned-preview
+          path: preview
+      - name: Verify and publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd preview
+          archives=(*-x86_64-pc-windows-msvc-release-unsigned.zip)
+          receipts=(*-x86_64-pc-windows-msvc-release-unsigned.zip.sha256)
+          test "${#archives[@]}" = 1
+          test "${#receipts[@]}" = 1
+          sha256sum --check "${receipts[0]}"
+          gh release create "$RELEASE_TAG" "${archives[0]}" "${receipts[0]}" \
+            --verify-tag --draft --prerelease --latest=false \
+            --title 'PatchHandler 0.1.0 — unsigned Windows preview' \
+            --notes-file ../docs/releases/WINDOWS_PREVIEW.md
+          test "$(gh release view "$RELEASE_TAG" --json assets --jq '.assets | length')" = 2
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false

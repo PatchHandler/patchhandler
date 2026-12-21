@@ -7,7 +7,7 @@
 
 ## Try the desktop preview
 
-1. On Windows, extract the entire test archive and open `patchhandler-desktop.exe`. On Apple silicon, use the [macOS preview release](https://github.com/PatchHandler/patchhandler/releases/tag/macos-preview-v0.1.0.2) and its release instructions. Keep the bundled files beside the app. The published Mac preview predates the latest Windows test build.
+1. Download the [Windows x64 preview](https://github.com/PatchHandler/patchhandler/releases/tag/windows-preview-v0.1.0.1) or the [Apple silicon preview](https://github.com/PatchHandler/patchhandler/releases/tag/macos-preview-v0.1.0.2) and follow its release instructions. On Windows, extract the entire archive and open `patchhandler-desktop.exe`. Keep the bundled files beside the app.
 2. Choose **Check for updates**. Open **Updates** to review proposed versions and **Vulnerabilities** to see findings for your installed software. **Discover** searches the wider catalog.
 3. In **Settings**, preview the daily schedule before enabling it. Turn on notifications separately if you want them.
 
@@ -33,7 +33,7 @@ Run `patchhandler verify-winget`, `patchhandler search Python.Python` or `patchh
 
 ## Native build checks
 
-Tags beginning `macos-preview-v` run the macOS unsigned-preview workflow. It publishes an explicitly unsigned GitHub prerelease only after shared/desktop checks and extracted archive validation pass. Merging the workflow does not publish anything; creating a release tag requires explicit publication approval. It does not sign, notarize or provision trusted application updates.
+Tags beginning `macos-preview-v` and `windows-preview-v` run the macOS and Windows unsigned-preview workflows. It publishes an explicitly unsigned GitHub prerelease only after shared/desktop checks and extracted archive validation pass. Merging the workflow does not publish anything; creating a release tag requires explicit publication approval. It does not sign, notarize or provision trusted application updates.
 
 Installed > Scan coverage explains the last scan’s scope and limitations. Partial scans show a persistent warning and an unreadable-or-skipped count. Coverage details contain counts rather than local installation paths. Reading them makes no changes and clears pending reviews.
 

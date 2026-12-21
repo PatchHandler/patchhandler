@@ -1,5 +1,7 @@
 # Unreleased
 
+Add a tag-triggered Windows x64 unsigned-preview workflow that mirrors the macOS one: it checks the shared client and desktop, builds and verifies the release archive on a native runner, confirms it cannot pass the release signature check, then publishes a labeled GitHub prerelease. Tags beginning `windows-preview-v` trigger it.
+
 Point the macOS download at preview v0.1.0.2, built from 101af0d like the current Windows x64 candidate. Its published archive matches the CI build output. It remains unsigned and unnotarized.
 
 Clear restored suggestions immediately when daily package checks are disabled in Settings.
