@@ -1,5 +1,7 @@
 # Unreleased
 
+Keep other ready apps when splitting a mixed setup review. Show both eligible Mac setup choices and preserve remaining matches when a deferred update disappears.
+
 Bind Windows History rechecks to the displayed receipt so a newer attempt cannot silently replace the selection.
 
 Recheck one unresolved Windows upgrade during opted-in online daily package checks. Preserve the original result and record a later exact version match separately.

@@ -1690,6 +1690,33 @@ pub struct DeferredReviews {
     groups: std::collections::BTreeMap<usize, std::collections::BTreeSet<&'static str>>,
 }
 impl DeferredReviews {
+    pub fn retain_available(
+        &mut self,
+        rows: &[Row],
+        selected: &std::collections::BTreeSet<&'static str>,
+    ) {
+        self.groups.entry(1).or_default().extend(
+            rows.iter()
+                .filter(|r| r.available)
+                .filter_map(|r| r.id)
+                .filter(|id| selected.contains(id)),
+        );
+    }
+    pub fn save_remaining<'a>(
+        &mut self,
+        selected: &str,
+        ready: impl Iterator<Item = &'a str>,
+        retry: &[Retry],
+    ) {
+        self.save(retry);
+        let group = self.groups.entry(1).or_default();
+        group.extend(ready.filter_map(|id| {
+            patchhandler::known_products()
+                .find(|p| p.0 == id)
+                .map(|p| p.0)
+        }));
+        group.remove(selected);
+    }
     pub fn save(&mut self, retry: &[Retry]) -> Option<usize> {
         let (tab, ids) = retry_selection(retry)?;
         self.groups.entry(tab).or_default().extend(ids);
@@ -1710,6 +1737,45 @@ impl DeferredReviews {
             })
             .collect()
     }
+}
+#[test]
+fn changed_selection_defers_only_remaining_available_updates() {
+    let mut ready = Row::new("Firefox", String::new(), "", String::new());
+    ready.id = Some("mozilla.firefox");
+    ready.available = true;
+    let mut gone = ready.clone();
+    gone.available = false;
+    gone.id = Some("google.chrome");
+    let mut other = ready.clone();
+    other.id = Some("zoom.zoom");
+    let mut queue = DeferredReviews::default();
+    queue.retain_available(
+        &[ready, gone, other],
+        &std::collections::BTreeSet::from(["mozilla.firefox", "google.chrome"]),
+    );
+    assert_eq!(queue.take(1), [Retry::Update("mozilla.firefox")]);
+}
+#[test]
+fn split_update_retains_unselected_apps_without_install_authority() {
+    let mut queue = DeferredReviews::default();
+    let code = "microsoft.visualstudiocode";
+    let firefox = "mozilla.firefox";
+    queue.save(&[Retry::Update(code)]);
+    queue.save(&[Retry::Download(code)]);
+    queue.save_remaining(
+        code,
+        [code, firefox, firefox, "unknown", "zoom.zoom"].into_iter(),
+        &[Retry::Skipped("google.chrome")],
+    );
+    assert_eq!(
+        queue.take(1),
+        [
+            Retry::Update("google.chrome"),
+            Retry::Update(firefox),
+            Retry::Update("zoom.zoom")
+        ]
+    );
+    assert_eq!(queue.take(3), [Retry::Download(code)]);
 }
 #[test]
 fn deferred_reviews_preserve_separate_scopes_and_forget_duplicates() {
@@ -1767,8 +1833,7 @@ fn retries_preserve_review_context() {
     assert!(retry_selection(&[]).is_none());
 }
 fn retry_id(id: &str, reason: patchhandler::download::Failure) -> Option<&'static str> {
-    PRODUCTS
-        .iter()
+    patchhandler::known_products()
         .find(|p| p.0 == id && reason.retryable())
         .map(|p| p.0)
 }

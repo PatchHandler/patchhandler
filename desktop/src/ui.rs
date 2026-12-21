@@ -252,25 +252,55 @@ fn separate_update_requires_one_ready_copy_in_a_mixed_review() {
     }
 }
 
+type UpdateChoice = (&'static str, &'static str);
+
+fn setup_choices<'a>(
+    code: bool,
+    firefox: bool,
+    source: audit::Source,
+    ready: impl Iterator<Item = &'a str> + Clone,
+    skipped: impl Iterator<Item = &'a str> + Clone,
+) -> Vec<UpdateChoice> {
+    [
+        code.then_some(("microsoft.visualstudiocode", "Review VS Code only")),
+        firefox.then_some(("mozilla.firefox", "Review Firefox only")),
+    ]
+    .into_iter()
+    .filter_map(|pilot| separate_update(pilot, source, ready.clone(), skipped.clone()))
+    .collect()
+}
+
+#[test]
+fn mixed_review_keeps_independent_setup_choices() {
+    use audit::Source::DesktopUpdates;
+    let code = "microsoft.visualstudiocode";
+    let firefox = "mozilla.firefox";
+    let choices = |enabled, skipped: Vec<&'static str>| {
+        setup_choices(
+            true,
+            enabled,
+            DesktopUpdates,
+            [code, firefox].into_iter(),
+            skipped.into_iter(),
+        )
+        .into_iter()
+        .map(|p| p.0)
+        .collect::<Vec<_>>()
+    };
+    assert_eq!(choices(true, vec![]), [code, firefox]);
+    assert_eq!(choices(false, vec![]), [code]);
+    assert_eq!(choices(true, vec![code]), [firefox]);
+    assert!(choices(true, vec![code, firefox]).is_empty());
+}
+
 impl Pending {
-    fn separate(&self) -> Option<(&'static str, &'static str)> {
-        let pilot = if cfg!(all(
-            any(target_os = "macos", all(windows, target_arch = "x86_64")),
-            feature = "code-pilot"
-        )) && self
-            .request
-            .items()
-            .iter()
-            .any(|item| item.id == "microsoft.visualstudiocode")
-        {
-            Some(("microsoft.visualstudiocode", "Review VS Code only"))
-        } else if cfg!(all(target_os = "macos", feature = "firefox-pilot")) {
-            Some(("mozilla.firefox", "Review Firefox only"))
-        } else {
-            None
-        };
-        separate_update(
-            pilot,
+    fn separate(&self) -> Vec<UpdateChoice> {
+        setup_choices(
+            cfg!(all(
+                any(target_os = "macos", all(windows, target_arch = "x86_64")),
+                feature = "code-pilot"
+            )),
+            cfg!(all(target_os = "macos", feature = "firefox-pilot")),
             self.request.source(),
             self.request.items().iter().map(|i| i.id.as_str()),
             self.preflight_skips
@@ -280,8 +310,8 @@ impl Pending {
         )
     }
     fn update_choices(&self) -> &'static str {
-        if self.separate().is_some() {
-            return "\n\nReview one app separately for setup. Retryable skips are saved for this session. Download and verify only checks the ready files without installing.";
+        if !self.separate().is_empty() {
+            return "\n\nReview one app separately for setup. Other ready apps and retryable skips stay in Review deferred for this session. Download and verify only checks the ready files without installing.";
         }
         #[cfg(all(windows, target_arch = "x86_64", feature = "code-pilot"))]
         if self.code_eligible {
@@ -1715,8 +1745,11 @@ impl Desktop {
             if model::review_ids(&self.data.sections[1], "", &self.chosen_updates).len()
                 != self.chosen_updates.len()
             {
+                self.deferred
+                    .retain_available(&self.data.sections[1], &self.chosen_updates);
+                self.clear_update_selection();
                 self.details = Some(
-                    "The available updates changed. Check again and review the current list."
+                    "The available updates changed. Any remaining matches are in Review deferred."
                         .into(),
                 );
             } else {
@@ -1775,15 +1808,15 @@ impl Desktop {
         .detach();
         cx.notify();
     }
-    fn review_separate_update(&mut self, cx: &mut Context<Self>) {
+    fn review_separate_update(&mut self, id: &'static str, cx: &mut Context<Self>) {
         if self.busy || self.demo || self.prefs_error || self.tab != 1 || self.expire_review(cx) {
             return;
         }
-        let Some((id, _)) = self
+        let Some(pending) = self
             .pending
             .as_ref()
             .filter(|p| p.visible(self.tab, self.details.as_deref()))
-            .and_then(Pending::separate)
+            .filter(|p| p.separate().iter().any(|choice| choice.0 == id))
         else {
             return;
         };
@@ -1791,7 +1824,11 @@ impl Desktop {
         if model::review_ids(&self.data.sections[1], &self.query, &selected) != [id] {
             return;
         }
-        self.deferred.save(&self.retry);
+        self.deferred.save_remaining(
+            id,
+            pending.request.items().iter().map(|item| item.id.as_str()),
+            &self.retry,
+        );
         self.select(1);
         self.chosen_updates = selected;
         self.review_updates(cx);
@@ -3847,15 +3884,21 @@ impl Render for Desktop {
                 && !self.busy
                 && !self.demo
             {
-                let actions = div().flex().items_center().justify_between();
-                let actions =
-                    if let Some((_, label)) = self.pending.as_ref().and_then(Pending::separate) {
-                        actions.child(button("review-one-update", label, c).on_click(
-                            cx.listener(|this, _, _, cx| this.review_separate_update(cx)),
-                        ))
-                    } else {
-                        actions
-                    };
+                let mut actions = div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .items_center()
+                    .justify_between();
+                if let Some(pending) = &self.pending {
+                    for (index, (id, label)) in pending.separate().into_iter().enumerate() {
+                        actions = actions.child(
+                            button(("review-one-update", index), label, c).on_click(cx.listener(
+                                move |this, _, _, cx| this.review_separate_update(id, cx),
+                            )),
+                        );
+                    }
+                }
                 #[cfg(all(
                     feature = "firefox-pilot",
                     any(target_os = "macos", all(windows, target_arch = "x86_64"))
