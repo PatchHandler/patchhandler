@@ -1,5 +1,7 @@
 # Unreleased
 
+Add an optional broader online desktop check for Windows and macOS. Clear old package suggestions and selections when a scheduled result arrives.
+
 Keep Windows updates available for fresh review when every app is open or a process starts during approval. CLI JSON errors identify retryable process checks.
 
 Windows users can select up to five individual updates with the mouse or Space, then review them together. Retry eligible failures from Updates with fresh approval, or dismiss the reminder.

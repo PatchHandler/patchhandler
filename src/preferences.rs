@@ -27,6 +27,8 @@ pub struct Preferences {
     pub plugged_in_only: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unmetered_only: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub more_apps: bool,
 }
 
 impl Default for Preferences {
@@ -42,12 +44,14 @@ impl Default for Preferences {
             quiet_hours: None,
             plugged_in_only: false,
             unmetered_only: false,
+            more_apps: false,
         }
     }
 }
 
 #[derive(Clone, Copy)]
 pub enum Change {
+    MoreApps,
     UpdateAlerts,
     SecurityAlerts,
     QuietNights,
@@ -109,6 +113,7 @@ impl Preferences {
 
     pub fn changed(mut self, change: Change) -> Self {
         match change {
+            Change::MoreApps => self.more_apps = !self.more_apps,
             Change::UpdateAlerts => self.update_alerts = !self.update_alerts,
             Change::SecurityAlerts => self.security_alerts = !self.security_alerts,
             Change::UnmeteredOnly => self.unmetered_only = !self.unmetered_only,
@@ -208,6 +213,18 @@ fn unsupported_preferences_are_preserved() -> io::Result<()> {
         assert!(Preferences::update(temp.path(), Change::Workers).is_err());
         assert_eq!(std::fs::read_to_string(&path)?, bad);
     }
+    Ok(())
+}
+
+#[test]
+fn more_apps_requires_explicit_opt_in() -> io::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let dir = temp.path();
+    assert!(!Preferences::load(dir)?.more_apps);
+    Preferences::update(dir, Change::MoreApps)?;
+    assert!(Preferences::load(dir)?.more_apps);
+    Preferences::update(dir, Change::MoreApps)?;
+    assert!(!std::fs::read_to_string(dir.join("preferences.json"))?.contains("more_apps"));
     Ok(())
 }
 

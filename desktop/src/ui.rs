@@ -1546,13 +1546,11 @@ impl Desktop {
         if self.busy {
             return;
         }
-        if mode.record() {
-            self.packages = None;
-            if mode != ScanMode::Exclusion {
-                self.extra = None;
-            }
-            self.clear_update_selection();
+        self.packages = None;
+        if mode != ScanMode::Exclusion {
+            self.extra = None;
         }
+        self.clear_update_selection();
         self.badge_timer = None;
         self.data.badge = crate::badge::Badge::Unknown;
         self.tray.show(self.data.badge);
@@ -4360,6 +4358,12 @@ impl Render for Desktop {
                 let mut alerts = div().flex().flex_wrap().gap_2();
                 for (key, title, enabled, change) in [
                     (
+                        "more-apps",
+                        "Include more apps in online desktop checks",
+                        self.prefs.more_apps,
+                        Change::MoreApps,
+                    ),
+                    (
                         "updates-alert",
                         "Updates",
                         self.prefs.update_alerts,
@@ -4432,7 +4436,7 @@ impl Render for Desktop {
                 settings=settings.child(div().flex_none().flex().flex_col().gap_2().p_3().rounded_md().bg(rgb(c.panel))
                     .child("Background checks and notifications")
                     .child(alerts)
-                    .child(div().text_sm().text_color(rgb(c.muted)).child("Alerts show counts only. Power and network limits apply to background refreshes. Manual checks still work.")));
+                    .child(div().text_sm().text_color(rgb(c.muted)).child("Extra checks may contact your package source while the app is open. Alerts show counts only. Power and network limits apply to background refreshes. Manual checks still work.")));
                 let rate = if self.prefs.limits().bytes_per_second == 0 {
                     "Unlimited".into()
                 } else {

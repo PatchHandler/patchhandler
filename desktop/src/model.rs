@@ -1263,7 +1263,50 @@ pub fn scan(
         data.badge = data.badge.incomplete_refresh();
         data.summary = format!("{message}   |   {}", data.summary);
     }
+    #[cfg(any(windows, target_os = "macos"))]
+    if allow_extra_check(demo, sync, background, status.is_none())
+        && patchhandler::preferences::Preferences::load(&cache).is_ok_and(|p| p.more_apps)
+    {
+        // The package reader acquires its own activity guard.
+        drop((_activity, _scheduled));
+        match additional_updates() {
+            Ok(extra) => extra.sync_review_rows(&mut data.sections[1]),
+            Err(_) => {
+                data.badge = data.badge.incomplete_refresh();
+                data.summary.push_str(" | Could not check more apps");
+            }
+        }
+    }
     Ok(data)
+}
+
+#[cfg(any(windows, target_os = "macos", test))]
+fn allow_extra_check(
+    demo: bool,
+    sync: Option<bool>,
+    background: Option<patchhandler::schedule::Background>,
+    success: bool,
+) -> bool {
+    !demo
+        && success
+        && (sync == Some(true)
+            || matches!(
+                background,
+                Some(patchhandler::schedule::Background::Refreshed)
+            ))
+}
+
+#[test]
+fn extra_checks_follow_successful_online_desktop_refreshes_only() {
+    use patchhandler::schedule::Background::*;
+    assert!(allow_extra_check(false, Some(true), None, true));
+    assert!(allow_extra_check(false, None, Some(Refreshed), true));
+    assert!(allow_extra_check(false, Some(false), Some(Refreshed), true));
+    assert!(!allow_extra_check(false, None, None, true));
+    assert!(!allow_extra_check(false, None, Some(Offline), true));
+    assert!(!allow_extra_check(false, Some(false), Some(Failed), false));
+    assert!(!allow_extra_check(false, Some(true), None, false));
+    assert!(!allow_extra_check(true, Some(true), None, true));
 }
 #[test]
 fn unknown_is_not_current() {
