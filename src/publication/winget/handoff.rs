@@ -132,9 +132,22 @@ pub fn available_updates(folder: &Path, cache: &Path) -> Result<super::updates::
     updates_locked(folder, cache)
 }
 
-pub(crate) fn updates_locked(folder: &Path, cache: &Path) -> Result<super::updates::Report> {
+fn updates_locked(folder: &Path, cache: &Path) -> Result<super::updates::Report> {
+    check_packages(folder, cache, false).map(|(report, _)| report)
+}
+
+pub(crate) fn daily_locked(folder: &Path, cache: &Path) -> Result<(super::updates::Report, bool)> {
+    check_packages(folder, cache, true)
+}
+
+fn check_packages(
+    folder: &Path,
+    cache: &Path,
+    daily: bool,
+) -> Result<(super::updates::Report, bool)> {
     let directory = Directory::current(folder, cache)?;
-    let text = run(Command::new(manager()?).args([
+    let exe = manager()?;
+    let text = run(Command::new(&exe).args([
         "list",
         "--source",
         "winget",
@@ -151,7 +164,70 @@ pub(crate) fn updates_locked(folder: &Path, cache: &Path) -> Result<super::updat
         |id, v| Security::mapped(folder, cache, "windows", id, v, now),
     );
     report.reconcile(crate::inventory::native_apps);
-    Ok(report)
+    let incomplete = daily
+        && observe_upgrade(cache, &directory, now, |id, scope| {
+            installed(&exe, id, scope)
+        })
+        .is_err();
+    Ok((report, incomplete))
+}
+
+fn observe_upgrade(
+    cache: &Path,
+    directory: &Directory,
+    now: u64,
+    lookup: impl FnOnce(&str, Option<&str>) -> Result<Option<Vec<u8>>>,
+) -> Result<()> {
+    let events = results::history(cache)?;
+    if let Some(id) = results::daily_candidate(&events, now, update_supported)
+        && directory.packages.iter().any(|p| p.id == id)
+    {
+        let versions = directory.versions(id)?;
+        results::recheck(cache, id, &versions, |scope| lookup(id, scope))?;
+    }
+    Ok(())
+}
+
+#[test]
+fn daily_observation_requires_exact_scope_and_signed_target() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let dir = tmp.path();
+    let directory = Directory::open(Path::new("catalog"))?;
+    let id = "Git.Git";
+    let target = directory
+        .versions(id)?
+        .into_iter()
+        .find(|v| crate::numeric(v).is_some_and(|n| n[0] >= 2))
+        .unwrap();
+    results::record_selection(
+        dir,
+        (id, &target, &"a".repeat(64)),
+        Some("1.0"),
+        State::Unconfirmed,
+        None,
+        Some(0),
+        Some(results::Filters {
+            scope: Some("user".into()),
+            architecture: Some("x64".into()),
+        }),
+    )?;
+    let now = results::history(dir)?[0].at;
+    observe_upgrade(dir, &directory, now, |_, _| Ok(None))?;
+    assert!(observe_upgrade(dir, &directory, now, |_, _| Err("offline".into())).is_err());
+    assert_eq!(results::history(dir)?.len(), 1);
+    observe_upgrade(dir, &directory, now, |key, scope| {
+        assert_eq!(key, id);
+        assert_eq!(scope, Some("user"));
+        Ok(Some(
+            format!("Name Id      Version\n--------------------\nGit  Git.Git {target}")
+                .into_bytes(),
+        ))
+    })?;
+    let history = results::history(dir)?;
+    assert_eq!(history.len(), 2);
+    assert_eq!(history[1].state, State::ObservedLater);
+    observe_upgrade(dir, &directory, now, |_, _| panic!())?;
+    Ok(())
 }
 fn field<'a>(text: &'a str, key: &str) -> Result<&'a str> {
     let mut values = text

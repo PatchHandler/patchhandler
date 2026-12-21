@@ -1299,7 +1299,12 @@ pub fn scan(
         data.summary = format!("{message}   |   {}", data.summary);
     }
     #[cfg(any(windows, target_os = "macos"))]
-    if report.additional.failed() {
+    if report.additional.failed() && report.additional.packages.is_some() {
+        data.badge = data.badge.incomplete_refresh();
+        data.summary.push_str(" | Installation recheck incomplete");
+    }
+    #[cfg(any(windows, target_os = "macos"))]
+    if report.additional.failed() && report.additional.packages.is_none() {
         data.badge = data.badge.incomplete_refresh();
         data.summary.push_str(" | Could not check more apps");
     } else if report.additional.packages.is_some()

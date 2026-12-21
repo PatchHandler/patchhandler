@@ -1,5 +1,7 @@
 # Unreleased
 
+Recheck one unresolved Windows upgrade during opted-in online daily package checks. Preserve the original result and record a later exact version match separately.
+
 Keep unverified SDK and toolchain replacements out of Windows installer handoff and Windows and Mac update suggestions. Preserve searchable version history.
 
 Run opted-in package checks even without primary matches. Flag incomplete daily results and additional scheduled updates after an offline desktop reload.

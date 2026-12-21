@@ -302,6 +302,31 @@ pub(super) fn record_selection(
     super::super::atomic(cache, FILE, &bytes)
 }
 
+/// Rotate across recent unresolved upgrades without persisting a second queue.
+/// The newest receipt wins even if it changed spelling or is no longer eligible.
+#[cfg(any(windows, test))]
+pub(super) fn daily_candidate(
+    events: &[Event],
+    now: u64,
+    supported: impl Fn(&str) -> bool,
+) -> Option<&str> {
+    let mut seen = std::collections::BTreeSet::new();
+    let candidates: Vec<_> = events
+        .iter()
+        .rev()
+        .filter(|e| {
+            seen.insert(e.id.to_ascii_lowercase())
+                && e.previous.is_some()
+                && e.manager_code == Some(0)
+                && matches!(e.state, State::VerificationPending | State::Unconfirmed)
+                && now.checked_sub(e.at).is_some_and(|age| age <= 30 * 86400)
+                && supported(&e.id)
+        })
+        .collect();
+    let index = (now / 86400).checked_rem(candidates.len() as u64)?;
+    Some(&candidates[index as usize].id)
+}
+
 #[cfg(any(windows, test))]
 pub(super) fn recheck(
     cache: &Path,
@@ -785,4 +810,52 @@ fn manager_code_consistency_and_legacy_receipts() -> Result<()> {
     );
     assert!(State::CheckRuntimes.guidance().unwrap().contains("runtime"));
     Ok(())
+}
+
+#[test]
+fn daily_candidate_rotates_recent_successful_unresolved_upgrades() {
+    let now = 100 * 86400;
+    let receipt = |id: &str| Event {
+        id: id.into(),
+        version: "2.0".into(),
+        previous: Some("1.0".into()),
+        at: now,
+        sha256: "a".repeat(64),
+        runtime_baseline: None,
+        manager_code: Some(0),
+        requested: Some(Filters {
+            scope: Some("user".into()),
+            architecture: Some("x64".into()),
+        }),
+        state: State::Unconfirmed,
+    };
+    let mut rows = vec![receipt("Git.Git"), receipt("GitHub.cli")];
+    assert_eq!(daily_candidate(&rows, now, |_| true), Some("GitHub.cli"));
+    assert_eq!(
+        daily_candidate(&rows, now + 86400, |_| true),
+        Some("Git.Git")
+    );
+    assert_eq!(daily_candidate(&rows, now - 1, |_| true), None);
+    assert_eq!(daily_candidate(&rows, now + 31 * 86400, |_| true), None);
+    assert_eq!(daily_candidate(&rows, now, |_| false), None);
+    rows.push(Event {
+        state: State::ObservedLater,
+        manager_code: None,
+        ..receipt("github.CLI")
+    });
+    assert_eq!(daily_candidate(&rows, now, |_| true), Some("Git.Git"));
+    rows.push(Event {
+        previous: None,
+        ..receipt("Git.Git")
+    });
+    rows.push(Event {
+        state: State::Approved,
+        manager_code: None,
+        ..receipt("Other.App")
+    });
+    rows.push(Event {
+        manager_code: None,
+        ..receipt("Legacy.App")
+    });
+    assert_eq!(daily_candidate(&rows, now, |_| true), None);
 }

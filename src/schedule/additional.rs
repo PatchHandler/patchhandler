@@ -67,8 +67,11 @@ impl Additional {
     #[cfg(windows)]
     fn read(folder: &Path, cache: &Path, report: &Report) -> super::Result<Self> {
         use crate::publication::winget::handoff;
-        let packages = handoff::updates_locked(folder, cache)?;
-        let mut results = Self::default();
+        let (packages, failed) = handoff::daily_locked(folder, cache)?;
+        let mut results = Self {
+            failed,
+            ..Self::default()
+        };
         for item in &packages.items {
             if handoff::update_supported(&item.id) {
                 results.insert(
