@@ -11,6 +11,7 @@ import plistlib
 import subprocess
 from unittest.mock import Mock
 from check_mac_release import verify
+import sign_mac
 from check_native_target import check as check_native
 import tempfile
 import unittest
@@ -274,6 +275,58 @@ class MacRelease(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 self.check()
             self.assertEqual(self.run_tool.call_count, index + 1)
+
+
+class MacSigning(unittest.TestCase):
+    def test_plan_reads_bundle_names(self):
+        self.assertEqual(sign_mac.plan("PatchHandler-0.1.0-x86_64-apple-darwin-release-unsigned.tar.gz"),
+                         ("0.1.0", "x86_64", "PatchHandler-0.1.0-x86_64-apple-darwin-release-signed.tar.gz"))
+        self.assertEqual(sign_mac.plan("/x/PatchHandler-1.2.3-aarch64-apple-darwin-release-unsigned.tar.gz")[1],
+                         "arm64")
+        for bad in ("PatchHandler-0.1.0-x86_64-pc-windows-msvc-release-unsigned.zip",
+                    "PatchHandler-0.1.0-aarch64-apple-darwin-debug-unsigned.tar.gz",
+                    "PatchHandler-0.1.0-aarch64-apple-darwin-release-signed.tar.gz"):
+            with self.assertRaises(ValueError):
+                sign_mac.plan(bad)
+
+    def test_extract_rejects_unexpected_members(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, link in (("PatchHandler.app/../escape", False), ("Other.app/x", False),
+                               ("PatchHandler.app/link", True)):
+                archive = Path(tmp) / "a.tar.gz"
+                with tarfile.open(archive, "w:gz") as package:
+                    item = tarfile.TarInfo(name)
+                    if link:
+                        item.type, item.linkname = tarfile.SYMTYPE, "/etc"
+                    package.addfile(item, None if link else __import__("io").BytesIO(b""))
+                with self.assertRaisesRegex(ValueError, "Unexpected archive member"):
+                    sign_mac.extract(archive, Path(tmp) / "out")
+
+    def test_signs_cli_before_app(self):
+        run = Mock()
+        app = Path("/tmp/PatchHandler.app")
+        sign_mac.sign(app, "Developer ID Application: Test (AB12345678)", run)
+        calls = [c.args[0] for c in run.call_args_list]
+        self.assertEqual([c[c.index("--identifier") + 1] for c in calls[:2]],
+                         ["com.patchhandler.cli", "com.patchhandler.desktop"])
+        self.assertEqual(calls[0][-1], app / "Contents/MacOS/patchhandler")
+        for c in calls[:2]:
+            self.assertIn("--timestamp", c)
+            self.assertEqual(c[c.index("--options") + 1], "runtime")
+        self.assertIn("--verify", calls[2])
+
+    def test_notarization_requires_acceptance(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for stdout in ('{"id": "x", "status": "Invalid"}', "not json"):
+                run = Mock(return_value=Mock(stdout=stdout))
+                with self.assertRaises(RuntimeError):
+                    sign_mac.notarize(Path("/tmp/PatchHandler.app"), "profile", tmp, run)
+                self.assertFalse(any("stapler" in c.args[0] for c in run.call_args_list))
+            run = Mock(return_value=Mock(stdout='{"id": "abc", "status": "Accepted"}'))
+            self.assertEqual(sign_mac.notarize(Path("/tmp/PatchHandler.app"), "profile", tmp, run), "abc")
+            submit = run.call_args_list[1].args[0]
+            self.assertEqual(submit[submit.index("--keychain-profile") + 1], "profile")
+            self.assertEqual(run.call_args_list[2].args[0][1:3], ["stapler", "staple"])
 
 
 class InstallerBuilds(unittest.TestCase):

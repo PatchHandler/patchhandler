@@ -1,5 +1,9 @@
 # Unreleased
 
+Add Developer ID signed and notarized Intel archives to macos-signed-v0.1.0.3 (SHA-256 c64ef72936aeaa288b55afb5867569d6492fb4149b7100c8a5f3d99aff5351b5). Verify live daily-schedule registration, one calendar run with an alert request, and removal with the signed app.
+
+Add `scripts/sign_mac.py` to Developer ID sign, notarize, staple and verify an unsigned Mac archive from `scripts/bundle.py` in one step. Notary credentials stay in a Keychain profile.
+
 Point Mac users at both signed and notarized archives on macos-signed-v0.1.0.3. The Intel build (SHA-256 c64ef72936aeaa288b55afb5867569d6492fb4149b7100c8a5f3d99aff5351b5) was built from 95bb782 under Rosetta and passed `check_mac_release.py --architecture x86_64`. It has not run on Intel hardware. Tell users to move the app into Applications first, because a quarantined copy opened in place runs from an App Translocation path.
 
 Fix daily schedule registration on Windows. PatchHandler kept its temporary task definition open while `schtasks /Create` read it, so Windows refused the file as in use and Settings showed "Schedule unavailable". The CLI `schedule enable` had the same fault. The definition is now closed before registration and still removed afterwards. Run `cargo test --locked --lib task_definition` for the regression check. On Titan (Windows 11 Pro x64), a release bundle with this fix registered the task from Settings, Task Scheduler ran `scheduled-check --refresh` with result 0, History recorded the scheduled check with notification `requested`, and Turn off removed the task. The balloon was not seen because Do Not Disturb was on, so visible notification delivery remains unverified.
@@ -163,7 +167,6 @@ Show the latest scheduled result in desktop Settings, including failed or deferr
 Verify native Windows and Mac runner targets in CI. Manual checks also validate separate installer-pilot packages.
 
 Allow a desktop host to specify an absolute signed catalog directory at startup. Standard package discovery is unchanged.
-
 
 Allow separately confirmed recovery of a corrupted staged PatchHandler archive without replacing the original or running an installer.
 
