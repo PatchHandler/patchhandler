@@ -1,5 +1,7 @@
 # Unreleased
 
+Add Developer ID signed and notarized Intel archives to macos-signed-v0.1.0.3 (SHA-256 c64ef72936aeaa288b55afb5867569d6492fb4149b7100c8a5f3d99aff5351b5). Verify live daily-schedule registration, one calendar run with an alert request, and removal with the signed app.
+
 Add `scripts/sign_mac.py` to Developer ID sign, notarize, staple and verify an unsigned Mac archive from `scripts/bundle.py` in one step. Notary credentials stay in a Keychain profile.
 
 Point the macOS download at the Developer ID signed and notarized Apple silicon preview macos-signed-v0.1.0.3, built on a Mac from 95bb782 (archive SHA-256 be83eea801d7d8c7be2c128fa1b1fc347a133d73cfb2f2b47aff5ff681888e94). Clean-machine launch, Gatekeeper on a downloaded copy and Intel signing are not yet verified. The Windows preview stays unsigned.

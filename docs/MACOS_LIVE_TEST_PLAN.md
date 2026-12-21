@@ -43,6 +43,17 @@ During an approved operation, observe named stages, leave the view, reopen progr
 
 If handoff or result recording fails, inspect the app and local journal before any retry. Interruption, recovery, cleanup of the test installation, Firefox update/restore and notification/schedule registration tests each need their own concrete approval. Code has no automatic rollback, and Firefox/VLC's current rejected DMGs are not eligible live-update inputs.
 
+## Signed-app daily schedule check
+
+On 2026-12-20, with the user's approval, the arm64 app from macos-signed-v0.1.0.3 ran from a per-user Applications folder on the development Mac. Settings enabled a daily schedule at 22:30 with online refresh and update alerts on, and sign-in runs off.
+
+- `launchctl print gui/$UID/com.patchhandler.check` showed the agent loaded with the signed CLI, `scheduled-check --refresh`, working folder `Contents/Resources` and calendar 22:30.
+- launchd ran it once at 22:30:08 (`runs = 1`, `last exit code = 0`). History gained exactly one `scheduled-refreshed` event, marked partial because of the existing scan coverage, with `notification: requested`. `last-alert.json` was written at the same second. PatchHandler writes that record only after `osascript` reports success.
+- Settings then showed "Last scheduled check · 1 min ago · Catalog refreshed · Partial results".
+- Turn off in Settings removed `~/Library/LaunchAgents/com.patchhandler.check.plist`. launchd no longer found the service, and `schedule status --json` returned `{"state":"off"}`. Alert and time settings were restored afterwards.
+
+Not observed: the banner on screen, because Notification Center was outside the test's screen access; an at-sign-in run; behavior across sleep or a missed calendar time; an Intel Mac; and a clean account. Opening a still-quarantined copy in place ran it from an App Translocation path, so a schedule must only be enabled after the app has been moved with Finder.
+
 ## Evidence and acceptance
 
 Record artifact/source identity, target OS/CPU, current reviewed plan, action approval, observed stages, final journal status, complete post-scan outcome and runtime comparison privately. Publish only a redacted outcome and reproducible commands on GitHub. Do not attach raw scan JSON, profiles or local installation paths.
