@@ -1,6 +1,6 @@
 # Unreleased
 
-Verify that packaged Windows offline checks leave daily suggestions untouched.
+Verify that Windows package and macOS offline checks leave daily suggestions untouched.
 
 Expire saved daily suggestions while the desktop stays open and refresh the tray count.
 

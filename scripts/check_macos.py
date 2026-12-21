@@ -135,9 +135,16 @@ def check(cli):
         cache = home / '.patchhandler/pilot-v1'
         history = cache / 'history.json'
         activation = cache / 'desktop-activation'
+        cache.mkdir(parents=True, exist_ok=True)
+        (cache / 'preferences.json').write_text(json.dumps({
+            'schema': 1, 'workers': 2, 'rate_mib': 0, 'daily_more_apps': True,
+        }), encoding='utf-8')
+        suggestions = cache / 'daily-suggestions.json'
+        saved = b'[100,{"mozilla.firefox":"162.0.1"}]'
         for resident in (False, True):
             if resident:
                 activation.mkdir()
+                suggestions.write_bytes(saved)
             previous = json.loads(history.read_text()) if history.exists() else []
             result = query('scheduled-check')
             events = json.loads(history.read_text())
@@ -154,6 +161,10 @@ def check(cli):
                     or (home / 'Library/LaunchAgents').exists()
                     or (cache / 'last-alert.json').exists()):
                 raise RuntimeError('Offline scheduled check left unexpected activation or automation state')
+            if resident and suggestions.read_bytes() != saved:
+                raise RuntimeError('Offline check changed existing daily suggestions')
+            if not resident and suggestions.exists():
+                raise RuntimeError('Offline check created daily suggestions')
         print('Passed nine runtime fixtures, nested app copies, bundle/link boundaries, Intel and Apple silicon listings, daily preview and offline scheduled checks')
 
 
