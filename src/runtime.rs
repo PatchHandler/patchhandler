@@ -21,6 +21,7 @@ use std::{
     io,
     path::{Path, PathBuf},
 };
+pub use winget::manual_toolchain;
 #[derive(Serialize, Debug, PartialEq, Eq, Clone)]
 pub struct Runtime {
     pub family: &'static str,

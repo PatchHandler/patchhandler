@@ -482,7 +482,7 @@ fn python_update_evidence_stays_in_one_series() -> Result<()> {
 }
 
 pub fn protected_runtime(id: &str) -> bool {
-    crate::runtime::parallel::family(id).is_some()
+    crate::runtime::manual_toolchain(id) || crate::runtime::parallel::family(id).is_some()
 }
 
 #[test]

@@ -284,6 +284,12 @@ impl Data {
                 "Windows",
                 String::from("Windows app · Vulnerability coverage unknown."),
             );
+            if patchhandler::runtime::manual_toolchain(&p.id) {
+                row.status = "Protected toolchain".into();
+                row.detail =
+                    "Use the publisher's setup tool to preserve existing versions and defaults."
+                        .into();
+            }
             row.winget_index = Some(i);
             row.keywords = Some(format!("{} {}", row.name, row.meta).to_lowercase());
             rows.push(row);
@@ -3121,4 +3127,31 @@ fn discover_ranking_is_shared_without_reordering_inventory() {
     assert_eq!(data.visible_rows(3, None, "git")[1].name, "GitHub");
     assert_eq!(data.visible_rows(0, None, "git")[0].name, "Digital");
     assert_eq!(data.visible_rows(3, None, "")[0].name, "Digital");
+}
+
+#[test]
+fn protected_toolchains_keep_signed_history_and_search() {
+    let directory = publication::winget::Directory::open(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../catalog"),
+    )
+    .unwrap();
+    let mut data = Data::default();
+    data.add_winget(directory);
+    for id in [
+        "Nvidia.CUDA",
+        "Swift.Toolchain",
+        "KhronosGroup.VulkanSDK",
+        "Unity.Unity.6000",
+    ] {
+        let row = data.sections[3]
+            .iter()
+            .find(|r| r.meta.starts_with(&format!("{id}    /")))
+            .unwrap();
+        assert_eq!(row.status, "Protected toolchain");
+        assert!(row.matches(&id.to_ascii_lowercase()));
+        assert!(
+            data.listing_details(row.detail.clone(), row.winget_index)
+                .contains(" versions")
+        );
+    }
 }

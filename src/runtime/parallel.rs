@@ -62,6 +62,9 @@ fn php_series(version: &str) -> Option<(u32, u32)> {
 /// Additional update evidence must stay inside a protected runtime branch.
 /// Both versions still require strict ordering and signed directory history.
 pub(crate) fn same_branch(id: &str, old: &str, new: &str) -> bool {
+    if super::manual_toolchain(id) {
+        return false;
+    }
     match family(id) {
         Some("nodejs") if NODE_MANAGERS.contains(&id) => false,
         Some("python") if PYTHON_DISTRIBUTIONS.contains(&id) => false,

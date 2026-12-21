@@ -226,6 +226,9 @@ fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
         .iter()
         .find(|p| p.id == id && !id.starts_with('-'))
         .ok_or("Unknown package.")?;
+    if crate::runtime::manual_toolchain(&p.id) {
+        return Err("Use the publisher's setup tool. PatchHandler cannot verify preservation of existing versions and defaults.".into());
+    }
     let versions = d.versions(&p.id)?;
     let exe = manager()?;
     let text = run(Command::new(&exe).args([

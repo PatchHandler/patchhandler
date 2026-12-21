@@ -68,3 +68,80 @@ pub(super) const PYTHON_DISTRIBUTIONS: &[&str] = &[
     "winpython.winpython-dot-pypy",
     "winpython.winpython-pypy",
 ];
+
+/// Toolchains whose side-by-side registrations and defaults we cannot yet verify.
+/// Keep their directory records searchable, but never treat them as ordinary apps.
+pub fn manual_toolchain(id: &str) -> bool {
+    let numeric_series = |prefix: &str| {
+        id.strip_prefix(prefix).is_some_and(|suffix| {
+            suffix
+                .split('.')
+                .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+        })
+    };
+    numeric_series("Microsoft.WindowsSDK.")
+        || numeric_series("RubyInstallerTeam.Ruby.")
+        || numeric_series("RubyInstallerTeam.RubyWithDevKit.")
+        || numeric_series("Unity.Unity.")
+        || numeric_series("Unity.Unity.CN.")
+        || matches!(
+            id,
+            "Arm.ArmGnuToolchain"
+                | "Arm.GnuArmEmbeddedToolchain"
+                | "EaseFilter.FileMonitorSDK"
+                | "EpicGames.EpicOnlineServicesSDK.CSharp"
+                | "Git.SDK"
+                | "Google.CloudSDK"
+                | "Google.DartSDK"
+                | "GoLang.Go"
+                | "DenoLand.Deno"
+                | "Julialang.Julia"
+                | "Julialang.Juliaup"
+                | "KhronosGroup.VulkanSDK"
+                | "Microsoft.Azure.CloudHSM-ClientSDK"
+                | "Microsoft.ServiceFabricSDK"
+                | "Microsoft.msmpisdk"
+                | "Microsoft.VisualStudio.BuildTools"
+                | "Microsoft.VisualStudio.2017.BuildTools"
+                | "Microsoft.VisualStudio.2019.BuildTools"
+                | "Microsoft.VisualStudio.2022.BuildTools"
+                | "Nvidia.CUDA"
+                | "Nvidia.MDL-SDK"
+                | "Nvidia.VideoEffectsSDK.20xx-Turing"
+                | "Panic.PlaydateSDK"
+                | "RenPy.RenPySDK"
+                | "Swift.Toolchain"
+                | "TheDocumentFoundation.LibreOffice.SDK"
+                | "Thorlabs.ThorlabsDeviceSDK"
+                | "zig.zig"
+        )
+}
+
+#[test]
+fn toolchains_require_preservation_evidence() {
+    for id in [
+        "Microsoft.WindowsSDK.10.0.26100",
+        "KhronosGroup.VulkanSDK",
+        "Swift.Toolchain",
+        "Unity.Unity.6000",
+        "Unity.Unity.CN.2022",
+        "RubyInstallerTeam.RubyWithDevKit.3.4",
+        "Nvidia.CUDA",
+        "Git.SDK",
+        "Microsoft.VisualStudio.2022.BuildTools",
+    ] {
+        assert!(manual_toolchain(id), "{id}");
+        assert!(!super::parallel::same_branch(id, "1.0.0", "1.0.1"));
+    }
+    for id in [
+        "Git.Git",
+        "Unity.UnityHub",
+        "Microsoft.WindowsSDK.10.Helper",
+        "Microsoft.DotNet.SDK.9",
+        "Python.Python.3.14",
+        "Nvidia.CUDATool",
+        "Unity.Unity.",
+    ] {
+        assert!(!manual_toolchain(id), "{id}");
+    }
+}

@@ -5121,6 +5121,9 @@ impl Render for Desktop {
                                     .as_ref()
                                     .and_then(|d| d.packages.get(index))
                                 {
+                                    if patchhandler::runtime::manual_toolchain(&package.id) {
+                                        return row;
+                                    }
                                     let key = package.id.clone();
                                     let selected = self.manager_ids.contains(&key);
                                     let mut row = row;

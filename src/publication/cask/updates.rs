@@ -208,6 +208,12 @@ fn runtime_family(token: &str) -> Option<&str> {
             | "mono-mdk"
             | "r-app"
             | "yubihsm2-sdk"
+            | "connectiq-sdk-manager"
+            | "gama-jdk"
+            | "unity"
+            | "unity-ios-support-for-editor"
+            | "unity-webgl-support-for-editor"
+            | "unity-windows-support-for-editor"
             | "anaconda"
             | "miniconda"
             | "miniforge"
@@ -270,7 +276,19 @@ fn compatible(token: &str, old: &str, new: &str) -> bool {
         return false;
     };
     // Manager and distribution releases do not establish the installed runtime version.
-    if matches!(family, "anaconda" | "miniconda" | "miniforge" | "nvs") {
+    if matches!(
+        family,
+        "anaconda"
+            | "miniconda"
+            | "miniforge"
+            | "nvs"
+            | "connectiq-sdk-manager"
+            | "gama-jdk"
+            | "unity"
+            | "unity-ios-support-for-editor"
+            | "unity-webgl-support-for-editor"
+            | "unity-windows-support-for-editor"
+    ) {
         return false;
     }
     if family == "python" {
@@ -625,6 +643,11 @@ fn cask_versions_preserve_branches_and_build_labels() -> Result<()> {
         ("anaconda", "2026.1.1", "2026.1.2", false),
         ("miniconda", "26.1.1", "26.1.2", false),
         ("miniforge", "26.1.1", "26.1.2", false),
+        ("unity", "6000.1.0", "6000.1.1", false),
+        ("unity-webgl-support-for-editor", "1.0.0", "1.0.1", false),
+        ("unity-hub", "3.1.0", "3.2.0", true),
+        ("connectiq-sdk-manager", "1.1.0", "1.1.1", false),
+        ("gama-jdk", "17.1.0", "17.1.1", false),
         ("flutter", "3.50.0", "3.50.1", true),
         ("flutter", "3.49.0", "3.50.1", false),
         ("flutterflow", "3.49.0", "3.50.1", true),
