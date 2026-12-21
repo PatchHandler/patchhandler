@@ -4677,6 +4677,22 @@ impl Render for Desktop {
             settings = settings.child(div().p_3().bg(rgb(c.panel)).rounded_md().flex().flex_col().gap_2()
                 .child("Keyboard shortcuts")
                 .child(div().text_sm().text_color(rgb(c.muted)).child("Tab moves between controls. Ctrl+Tab switches sections. Escape returns to the list. Type to filter, use arrows to move, Enter for details and Space to select.\nPage Up, Page Down, Home and End scroll Settings. F5 checks for updates. F6 opens downloads.")));
+            settings = settings.child(
+                div()
+                    .p_3()
+                    .bg(rgb(c.panel))
+                    .rounded_md()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child("License")
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(rgb(c.muted))
+                            .child(include_str!("../../LICENSE").trim()),
+                    ),
+            );
             if self.resident {
                 let label = if cfg!(windows) {
                     "Exit PatchHandler   ·   Ctrl+Q"
