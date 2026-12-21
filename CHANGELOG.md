@@ -1,5 +1,7 @@
 # Unreleased
 
+Wrap update review controls in narrow desktop windows.
+
 Show the current PatchHandler license notice in desktop Settings.
 
 Verify that Windows package and macOS offline checks leave daily suggestions untouched.

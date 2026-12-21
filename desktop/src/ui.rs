@@ -4802,6 +4802,7 @@ impl Render for Desktop {
             content = content.child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .justify_between()
                     .items_center()
                     .gap_2()
