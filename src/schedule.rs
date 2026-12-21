@@ -121,6 +121,10 @@ impl Background {
             Self::Refreshed => report::record(cache, "scheduled-refreshed", now, report),
             Self::Failed => report::record(cache, "scheduled-refresh-failed", now, report),
         }?;
+        #[cfg(any(windows, target_os = "macos"))]
+        if report.additional.packages.is_some() && report.additional.save(cache, &event).is_err() {
+            eprintln!("Check saved. Scheduled suggestions unavailable.");
+        }
         let notification = alerts::notify(cache, report, now).unwrap_or_else(|e| {
             eprintln!("Check saved. Notification status unavailable. {e}");
             alerts::Outcome::Unavailable

@@ -1227,6 +1227,63 @@ pub fn scan(
     }
     let events = (!demo).then(|| report::history(&cache).ok()).flatten();
     data.background = BackgroundCheck::latest(events.as_deref());
+    #[cfg(any(windows, target_os = "macos"))]
+    if sync.is_none()
+        && report.inventory.unreadable == 0
+        && let (Some(guard), Some(history)) = (_activity.as_ref(), events.as_deref())
+        && let Ok(saved) = patchhandler::schedule::Additional::restore(
+            &folder, &cache, history, time, &report, guard,
+        )
+    {
+        #[cfg(windows)]
+        if let Some(directory) = &data.winget {
+            let mut rows = Vec::new();
+            for (key, version) in saved.targets() {
+                let Some(id) = key.strip_prefix("windows:") else {
+                    continue;
+                };
+                let Some(package) = directory.packages.iter().find(|p| p.id == id) else {
+                    continue;
+                };
+                let mut row = Row::new(
+                    &package.name,
+                    format!("Scheduled check    {version}"),
+                    "Possible update",
+                    format!(
+                        "{id}\nLast scheduled target    {version}\n\nReview checks the installed version and current offer again before confirmation."
+                    ),
+                );
+                row.additional_id = Some(key.to_owned());
+                row.target = Some(version.to_owned());
+                row.keywords = Some(format!("{} {} {}", package.name, id, version).to_lowercase());
+                row.update_package = Some(id.to_owned());
+                row.update_artwork = Some(Listing::WinGet(id.to_owned()));
+                rows.push(row);
+            }
+            rows.sort_by_cached_key(|r| r.name.to_lowercase());
+            AdditionalUpdates {
+                hidden_since_check: 0,
+                skipped: None,
+                rows,
+                summary: String::new(),
+            }
+            .sync_review_rows(&mut data.sections[1]);
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let mut saved = saved;
+            if let Some(packages) = saved.packages.take()
+                && let Ok(mut extra) = package_rows(packages)
+            {
+                extra.rows.retain(|row| {
+                    saved.targets().any(|(id, v)| {
+                        row.additional_id.as_deref() == Some(id) && row.target.as_deref() == Some(v)
+                    })
+                });
+                extra.sync_review_rows(&mut data.sections[1]);
+            }
+        }
+    }
     // A scheduled signal triggers a local rescan. Keep the refresh outcome
     // from the scheduler without performing a second network request.
     let status = if !demo && !record {
@@ -1236,7 +1293,7 @@ pub fn scan(
             latest.is_some_and(|e| e.unavailable > 0 || e.unreadable > 0),
             latest
                 .and_then(|e| e.updates)
-                .is_some_and(|n| n > report.available_updates().len()),
+                .is_some_and(|n| n > data.update_count()),
         )
     } else {
         status

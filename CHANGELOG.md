@@ -1,5 +1,7 @@
 # Unreleased
 
+Restore recent opted-in daily package suggestions in Updates on offline reload. Revalidate signed targets and exclusions before display and keep installer approval separate.
+
 Refresh the local platform directory alongside installed records during opted-in online background checks. Reuse verified files and skip package lookups after a refresh failure.
 
 Keep other ready apps when splitting a mixed setup review. Show both eligible Mac setup choices and preserve remaining matches when a deferred update disappears.
