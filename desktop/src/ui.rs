@@ -1497,6 +1497,11 @@ impl Desktop {
                 Ok(prefs) => {
                     self.prefs = prefs;
                     self.prefs_error = false;
+                    if !prefs.daily_more_apps && self.data.clear_restored_suggestions() {
+                        self.clear_update_selection();
+                        self.reset_list();
+                        self.tray.show(self.data.tray_badge());
+                    }
                 }
                 Err(_) => self.prefs_error = true,
             }

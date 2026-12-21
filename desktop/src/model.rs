@@ -190,13 +190,20 @@ impl Data {
         }
     }
 
+    pub fn clear_restored_suggestions(&mut self) -> bool {
+        if self.restored_window.take().is_none() {
+            return false;
+        }
+        self.sections[1].retain(|row| row.additional_id.is_none());
+        true
+    }
+
     pub fn check_badge_time(&mut self, now: u64) -> Option<u64> {
         let restored = if let Some((start, end)) = self.restored_window {
             if (start..end).contains(&now) {
                 Some((end - now).min(60))
             } else {
-                self.restored_window = None;
-                self.sections[1].retain(|row| row.additional_id.is_none());
+                self.clear_restored_suggestions();
                 None
             }
         } else {

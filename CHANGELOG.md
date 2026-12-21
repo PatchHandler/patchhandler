@@ -1,5 +1,7 @@
 # Unreleased
 
+Clear restored suggestions immediately when daily package checks are disabled in Settings.
+
 Wrap update review controls in narrow desktop windows.
 
 Show the current PatchHandler license notice in desktop Settings.
