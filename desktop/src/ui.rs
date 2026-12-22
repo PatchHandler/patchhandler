@@ -4312,13 +4312,37 @@ impl Render for Desktop {
                                         ),
                                     );
                             }
-                            _ => {
-                                controls = controls.child("Schedule unavailable").child(
-                                    self.settings_button("schedule-retry", "Check again", c, cx)
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.daily_action(crate::DailyAction::Status, cx)
-                                        })),
-                                );
+                            state => {
+                                // Only our own fixed guidance is shown. Other errors stay generic.
+                                let message = match state {
+                                    Some(Err(e))
+                                        if e == patchhandler::schedule::TEMPORARY_LOCATION =>
+                                    {
+                                        patchhandler::schedule::TEMPORARY_LOCATION
+                                    }
+                                    _ => "Schedule unavailable",
+                                };
+                                controls = controls
+                                    .child(
+                                        div()
+                                            .id("schedule-unavailable")
+                                            .role(gpui::Role::Status)
+                                            .aria_label(message)
+                                            .child(message),
+                                    )
+                                    .child(
+                                        self.settings_button(
+                                            "schedule-retry",
+                                            "Check again",
+                                            c,
+                                            cx,
+                                        )
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| {
+                                                this.daily_action(crate::DailyAction::Status, cx)
+                                            }),
+                                        ),
+                                    );
                             }
                         }
                         panel = panel.child(controls);

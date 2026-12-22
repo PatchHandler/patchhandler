@@ -1854,14 +1854,23 @@ pub fn prepare(folder: &Path, cache: &Path, requested: &[String]) -> Result<Revi
 #[test]
 fn mac_live_helper_veto() -> std::io::Result<()> {
     use std::{fs, process::Command, time::Duration};
-    // Run a harmless local system utility inside a disposable bundle layout.
+    if std::env::var_os("PH_TEST_HELPER").is_some() {
+        std::thread::sleep(Duration::from_secs(10));
+        return Ok(());
+    }
+    // Run a copy of this test binary inside a disposable bundle layout.
+    // Current macOS kills copies of its own system utilities at launch.
     let temp = tempfile::tempdir()?;
     let helper = temp
         .path()
         .join("Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/worker");
     fs::create_dir_all(helper.parent().unwrap())?;
-    fs::copy("/bin/sleep", &helper)?;
-    let mut child = Command::new(&helper).arg("10").spawn()?;
+    fs::copy(std::env::current_exe()?, &helper)?;
+    let mut child = Command::new(&helper)
+        .args(["--exact", "updates::mac_live_helper_veto"])
+        .env("PH_TEST_HELPER", "1")
+        .stdout(std::process::Stdio::null())
+        .spawn()?;
     let mut seen = false;
     for _ in 0..25 {
         if processes().is_some_and(|set| set.contains("microsoft.visualstudiocode")) {

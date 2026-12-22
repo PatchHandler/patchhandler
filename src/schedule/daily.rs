@@ -296,6 +296,19 @@ fn status(exe: &Path, root: &Path) -> Result<Option<(Time, Options)>> {
     }
 }
 
+/// A temporary copy may only see and turn off a schedule it already owns.
+#[cfg(any(windows, target_os = "macos", test))]
+fn schedulable(
+    prior: Result<Option<(Time, Options)>>,
+    exe: &Path,
+) -> Result<Option<(Time, Options)>> {
+    match prior {
+        Ok(Some(found)) => Ok(Some(found)),
+        _ if super::temporary_location(exe) => Err(super::TEMPORARY_LOCATION.into()),
+        other => other,
+    }
+}
+
 #[cfg(any(windows, target_os = "macos"))]
 fn run(action: Action, options: Options, daily_only: bool) -> Result<Option<(Time, Options)>> {
     let cli = std::env::current_exe()?.with_file_name(if cfg!(windows) {
@@ -305,7 +318,7 @@ fn run(action: Action, options: Options, daily_only: bool) -> Result<Option<(Tim
     });
     let root = paired(&cli)?;
     let root = root.as_path();
-    let prior = status(&cli, root)?;
+    let prior = schedulable(status(&cli, root), &cli)?;
     if daily_only && prior.is_some_and(|(_, found)| found != Options::default()) {
         return Err("different schedule settings".into());
     }
@@ -473,6 +486,30 @@ mod tests {
             )
             .is_err()
         );
+        Ok(())
+    }
+    #[test]
+    fn temporary_copy_explains_the_move_but_can_turn_off_its_schedule() -> Result<()> {
+        let moved = Path::new("/Applications/PatchHandler.app/Contents/MacOS/patchhandler");
+        let temporary = Path::new(
+            "/private/var/folders/ab/cd/T/AppTranslocation/0A1B/d/PatchHandler.app/Contents/MacOS/patchhandler",
+        );
+        let owned = Some(("09:00".parse::<Time>()?, Options::default()));
+        assert_eq!(schedulable(Ok(None), moved)?, None);
+        assert_eq!(schedulable(Ok(owned), moved)?, owned);
+        assert_eq!(
+            schedulable(Err("mismatch".into()), moved)
+                .unwrap_err()
+                .to_string(),
+            "mismatch"
+        );
+        assert_eq!(schedulable(Ok(owned), temporary)?, owned);
+        for prior in [Ok(None), Err("mismatch".into())] {
+            assert_eq!(
+                schedulable(prior, temporary).unwrap_err().to_string(),
+                crate::schedule::TEMPORARY_LOCATION
+            );
+        }
         Ok(())
     }
     #[test]

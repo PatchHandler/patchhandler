@@ -355,6 +355,18 @@ fn xml(value: &str) -> Result<String> {
         .replace('>', "&gt;"))
 }
 
+/// Shown when macOS runs a downloaded app from a temporary read-only copy.
+pub const TEMPORARY_LOCATION: &str = "macOS is running PatchHandler from a temporary location. Quit PatchHandler, move it to Applications with Finder, then open it there to schedule checks.";
+
+/// App Translocation paths disappear, so a job registered there would break.
+#[cfg(any(windows, target_os = "macos", test))]
+fn temporary_location(exe: &Path) -> bool {
+    (exe.starts_with("/private/var/folders") || exe.starts_with("/var/folders"))
+        && exe
+            .components()
+            .any(|part| part.as_os_str() == "AppTranslocation")
+}
+
 /// Accept only our exact generated XML for this executable and directory.
 #[cfg(any(target_os = "macos", test))]
 fn owned_mac_agent(text: &str, exe: &str, work: &str) -> Result<Calendar> {
@@ -479,6 +491,9 @@ fn native_for(job: Option<&Calendar>, apply: bool, exe: &Path, work: &Path) -> R
     let domain = format!("gui/{uid}");
     let mut cmd = Command::new("/bin/launchctl");
     if let Some(calendar) = job {
+        if temporary_location(exe) {
+            return Err(TEMPORARY_LOCATION.into());
+        }
         let body = calendar.mac(
             exe.to_str().ok_or("invalid executable path")?,
             work.to_str().ok_or("invalid working directory")?,
@@ -656,6 +671,37 @@ fn mac_agent_removal_requires_the_complete_owned_definition() -> Result<()> {
     }
     assert!(owned_mac_agent(&"x".repeat(65537), exe, work).is_err());
     assert!(owned_mac_agent("com.patchhandler.check scheduled-check", exe, work).is_err());
+    Ok(())
+}
+
+#[test]
+fn temporary_location_matches_only_app_translocation() {
+    let inner = "AppTranslocation/0A1B/d/PatchHandler.app/Contents/MacOS/patchhandler";
+    for root in ["/private/var/folders/ab/cd/T", "/var/folders/ab/cd/T"] {
+        assert!(temporary_location(&Path::new(root).join(inner)));
+    }
+    for exe in [
+        "/Applications/PatchHandler.app/Contents/MacOS/patchhandler",
+        "/Users/qa/Applications/PatchHandler.app/Contents/MacOS/patchhandler",
+        "/Users/qa/AppTranslocation/PatchHandler.app/Contents/MacOS/patchhandler",
+        "/private/var/folders/ab/cd/T/build/patchhandler",
+    ] {
+        assert!(!temporary_location(Path::new(exe)), "{exe}");
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn temporary_location_refuses_preview_and_registration() -> Result<()> {
+    let exe = Path::new(
+        "/private/var/folders/ab/cd/T/AppTranslocation/0A1B/d/PatchHandler.app/Contents/MacOS/patchhandler",
+    );
+    let work = crate::bundled_data(exe).unwrap();
+    let job = Calendar::parse("09:00", "24", false)?;
+    // Preview only. The same check runs before anything is written on apply.
+    let refused = native_for(Some(&job), false, exe, &work).unwrap_err();
+    assert_eq!(refused.to_string(), TEMPORARY_LOCATION);
+    assert!(native_for(None, false, exe, &work).is_ok());
     Ok(())
 }
 

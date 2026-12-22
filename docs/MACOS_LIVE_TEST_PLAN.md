@@ -52,7 +52,7 @@ On 2026-12-20, with the user's approval, the arm64 app from macos-signed-v0.1.0.
 - Settings then showed "Last scheduled check · 1 min ago · Catalog refreshed · Partial results".
 - Turn off in Settings removed `~/Library/LaunchAgents/com.patchhandler.check.plist`. launchd no longer found the service, and `schedule status --json` returned `{"state":"off"}`. Alert and time settings were restored afterwards.
 
-Not observed: the banner on screen, because Notification Center was outside the test's screen access; an at-sign-in run; behavior across sleep or a missed calendar time; an Intel Mac; and a clean account. Opening a still-quarantined copy in place ran it from an App Translocation path, so a schedule must only be enabled after the app has been moved with Finder.
+Not observed: the banner on screen, because Notification Center was outside the test's screen access; an at-sign-in run; behavior across sleep or a missed calendar time; an Intel Mac; and a clean account. Opening a still-quarantined copy in place ran it from an App Translocation path, so a schedule must only be enabled after the app has been moved with Finder. Later builds refuse to preview or enable a schedule from an App Translocation path, and Settings explains the move. That refusal is covered by fixtures and not yet observed in a translocated app.
 
 ## Evidence and acceptance
 
