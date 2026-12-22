@@ -55,6 +55,8 @@ The Intel 0.1.0 candidate was built from 95bb782 on the same Apple silicon Mac. 
 
 The Apple silicon archive was downloaded again from that release. Its checksum matched, and it was given a browser-style quarantine attribute before extraction. `spctl -a -t exec` accepted it as Notarized Developer ID, and `syspolicy_check distribution` and `stapler validate` passed. The quarantined CLI verified the catalog in a disposable profile, and the quarantined desktop app started and stayed running with no policy denial. Opened in place with `open`, the quarantined app ran from an App Translocation path. A daily schedule enabled from that copy would point at a temporary location, so users must move the app into Applications with Finder before enabling schedules. The first-open confirmation from Finder and a clean-machine launch remain unverified.
 
+[macos-signed-v0.1.0.4](https://github.com/PatchHandler/patchhandler/releases/tag/macos-signed-v0.1.0.4) was built from dcfbb24 the same way for both architectures. Apple accepted submissions 5975449d-1ff6-4cf7-b735-487235f62722 (arm64) and 94aa9a72-d715-4ac8-a5f7-9d4797d6a4dc (x86_64). Archive SHA-256: `26ce969a46d5eb7b6bb0f69bb12973abf87ac3313eebc61fb7d08e37cf8eed71` and `78d729b3aff3ffdb6f4ce64114e9c8c906baa2883f8384284f5aac608f94cf92`. Locally quarantined copies of both were accepted by `spctl` and their CLIs ran, the Intel one under Rosetta.
+
 ## Before public distribution
 
 1. Sign both native executables before archiving. Keep signing credentials out of source, CI logs and untrusted builds. Check the extracted signatures, architecture and contents of the final archive.

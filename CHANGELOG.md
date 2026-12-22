@@ -1,5 +1,7 @@
 # Unreleased
 
+Point Mac users at macos-signed-v0.1.0.4, built from dcfbb24 with the temporary-location schedule fix, signed and notarized for Apple silicon and Intel.
+
 Refuse to preview or enable a daily schedule while macOS runs the app from a temporary App Translocation copy, which would break the schedule later. Settings and the CLI explain how to move the app to Applications. A schedule that already matches can still be turned off. Verified with fixtures, not yet in a translocated app.
 
 Run the Mac running-app test with a copy of the test binary, because macOS 27.2.1 kills copied system utilities at launch.
