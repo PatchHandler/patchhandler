@@ -216,4 +216,5 @@ pub mod report;
 pub mod rollback;
 pub mod runtime;
 pub mod schedule;
+pub mod startup;
 pub mod updates;

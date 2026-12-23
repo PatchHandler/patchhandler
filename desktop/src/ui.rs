@@ -618,6 +618,8 @@ pub struct Desktop {
     prefs: Preferences,
     prefs_error: bool,
     tray: crate::badge::Tray,
+    /// Whether this copy opens at sign-in (Settings), or why that cannot be read.
+    startup: Result<patchhandler::startup::State, String>,
     badge_timer: Option<gpui::Task<()>>,
     resident: bool,
     focus: FocusHandle,
@@ -950,6 +952,20 @@ impl Desktop {
             self.details = None;
         }
     }
+    /// Turns opening at sign-in on for this copy, or off. Only from the resident app.
+    fn toggle_startup(&mut self, cx: &mut Context<Self>) {
+        if !self.resident || self.demo {
+            return;
+        }
+        let result = match self.startup {
+            Ok(patchhandler::startup::State::On) => patchhandler::startup::disable(),
+            _ => std::env::current_exe().and_then(|exe| patchhandler::startup::enable(&exe)),
+        };
+        self.startup = result
+            .map_err(|e| e.to_string())
+            .and_then(|()| startup_state());
+        cx.notify();
+    }
     fn hide_to_tray(&mut self, _window: &Window, _cx: &mut Context<Self>) -> bool {
         if !self.resident || !self.tray.ready() {
             return false;
@@ -989,6 +1005,13 @@ impl Desktop {
                 weak.update(cx, |view, cx| !view.hide_to_tray(window, cx))
                     .unwrap_or(true)
             });
+            // Opened at sign-in: go straight to the notification area or menu bar. Without a
+            // tray icon the window simply stays open.
+            if std::env::args().any(|a| a == patchhandler::startup::AT_SIGN_IN) {
+                cx.on_next_frame(window, |this, window, cx| {
+                    this.hide_to_tray(window, cx);
+                });
+            }
         }
         if let Some(owner) = primary {
             let checks = owner.checks.clone();
@@ -1128,6 +1151,7 @@ impl Desktop {
             prefs_error: prefs.is_err(),
             prefs: prefs.unwrap_or_default(),
             tray,
+            startup: startup_state(),
             badge_timer: None,
             resident,
             focus,
@@ -4440,6 +4464,34 @@ impl Render for Desktop {
                         })),
                     );
                 }
+                if self.resident && !self.demo {
+                    use patchhandler::startup::State;
+                    let label = match &self.startup {
+                        Ok(State::On) => "Open at sign-in: on",
+                        Ok(State::OtherCopy) => {
+                            "Open at sign-in: set for another copy. Use this one"
+                        }
+                        Ok(State::Off) => "Open at sign-in: off",
+                        Err(_) => "Open at sign-in: try again",
+                    };
+                    let note = match &self.startup {
+                        Err(e) => e.clone(),
+                        Ok(_) => "Starts PatchHandler in the notification area (the menu bar on Mac) when you sign in. Nothing installs automatically.".into(),
+                    };
+                    settings = settings.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(
+                                self.settings_button("open-at-sign-in", label, c, cx)
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.toggle_startup(cx)),
+                                    ),
+                            )
+                            .child(div().text_sm().text_color(rgb(c.muted)).child(note)),
+                    );
+                }
                 let mut alerts = div().flex().flex_wrap().gap_2();
                 for (key, title, enabled, change) in [
                     (
@@ -5773,4 +5825,10 @@ fn grouped(value: usize) -> String {
 fn readable_totals() {
     assert_eq!(grouped(213155), "213,155");
     assert_eq!(grouped(15), "15");
+}
+
+/// Whether this copy of the app opens at sign-in.
+fn startup_state() -> Result<patchhandler::startup::State, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    patchhandler::startup::state(&exe).map_err(|e| e.to_string())
 }

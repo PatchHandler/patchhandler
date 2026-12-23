@@ -360,7 +360,7 @@ pub const TEMPORARY_LOCATION: &str = "macOS is running PatchHandler from a tempo
 
 /// App Translocation paths disappear, so a job registered there would break.
 #[cfg(any(windows, target_os = "macos", test))]
-fn temporary_location(exe: &Path) -> bool {
+pub(crate) fn temporary_location(exe: &Path) -> bool {
     (exe.starts_with("/private/var/folders") || exe.starts_with("/var/folders"))
         && exe
             .components()
