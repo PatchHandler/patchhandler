@@ -217,6 +217,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         }
+        #[cfg(all(windows, feature = "rollback-pilot"))]
+        [op, id, version] if op == "rollback-winget" && !json => {
+            windows_install::rollback(folder, &cache, id, version)?;
+        }
         #[cfg(windows)]
         [op, ids @ ..] if op == "install-winget" || op == "update-winget" => {
             windows_install::run(folder, &cache, ids, json, op == "update-winget")?;

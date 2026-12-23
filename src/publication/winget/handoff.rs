@@ -13,6 +13,8 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 #[derive(Debug, PartialEq)]
 struct Offer {
     previous: Option<String>,
+    /// An older listed version replacing `previous`: `winget install --force`, never `upgrade`.
+    rollback: bool,
     architecture: Option<&'static str>,
     scope: Option<&'static str>,
     security: Option<Security>,
@@ -316,6 +318,10 @@ impl Security {
     }
 }
 fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
+    offer_at(folder, cache, id, None)
+}
+/// The newest listed installer, or the one for `pinned` when it is a listed version.
+fn offer_at(folder: &Path, cache: &Path, id: &str, pinned: Option<&str>) -> Result<Offer> {
     let d = Directory::current(folder, cache)?;
     let p = d
         .packages
@@ -327,16 +333,21 @@ fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
     }
     let versions = d.versions(&p.id)?;
     let exe = manager()?;
-    let text = run(Command::new(&exe).args([
-        "show",
-        "--id",
-        id,
-        "--exact",
-        "--source",
-        "winget",
-        "--disable-interactivity",
-    ]))?;
+    if pinned.is_some_and(|v| v.starts_with('-') || !versions.iter().any(|listed| listed == v)) {
+        return Err("That version is not in the signed directory.".into());
+    }
+    let mut show = Command::new(&exe);
+    show.args(["show", "--id", id, "--exact"]);
+    if let Some(v) = pinned {
+        show.args(["--version", v]);
+    }
+    let text = run(show.args(["--source", "winget", "--disable-interactivity"]))?;
     let version = field(&text, "Version:")?;
+    if pinned.is_some_and(|v| v != version) {
+        return Err(
+            "Installer identity, version or checksum unavailable. Refresh and try again.".into(),
+        );
+    }
     let url = field(&text, "Installer Url:")?;
     let sha = field(&text, "Installer SHA256:")?;
     let kind = field(&text, "Installer Type:")?;
@@ -354,6 +365,7 @@ fn offer(folder: &Path, cache: &Path, id: &str) -> Result<Offer> {
     }
     let mut offer = Offer {
         previous: None,
+        rollback: false,
         architecture: None,
         scope: None,
         security: Security::lookup(
@@ -435,6 +447,74 @@ fn update_offer(
     Ok(o)
 }
 
+/// Older listed versions only, for apps opted into in-app updates. The installed version is read
+/// back from WinGet and must be exactly one listed version in exactly one scope.
+fn rollback_offer(folder: &Path, cache: &Path, id: &str, target: &str) -> Result<Offer> {
+    if !update_supported(id) {
+        return Err("This app does not support rollback here.".into());
+    }
+    let target_key = order_key(target).ok_or("Expected a numeric target version.")?;
+    if crate::exclusions::Policy::load(cache)
+        .map_err(|_| "Exclusions could not be verified.")?
+        .excluded(id, target)
+    {
+        return Err("Your exclusions block this version.".into());
+    }
+    let mut o = offer_at(folder, cache, id, Some(target))?;
+    if o.architecture.is_none()
+        || o.preserve.is_some()
+        || !matches!(o.kind.as_str(), "msi" | "wix" | "inno" | "nullsoft" | "exe")
+    {
+        return Err("Cannot confirm the exact rollback installer.".into());
+    }
+    let listed = Directory::current(folder, cache)?.versions(id)?;
+    let user = installed(&o.exe, id, Some("user"))?;
+    let machine = installed(&o.exe, id, Some("machine"))?;
+    let (scope, bytes) = match (user, machine) {
+        (Some(bytes), None) => ("user", bytes),
+        (None, Some(bytes)) => ("machine", bytes),
+        _ => return Err("Cannot confirm one installed copy and scope.".into()),
+    };
+    o.previous = Some(current_listed(&bytes, id, &listed, target_key)?);
+    o.scope = Some(scope);
+    o.rollback = true;
+    let pinned = run(Command::new(&o.exe)
+        .arg("show")
+        .args(o.selection()?)
+        .arg("--disable-interactivity"))?;
+    confirm_selection(&pinned, &o)?;
+    Ok(o)
+}
+
+/// The one listed version WinGet reports as installed, when it is newer than the target.
+/// Two to four dot-separated numbers; leading zeros allowed ("24.08"), so only for ordering.
+fn order_key(v: &str) -> Option<[u32; 4]> {
+    let parts: Vec<_> = v.split('.').collect();
+    if !(2..=4).contains(&parts.len()) {
+        return None;
+    }
+    let mut key = [0; 4];
+    for (slot, part) in key.iter_mut().zip(parts) {
+        if part.is_empty() || part.len() > 9 || !part.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        *slot = part.parse().ok()?;
+    }
+    Some(key)
+}
+
+fn current_listed(list: &[u8], id: &str, listed: &[String], target: [u32; 4]) -> Result<String> {
+    let text = std::str::from_utf8(list).map_err(|_| "Cannot read the installed version.")?;
+    let mut found = listed.iter().filter(|v| results::observed(text, id, v));
+    let (Some(current), None) = (found.next(), found.next()) else {
+        return Err("Cannot confirm the installed version.".into());
+    };
+    if !order_key(current).is_some_and(|v| v > target) {
+        return Err("The requested version is not older.".into());
+    }
+    Ok(current.clone())
+}
+
 impl Offer {
     fn matches_previous(&self, bytes: Option<&[u8]>) -> bool {
         match &self.previous {
@@ -492,10 +572,20 @@ impl Offer {
         {
             return Err("Unsupported update selection.".into());
         }
-        let mut args = vec![if upgrade { "upgrade" } else { "install" }];
+        if self.rollback && !upgrade {
+            return Err("Unsupported rollback selection.".into());
+        }
+        let mut args = vec![if upgrade && !self.rollback {
+            "upgrade"
+        } else {
+            "install"
+        }];
         args.extend(self.selection()?);
         args.push("--interactive");
-        if !upgrade {
+        if self.rollback {
+            // WinGet refuses to install over a newer copy without --force. Hash checks still apply.
+            args.push("--force");
+        } else if !upgrade {
             args.push("--no-upgrade");
         }
         args.push("--disable-interactivity");
@@ -630,6 +720,14 @@ impl Batch {
             }
             let o = update_offer(folder, cache, id, report.as_ref().unwrap())?;
             Review::checked(cache, o)
+        })
+    }
+
+    /// One older listed version of one app opted into in-app updates.
+    pub fn prepare_rollback(folder: &Path, cache: &Path, id: &str, target: &str) -> Result<Self> {
+        let _guard = crate::schedule::guard(cache)?;
+        Self::collect(&[id.to_owned()], |id| {
+            Review::checked(cache, rollback_offer(folder, cache, id, target)?)
         })
     }
 
@@ -950,6 +1048,10 @@ impl Review {
             _ => "Automatic scope",
         };
         let (title, intent) = match &o.previous {
+            Some(old) if o.rollback => (
+                format!("Roll back {}  |  {old} to {}", o.id, o.version),
+                "This replaces the installed version with an older one. Older versions can expose security flaws or break newer profiles and data. Back up first.",
+            ),
             Some(old) => (
                 format!("Update {}  |  {old} to {}", o.id, o.version),
                 "This replaces the installed version.",
@@ -991,11 +1093,14 @@ impl Review {
         let cache = profile.0;
         let shown = self.shown;
         let upgrade = self.offer.previous.is_some();
+        let rollback = self.offer.rollback.then(|| self.offer.version.clone());
         self.execute_at(
             profile,
             displayed,
             |id| {
-                if upgrade {
+                if let Some(target) = &rollback {
+                    rollback_offer(folder, cache, id, target)
+                } else if upgrade {
                     update_offer(folder, cache, id, &updates_locked(folder, cache)?)
                 } else {
                     offer(folder, cache, id)
@@ -1198,9 +1303,92 @@ fn bounded_manager_query() -> Result<()> {
 }
 
 #[test]
+fn rollback_installs_the_pinned_older_version_with_force() {
+    let mut o = Offer {
+        previous: Some("24.09".into()),
+        rollback: true,
+        architecture: Some("x64"),
+        scope: Some("machine"),
+        security: None,
+        preserve: None,
+        exe: "winget.exe".into(),
+        id: "7zip.7zip".into(),
+        version: "24.08".into(),
+        url: String::new(),
+        sha: String::new(),
+        kind: "msi".into(),
+    };
+    assert_eq!(
+        o.args().unwrap(),
+        [
+            "install",
+            "--id",
+            "7zip.7zip",
+            "--exact",
+            "--version",
+            "24.08",
+            "--source",
+            "winget",
+            "--installer-type",
+            "msi",
+            "--architecture",
+            "x64",
+            "--scope",
+            "machine",
+            "--interactive",
+            "--force",
+            "--disable-interactivity"
+        ]
+    );
+    // A rollback always replaces one known copy, in a known scope.
+    o.scope = None;
+    assert!(o.args().is_err());
+    o.scope = Some("machine");
+    o.previous = None;
+    assert!(o.args().is_err());
+    // Only apps opted into in-app updates.
+    o.previous = Some("24.09".into());
+    o.id = "Python.Python.3.12".into();
+    assert!(o.args().is_err());
+}
+
+#[test]
+fn rollback_reads_one_newer_listed_version() {
+    let list = |version: &str| {
+        format!(
+            "Name   Id        Version Source\r\n{}\r\n7-Zip  7zip.7zip {version}   winget\r\n",
+            "-".repeat(32)
+        )
+    };
+    let listed = ["24.07".to_owned(), "24.08".into(), "24.09".into()];
+    assert_eq!(order_key("24.08"), Some([24, 8, 0, 0]));
+    for bad in ["24", "24.x", "1.2.3.4.5", "1..2", "-1.2", "9999999999.1"] {
+        assert_eq!(order_key(bad), None, "{bad}");
+    }
+    let target = order_key("24.08").unwrap();
+    let current = list("24.09");
+    assert_eq!(
+        current_listed(current.as_bytes(), "7zip.7zip", &listed, target).unwrap(),
+        "24.09"
+    );
+    for (text, why) in [
+        (list("24.08"), "same version"),
+        (list("24.07"), "older installed"),
+        (list("25.01"), "installed version not listed"),
+        (String::from("No installed package found"), "not installed"),
+    ] {
+        assert!(
+            current_listed(text.as_bytes(), "7zip.7zip", &listed, target).is_err(),
+            "{why}"
+        );
+    }
+}
+
+#[test]
 fn exact_install_arguments() {
     let o = Offer {
         previous: None,
+        rollback: false,
         architecture: Some("x64"),
         scope: Some("user"),
         security: None,
@@ -1243,6 +1431,7 @@ mod workflow {
     fn sample() -> Offer {
         Offer {
             previous: None,
+            rollback: false,
             architecture: None,
             scope: None,
             security: None,

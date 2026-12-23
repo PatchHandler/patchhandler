@@ -42,6 +42,12 @@ jobs:
         run: |
           cargo clippy --locked --all-targets --features code-pilot -- -D warnings
           cargo test --locked --features code-pilot code_
+      - name: Check the WinGet rollback pilot without installing
+        if: runner.os == 'Windows'
+        run: |
+          cargo clippy --locked --all-targets --features rollback-pilot -- -D warnings
+          cargo test --locked --features rollback-pilot rollback_
+          cargo test --locked --features rollback-pilot requires_exact_fresh_terminal_phrase
       - name: Check macOS runtime inventory and daily preview
         if: runner.os == 'macOS'
         run: python3 scripts/check_macos.py

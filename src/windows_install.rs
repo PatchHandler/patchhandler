@@ -12,9 +12,8 @@ fn confirm(
     mut output: impl Write,
     summary: &str,
     code: u32,
-    update: bool,
+    verb: &str,
 ) -> Result<()> {
-    let verb = if update { "UPDATE" } else { "INSTALL" };
     let phrase = format!("{verb} {code:08X}");
     writeln!(
         output,
@@ -31,6 +30,14 @@ fn confirm(
         return Err("Cancelled before installation.".into());
     }
     Ok(())
+}
+
+fn fresh_code() -> Result<u32> {
+    let mut nonce = [0; 4];
+    SystemRandom::new()
+        .fill(&mut nonce)
+        .map_err(|_| "Cannot create confirmation code.")?;
+    Ok(u32::from_be_bytes(nonce))
 }
 
 fn interactive(folder: &Path, cache: &Path, ids: &[String], update: bool) -> Result<BatchReport> {
@@ -51,20 +58,44 @@ fn interactive(folder: &Path, cache: &Path, ids: &[String], update: bool) -> Res
         Batch::prepare(folder, cache, ids)?
     };
     let summary = batch.summary().to_owned();
-    let mut nonce = [0; 4];
-    SystemRandom::new()
-        .fill(&mut nonce)
-        .map_err(|_| "Cannot create confirmation code.")?;
     confirm(
         io::stdin().lock(),
         io::stderr().lock(),
         &summary,
-        u32::from_be_bytes(nonce),
-        update,
+        fresh_code()?,
+        if update { "UPDATE" } else { "INSTALL" },
     )?;
     batch.install(folder, cache, &summary, |i, n, id| {
         eprintln!("Processing {i} of {n} · {id}")
     })
+}
+
+/// Pilot: one older listed version of an app opted into in-app updates, after a fresh
+/// ROLLBACK code typed in this terminal. Live downgrades are unverified.
+#[cfg(feature = "rollback-pilot")]
+pub fn rollback(folder: &Path, cache: &Path, id: &str, version: &str) -> Result<()> {
+    if !io::stdin().is_terminal() || !io::stderr().is_terminal() {
+        return Err(
+            "Interactive terminal required. Use rollback-plan for a read-only review.".into(),
+        );
+    }
+    let batch = Batch::prepare_rollback(folder, cache, id, version)?;
+    let summary = batch.summary().to_owned();
+    confirm(
+        io::stdin().lock(),
+        io::stderr().lock(),
+        &summary,
+        fresh_code()?,
+        "ROLLBACK",
+    )?;
+    let report = batch.install(folder, cache, &summary, |i, n, id| {
+        eprintln!("Processing {i} of {n} · {id}")
+    })?;
+    println!("{}", report.message);
+    if !report.complete() {
+        return Err("The rollback was skipped or could not be confirmed.".into());
+    }
+    Ok(())
 }
 
 pub fn run(folder: &Path, cache: &Path, ids: &[String], json: bool, update: bool) -> Result<()> {
@@ -110,17 +141,51 @@ fn requires_exact_fresh_terminal_phrase() {
         " INSTALL 000000AB\n",
         "INSTALL 000000AB extra\n",
     ] {
-        assert!(confirm(line.as_bytes(), io::sink(), "review", 0xab, false).is_err());
+        assert!(confirm(line.as_bytes(), io::sink(), "review", 0xab, "INSTALL").is_err());
     }
-    assert!(confirm(&b"INSTALL 000000AB\n"[..], io::sink(), "review", 0xab, true).is_err());
-    confirm(&b"UPDATE 000000AB\n"[..], io::sink(), "review", 0xab, true).unwrap();
+    assert!(
+        confirm(
+            &b"INSTALL 000000AB\n"[..],
+            io::sink(),
+            "review",
+            0xab,
+            "UPDATE"
+        )
+        .is_err()
+    );
+    assert!(
+        confirm(
+            &b"UPDATE 000000AB\n"[..],
+            io::sink(),
+            "review",
+            0xab,
+            "ROLLBACK"
+        )
+        .is_err()
+    );
+    confirm(
+        &b"ROLLBACK 000000AB\n"[..],
+        io::sink(),
+        "review",
+        0xab,
+        "ROLLBACK",
+    )
+    .unwrap();
+    confirm(
+        &b"UPDATE 000000AB\n"[..],
+        io::sink(),
+        "review",
+        0xab,
+        "UPDATE",
+    )
+    .unwrap();
     let mut visible = Vec::new();
     confirm(
         &b"INSTALL 000000AB\r\n"[..],
         &mut visible,
         "review",
         0xab,
-        false,
+        "INSTALL",
     )
     .unwrap();
     assert!(
