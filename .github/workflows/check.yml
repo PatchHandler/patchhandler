@@ -46,11 +46,30 @@ jobs:
           for i in 1 2 3 4 5; do
             cargo test --locked --lib || exit 1
           done
+      # GitHub often has too few Apple silicon runners. The desktop checks reuse this
+      # runner instead of queueing for a second one, which GitHub may cancel unstarted.
+      - name: Desktop checks on Apple silicon
+        if: matrix.os == 'macos-latest'
+        working-directory: desktop
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo clippy --locked --all-targets --features firefox-pilot -- -D warnings
+          cargo test --locked --features firefox-pilot install_requires_current_visible_confirmation
+          cargo clippy --locked --all-targets --features firefox-pilot,code-pilot -- -D warnings
+          cargo test --locked --features firefox-pilot,code-pilot
+          python3 -m unittest discover -s ../scripts -p test_bundle.py
+          python3 ../scripts/bundle.py --debug
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            python3 ../scripts/bundle.py --debug --installer-pilot
+          fi
 
   desktop:
     strategy:
       matrix:
-        os: [windows-latest, macos-latest, macos-15-intel]
+        # Apple silicon desktop checks run in the macos-latest test job.
+        os: [windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
