@@ -210,7 +210,7 @@ pub mod observations;
 pub mod portable;
 pub mod preferences;
 pub mod publication;
-#[cfg(any(windows, target_os = "macos", all(test, unix)))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", all(test, unix)))]
 mod query;
 pub mod report;
 pub mod rollback;
