@@ -2,6 +2,8 @@
 
 Phase 1 is incomplete. This checklist preserves the scope in [PRODUCT_SPEC.md](PRODUCT_SPEC.md) and [ROADMAP.md](ROADMAP.md); passing a narrow fixture does not close a live or platform-wide gate. The current candidate is a Developer ID signed and notarized development preview, not a trusted application update. No further publication is approved by this checklist.
 
+Pushes check Windows, Linux and the Intel Mac only, because GitHub's Apple silicon runners are often unavailable. Before tagging a Mac release, run the `check` workflow by hand (`gh workflow run check --ref main`) so the Apple silicon test and desktop jobs run on the candidate commit.
+
 | Requirement | Current evidence | Evidence still needed |
 | --- | --- | --- |
 | Native Mac application | Apple silicon debug and optimized extracted apps launch; native menus, Command-comma, keyboard sections, accessible labels, coverage details, Settings recovery and the earlier last-window exit behavior were exercised. The resident build retained its primary process on Command-W, restored Settings on second launch and exited through the native application menu. See [native validation](MACOS_VALIDATION.md). | Full visual and VoiceOver review, direct status-icon Open/Quit and hide visibility, current active-work quit protection (the Mac global fallback now checks every remaining desktop), high-contrast behavior, live Dock rendering and interactive tests on another Mac. AX labels alone do not prove assistive technology usability. |
