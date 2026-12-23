@@ -15,9 +15,9 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, macos-15-intel, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    # GitHub's Apple silicon pool often cancels this job before it starts ("not acquired by
-    # Runner"). Its result still shows on the run; it no longer turns the whole run red.
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    # GitHub's Mac pools often cancel these jobs before they start ("not acquired by Runner").
+    # Their results still show on the run; they no longer turn the whole run red.
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -83,6 +83,7 @@ jobs:
         # Apple silicon desktop checks run in the macos-latest test job.
         os: [windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
     defaults:
       run:
         working-directory: desktop
