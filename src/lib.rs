@@ -204,6 +204,8 @@ pub mod advisory;
 pub mod automatic;
 pub mod download;
 pub mod exclusions;
+#[cfg(any(target_os = "linux", test))]
+pub mod flatpak;
 pub mod installer;
 pub mod inventory;
 pub mod managers;

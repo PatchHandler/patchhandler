@@ -1,5 +1,7 @@
 # Unreleased
 
+Linux Flatpak updates (Phase 3 preview): `flatpak-updates [--json]` reviews Flathub app updates in user and system installations, and `update-flatpak ID` runs one after a fresh typed code. It pins the exact commit and refuses other remotes, running apps and excluded versions. Flatpak still asks about permissions and runtimes, and the new commit is checked afterwards. Never run on Linux. Test with `cargo test --locked flatpak`.
+
 Automatic updates now follow the battery and metered-network limits in Settings even when a scheduled check runs without `--refresh`. Before, only the refresh honored them.
 
 Desktop Settings (Windows): an Automatic updates button turns automatic updates on or off for every supported app and shows how many apps are chosen individually. Off by default. Saving a default automatic-update setting now writes schema 1. Not yet checked on screen.

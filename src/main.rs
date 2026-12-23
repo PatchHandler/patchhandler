@@ -217,6 +217,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         }
+        #[cfg(target_os = "linux")]
+        [op] if op == "flatpak-updates" => {
+            let report = patchhandler::flatpak::report(&cache)?;
+            if json {
+                println!("{}", serde_json::to_string(&report)?);
+            } else {
+                println!(
+                    "{} Flatpak update(s) from Flathub | review only",
+                    report.items.len()
+                );
+                for c in &report.items {
+                    println!(
+                        "{} | {} -> {} | {:?}",
+                        c.id, c.installed, c.available, c.installation
+                    );
+                }
+                for (id, reason) in &report.skipped {
+                    println!("{id} | skipped | {reason}");
+                }
+            }
+        }
+        #[cfg(target_os = "linux")]
+        [op, id] if op == "update-flatpak" && !json => {
+            patchhandler::flatpak::interactive(&cache, id)?;
+        }
         [op, rest @ ..] if op == "automatic-updates" => {
             use patchhandler::automatic::Policy;
             let mut policy = Policy::load(&cache)?;
@@ -1132,7 +1157,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|install-history|manager-history|runtimes|test-notification",
-                " OR folders [add|remove PATH] OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-cask OR refresh-winget OR verify-cask OR cask-updates OR cask-local TOKEN [--json] OR cask-versions TOKEN OR review-winget-update ID... [--json] OR review-winget ID... [--json] OR update-winget ID... [--json] OR install-winget ID... [--json] OR recheck-install ID [--json] OR recheck-winget ID OR verify-winget OR winget-updates [--json] OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR review-release FOLDER [--json] OR verify-staged-release [--json] OR stage-release FOLDER OR verify-catalog OR snapshots enable|disable|show OR schedule status|last [--json] OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove [--legacy-cwd] OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR automatic-updates [status] | on ID | off ID | all on|off OR rollback-plan ID VERSION OR install-plan ID... OR update-plan --all|ID... OR export FILE [[--include-python] [--include-sdks]|ID...] OR import FILE [PLATFORM ARCH] OR import-local FILE [--json] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR folders [add|remove PATH] OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-cask OR refresh-winget OR verify-cask OR cask-updates OR cask-local TOKEN [--json] OR cask-versions TOKEN OR review-winget-update ID... [--json] OR review-winget ID... [--json] OR update-winget ID... [--json] OR install-winget ID... [--json] OR recheck-install ID [--json] OR recheck-winget ID OR verify-winget OR winget-updates [--json] OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR review-release FOLDER [--json] OR verify-staged-release [--json] OR stage-release FOLDER OR verify-catalog OR snapshots enable|disable|show OR schedule status|last [--json] OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove [--legacy-cwd] OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR flatpak-updates [--json] OR update-flatpak ID (Linux) OR automatic-updates [status] | on ID | off ID | all on|off OR rollback-plan ID VERSION OR install-plan ID... OR update-plan --all|ID... OR export FILE [[--include-python] [--include-sdks]|ID...] OR import FILE [PLATFORM ARCH] OR import-local FILE [--json] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

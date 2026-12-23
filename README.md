@@ -305,6 +305,19 @@ Process checks for Firefox and VLC use local tasklist or ps names. Missing proce
 
 Run `cargo test --locked updates::` for offline decision and process parsing fixtures.
 
+## Linux preview (Phase 3)
+
+On Linux, `scan` reads Flatpak apps and the apt or dnf packages you installed on purpose. `schedule enable` uses a systemd user timer, and Open at sign-in uses XDG autostart. `patchhandler flatpak-updates [--json]` lists Flatpak app updates for your user and system installations.
+
+An update is offered only when:
+
+- the app's remote points exactly at Flathub (`https://dl.flathub.org/repo/`) in the same installation
+- Flatpak offers a full commit checksum
+- exactly one installed copy matches
+- your exclusions allow the version
+
+`patchhandler update-flatpak ID` shows the review and asks for a fresh UPDATE code typed in the terminal. It then re-reads the offer and refuses if the app is running. Finally it runs `flatpak update --user|--system --app --commit=COMMIT ID//BRANCH` in the foreground, without `-y`, so Flatpak itself shows new permissions or runtimes and asks again. Afterwards PatchHandler checks that the commit is active. Flatpak verifies Flathub's signature. Downgrades, new installs, apt and dnf changes and History records are not part of this preview. It has been type-checked for Linux and unit-tested on Windows, but never run on Linux. Test with `cargo test --locked flatpak`.
+
 ## Review a rollback target
 
 In History, open an observed version increase or a verified installer receipt and choose **Check rollback**. The desktop checks the current inventory again and flags known exploitation. This action never starts an installer. Previous observations require local version history to have been enabled. Run `cargo test --locked --manifest-path desktop/Cargo.toml rollback_actions`.
