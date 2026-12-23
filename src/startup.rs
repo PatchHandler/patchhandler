@@ -3,7 +3,8 @@
 //! Windows: a value named `PatchHandler` under the current user's
 //! `Software\Microsoft\Windows\CurrentVersion\Run` key. macOS: a LaunchAgent at
 //! `~/Library/LaunchAgents/com.patchhandler.desktop.plist` that launchd loads at the next
-//! sign-in. Both start the app with `--at-sign-in`, which opens it in the notification area or
+//! sign-in. Linux: an XDG autostart entry at `~/.config/autostart/patchhandler.desktop`. All
+//! start the app with `--at-sign-in`, which opens it in the notification area or
 //! menu bar instead of in front. No administrator rights, service or shell command is involved.
 //! Only an entry this module wrote for this exact copy of the app counts as on; one written for
 //! another copy is reported so the person can replace or remove it.
@@ -24,7 +25,7 @@ pub enum State {
     OtherCopy,
 }
 
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 fn checked(exe: &Path) -> io::Result<String> {
     let text = exe
         .to_str()
@@ -77,6 +78,29 @@ fn mac_agent(exe: &Path) -> io::Result<String> {
 "#,
         plist_text(&text)
     ))
+}
+
+/// The XDG autostart entry. Paths needing Exec escaping are refused rather than escaped.
+#[cfg(any(target_os = "linux", test))]
+fn linux_entry(exe: &Path) -> io::Result<String> {
+    let text = checked(exe)?;
+    if !text.starts_with('/') || text.contains(['"', '`', '$', '\\', '%']) {
+        return Err(io::Error::other(
+            "The app path cannot contain quotes, $, `, \\ or %.",
+        ));
+    }
+    Ok(format!(
+        "[Desktop Entry]\nType=Application\nName=PatchHandler\nComment=Opens PatchHandler in the background at sign-in\nExec=\"{text}\" {AT_SIGN_IN}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
+    ))
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn linux_state(existing: Option<&str>, exe: &Path) -> State {
+    match existing {
+        None => State::Off,
+        Some(text) if linux_entry(exe).is_ok_and(|ours| ours == text) => State::On,
+        Some(_) => State::OtherCopy,
+    }
 }
 
 /// Reads an existing entry: ours for this copy, ours for another copy, or anything else.
@@ -178,13 +202,61 @@ mod platform {
     }
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(target_os = "linux")]
+use linux_platform as platform;
+
+#[cfg(any(target_os = "linux", test))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+mod linux_platform {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn path() -> io::Result<PathBuf> {
+        let config = std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+            .ok_or_else(|| io::Error::other("HOME missing"))?;
+        Ok(config.join("autostart/patchhandler.desktop"))
+    }
+    pub fn state(exe: &Path) -> io::Result<State> {
+        let path = path()?;
+        match std::fs::symlink_metadata(&path) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(State::Off),
+            Err(e) => Err(e),
+            Ok(meta) if !meta.is_file() || meta.len() > 65536 => Ok(State::OtherCopy),
+            Ok(_) => Ok(linux_state(Some(&std::fs::read_to_string(&path)?), exe)),
+        }
+    }
+    pub fn enable(exe: &Path) -> io::Result<()> {
+        let text = linux_entry(exe)?;
+        let path = path()?;
+        let folder = path
+            .parent()
+            .ok_or_else(|| io::Error::other("no autostart folder"))?;
+        std::fs::create_dir_all(folder)?;
+        let mut file = tempfile::Builder::new()
+            .prefix(".patchhandler-")
+            .tempfile_in(folder)?;
+        std::io::Write::write_all(&mut file, text.as_bytes())?;
+        file.persist(&path).map_err(|e| e.error)?;
+        Ok(())
+    }
+    pub fn disable() -> io::Result<()> {
+        match std::fs::remove_file(path()?) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 mod platform {
     use super::*;
     fn unsupported() -> io::Error {
         io::Error::new(
             io::ErrorKind::Unsupported,
-            "Opening at sign-in is for Windows and macOS.",
+            "Opening at sign-in is for Windows, macOS and Linux.",
         )
     }
     pub fn state(_: &Path) -> io::Result<State> {
@@ -264,6 +336,29 @@ mod tests {
             "/private/var/folders/ab/cd/T/AppTranslocation/0A1B/d/PatchHandler.app/Contents/MacOS/patchhandler-desktop",
         );
         assert!(mac_agent(moved).is_err(), "a temporary copy disappears");
+    }
+
+    #[test]
+    fn linux_autostart_runs_this_copy_in_the_background() {
+        let exe = Path::new("/opt/PatchHandler/patchhandler-desktop");
+        if !exe.is_absolute() {
+            return; // Windows does not treat Unix paths as absolute.
+        }
+        let entry = linux_entry(exe).unwrap();
+        assert!(entry.contains("Exec=\"/opt/PatchHandler/patchhandler-desktop\" --at-sign-in\n"));
+        assert_eq!(linux_state(Some(&entry), exe), State::On);
+        assert_eq!(
+            linux_state(Some("[Desktop Entry]\nExec=/old/x\n"), exe),
+            State::OtherCopy
+        );
+        for bad in [
+            "/opt/$x/app",
+            "/opt/a%u/app",
+            "/opt/a\"b/app",
+            "/opt/`id`/app",
+        ] {
+            assert!(linux_entry(Path::new(bad)).is_err(), "{bad}");
+        }
     }
 
     #[test]

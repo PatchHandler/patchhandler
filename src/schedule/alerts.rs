@@ -207,12 +207,16 @@ fn local_hour() -> io::Result<u8> {
     // SAFETY: GetLocalTime takes no arguments and returns a value owned by the caller.
     Ok(unsafe { windows::Win32::System::SystemInformation::GetLocalTime() }.wHour as u8)
 }
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn local_hour() -> io::Result<u8> {
-    let out = std::process::Command::new("/bin/date")
-        .env_remove("TZ")
-        .arg("+%H")
-        .output()?;
+    let out = std::process::Command::new(if cfg!(target_os = "macos") {
+        "/bin/date"
+    } else {
+        "/usr/bin/date"
+    })
+    .env_remove("TZ")
+    .arg("+%H")
+    .output()?;
     if !out.status.success() {
         return Err(io::Error::other("local time unavailable"));
     }
@@ -221,12 +225,12 @@ fn local_hour() -> io::Result<u8> {
         .parse::<u8>()
         .map_err(io::Error::other)
 }
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 fn local_hour() -> io::Result<u8> {
     Err(io::Error::other("unsupported platform"))
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 fn show(message: &str) -> io::Result<()> {
     use std::process::Command;
     #[cfg(windows)]
@@ -259,12 +263,17 @@ fn show(message: &str) -> io::Result<()> {
             message,
         ])
         .output()?;
+    // libnotify's notify-send; the message is one argument after `--`, never shell text.
+    #[cfg(target_os = "linux")]
+    let output = Command::new("/usr/bin/notify-send")
+        .args(["--app-name=PatchHandler", "--", "PatchHandler", message])
+        .output()?;
     if !output.status.success() {
         return Err(io::Error::other("notification request failed"));
     }
     Ok(())
 }
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 fn show(_: &str) -> io::Result<()> {
     Err(io::Error::other("unsupported platform"))
 }

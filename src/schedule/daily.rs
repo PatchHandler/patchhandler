@@ -1,5 +1,5 @@
 //! Settings manages local and online checks for the CLI next to this desktop.
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 use super::{Calendar, Result};
 use std::path::Path;
 
@@ -30,7 +30,7 @@ pub enum Action {
     Disable,
 }
 
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 fn calendar(time: Time, options: Options) -> Result<Calendar> {
     Ok(
         Calendar::parse(&time.to_string(), &options.hours.to_string(), options.login)?
@@ -146,21 +146,21 @@ impl std::fmt::Display for Registration {
 
 /// Only inspect the current CLI's registration. Unknown definitions fail closed.
 pub fn registration(work: &Path) -> std::result::Result<Registration, String> {
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     {
         let cli = std::env::current_exe().map_err(|_| "Cannot identify this CLI.")?;
         status(&cli, work)
             .map(Registration::from)
             .map_err(|_| "Cannot verify the schedule for this installation.".to_owned())
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         let _ = work;
         Err("Unsupported platform.".into())
     }
 }
 
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 fn normalized(time: Time, options: Options) -> (Time, Options) {
     (
         Time {
@@ -171,7 +171,7 @@ fn normalized(time: Time, options: Options) -> (Time, Options) {
     )
 }
 
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 fn paired(exe: &Path) -> Result<std::path::PathBuf> {
     let root = crate::bundled_data(exe).ok_or("missing application folder")?;
     if !exe.is_absolute()
@@ -296,8 +296,61 @@ fn status(exe: &Path, root: &Path) -> Result<Option<(Time, Options)>> {
     }
 }
 
+#[cfg(target_os = "linux")]
+fn status(exe: &Path, root: &Path) -> Result<Option<(Time, Options)>> {
+    status_linux(exe, root)
+}
+#[cfg(any(target_os = "linux", test))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn status_linux(exe: &Path, root: &Path) -> Result<Option<(Time, Options)>> {
+    let folder = super::unit_folder()?;
+    let (service, timer) = (
+        folder.join(super::LINUX_SERVICE),
+        folder.join(super::LINUX_TIMER),
+    );
+    let enabled = std::process::Command::new("/usr/bin/systemctl")
+        .args(["--user", "is-enabled", "--quiet", super::LINUX_TIMER])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()?
+        .success();
+    let small = |p: &Path| {
+        p.symlink_metadata()
+            .is_ok_and(|m| m.is_file() && m.len() < 65536)
+    };
+    match (service.symlink_metadata(), timer.symlink_metadata()) {
+        (Err(a), Err(b))
+            if a.kind() == std::io::ErrorKind::NotFound
+                && b.kind() == std::io::ErrorKind::NotFound
+                && !enabled =>
+        {
+            Ok(None)
+        }
+        _ if enabled && small(&service) && small(&timer) => {
+            let cal = super::owned_systemd(
+                &std::fs::read_to_string(&service)?,
+                &std::fs::read_to_string(&timer)?,
+                exe.to_str().ok_or("invalid path")?,
+                root.to_str().ok_or("invalid path")?,
+            )?;
+            Ok(Some(normalized(
+                Time {
+                    hour: cal.hour,
+                    minute: cal.minute,
+                },
+                Options {
+                    hours: cal.frequency,
+                    login: cal.login,
+                    refresh: cal.refresh,
+                },
+            )))
+        }
+        _ => Err("cannot verify the systemd user timer".into()),
+    }
+}
+
 /// A temporary copy may only see and turn off a schedule it already owns.
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 fn schedulable(
     prior: Result<Option<(Time, Options)>>,
     exe: &Path,
@@ -309,7 +362,7 @@ fn schedulable(
     }
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 fn run(action: Action, options: Options, daily_only: bool) -> Result<Option<(Time, Options)>> {
     let cli = std::env::current_exe()?.with_file_name(if cfg!(windows) {
         "patchhandler.exe"
@@ -339,7 +392,7 @@ fn run(action: Action, options: Options, daily_only: bool) -> Result<Option<(Tim
     }
     Ok(expected)
 }
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 pub fn apply(action: Action) -> std::result::Result<Option<Time>, String> {
     run(action, Options::default(), true)
         .map(|v| v.map(|(time, _)| time))
@@ -349,15 +402,15 @@ pub fn apply_options(
     action: Action,
     options: Options,
 ) -> std::result::Result<Option<(Time, Options)>, String> {
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     return run(action, options, false).map_err(|e| e.to_string());
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         let _ = (action, options);
         Err("unsupported platform".into())
     }
 }
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn apply(_: Action) -> std::result::Result<Option<Time>, String> {
     Err("unsupported platform".into())
 }

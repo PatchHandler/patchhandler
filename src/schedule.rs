@@ -1,6 +1,6 @@
 //! User-level calendar jobs. Fixed actions with optional signed metadata refresh.
 use std::{fs, io, path::Path};
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 use std::{io::Write, process::Command};
 mod additional;
 pub use additional::Additional;
@@ -343,8 +343,75 @@ impl Calendar {
 </dict></plist>"#
         ))
     }
+    /// A systemd user service and timer: the same fixed check at the same local times, plus
+    /// two minutes after sign-in when chosen. Missed runs catch up (`Persistent=true`).
+    #[cfg(any(target_os = "linux", test))]
+    fn systemd(&self, exe: &str, root: &str) -> Result<(String, String)> {
+        let exe = unit_path(exe)?;
+        let root = unit_path(root)?;
+        let refresh = if self.refresh { " --refresh" } else { "" };
+        let service = format!(
+            "[Unit]\nDescription=PatchHandler local software check\n\n[Service]\nType=oneshot\nWorkingDirectory={root}\nExecStart=\"{exe}\" scheduled-check{refresh}\nTimeoutStartSec=15min\n"
+        );
+        let mut timer = String::from(
+            "[Unit]\nDescription=PatchHandler local software check times\n\n[Timer]\n",
+        );
+        for (h, m) in self.times() {
+            timer.push_str(&format!("OnCalendar=*-*-* {h:02}:{m:02}:00\n"));
+        }
+        if self.login {
+            timer.push_str("OnStartupSec=2min\n");
+        }
+        timer.push_str("Persistent=true\n\n[Install]\nWantedBy=timers.target\n");
+        Ok((service, timer))
+    }
 }
-#[cfg(any(windows, target_os = "macos", test))]
+
+/// A path systemd takes literally: absolute, no specifiers, quotes, escapes or control characters.
+#[cfg(any(target_os = "linux", test))]
+fn unit_path(value: &str) -> Result<String> {
+    if !value.starts_with('/')
+        || value.trim() != value
+        || value.contains(['%', '"', '\\', '$'])
+        || value.chars().any(char::is_control)
+    {
+        return Err("unsupported scheduler path".into());
+    }
+    Ok(value.to_owned())
+}
+
+/// Accept only our exact generated units for this executable and directory.
+#[cfg(any(target_os = "linux", test))]
+fn owned_systemd(service: &str, timer: &str, exe: &str, work: &str) -> Result<Calendar> {
+    if service.len() > 65536 || timer.len() > 65536 {
+        return Err("unexpected unit size".into());
+    }
+    let times: Vec<&str> = timer
+        .lines()
+        .filter_map(|l| l.strip_prefix("OnCalendar=*-*-* "))
+        .collect();
+    let first = times.first().ok_or("missing calendar")?;
+    let time = first.strip_suffix(":00").ok_or("unexpected calendar")?;
+    let count = u8::try_from(times.len())?;
+    if count == 0 || 24 % count != 0 {
+        return Err("unexpected calendar".into());
+    }
+    let calendar = Calendar::parse(
+        time,
+        &(24 / count).to_string(),
+        timer.lines().any(|l| l == "OnStartupSec=2min"),
+    )?
+    .with_refresh(
+        service
+            .lines()
+            .any(|l| l.ends_with(" scheduled-check --refresh")),
+    );
+    if calendar.systemd(exe, work)? != (service.to_owned(), timer.to_owned()) {
+        return Err("schedule was not created by this installation".into());
+    }
+    Ok(calendar)
+}
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 fn xml(value: &str) -> Result<String> {
     if value.is_empty() || value.contains(['%', '"']) || value.chars().any(char::is_control) {
         return Err("unsupported scheduler path".into());
@@ -359,7 +426,7 @@ fn xml(value: &str) -> Result<String> {
 pub const TEMPORARY_LOCATION: &str = "macOS is running PatchHandler from a temporary location. Quit PatchHandler, move it to Applications with Finder, then open it there to schedule checks.";
 
 /// App Translocation paths disappear, so a job registered there would break.
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 pub(crate) fn temporary_location(exe: &Path) -> bool {
     (exe.starts_with("/private/var/folders") || exe.starts_with("/var/folders"))
         && exe
@@ -406,7 +473,7 @@ fn owned_mac_agent(text: &str, exe: &str, work: &str) -> Result<Calendar> {
 pub mod alerts;
 pub mod daily;
 pub mod power;
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 pub fn native(job: Option<&Calendar>, apply: bool, work: &Path) -> Result<String> {
     native_for(job, apply, &std::env::current_exe()?, work)
 }
@@ -546,9 +613,169 @@ fn native_for(job: Option<&Calendar>, apply: bool, exe: &Path, work: &Path) -> R
         Ok("Removed user LaunchAgent".into())
     }
 }
-#[cfg(not(any(windows, target_os = "macos")))]
+/// systemd user units in `$XDG_CONFIG_HOME/systemd/user` (or `~/.config/systemd/user`).
+#[cfg(any(target_os = "linux", test))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn unit_folder() -> Result<std::path::PathBuf> {
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))
+        .ok_or("missing home")?;
+    Ok(config.join("systemd/user"))
+}
+#[cfg(any(target_os = "linux", test))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) const LINUX_SERVICE: &str = "patchhandler-check.service";
+#[cfg(any(target_os = "linux", test))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) const LINUX_TIMER: &str = "patchhandler-check.timer";
+#[cfg(any(target_os = "linux", test))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn systemctl(args: &[&str]) -> Result<bool> {
+    Ok(Command::new("/usr/bin/systemctl")
+        .arg("--user")
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()?
+        .success())
+}
+#[cfg(target_os = "linux")]
+fn native_for(job: Option<&Calendar>, apply: bool, exe: &Path, work: &Path) -> Result<String> {
+    native_for_linux(job, apply, exe, work)
+}
+#[cfg(any(target_os = "linux", test))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn native_for_linux(
+    job: Option<&Calendar>,
+    apply: bool,
+    exe: &Path,
+    work: &Path,
+) -> Result<String> {
+    let uid = Command::new("/usr/bin/id").arg("-u").output()?;
+    if !uid.status.success() || String::from_utf8(uid.stdout)?.trim() == "0" {
+        return Err("run as a normal user".into());
+    }
+    let folder = unit_folder()?;
+    let (service_path, timer_path) = (folder.join(LINUX_SERVICE), folder.join(LINUX_TIMER));
+    let exe_text = exe.to_str().ok_or("invalid executable path")?;
+    let work_text = work.to_str().ok_or("invalid working directory")?;
+    if let Some(calendar) = job {
+        let (service, timer) = calendar.systemd(exe_text, work_text)?;
+        if !apply {
+            return Ok(format!("{service}\n{timer}"));
+        }
+        fs::create_dir_all(&folder)?;
+        for (path, body) in [(&service_path, &service), (&timer_path, &timer)] {
+            let mut f = tempfile::NamedTempFile::new_in(&folder)?;
+            f.write_all(body.as_bytes())?;
+            f.as_file().sync_all()?;
+            f.persist_noclobber(path)?;
+        }
+        if !(systemctl(&["daemon-reload"])? && systemctl(&["enable", "--now", LINUX_TIMER])?) {
+            let _ = fs::remove_file(&timer_path);
+            let _ = fs::remove_file(&service_path);
+            let _ = systemctl(&["daemon-reload"]);
+            return Err("systemd registration failed".into());
+        }
+        Ok("Registered systemd user timer".into())
+    } else {
+        if !apply {
+            return Ok(timer_path.display().to_string());
+        }
+        let read = |path: &Path| -> Result<String> {
+            let metadata = path.symlink_metadata()?;
+            if !metadata.is_file() || metadata.len() > 65536 {
+                return Err("unexpected unit path".into());
+            }
+            Ok(fs::read_to_string(path)?)
+        };
+        owned_systemd(
+            &read(&service_path)?,
+            &read(&timer_path)?,
+            exe_text,
+            work_text,
+        )?;
+        if !systemctl(&["disable", "--now", LINUX_TIMER])? {
+            return Err("systemd removal failed".into());
+        }
+        fs::remove_file(&timer_path)?;
+        fs::remove_file(&service_path)?;
+        systemctl(&["daemon-reload"])?;
+        Ok("Removed systemd user timer".into())
+    }
+}
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn native(_: Option<&Calendar>, _: bool, _: &Path) -> Result<String> {
     Err("unsupported platform".into())
+}
+
+#[test]
+fn systemd_units_bind_the_check_and_reject_edits() -> Result<()> {
+    let cal = Calendar::parse("23:45", "12", true)?.with_refresh(true);
+    let (service, timer) = cal.systemd("/opt/Patch Handler/patchhandler", "/opt/Patch Handler")?;
+    assert!(
+        service
+            .contains("ExecStart=\"/opt/Patch Handler/patchhandler\" scheduled-check --refresh\n")
+    );
+    assert!(service.contains("WorkingDirectory=/opt/Patch Handler\n"));
+    assert!(timer.contains(
+        "OnCalendar=*-*-* 23:45:00\nOnCalendar=*-*-* 11:45:00\nOnStartupSec=2min\nPersistent=true\n"
+    ));
+    let found = owned_systemd(
+        &service,
+        &timer,
+        "/opt/Patch Handler/patchhandler",
+        "/opt/Patch Handler",
+    )?;
+    assert_eq!(
+        (
+            found.hour,
+            found.minute,
+            found.frequency,
+            found.login,
+            found.refresh
+        ),
+        (23, 45, 12, true, true)
+    );
+    let quiet = Calendar::parse("06:00", "24", false)?;
+    let (s, t) = quiet.systemd("/a/patchhandler", "/a")?;
+    assert!(!t.contains("OnStartupSec") && !s.contains("--refresh"));
+    assert!(owned_systemd(&s, &t, "/a/patchhandler", "/a").is_ok());
+    assert!(
+        owned_systemd(
+            &s.replace("scheduled-check", "scheduled-check; rm"),
+            &t,
+            "/a/patchhandler",
+            "/a"
+        )
+        .is_err()
+    );
+    assert!(
+        owned_systemd(
+            &s,
+            &t.replace("Persistent=true", "Persistent=false"),
+            "/a/patchhandler",
+            "/a"
+        )
+        .is_err()
+    );
+    assert!(
+        owned_systemd(&s, &t, "/b/patchhandler", "/a").is_err(),
+        "another copy"
+    );
+    for bad in [
+        "relative/patchhandler",
+        "/a/%h/patchhandler",
+        "/a/\"x/patchhandler",
+        "/a/$HOME",
+        "/a/x\ny",
+    ] {
+        assert!(quiet.systemd(bad, "/a").is_err(), "{bad}");
+    }
+    Ok(())
 }
 
 #[test]
