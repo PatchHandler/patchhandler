@@ -453,6 +453,17 @@ fn update_offer(
 /// The scheduled check's automatic step. `None` when the choice is off or nothing is due.
 pub fn run_automatic(folder: &Path, cache: &Path) -> Result<Option<BatchReport>> {
     let policy = crate::automatic::Policy::load(cache)?;
+    if policy.is_empty() {
+        return Ok(None);
+    }
+    // Battery and metered-network limits apply even when the check itself stayed offline.
+    if let Some(reason) = crate::schedule::power::deferred(cache) {
+        return Err(format!(
+            "Waiting. {}",
+            reason.label().trim_end_matches(" Using saved data.")
+        )
+        .into());
+    }
     let Some(batch) = Batch::prepare_automatic(folder, cache, &policy)? else {
         return Ok(None);
     };

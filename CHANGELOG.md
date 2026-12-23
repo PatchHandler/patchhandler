@@ -1,5 +1,7 @@
 # Unreleased
 
+Automatic updates now follow the battery and metered-network limits in Settings even when a scheduled check runs without `--refresh`. Before, only the refresh honored them.
+
 Desktop Settings (Windows): an Automatic updates button turns automatic updates on or off for every supported app and shows how many apps are chosen individually. Off by default. Saving a default automatic-update setting now writes schema 1. Not yet checked on screen.
 
 Automatic updates, opt-in (Windows): `automatic-updates on ID | off ID | all on|off | status`. Scheduled checks silently upgrade covered apps from the update allowlist, current-user copies only, five at most, through the same rechecks as a reviewed update. Open apps are skipped, agreements are never accepted and History records every result. Off by default; no desktop control yet; no live run. Test with `cargo test --locked automatic`.
