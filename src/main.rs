@@ -217,6 +217,51 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         }
+        [op, rest @ ..] if op == "automatic-updates" => {
+            use patchhandler::automatic::Policy;
+            let mut policy = Policy::load(&cache)?;
+            let change = match rest {
+                [] | [_] if rest.first().is_none_or(|s| s == "status") => None,
+                [switch, id] if switch == "on" || switch == "off" => {
+                    Some((Some(id), switch == "on"))
+                }
+                [all, switch] if all == "all" && (switch == "on" || switch == "off") => {
+                    Some((None, switch == "on"))
+                }
+                _ => {
+                    return Err(
+                        "use automatic-updates [status] | on ID | off ID | all on|off".into(),
+                    );
+                }
+            };
+            if let Some((id, on)) = change {
+                #[cfg(windows)]
+                let supported = patchhandler::publication::winget::handoff::update_supported;
+                #[cfg(not(windows))]
+                let supported = |_: &str| false;
+                if on && !id.is_none_or(|id| supported(id)) {
+                    return Err("That app does not support in-app updates here.".into());
+                }
+                if on && cfg!(not(windows)) {
+                    return Err("Automatic updates are available on Windows only for now.".into());
+                }
+                match id {
+                    Some(id) => policy.set_app(id, on)?,
+                    None => policy.all = on,
+                }
+                policy.save(&cache)?;
+            }
+            if json {
+                println!("{}", serde_json::to_string(&policy)?);
+            } else {
+                println!("{}", policy.summary());
+                if !policy.is_empty() {
+                    println!(
+                        "Each scheduled check updates up to five of these silently, skipping apps that are open. History records every result."
+                    );
+                }
+            }
+        }
         #[cfg(all(windows, feature = "rollback-pilot"))]
         [op, id, version] if op == "rollback-winget" && !json => {
             windows_install::rollback(folder, &cache, id, version)?;
@@ -476,6 +521,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 )
             }
             drop(_activity);
+            #[cfg(windows)]
+            if !matches!(mode, Background::Failed | Background::Deferred(_)) {
+                use patchhandler::publication::winget::handoff;
+                match handoff::run_automatic(folder, &cache) {
+                    Ok(Some(report)) => eprintln!("Automatic updates\n\n{}", report.message),
+                    Ok(None) => {}
+                    Err(e) => eprintln!("Automatic updates skipped: {e}"),
+                }
+            }
             if patchhandler::schedule::notify_desktop(&cache).is_err() {
                 eprintln!("Check saved. Desktop refresh unavailable.");
             }
@@ -1078,7 +1132,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => {
             return Err(concat!(
                 "usage: patchhandler scan|check|vulnerabilities|history|exclusion-history|verification-history|install-history|manager-history|runtimes|test-notification",
-                " OR folders [add|remove PATH] OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-cask OR refresh-winget OR verify-cask OR cask-updates OR cask-local TOKEN [--json] OR cask-versions TOKEN OR review-winget-update ID... [--json] OR review-winget ID... [--json] OR update-winget ID... [--json] OR install-winget ID... [--json] OR recheck-install ID [--json] OR recheck-winget ID OR verify-winget OR winget-updates [--json] OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR review-release FOLDER [--json] OR verify-staged-release [--json] OR stage-release FOLDER OR verify-catalog OR snapshots enable|disable|show OR schedule status|last [--json] OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove [--legacy-cwd] OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR rollback-plan ID VERSION OR install-plan ID... OR update-plan --all|ID... OR export FILE [[--include-python] [--include-sdks]|ID...] OR import FILE [PLATFORM ARCH] OR import-local FILE [--json] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
+                " OR folders [add|remove PATH] OR manager-evidence OR receipts [PACKAGE_ID] OR advisory CVE-ID [--json] OR refresh-cask OR refresh-winget OR verify-cask OR cask-updates OR cask-local TOKEN [--json] OR cask-versions TOKEN OR review-winget-update ID... [--json] OR review-winget ID... [--json] OR update-winget ID... [--json] OR install-winget ID... [--json] OR recheck-install ID [--json] OR recheck-winget ID OR verify-winget OR winget-updates [--json] OR winget-matches [--json] OR winget-versions ID OR catalog-counts [--json] OR review-release FOLDER [--json] OR verify-staged-release [--json] OR stage-release FOLDER OR verify-catalog OR snapshots enable|disable|show OR schedule status|last [--json] OR schedule preview|enable HH:MM HOURS [--login] [--refresh] OR schedule remove [--legacy-cwd] OR scheduled-check OR verify-download|verify-publisher PLATFORM ARCH WORKERS RATE ID... OR automatic-updates [status] | on ID | off ID | all on|off OR rollback-plan ID VERSION OR install-plan ID... OR update-plan --all|ID... OR export FILE [[--include-python] [--include-sdks]|ID...] OR import FILE [PLATFORM ARCH] OR import-local FILE [--json] OR mcp [--inventory] OR search QUERY OR plan PLATFORM ARCH ID... OR refresh-many PLATFORM ID... OR refresh PLATFORM ID OR windows|macos ID VERSION [--json]"
             )
             .into());
         }

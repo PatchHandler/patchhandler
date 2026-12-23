@@ -15,6 +15,8 @@ struct Offer {
     previous: Option<String>,
     /// An older listed version replacing `previous`: `winget install --force`, never `upgrade`.
     rollback: bool,
+    /// A saved automatic-update choice: `--silent` instead of `--interactive`.
+    unattended: bool,
     architecture: Option<&'static str>,
     scope: Option<&'static str>,
     security: Option<Security>,
@@ -366,6 +368,7 @@ fn offer_at(folder: &Path, cache: &Path, id: &str, pinned: Option<&str>) -> Resu
     let mut offer = Offer {
         previous: None,
         rollback: false,
+        unattended: false,
         architecture: None,
         scope: None,
         security: Security::lookup(
@@ -447,6 +450,35 @@ fn update_offer(
     Ok(o)
 }
 
+/// The scheduled check's automatic step. `None` when the choice is off or nothing is due.
+pub fn run_automatic(folder: &Path, cache: &Path) -> Result<Option<BatchReport>> {
+    let policy = crate::automatic::Policy::load(cache)?;
+    let Some(batch) = Batch::prepare_automatic(folder, cache, &policy)? else {
+        return Ok(None);
+    };
+    // Installs refuse approvals younger than one second.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let summary = batch.summary().to_owned();
+    batch
+        .install(folder, cache, &summary, |i, n, id| {
+            eprintln!("Automatic update {i} of {n} · {id}")
+        })
+        .map(Some)
+}
+
+/// Silent installs only for current-user copies where PatchHandler can tell the app is open.
+fn automatic(mut o: Offer) -> Result<Offer> {
+    if !crate::updates::has_process_check(&o.id) {
+        return Err("Skipped. PatchHandler cannot check whether this app is open.".into());
+    }
+    // An all-users installer would raise an administrator prompt nobody is there to answer.
+    if o.scope != Some("user") {
+        return Err("Skipped. All-users apps need an administrator. Review this update.".into());
+    }
+    o.unattended = true;
+    Ok(o)
+}
+
 /// Older listed versions only, for apps opted into in-app updates. The installed version is read
 /// back from WinGet and must be exactly one listed version in exactly one scope.
 fn rollback_offer(folder: &Path, cache: &Path, id: &str, target: &str) -> Result<Offer> {
@@ -516,6 +548,21 @@ fn current_listed(list: &[u8], id: &str, listed: &[String], target: [u32; 4]) ->
 }
 
 impl Offer {
+    #[cfg(test)]
+    fn clone_for_test(&self) -> Self {
+        Self {
+            previous: self.previous.clone(),
+            exe: self.exe.clone(),
+            id: self.id.clone(),
+            version: self.version.clone(),
+            url: self.url.clone(),
+            sha: self.sha.clone(),
+            kind: self.kind.clone(),
+            security: None,
+            preserve: None,
+            ..*self
+        }
+    }
     fn matches_previous(&self, bytes: Option<&[u8]>) -> bool {
         match &self.previous {
             None => bytes.is_none(),
@@ -572,7 +619,7 @@ impl Offer {
         {
             return Err("Unsupported update selection.".into());
         }
-        if self.rollback && !upgrade {
+        if ((self.rollback || self.unattended) && !upgrade) || (self.rollback && self.unattended) {
             return Err("Unsupported rollback selection.".into());
         }
         let mut args = vec![if upgrade && !self.rollback {
@@ -581,7 +628,11 @@ impl Offer {
             "install"
         }];
         args.extend(self.selection()?);
-        args.push("--interactive");
+        args.push(if self.unattended {
+            "--silent"
+        } else {
+            "--interactive"
+        });
         if self.rollback {
             // WinGet refuses to install over a newer copy without --force. Hash checks still apply.
             args.push("--force");
@@ -721,6 +772,35 @@ impl Batch {
             let o = update_offer(folder, cache, id, report.as_ref().unwrap())?;
             Review::checked(cache, o)
         })
+    }
+
+    /// Updates the saved automatic choice covers, up to five, oldest-listed order. `None` when
+    /// nothing is due. Running apps, unclear scopes and changed installers are skipped, as in a
+    /// reviewed batch; the choice itself replaces the on-screen confirmation.
+    pub fn prepare_automatic(
+        folder: &Path,
+        cache: &Path,
+        policy: &crate::automatic::Policy,
+    ) -> Result<Option<Self>> {
+        if policy.is_empty() {
+            return Ok(None);
+        }
+        let _guard = crate::schedule::guard(cache)?;
+        let report = updates_locked(folder, cache)?;
+        let ids: Vec<String> = report
+            .items
+            .iter()
+            .filter(|item| policy.covers(&item.id, update_supported))
+            .map(|item| item.id.clone())
+            .take(Self::LIMIT)
+            .collect();
+        if ids.is_empty() {
+            return Ok(None);
+        }
+        Self::collect(&ids, |id| {
+            Review::checked(cache, automatic(update_offer(folder, cache, id, &report)?)?)
+        })
+        .map(Some)
     }
 
     /// One older listed version of one app opted into in-app updates.
@@ -1061,8 +1141,13 @@ impl Review {
                 "No upgrade requested.",
             ),
         };
+        let mode = if o.unattended {
+            "Automatic, silent"
+        } else {
+            "Interactive"
+        };
         let summary = format!(
-            "{title}\nRequested: {arch} · {scope} · Interactive\n\n{security}{notice}{process_notice}Windows Package Manager will run the {} installer. It may request administrator access, install dependencies or change PATH and defaults. {intent} No automatic rollback.\n\n{}\nSHA-256  {}\n\nWinGet handles download and verification. Publisher signature not independently checked by PatchHandler.",
+            "{title}\nRequested: {arch} · {scope} · {mode}\n\n{security}{notice}{process_notice}Windows Package Manager will run the {} installer. It may request administrator access, install dependencies or change PATH and defaults. {intent} No automatic rollback.\n\n{}\nSHA-256  {}\n\nWinGet handles download and verification. Publisher signature not independently checked by PatchHandler.",
             o.kind, o.url, o.sha
         );
         Ok(Self {
@@ -1094,6 +1179,7 @@ impl Review {
         let shown = self.shown;
         let upgrade = self.offer.previous.is_some();
         let rollback = self.offer.rollback.then(|| self.offer.version.clone());
+        let unattended = self.offer.unattended;
         self.execute_at(
             profile,
             displayed,
@@ -1101,7 +1187,11 @@ impl Review {
                 if let Some(target) = &rollback {
                     rollback_offer(folder, cache, id, target)
                 } else if upgrade {
-                    update_offer(folder, cache, id, &updates_locked(folder, cache)?)
+                    let mut o = update_offer(folder, cache, id, &updates_locked(folder, cache)?)?;
+                    if unattended {
+                        o = automatic(o)?;
+                    }
+                    Ok(o)
                 } else {
                     offer(folder, cache, id)
                 }
@@ -1307,6 +1397,7 @@ fn rollback_installs_the_pinned_older_version_with_force() {
     let mut o = Offer {
         previous: Some("24.09".into()),
         rollback: true,
+        unattended: false,
         architecture: Some("x64"),
         scope: Some("machine"),
         security: None,
@@ -1353,6 +1444,44 @@ fn rollback_installs_the_pinned_older_version_with_force() {
 }
 
 #[test]
+fn automatic_updates_run_silently_and_only_as_upgrades() {
+    let mut o = Offer {
+        previous: Some("24.08".into()),
+        rollback: false,
+        unattended: true,
+        architecture: Some("x64"),
+        scope: Some("machine"),
+        security: None,
+        preserve: None,
+        exe: "winget.exe".into(),
+        id: "7zip.7zip".into(),
+        version: "24.09".into(),
+        url: String::new(),
+        sha: String::new(),
+        kind: "msi".into(),
+    };
+    let args = o.args().unwrap();
+    assert_eq!(args[0], "upgrade");
+    assert!(args.contains(&"--silent") && !args.contains(&"--interactive"));
+    assert!(!args.contains(&"--force") && !args.iter().any(|a| a.contains("accept")));
+    // Never silent for a new install or a rollback.
+    o.previous = None;
+    assert!(o.args().is_err());
+    o.previous = Some("24.10".into());
+    o.rollback = true;
+    assert!(o.args().is_err());
+    // automatic() takes current-user copies of apps with an open-app check only.
+    o.rollback = false;
+    o.unattended = false;
+    o.previous = Some("24.08".into());
+    assert!(automatic(o.clone_for_test()).is_err(), "all users");
+    o.scope = Some("user");
+    assert!(automatic(o.clone_for_test()).unwrap().unattended);
+    o.id = "Demo.Unknown".into();
+    assert!(automatic(o).is_err());
+}
+
+#[test]
 fn rollback_reads_one_newer_listed_version() {
     let list = |version: &str| {
         format!(
@@ -1389,6 +1518,7 @@ fn exact_install_arguments() {
     let o = Offer {
         previous: None,
         rollback: false,
+        unattended: false,
         architecture: Some("x64"),
         scope: Some("user"),
         security: None,
@@ -1432,6 +1562,7 @@ mod workflow {
         Offer {
             previous: None,
             rollback: false,
+            unattended: false,
             architecture: None,
             scope: None,
             security: None,

@@ -201,6 +201,7 @@ impl Drop for ProfileLock {
     }
 }
 pub mod advisory;
+pub mod automatic;
 pub mod download;
 pub mod exclusions;
 pub mod installer;
