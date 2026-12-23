@@ -2,6 +2,10 @@
 mod app_paths;
 mod commands;
 pub mod folders;
+#[cfg(any(target_os = "linux", test))]
+mod linux;
+#[cfg(target_os = "linux")]
+pub(crate) use linux::native_apps;
 pub mod receipts;
 use serde::Serialize;
 use std::io;
@@ -273,11 +277,11 @@ pub(crate) fn native_apps() -> io::Result<Inventory> {
     }
     Ok(result)
 }
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 fn native_apps() -> io::Result<Inventory> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
-        "inventory supports Windows and macOS",
+        "inventory supports Windows, macOS and Linux",
     ))
 }
 #[test]

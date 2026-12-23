@@ -1,5 +1,7 @@
 # Unreleased
 
+Linux inventory (preview, Phase 3): `scan` on Linux reads Flatpak apps (`flatpak list --app`, with their system or user installation) and the apt or dnf packages someone installed on purpose (`dpkg-query` with `apt-mark showmanual`, or `rpm -qa` with `dnf -C repoquery --userinstalled`). Reading is read-only and bounded in time and size. Entries with empty, oversized or control-character fields count as unreadable. Nothing is mapped to a catalog identity, so every Linux entry reports as unmapped and no update is claimed. Tested with fixtures on Windows only. The Ubuntu CI job builds it natively; no Linux desktop package is built. Reproduce with `cargo test --locked inventory::linux`.
+
 Point Mac users at macos-signed-v0.1.0.4, built from dcfbb24 with the temporary-location schedule fix, signed and notarized for Apple silicon and Intel.
 
 Refuse to preview or enable a daily schedule while macOS runs the app from a temporary App Translocation copy, which would break the schedule later. Settings and the CLI explain how to move the app to Applications. A schedule that already matches can still be turned off. Verified with fixtures, not yet in a translocated app.

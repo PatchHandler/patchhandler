@@ -15,7 +15,7 @@ This is a development preview. Milestone work overlaps. No production installer 
 | M8 Communications | Public support address and RSS | Review workflow and communications tooling |
 | M9 Release | Published unsigned previews [windows-preview-v0.1.0.4](https://github.com/PatchHandler/patchhandler/releases/tag/windows-preview-v0.1.0.4) (5ebdba5, run 50722964975, with the Windows schedule registration fix) and [macos-preview-v0.1.0.2](https://github.com/PatchHandler/patchhandler/releases/tag/macos-preview-v0.1.0.2) (101af0d), each archive digest equal to its CI build output, plus the locally signed and notarized [macos-signed-v0.1.0.4](https://github.com/PatchHandler/patchhandler/releases/tag/macos-signed-v0.1.0.4) (dcfbb24, team 64N4NXMEE2), Intel Mac CI, extracted-package checks and [signing assessment](RELEASE_SIGNING.md) | Verified publisher identities, signing and notarization, clean-machine installation and recovery, release trust key and approved distribution |
 
-Run the locked root tests and the separate desktop suite as documented in README.md. Keep enterprise and Linux implementation deferred.
+Run the locked root tests and the separate desktop suite as documented in README.md. Keep enterprise work and Linux packaging deferred. Linux inventory reads Flatpak, apt and dnf as a read-only preview with no catalog identities.
 
 For repeated pushes to main, GitHub Actions finishes the active check and keeps only the latest pending push. Pull requests, tags and manual runs have separate groups. Check the tested commit with `gh run list --workflow check.yml --json headSha,status,conclusion`. A superseded run provides no passing evidence. For a release, verify all seven jobs on the exact candidate commit.
 
