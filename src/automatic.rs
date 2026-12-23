@@ -10,7 +10,7 @@ const FILE: &str = "automatic-updates.json";
 const MAX_APPS: usize = 256;
 const MAX_BYTES: u64 = 32 * 1024;
 
-#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Policy {
     schema: u8,
@@ -19,6 +19,16 @@ pub struct Policy {
     pub all: bool,
     #[serde(default)]
     pub apps: BTreeSet<String>,
+}
+
+impl Default for Policy {
+    fn default() -> Self {
+        Self {
+            schema: 1,
+            all: false,
+            apps: BTreeSet::new(),
+        }
+    }
 }
 
 fn valid_id(id: &str) -> bool {
@@ -35,10 +45,7 @@ impl Policy {
         let meta = match path.symlink_metadata() {
             Ok(meta) => meta,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(Self {
-                    schema: 1,
-                    ..Self::default()
-                });
+                return Ok(Self::default());
             }
             Err(e) => return Err(e.into()),
         };
@@ -114,6 +121,9 @@ mod tests {
         let dir = tempfile::tempdir()?;
         let mut policy = Policy::load(dir.path())?;
         assert!(policy.is_empty());
+        assert_eq!(policy, Policy::default());
+        Policy::default().save(dir.path())?;
+        assert_eq!(Policy::load(dir.path())?, Policy::default());
         let supported = |id: &str| id == "7zip.7zip" || id == "Git.Git";
         assert!(!policy.covers("7zip.7zip", supported));
         policy.set_app("7zip.7zip", true)?;

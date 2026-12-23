@@ -620,6 +620,9 @@ pub struct Desktop {
     tray: crate::badge::Tray,
     /// Whether this copy opens at sign-in (Settings), or why that cannot be read.
     startup: Result<patchhandler::startup::State, String>,
+    /// The saved automatic-update choice (Settings, Windows), or why it cannot be read.
+    #[cfg(windows)]
+    automatic: Result<patchhandler::automatic::Policy, String>,
     badge_timer: Option<gpui::Task<()>>,
     resident: bool,
     focus: FocusHandle,
@@ -966,6 +969,21 @@ impl Desktop {
             .and_then(|()| startup_state());
         cx.notify();
     }
+    /// Automatic updates for every supported app, on or off. Per-app choices stay as saved.
+    #[cfg(windows)]
+    fn toggle_automatic(&mut self, cx: &mut Context<Self>) {
+        if self.demo {
+            return;
+        }
+        self.automatic = model::cache().and_then(|dir| {
+            let mut policy =
+                patchhandler::automatic::Policy::load(&dir).map_err(|e| e.to_string())?;
+            policy.all = !policy.all;
+            policy.save(&dir).map_err(|e| e.to_string())?;
+            patchhandler::automatic::Policy::load(&dir).map_err(|e| e.to_string())
+        });
+        cx.notify();
+    }
     fn hide_to_tray(&mut self, _window: &Window, _cx: &mut Context<Self>) -> bool {
         if !self.resident || !self.tray.ready() {
             return false;
@@ -1152,6 +1170,14 @@ impl Desktop {
             prefs: prefs.unwrap_or_default(),
             tray,
             startup: startup_state(),
+            #[cfg(windows)]
+            automatic: if demo {
+                Ok(Default::default())
+            } else {
+                model::cache().and_then(|dir| {
+                    patchhandler::automatic::Policy::load(&dir).map_err(|e| e.to_string())
+                })
+            },
             badge_timer: None,
             resident,
             focus,
@@ -4487,6 +4513,36 @@ impl Render for Desktop {
                                 self.settings_button("open-at-sign-in", label, c, cx)
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.toggle_startup(cx)),
+                                    ),
+                            )
+                            .child(div().text_sm().text_color(rgb(c.muted)).child(note)),
+                    );
+                }
+                #[cfg(windows)]
+                if !self.demo {
+                    let label = match &self.automatic {
+                        Ok(p) if p.all => "Automatic updates: on for supported apps".to_owned(),
+                        Ok(p) if !p.apps.is_empty() => format!(
+                            "Automatic updates: on for {} app{}. Turn on for all",
+                            p.apps.len(),
+                            if p.apps.len() == 1 { "" } else { "s" }
+                        ),
+                        Ok(_) => "Automatic updates: off".to_owned(),
+                        Err(_) => "Automatic updates: try again".to_owned(),
+                    };
+                    let note = match &self.automatic {
+                        Err(e) => e.clone(),
+                        Ok(_) => "When on, each daily check quietly updates up to five supported apps installed for you. Open apps, all-users apps and updates that need an agreement are left for your review. History lists every result. Needs daily checks on.".into(),
+                    };
+                    settings = settings.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(
+                                self.settings_button("automatic-updates", &label, c, cx)
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.toggle_automatic(cx)),
                                     ),
                             )
                             .child(div().text_sm().text_color(rgb(c.muted)).child(note)),

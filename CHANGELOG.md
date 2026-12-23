@@ -1,5 +1,7 @@
 # Unreleased
 
+Desktop Settings (Windows): an Automatic updates button turns automatic updates on or off for every supported app and shows how many apps are chosen individually. Off by default. Saving a default automatic-update setting now writes schema 1. Not yet checked on screen.
+
 Automatic updates, opt-in (Windows): `automatic-updates on ID | off ID | all on|off | status`. Scheduled checks silently upgrade covered apps from the update allowlist, current-user copies only, five at most, through the same rechecks as a reviewed update. Open apps are skipped, agreements are never accepted and History records every result. Off by default; no desktop control yet; no live run. Test with `cargo test --locked automatic`.
 
 WinGet rollback pilot: with `--features rollback-pilot`, `rollback-winget ID VERSION` replaces one installed copy of an app supported by `update-winget` with an older version from the signed directory. It requires a fresh typed ROLLBACK code and uses the exact pinned installer with `--force`. Exclusions block the target. Leading zeros such as 7-Zip 24.08 order correctly. Standard builds are unchanged. Live downgrades are untested. Test with `cargo test --locked rollback_`.
