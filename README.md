@@ -13,7 +13,7 @@
 
 These are unsigned development builds. The installation actions available in each preview depend on its platform and build features.
 
-**21,797 apps · 217,680 versions · 31 vulnerabilities**
+**21,797 apps · 217,686 versions · 44 vulnerabilities**
 
 [Light icon](desktop/mark.svg) · [Dark icon](desktop/mark-dark.svg) · [App icons and credits](icons/)
 
@@ -491,7 +491,7 @@ Run `cargo test --locked --features code-pilot code_` on macOS for temporary-fol
 
 <details><summary>Reviewed update coverage</summary>
 
-**Catalog 2026.12.20.1 | 15 apps | 20 versions | 31 vulnerabilities**
+**Catalog 2026.12.24.1 | 15 apps | 21 versions | 44 vulnerabilities**
 
 </details>
 
@@ -627,7 +627,7 @@ Before a fresh Windows package handoff, PatchHandler checks standard WinGet pack
 
 ### Reviewed version boundaries
 
-For Firefox CVE-2025-2857 and Chrome CVE-2026-125350, catalog 2026.12.20.1 provides fixes only. Older versions remain unverified. A subsequent signed advisory may supply the reviewed exclusive upper bound of 136.0.4 for Windows Stable Firefox or 157.0.8103.50 for desktop Stable Chrome. ESR stays outside the Stable comparison. The client does not infer an affected range from the fixed version. Older clients reject a newly populated Chrome range and need rebuilding before rollout.
+For Firefox CVE-2025-2857 and Chrome CVE-2026-125350, catalog 2026.12.24.1 supplies the reviewed exclusive upper bounds: before 136.0.4 for Windows Stable Firefox and before 157.0.8103.50 for desktop Stable Chrome, with no lower bound. ESR stays outside the Stable comparison. The client does not infer an affected range from the fixed version. Clients from before f9c0c77 reject these ranges; every published preview includes it, and the 101af0d Windows build (the oldest preview source) verified the new catalog in a disposable profile.
 
 Run `cargo test --locked --test advisories reviewed_desktop_ranges` for old and proposed payloads. See [NVD Firefox](https://nvd.nist.gov/vuln/detail/CVE-2025-2857) and [NVD Chrome](https://nvd.nist.gov/vuln/detail/CVE-2026-125350).
 

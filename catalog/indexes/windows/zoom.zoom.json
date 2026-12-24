@@ -4,8 +4,8 @@
   "name": "Zoom",
   "platform": "windows",
   "alias": "Zoom.Zoom",
-  "version": "7.2.51704",
+  "version": "7.3.55624",
   "channel": "stable",
-  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/z/Zoom/Zoom/7.2.51704/Zoom.Zoom.yaml",
-  "retrieved_unix": 1797718348
+  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/z/Zoom/Zoom/7.3.55624/Zoom.Zoom.yaml",
+  "retrieved_unix": 1798123323
 }

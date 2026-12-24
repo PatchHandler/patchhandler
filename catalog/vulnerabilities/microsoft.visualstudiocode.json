@@ -2,9 +2,359 @@
   "schema": 1,
   "id": "microsoft.visualstudiocode",
   "channel": "stable",
-  "verified": 1797769419,
+  "verified": 1798150549,
   "kev_source": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
   "entries": [
+    {
+      "cve": "CVE-2026-114171",
+      "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-crhv-2887-p3xr",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [
+        {
+          "start": "1.0.0",
+          "include_start": true,
+          "end": "1.145.3",
+          "include_end": false
+        }
+      ],
+      "fixed": "1.145.3",
+      "severity": "high",
+      "published": "2026-11-10T18:22:25.327Z",
+      "updated": "2026-12-17T16:45:56.829Z",
+      "reporter": "Unknown",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "Microsoft CNA",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H/E:U/RL:O/RC:C",
+      "score": 8.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-114171"
+    },
+    {
+      "cve": "CVE-2026-119975",
+      "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-h6q5-jg88-2p8v",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [
+        {
+          "start": "1.0.0",
+          "include_start": true,
+          "end": "1.145.3",
+          "include_end": false
+        }
+      ],
+      "fixed": "1.145.3",
+      "severity": "high",
+      "published": "2026-11-10T18:22:04.318Z",
+      "updated": "2026-12-17T16:45:38.954Z",
+      "reporter": "Unknown",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "Microsoft CNA",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H/E:U/RL:O/RC:C",
+      "score": 8.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-119975"
+    },
+    {
+      "cve": "CVE-2026-119976",
+      "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-36gp-85m2-88vw",
+      "platforms": [
+        "windows"
+      ],
+      "affected": [
+        {
+          "start": "1.0.0",
+          "include_start": true,
+          "end": "1.145.3",
+          "include_end": false
+        }
+      ],
+      "fixed": "1.145.3",
+      "severity": "moderate",
+      "published": "2026-11-10T18:22:04.843Z",
+      "updated": "2026-12-17T16:45:39.375Z",
+      "reporter": "Unknown",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "Microsoft CNA",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N/E:U/RL:O/RC:C",
+      "score": 6.5,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-119976"
+    },
+    {
+      "cve": "CVE-2026-119983",
+      "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-4x35-6qr8-ww48",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [
+        {
+          "start": "1.0.0",
+          "include_start": true,
+          "end": "1.145.3",
+          "include_end": false
+        }
+      ],
+      "fixed": "1.145.3",
+      "severity": "high",
+      "published": "2026-11-10T18:23:53.381Z",
+      "updated": "2026-12-17T16:47:04.060Z",
+      "reporter": "Unknown",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "Microsoft CNA",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H/E:U/RL:O/RC:C",
+      "score": 8.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-119983"
+    },
+    {
+      "cve": "CVE-2026-119985",
+      "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-g3fj-wc2g-v3j5",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [
+        {
+          "start": "1.0.0",
+          "include_start": true,
+          "end": "1.145.3",
+          "include_end": false
+        }
+      ],
+      "fixed": "1.145.3",
+      "severity": "high",
+      "published": "2026-11-10T18:21:56.732Z",
+      "updated": "2026-12-17T16:45:32.964Z",
+      "reporter": "Unknown",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "Microsoft CNA",
+      "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:H/A:H/E:U/RL:O/RC:C",
+      "score": 8.3,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-119985"
+    },
+    {
+      "cve": "CVE-2026-120780",
+      "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-xfg5-fq3p-cx69",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [
+        {
+          "start": "1.0.0",
+          "include_start": true,
+          "end": "1.145.3",
+          "include_end": false
+        }
+      ],
+      "fixed": "1.145.3",
+      "severity": "high",
+      "published": "2026-11-10T18:21:56.148Z",
+      "updated": "2026-12-17T16:45:32.546Z",
+      "reporter": "Unknown",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "Microsoft CNA",
+      "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:H/A:H/E:U/RL:O/RC:C",
+      "score": 8.3,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-120780"
+    },
+    {
+      "cve": "CVE-2026-121660",
+      "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-5q2c-26xp-69q2",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [
+        {
+          "start": "1.0.0",
+          "include_start": true,
+          "end": "1.145.3",
+          "include_end": false
+        }
+      ],
+      "fixed": "1.145.3",
+      "severity": "high",
+      "published": "2026-11-10T18:23:54.479Z",
+      "updated": "2026-12-17T16:47:04.877Z",
+      "reporter": "Unknown",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "Microsoft CNA",
+      "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:H/E:U/RL:O/RC:C",
+      "score": 7.5,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-121660"
+    },
+    {
+      "cve": "CVE-2026-121661",
+      "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-g69c-c2mc-6h4j",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [
+        {
+          "start": "1.0.0",
+          "include_start": true,
+          "end": "1.145.3",
+          "include_end": false
+        }
+      ],
+      "fixed": "1.145.3",
+      "severity": "high",
+      "published": "2026-11-10T18:23:54.932Z",
+      "updated": "2026-12-17T16:47:05.318Z",
+      "reporter": "Unknown",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "Microsoft CNA",
+      "vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H/E:U/RL:O/RC:C",
+      "score": 7.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-121661"
+    },
+    {
+      "cve": "CVE-2026-121662",
+      "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-fp22-hgv9-mq6q",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [
+        {
+          "start": "1.0.0",
+          "include_start": true,
+          "end": "1.145.3",
+          "include_end": false
+        }
+      ],
+      "fixed": "1.145.3",
+      "severity": "high",
+      "published": "2026-11-10T18:23:55.463Z",
+      "updated": "2026-12-17T16:47:05.734Z",
+      "reporter": "Unknown",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "Microsoft CNA",
+      "vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H/E:U/RL:O/RC:C",
+      "score": 8.6,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-121662"
+    },
+    {
+      "cve": "CVE-2026-121663",
+      "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-x5cm-xmvw-73rv",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [
+        {
+          "start": "1.0.0",
+          "include_start": true,
+          "end": "1.145.3",
+          "include_end": false
+        }
+      ],
+      "fixed": "1.145.3",
+      "severity": "high",
+      "published": "2026-11-10T18:23:55.977Z",
+      "updated": "2026-12-17T16:47:06.154Z",
+      "reporter": "Unknown",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "Microsoft CNA",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H/E:U/RL:O/RC:C",
+      "score": 8.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-121663"
+    },
+    {
+      "cve": "CVE-2026-121664",
+      "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-fr44-qgmq-4w24",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [
+        {
+          "start": "1.0.0",
+          "include_start": true,
+          "end": "1.145.3",
+          "include_end": false
+        }
+      ],
+      "fixed": "1.145.3",
+      "severity": "high",
+      "published": "2026-11-10T18:23:56.584Z",
+      "updated": "2026-12-17T16:47:06.575Z",
+      "reporter": "Unknown",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "Microsoft CNA",
+      "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:H/A:H/E:U/RL:O/RC:C",
+      "score": 8.3,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-121664"
+    },
+    {
+      "cve": "CVE-2026-121665",
+      "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-c367-h9jc-pjr7",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [
+        {
+          "start": "1.0.0",
+          "include_start": true,
+          "end": "1.145.3",
+          "include_end": false
+        }
+      ],
+      "fixed": "1.145.3",
+      "severity": "high",
+      "published": "2026-11-10T18:21:57.865Z",
+      "updated": "2026-12-17T16:45:33.901Z",
+      "reporter": "Unknown",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "Microsoft CNA",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:H/A:L/E:U/RL:O/RC:C",
+      "score": 8.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-121665"
+    },
+    {
+      "cve": "CVE-2026-70094",
+      "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-3grj-pfwj-fffm",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "affected": [
+        {
+          "start": "1.0.0",
+          "include_start": true,
+          "end": "1.145.3",
+          "include_end": false
+        }
+      ],
+      "fixed": "1.145.3",
+      "severity": "high",
+      "published": "2026-11-10T18:16:52.358Z",
+      "updated": "2026-12-17T16:41:34.761Z",
+      "reporter": "Unknown",
+      "discovery": "unknown",
+      "kev_added": null,
+      "cvss_source": "Microsoft CNA",
+      "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H/E:U/RL:O/RC:C",
+      "score": 8.8,
+      "evidence": "https://www.cve.org/CVERecord?id=CVE-2026-70094"
+    },
     {
       "cve": "CVE-2026-139931",
       "vendor_advisory": "https://github.com/microsoft/vscode/security/advisories/GHSA-x468-fqwv-r2vp",
@@ -23,7 +373,7 @@
       "fixed": "1.149.1",
       "severity": "high",
       "published": "2026-12-08T17:59:37.577Z",
-      "updated": "2026-12-18T23:32:45.042Z",
+      "updated": "2026-12-22T15:55:12.456Z",
       "reporter": "Unknown",
       "discovery": "unknown",
       "kev_added": null,
@@ -50,7 +400,7 @@
       "fixed": "1.149.1",
       "severity": "high",
       "published": "2026-12-08T17:59:37.129Z",
-      "updated": "2026-12-18T23:32:44.603Z",
+      "updated": "2026-12-22T15:55:12.014Z",
       "reporter": "Unknown",
       "discovery": "unknown",
       "kev_added": null,
@@ -77,7 +427,7 @@
       "fixed": "1.149.1",
       "severity": "high",
       "published": "2026-12-08T17:59:36.680Z",
-      "updated": "2026-12-18T23:32:44.191Z",
+      "updated": "2026-12-22T15:55:11.608Z",
       "reporter": "Unknown",
       "discovery": "unknown",
       "kev_added": null,

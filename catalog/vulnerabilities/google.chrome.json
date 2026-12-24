@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "google.chrome",
   "channel": "stable",
-  "verified": 1797769419,
+  "verified": 1798150549,
   "kev_source": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
   "entries": [
     {
@@ -364,7 +364,14 @@
         "windows",
         "macos"
       ],
-      "affected": [],
+      "affected": [
+        {
+          "start": null,
+          "include_start": false,
+          "end": "157.0.8103.50",
+          "include_end": false
+        }
+      ],
       "fixed": "157.0.8103.50",
       "severity": "high",
       "published": "2026-11-10T17:20:21.161Z",

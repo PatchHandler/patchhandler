@@ -4,8 +4,8 @@
   "name": "Brave",
   "platform": "windows",
   "alias": "Brave.Brave",
-  "version": "159.1.101.67",
+  "version": "159.1.101.68",
   "channel": "stable",
-  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/b/Brave/Brave/159.1.101.67/Brave.Brave.yaml",
-  "retrieved_unix": 1797718348
+  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/b/Brave/Brave/159.1.101.68/Brave.Brave.yaml",
+  "retrieved_unix": 1798123323
 }

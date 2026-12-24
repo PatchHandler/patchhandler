@@ -4,8 +4,8 @@
   "name": "Zoom",
   "platform": "macos",
   "alias": "zoom",
-  "version": "7.2.5.90525",
+  "version": "7.3.0.93366",
   "channel": "stable",
   "url": "https://formulae.brew.sh/api/cask/zoom.json",
-  "retrieved_unix": 1797718348
+  "retrieved_unix": 1798123323
 }

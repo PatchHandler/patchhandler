@@ -4,8 +4,8 @@
   "name": "Firefox",
   "platform": "macos",
   "alias": "firefox",
-  "version": "162.0.1",
+  "version": "162.0.2",
   "channel": "stable",
   "url": "https://formulae.brew.sh/api/cask/firefox.json",
-  "retrieved_unix": 1797702826
+  "retrieved_unix": 1797948002
 }

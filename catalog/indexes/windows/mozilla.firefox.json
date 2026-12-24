@@ -4,8 +4,8 @@
   "name": "Firefox",
   "platform": "windows",
   "alias": "Mozilla.Firefox",
-  "version": "162.0.1",
+  "version": "162.0.2",
   "channel": "stable",
-  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/m/Mozilla/Firefox/162.0.1/Mozilla.Firefox.yaml",
-  "retrieved_unix": 1797702826
+  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/m/Mozilla/Firefox/162.0.2/Mozilla.Firefox.yaml",
+  "retrieved_unix": 1797948002
 }

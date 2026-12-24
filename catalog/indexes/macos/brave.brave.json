@@ -4,8 +4,8 @@
   "name": "Brave",
   "platform": "macos",
   "alias": "brave-browser",
-  "version": "1.101.67.0",
+  "version": "1.101.68.0",
   "channel": "stable",
   "url": "https://formulae.brew.sh/api/cask/brave-browser.json",
-  "retrieved_unix": 1797718348
+  "retrieved_unix": 1798123323
 }

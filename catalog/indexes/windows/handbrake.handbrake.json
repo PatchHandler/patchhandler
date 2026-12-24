@@ -4,8 +4,8 @@
   "name": "HandBrake",
   "platform": "windows",
   "alias": "HandBrake.HandBrake",
-  "version": "1.11.2",
+  "version": "1.12.0",
   "channel": "stable",
-  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/h/HandBrake/HandBrake/1.11.2/HandBrake.HandBrake.yaml",
-  "retrieved_unix": 1797718348
+  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/h/HandBrake/HandBrake/1.12.0/HandBrake.HandBrake.yaml",
+  "retrieved_unix": 1798123323
 }

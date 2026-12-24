@@ -51,11 +51,20 @@ fn local_assessments_and_history() {
                 .iter()
                 .any(|n| n.status == "affected" && n.kev_added.is_some())
         );
+        // 131.0.2 fixed the exploited flaw that 131.0.1 has. Signed catalogs from 2026.12.24.1
+        // also mark Windows Stable Firefox before 136.0.4 affected by CVE-2025-2857, Windows only.
         assert!(
             !r.assessments[1]
                 .findings
                 .iter()
-                .any(|n| n.status == "affected")
+                .any(|n| n.status == "affected" && n.kev_added.is_some())
+        );
+        assert_eq!(
+            r.assessments[1]
+                .findings
+                .iter()
+                .any(|n| n.status == "affected" && n.cve == "CVE-2025-2857"),
+            platform == "windows"
         );
         assert_eq!(r.assessments[2].status, "unsupported_version");
         assert_eq!(r.assessments[3].status, "unmapped");
