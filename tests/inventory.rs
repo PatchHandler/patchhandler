@@ -419,3 +419,39 @@ fn advisory_counts_distinguish_copies_and_unknown_coverage() {
         }
     );
 }
+#[test]
+fn expired_catalog_leaves_featured_apps_unknown() {
+    let manifest: serde_json::Value =
+        serde_json::from_str(include_str!("../catalog/publication.json")).unwrap();
+    let (issued, expires) = (
+        manifest["issued"].as_u64().unwrap(),
+        manifest["expires"].as_u64().unwrap(),
+    );
+    let cache = std::env::temp_dir().join(format!("ph-expired-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&cache);
+    fs::create_dir(&cache).unwrap();
+    let firefox = || Inventory {
+        instances: vec![instance("131.0.1", Some("mozilla.firefox"))],
+        unreadable: 0,
+    };
+    let fresh = report::check(firefox(), Path::new("catalog"), &cache, "windows", issued);
+    assert_ne!(fresh.assessments[0].status, "catalog_unavailable");
+    // Past the deadline neither the catalog nor the copy cached while it was valid is used.
+    let empty = std::env::temp_dir().join(format!("ph-expired-empty-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&empty);
+    fs::create_dir(&empty).unwrap();
+    for folder in [&cache, &empty] {
+        let late = report::check(
+            firefox(),
+            Path::new("catalog"),
+            folder,
+            "windows",
+            expires + 1,
+        );
+        let a = &late.assessments[0];
+        assert_eq!(a.status, "catalog_unavailable", "{folder:?}");
+        assert!(a.latest.is_none() && a.findings.is_empty());
+    }
+    fs::remove_dir_all(&cache).unwrap();
+    fs::remove_dir_all(&empty).unwrap();
+}

@@ -349,6 +349,15 @@ pub fn now() -> u64 {
         .unwrap_or_default()
         .as_secs()
 }
+/// Why a supported app shows "Check unavailable": the signed catalog was expired, missing or
+/// failed verification, so no version or security facts are shown for it.
+const CATALOG_UNAVAILABLE: &str = "\n\nNot checked. The signed catalog could not be verified: it may have expired or failed to download. The latest version and security facts for this app stay unknown until a current catalog is available.";
+fn unchecked_note(count: usize) -> String {
+    match count {
+        0 => String::new(),
+        n => format!("   /   {n} not checked: catalog unavailable"),
+    }
+}
 fn label(status: &str) -> &str {
     match status {
         "preserve_side_by_side" => "Protected runtime",
@@ -897,6 +906,7 @@ pub fn scan(
     };
     let mut mapped = 0;
     let mut store = 0;
+    let mut unchecked = 0;
     let mut notices = Vec::new();
 
     let hints = directory
@@ -985,6 +995,10 @@ pub fn scan(
             row.status = "Update staged".into();
         }
         row.id = item.id;
+        if a.status == "catalog_unavailable" {
+            unchecked += 1;
+            row.detail.push_str(CATALOG_UNAVAILABLE);
+        }
         if !a.blocked_by.is_empty() {
             row.detail.push_str(&format!("\n\nCatalog release blocked by {}. Check the publisher for a newer release. These CVEs refer to the listed version. See Vulnerabilities for the installed copy.",a.blocked_by.join(", ")));
         }
@@ -1362,9 +1376,10 @@ pub fn scan(
     }
     let unreadable = report.inventory.unreadable;
     data.summary = format!(
-        "{} installed   /   {} supported{}{}{}",
+        "{} installed   /   {} supported{}{}{}{}",
         data.sections[0].len(),
         mapped,
+        unchecked_note(unchecked),
         if store == 0 {
             String::new()
         } else {
@@ -2781,6 +2796,17 @@ fn additional_rows(
         summary,
         skipped,
     }
+}
+
+#[test]
+fn unavailable_catalog_is_explained() {
+    assert_eq!(label("catalog_unavailable"), "Check unavailable");
+    assert!(CATALOG_UNAVAILABLE.contains("expired"));
+    assert_eq!(unchecked_note(0), "");
+    assert_eq!(
+        unchecked_note(15),
+        "   /   15 not checked: catalog unavailable"
+    );
 }
 
 #[cfg(all(windows, test))]
