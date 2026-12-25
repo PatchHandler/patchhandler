@@ -727,6 +727,36 @@ fn quit_requires_a_deliberate_shortcut() {
     ));
     assert!(!quit_shortcut("w", ctrl, false));
 }
+/// Only the resident copy, started by the sign-in entry, goes straight to the tray.
+fn starts_hidden(resident: bool, mut args: impl Iterator<Item = String>) -> bool {
+    resident && args.any(|a| a == patchhandler::startup::AT_SIGN_IN)
+}
+/// Hiding needs a tray icon to come back from; without one the window stays open.
+fn can_hide(resident: bool, tray_ready: bool) -> bool {
+    resident && tray_ready
+}
+#[cfg(test)]
+#[test]
+fn sign_in_start_hides_only_the_resident_copy_with_a_tray() {
+    let args = |a: &[&str]| {
+        a.iter()
+            .map(|s| s.to_string())
+            .collect::<Vec<_>>()
+            .into_iter()
+    };
+    let flag = patchhandler::startup::AT_SIGN_IN;
+    assert!(starts_hidden(true, args(&["patchhandler-desktop", flag])));
+    assert!(!starts_hidden(true, args(&["patchhandler-desktop"])));
+    // A second copy started at sign-in only signals the first; it must not hide anything.
+    assert!(!starts_hidden(false, args(&["patchhandler-desktop", flag])));
+    assert!(!starts_hidden(
+        true,
+        args(&["patchhandler-desktop", "--at-sign-in=1"])
+    ));
+    assert!(can_hide(true, true));
+    assert!(!can_hide(true, false));
+    assert!(!can_hide(false, true));
+}
 #[derive(Clone, Copy)]
 enum ListExtras {
     None,
@@ -985,7 +1015,7 @@ impl Desktop {
         cx.notify();
     }
     fn hide_to_tray(&mut self, _window: &Window, _cx: &mut Context<Self>) -> bool {
-        if !self.resident || !self.tray.ready() {
+        if !can_hide(self.resident, self.tray.ready()) {
             return false;
         }
         self.dismiss_for_hide();
@@ -1025,7 +1055,7 @@ impl Desktop {
             });
             // Opened at sign-in: go straight to the notification area or menu bar. Without a
             // tray icon the window simply stays open.
-            if std::env::args().any(|a| a == patchhandler::startup::AT_SIGN_IN) {
+            if starts_hidden(resident, std::env::args()) {
                 cx.on_next_frame(window, |this, window, cx| {
                     this.hide_to_tray(window, cx);
                 });

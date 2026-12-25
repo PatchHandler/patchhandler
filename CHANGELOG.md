@@ -1,5 +1,7 @@
 # Unreleased
 
+Desktop: the decisions behind Open at sign-in are plain functions with a test: only the resident copy started with `--at-sign-in` goes to the tray, a second copy started at sign-in stays out of it, and hiding needs a ready tray icon. Behaviour is unchanged; on Titan the rebuilt app ran with no visible window when started with the flag and showed its window without it. Test with `cargo test --locked sign_in_start` in `desktop/`.
+
 CLI: errors print their message ("Error: Package receipts require macOS") instead of Rust's debug form (`Custom { kind: Unsupported, .. }`, `DeferredReview { .. }`); the exit code stays 1. Empty `history`, `install-history`, `manager-history`, `verification-history`, `exclusion-history` and `folders` say so instead of printing nothing; `--json` output is unchanged. Try `patchhandler receipts` on Windows or `patchhandler install-history` on a new profile.
 
 MCP: the `export_software_list` description says the IDs are the ones `search_catalog` returns and that one unknown ID rejects the whole list. Errors stay a single generic message so local paths and feed text never reach the client. A read-only pass on Titan exercised every MCP tool, CLI search, export, import, install and update plans with an empty profile; nothing was installed. Test with `cargo test --locked`.
