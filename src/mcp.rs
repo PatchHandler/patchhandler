@@ -50,7 +50,7 @@ fn tools(local: bool, products: &[patchhandler::Product]) -> Vec<Value> {
     );
     add(
         "export_software_list",
-        "Export reviewed IDs or exact signed listings such as windows:Git.Git and macos:inkscape. No execution.",
+        "Export reviewed IDs or exact signed listings such as windows:Git.Git and macos:inkscape, as search_catalog returns them. One unknown ID rejects the whole list. No execution.",
         json!({"ids":{"type":"array","items":{"type":"string","minLength":1,"maxLength":246},"minItems":1,"maxItems":32,"uniqueItems":true}}),
     );
     add(
