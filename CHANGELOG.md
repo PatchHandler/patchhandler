@@ -1,5 +1,7 @@
 # Unreleased
 
+CLI: offline or blocked catalog downloads say "could not download catalog data. Check the internet connection and try again" instead of "failed to fetch bounded catalog response"; an oversized download says it was discarded. When a saved file is damaged, the parser error is followed by a line saying where saved data lives. Damaged files are still refused, never repaired or removed, and the exit code stays 1. On Titan, `refresh-winget` through a dead proxy fails in 2 seconds with the new message, and a `history.json` containing `{not json` is refused and left in place.
+
 Desktop: the decisions behind Open at sign-in are plain functions with a test: only the resident copy started with `--at-sign-in` goes to the tray, a second copy started at sign-in stays out of it, and hiding needs a ready tray icon. Behaviour is unchanged; on Titan the rebuilt app ran with no visible window when started with the flag and showed its window without it. Test with `cargo test --locked sign_in_start` in `desktop/`.
 
 CLI: errors print their message ("Error: Package receipts require macOS") instead of Rust's debug form (`Custom { kind: Unsupported, .. }`, `DeferredReview { .. }`); the exit code stays 1. Empty `history`, `install-history`, `manager-history`, `verification-history`, `exclusion-history` and `folders` say so instead of printing nothing; `--json` output is unchanged. Try `patchhandler receipts` on Windows or `patchhandler install-history` on a new profile.

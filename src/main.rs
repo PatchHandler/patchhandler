@@ -47,6 +47,17 @@ fn main() -> std::process::ExitCode {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("Error: {e}");
+            // A damaged saved file gives a bare parser message. Point at it; never repair it.
+            if e.downcast_ref::<serde_json::Error>().is_some() {
+                eprintln!(
+                    "This can mean a saved PatchHandler file is damaged. Saved data is in .patchhandler under {}.",
+                    if cfg!(windows) {
+                        "%LOCALAPPDATA%"
+                    } else {
+                        "your home folder"
+                    }
+                );
+            }
             std::process::ExitCode::FAILURE
         }
     }

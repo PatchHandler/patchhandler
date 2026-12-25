@@ -64,8 +64,13 @@ fn bounded_fetch(
     } else {
         (code, status, body)
     };
-    if code != Some(0) || status != b"200" || body.len() > limit {
-        return Err("failed to fetch bounded catalog response".into());
+    if body.len() > limit {
+        return Err("catalog download was larger than expected and was discarded".into());
+    }
+    if code != Some(0) || status != b"200" {
+        return Err(
+            "could not download catalog data. Check the internet connection and try again".into(),
+        );
     }
     Ok(body)
 }
