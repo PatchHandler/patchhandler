@@ -40,7 +40,18 @@ fn print_assessment(a: &Assessment) {
         println!("    {}", f.details.remediation.guidance());
     }
 }
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+// Errors print their message, not Rust's debug form ("Package receipts require macOS", not
+// Custom { kind: Unsupported, .. }). The exit code stays 1.
+fn main() -> std::process::ExitCode {
+    match run() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("Error: {e}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut args: Vec<_> = std::env::args().skip(1).collect();
     let json = args.last().is_some_and(|a| a == "--json");
     if json {
@@ -88,6 +99,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if json {
                 println!("{}", serde_json::to_string(&roots)?)
             } else {
+                if roots.is_empty() {
+                    println!(
+                        "No extra folders are scanned. Add one with: patchhandler folders add PATH"
+                    );
+                }
                 for root in roots {
                     println!("{}", root.display())
                 }
@@ -722,6 +738,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if json {
                 println!("{}", serde_json::to_string(&changes)?)
             } else {
+                if changes.is_empty() {
+                    println!("No exclusion changes recorded yet.");
+                }
                 for c in changes.iter().rev() {
                     println!(
                         "#{} {} {:?} | {} | {} | {}",
@@ -1011,6 +1030,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if json {
                 println!("{}", serde_json::to_string(&events)?)
             } else {
+                if events.is_empty() {
+                    println!("No package manager results recorded yet.");
+                }
                 for e in events.iter().rev() {
                     println!("{} {} | {}", e.id, e.version_label(), e.description());
                 }
@@ -1035,6 +1057,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if json {
                 println!("{}", serde_json::to_string(&rows)?)
             } else {
+                if rows.is_empty() {
+                    println!("No installs or updates recorded yet.");
+                }
                 for row in rows.iter().rev() {
                     println!("{}", row.description())
                 }
@@ -1045,6 +1070,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if json {
                 println!("{}", serde_json::to_string(&events)?)
             } else {
+                if events.is_empty() {
+                    println!("No download verifications recorded yet.");
+                }
                 for e in events.iter().rev() {
                     println!(
                         "#{} {} | {} {} {} {} | {} | plan {}",
@@ -1065,6 +1093,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if json {
                 println!("{}", serde_json::to_string(&events)?);
             } else {
+                if events.is_empty() {
+                    println!("No checks recorded yet.");
+                }
                 for e in events {
                     println!(
                         "{} {} | {} instances | {} mapped | {} unreadable | {} unavailable | {} affected installations{}{}{}",
