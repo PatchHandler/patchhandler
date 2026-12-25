@@ -527,7 +527,7 @@ def check_download_guards(cli, work, env, mac, run=subprocess.run):
             result = run(args, cwd=work, env=isolated, stdin=subprocess.DEVNULL,
                          capture_output=True, timeout=15, encoding="utf-8")
             if (result.returncode != 1 or result.stdout
-                    or result.stderr.strip() != 'Error: "interactive terminal required"'
+                    or result.stderr.strip() != 'Error: interactive terminal required'
                     or (profile / ".patchhandler").exists()):
                 raise RuntimeError(f"Unexpected download command gate for {action} {flags}")
 

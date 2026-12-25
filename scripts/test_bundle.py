@@ -331,7 +331,7 @@ class MacSigning(unittest.TestCase):
 
 class InstallerBuilds(unittest.TestCase):
     def test_download_checks_require_interactive_approval(self):
-        refusal = 'Error: "interactive terminal required"'
+        refusal = 'Error: interactive terminal required'
         for mac in (True, False):
             with tempfile.TemporaryDirectory() as tmp:
                 run = Mock(return_value=subprocess.CompletedProcess([], 1, "", refusal))
