@@ -4796,6 +4796,23 @@ impl Render for Desktop {
                         );
                     }
                     settings = settings.child(panel);
+                } else if !self.demo {
+                    // Same as exclusions: a list that cannot be read is said, not hidden.
+                    settings = settings.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .p_4()
+                            .rounded_md()
+                            .bg(rgb(c.panel))
+                            .child("Portable apps")
+                            .child(div().text_sm().text_color(rgb(c.muted)).child(if self.busy {
+                                "Loading..."
+                            } else {
+                                "Folder list unavailable. The saved list could not be read, so no extra folders are scanned."
+                            })),
+                    );
                 }
                 let mut rules = div()
                     .flex_none()

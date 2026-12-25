@@ -1,5 +1,7 @@
 # Unreleased
 
+Desktop: when the saved portable-folder list cannot be read, Settings shows "Folder list unavailable" under Portable apps instead of dropping the panel, matching how Update exclusions already reports an unreadable list. The damaged file is not changed, and the scan still counts it as an unreadable source. On Titan the app stayed open with a `search-folders.json` containing `{not json`; the panel text itself was not checked on screen.
+
 CLI: offline or blocked catalog downloads say "could not download catalog data. Check the internet connection and try again" instead of "failed to fetch bounded catalog response"; an oversized download says it was discarded. When a saved file is damaged, the parser error is followed by a line saying where saved data lives. Damaged files are still refused, never repaired or removed, and the exit code stays 1. On Titan, `refresh-winget` through a dead proxy fails in 2 seconds with the new message, and a `history.json` containing `{not json` is refused and left in place.
 
 Desktop: the decisions behind Open at sign-in are plain functions with a test: only the resident copy started with `--at-sign-in` goes to the tray, a second copy started at sign-in stays out of it, and hiding needs a ready tray icon. Behaviour is unchanged; on Titan the rebuilt app ran with no visible window when started with the flag and showed its window without it. Test with `cargo test --locked sign_in_start` in `desktop/`.
