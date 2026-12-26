@@ -37,3 +37,15 @@ On Titan, unsigned build `9e10297` ran `scheduled-check --refresh --json` with b
 On Titan (Windows 11 Pro x64, catalog 2026.12.20.1) the release bundle from 101af0d failed to enable the schedule from Settings. `schtasks` reported that the definition file was in use because the client still held it open. With the fix in this change, a local release bundle enabled the schedule from Settings with online refresh, daily at 09:00. Task Scheduler listed `patchhandler.exe scheduled-check --refresh` for the current user. `schtasks /Run` finished with result 0. `schedule last --json` reported `scheduled-refreshed`, and History recorded notification `requested`. Settings showed the last scheduled check. Turn off removed the task and `schedule status --json` returned off. Notification preferences were restored afterwards. Do Not Disturb was on, so the balloon itself was not observed. Repeat Test notification with Do Not Disturb off to confirm visible delivery.
 
 Live Windows installation, interruption during real setup and native rollback remain unverified. See the [Mac test plan](MACOS_LIVE_TEST_PLAN.md) for the corresponding Mac gates.
+
+## Open at sign-in and alert banner (not yet observed)
+
+Needs a Windows preview newer than v0.1.0.4, which predates Open at sign-in. On Titan the hidden start was checked by launching with `--at-sign-in` (see the changelog for 880acbe); a real sign-in and an on-screen banner have not been seen.
+
+1. Extract the preview to a per-user folder and open `patchhandler-desktop.exe`. In Settings choose **Open at sign-in: off** so it reads **Open at sign-in: on**.
+2. Run `reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v PatchHandler`. Expect the quoted path of this copy followed by `--at-sign-in`. A copy elsewhere shows **set for another copy. Use this one** instead.
+3. Sign out and back in. Expect the tray icon and no window, and one `patchhandler-desktop.exe` in Task Manager. Choosing the tray icon shows the window.
+4. Start the app again by hand. Expect the running copy's window to come forward and no second process.
+5. In Settings turn it off. The `reg query` above reports the value is missing, and after the next sign-in the app does not start.
+6. For the banner, turn off Do Not Disturb (Settings > System > Notifications), then run `patchhandler.exe test-notification`. Expect one PatchHandler banner. With Do Not Disturb on, Windows holds it in the notification centre, which is what happened on Titan.
+7. Record the date, preview tag and results here.
