@@ -48,7 +48,12 @@ fn main() -> std::process::ExitCode {
         Err(e) => {
             eprintln!("Error: {e}");
             // A damaged saved file gives a bare parser message. Point at it; never repair it.
-            if e.downcast_ref::<serde_json::Error>().is_some() {
+            // Parser errors also arrive wrapped in io::Error (serde_json converts with `?`).
+            let wrapped = e
+                .downcast_ref::<std::io::Error>()
+                .and_then(|io| io.get_ref())
+                .is_some_and(|inner| inner.is::<serde_json::Error>());
+            if wrapped || e.downcast_ref::<serde_json::Error>().is_some() {
                 eprintln!(
                     "This can mean a saved PatchHandler file is damaged. Saved data is in .patchhandler under {}.",
                     if cfg!(windows) {

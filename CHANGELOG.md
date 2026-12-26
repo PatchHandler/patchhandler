@@ -1,5 +1,7 @@
 # Unreleased
 
+CLI: the damaged-file hint now also appears for `folders` and `install-history`, whose parser errors arrive wrapped in an I/O error. A new test (`cargo test --locked a_damaged_list`) checks that a damaged or invalid folder list is refused by both load and add/remove, and is never rewritten; the desktop's "Folder list unavailable" note depends on that.
+
 Desktop: when the saved portable-folder list cannot be read, Settings shows "Folder list unavailable" under Portable apps instead of dropping the panel, matching how Update exclusions already reports an unreadable list. The damaged file is not changed, and the scan still counts it as an unreadable source. On Titan the app stayed open with a `search-folders.json` containing `{not json`; the panel text itself was not checked on screen.
 
 CLI: offline or blocked catalog downloads say "could not download catalog data. Check the internet connection and try again" instead of "failed to fetch bounded catalog response"; an oversized download says it was discarded. When a saved file is damaged, the parser error is followed by a line saying where saved data lives. Damaged files are still refused, never repaired or removed, and the exit code stays 1. On Titan, `refresh-winget` through a dead proxy fails in 2 seconds with the new message, and a `history.json` containing `{not json` is refused and left in place.

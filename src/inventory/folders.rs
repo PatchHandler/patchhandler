@@ -225,6 +225,24 @@ pub(super) fn append(out: &mut Inventory) {
 }
 
 #[test]
+fn a_damaged_list_is_refused_and_never_rewritten() -> io::Result<()> {
+    // The desktop shows "Folder list unavailable" on Err and an empty panel on Ok([]).
+    let tmp = tempfile::tempdir()?;
+    let cache = tmp.path().join("state");
+    fs::create_dir(&cache)?;
+    assert!(load(&cache)?.is_empty());
+    let folder = tmp.path().join("tools");
+    fs::create_dir(&folder)?;
+    for damaged in [&b"{not json"[..], b"", b"[\"relative\"]"] {
+        fs::write(cache.join(NAME), damaged)?;
+        assert!(load(&cache).is_err());
+        assert!(change(&cache, &folder, true).is_err());
+        assert!(change(&cache, &folder, false).is_err());
+        assert_eq!(fs::read(cache.join(NAME))?, damaged);
+    }
+    Ok(())
+}
+#[test]
 fn explicit_roots_only() -> io::Result<()> {
     let tmp = tempfile::tempdir()?;
     #[cfg(windows)]
