@@ -886,11 +886,7 @@ pub fn scan(
         scan_details: Some(inventory_coverage(&report.inventory, demo)),
         scan_problems: report.inventory.unreadable,
         advisories: report.advisory_summary(),
-        folders: if demo {
-            None
-        } else {
-            inventory::folders::load(&cache).ok()
-        },
+        folders: saved_folders(&cache, demo),
         coverage: publication::snapshot::combined_counts(
             &folder,
             &cache,
@@ -1519,6 +1515,28 @@ pub fn refresh_receipts(data: &mut Data, time: u64) {
         )),
     }
     data.sections[4].append(&mut rest);
+}
+/// The saved portable folders. None in the demo and when the list cannot be read, which Settings
+/// reports as "Folder list unavailable"; a missing file is an empty list.
+fn saved_folders(cache: &std::path::Path, demo: bool) -> Option<Vec<PathBuf>> {
+    (!demo)
+        .then(|| inventory::folders::load(cache).ok())
+        .flatten()
+}
+#[test]
+fn damaged_folder_lists_are_unavailable_not_empty() -> std::io::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    assert_eq!(saved_folders(tmp.path(), false), Some(Vec::new()));
+    assert_eq!(saved_folders(tmp.path(), true), None);
+    for damaged in [&b"{not json"[..], b""] {
+        std::fs::write(tmp.path().join("search-folders.json"), damaged)?;
+        assert_eq!(saved_folders(tmp.path(), false), None);
+        assert_eq!(
+            std::fs::read(tmp.path().join("search-folders.json"))?,
+            damaged
+        );
+    }
+    Ok(())
 }
 /// Literal product pages only. Never open a feed or receipt URL for recovery.
 pub fn publisher_page(id: &str) -> Option<&'static str> {

@@ -1,5 +1,7 @@
 # Unreleased
 
+Desktop: the "Folder list unavailable" note is covered by tests without a window. `saved_folders` returns no list for a damaged or empty file (left unchanged) and an empty list when none is saved, and `missing_folders_note` gives the note or "Loading...". Test with `cargo test --locked -- unreadable_folder damaged_folder` in `desktop/`.
+
 CLI: the damaged-file hint now also appears for `folders` and `install-history`, whose parser errors arrive wrapped in an I/O error. A new test (`cargo test --locked a_damaged_list`) checks that a damaged or invalid folder list is refused by both load and add/remove, and is never rewritten; the desktop's "Folder list unavailable" note depends on that.
 
 Desktop: when the saved portable-folder list cannot be read, Settings shows "Folder list unavailable" under Portable apps instead of dropping the panel, matching how Update exclusions already reports an unreadable list. The damaged file is not changed, and the scan still counts it as an unreadable source. On Titan the app stayed open with a `search-folders.json` containing `{not json`; the panel text itself was not checked on screen.

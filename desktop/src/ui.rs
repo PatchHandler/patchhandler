@@ -727,6 +727,20 @@ fn quit_requires_a_deliberate_shortcut() {
     ));
     assert!(!quit_shortcut("w", ctrl, false));
 }
+/// What Portable apps says without a folder list: still loading, or the saved list is unreadable.
+fn missing_folders_note(busy: bool) -> &'static str {
+    if busy {
+        "Loading..."
+    } else {
+        "Folder list unavailable. The saved list could not be read, so no extra folders are scanned."
+    }
+}
+#[cfg(test)]
+#[test]
+fn an_unreadable_folder_list_is_said_not_hidden() {
+    assert_eq!(missing_folders_note(true), "Loading...");
+    assert!(missing_folders_note(false).starts_with("Folder list unavailable."));
+}
 /// Only the resident copy, started by the sign-in entry, goes straight to the tray.
 fn starts_hidden(resident: bool, mut args: impl Iterator<Item = String>) -> bool {
     resident && args.any(|a| a == patchhandler::startup::AT_SIGN_IN)
@@ -4807,11 +4821,12 @@ impl Render for Desktop {
                             .rounded_md()
                             .bg(rgb(c.panel))
                             .child("Portable apps")
-                            .child(div().text_sm().text_color(rgb(c.muted)).child(if self.busy {
-                                "Loading..."
-                            } else {
-                                "Folder list unavailable. The saved list could not be read, so no extra folders are scanned."
-                            })),
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(rgb(c.muted))
+                                    .child(missing_folders_note(self.busy)),
+                            ),
                     );
                 }
                 let mut rules = div()
