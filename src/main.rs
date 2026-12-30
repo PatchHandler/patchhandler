@@ -1161,6 +1161,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     result.inventory.instances.len(),
                     result.inventory.unreadable
                 );
+                if let Some(note) = result.unchecked_note() {
+                    println!("{note}");
+                }
                 if op == "vulnerabilities" {
                     println!("{}", result.advisory_summary().label());
                 }

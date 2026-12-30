@@ -340,6 +340,21 @@ impl AdvisorySummary {
     }
 }
 impl Report {
+    /// One line for the text check when apps could not be compared, so an expired or damaged
+    /// catalog is not mistaken for a clean result.
+    pub fn unchecked_note(&self) -> Option<String> {
+        let n = self
+            .assessments
+            .iter()
+            .filter(|a| a.status == "catalog_unavailable")
+            .count();
+        (n > 0).then(|| {
+            format!(
+                "{n} {} not checked: the signed catalog could not be verified. It may have expired or failed to download. Latest versions and security facts stay unknown until a current catalog is available.",
+                if n == 1 { "app" } else { "apps" }
+            )
+        })
+    }
     pub fn available_updates(&self) -> std::collections::BTreeSet<(&str, &str)> {
         self.inventory
             .instances
@@ -673,4 +688,28 @@ fn remediation_requires_a_suitable_release_and_policy() {
     a.fixed = None;
     assert_eq!(Remediation::staged(a, "161.0.0.0"), StagedUnknown);
     assert_eq!(check(a, "161.0", listed), NoFixListed);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn an_unverified_catalog_is_named_in_the_check() {
+        let report = |statuses: &[&'static str]| Report {
+            inventory: Default::default(),
+            additional: Default::default(),
+            assessments: statuses.iter().map(|s| Assessment::unknown(s)).collect(),
+        };
+        assert_eq!(
+            report(&["unmapped", "store_managed"]).unchecked_note(),
+            None
+        );
+        let one = report(&["unmapped", "catalog_unavailable"])
+            .unchecked_note()
+            .unwrap();
+        assert!(one.starts_with("1 app not checked: the signed catalog could not be verified."));
+        assert!(one.contains("expired"));
+        let two = report(&["catalog_unavailable", "catalog_unavailable"]).unchecked_note();
+        assert!(two.unwrap().starts_with("2 apps not checked"));
+    }
 }

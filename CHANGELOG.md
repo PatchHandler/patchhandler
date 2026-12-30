@@ -1,5 +1,7 @@
 # Unreleased
 
+CLI: `check` and `vulnerabilities` print "N apps not checked: the signed catalog could not be verified..." under the header when mapped apps could not be compared. Before, an expired catalog showed only `catalog_unavailable | catalog unknown` on each row, which was easy to read past. Checked live on Windows with the release package and the already expired signed catalog 2026.12.20.1 from commit 35e52b6, in a fresh profile: `verify-catalog` and single-app lookups refuse it ("invalid or expired publication"), `check` lists Chrome, Edge, VS Code and Discord as not checked and offers no updates, and the desktop app records 4 unavailable and 0 updates. A profile that still holds an unexpired cached catalog uses that instead ("verified cache"). Test with `cargo test --locked an_unverified_catalog`.
+
 Desktop: the "Folder list unavailable" note is covered by tests without a window. `saved_folders` returns no list for a damaged or empty file (left unchanged) and an empty list when none is saved, and `missing_folders_note` gives the note or "Loading...". Test with `cargo test --locked -- unreadable_folder damaged_folder` in `desktop/`.
 
 CLI: the damaged-file hint now also appears for `folders` and `install-history`, whose parser errors arrive wrapped in an I/O error. A new test (`cargo test --locked a_damaged_list`) checks that a damaged or invalid folder list is refused by both load and add/remove, and is never rewritten; the desktop's "Folder list unavailable" note depends on that.
