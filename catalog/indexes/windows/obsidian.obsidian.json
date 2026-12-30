@@ -4,8 +4,8 @@
   "name": "Obsidian",
   "platform": "windows",
   "alias": "Obsidian.Obsidian",
-  "version": "1.15.1",
+  "version": "1.16.2",
   "channel": "stable",
-  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/o/Obsidian/Obsidian/1.15.1/Obsidian.Obsidian.yaml",
-  "retrieved_unix": 1797702826
+  "url": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/o/Obsidian/Obsidian/1.16.2/Obsidian.Obsidian.yaml",
+  "retrieved_unix": 1798484426
 }

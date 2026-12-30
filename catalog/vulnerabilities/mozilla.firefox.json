@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "mozilla.firefox",
   "channel": "stable",
-  "verified": 1798150549,
+  "verified": 1798669042,
   "kev_source": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
   "entries": [
     {

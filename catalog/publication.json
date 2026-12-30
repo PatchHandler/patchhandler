@@ -1,6 +1,6 @@
 {
   "daily_update": 1,
-  "expires": 1798755429,
+  "expires": 1799273924,
   "files": {
     "indexes/macos/audacity.audacity.json": "a94c2847fdbd2d5f016b9278698eef4f63cde55d3b6e411ec980678421d4434f",
     "indexes/macos/bitwarden.bitwarden.json": "bcdbe44f41c2242ade3c9eb71707ebe3df1f06eaa57ea0d9cad85806e88a4108",
@@ -13,7 +13,7 @@
     "indexes/macos/microsoft.visualstudiocode.json": "c2777dfc032f774000c186cc9e77ef9f4e85185476a82e387db10a8c6ae6772e",
     "indexes/macos/mozilla.firefox.json": "1ff4abe30d861ede587fc4627707e539d279e24313dddd410f36bd0259914daa",
     "indexes/macos/obsidian.obsidian.json": "d3c7e3a3c6bd6692f811b5a7cc9dcdaf99ad23dc5a265d608590deb3eb05c1d1",
-    "indexes/macos/obsproject.obsstudio.json": "dc079845cecda1ecea4139b07f2dcedc4831b90e7db1a3836cd526e86eb7de01",
+    "indexes/macos/obsproject.obsstudio.json": "b7059b7fa132cdb222603382290ea9f2e931e26b9712e65a1b47d20d44504843",
     "indexes/macos/slacktechnologies.slack.json": "668a3fec9072d575062c63ab3119b23ff14ef26e4709325456018972000bab92",
     "indexes/macos/videolan.vlc.json": "12be5d253fa20683b9492be353da902f059186621575427bb3e1c40cca949cbf",
     "indexes/macos/zoom.zoom.json": "53f729d58f0663123ceea503090c97b8a929997aaffe7b89e448f14e9cac5456",
@@ -27,8 +27,8 @@
     "indexes/windows/microsoft.edge.json": "fc86defd9da459896ebbc39eb17793888465df51857f2bd83e99b9efb98000a1",
     "indexes/windows/microsoft.visualstudiocode.json": "c630bffaa7d13762c3411dc00eb89ce7b0d5e02823fe9263d7a7804b82ffec2b",
     "indexes/windows/mozilla.firefox.json": "18b9eeb16fdf898f8df2bdeec0935536fc22d7798df1b043e961924bf0af6483",
-    "indexes/windows/obsidian.obsidian.json": "8bc49a158fb32bf7104bcdb469eb4245a06f9777ca0743b959aa0558d7458da1",
-    "indexes/windows/obsproject.obsstudio.json": "0b38bda89feabd419fae70ce1ac56c6eda3c7d5ef52685d953310ec31a153398",
+    "indexes/windows/obsidian.obsidian.json": "1e42d109aca50675673990e7eb6cecec005865cc6a594ca28a6ec2918566db02",
+    "indexes/windows/obsproject.obsstudio.json": "eda9a551dc8bc6bf34e4c2f79c1a698681b2190218e26d4df24a616f6a9d6eb5",
     "indexes/windows/slacktechnologies.slack.json": "e5b22712700d088e2cc5c3bbfb0185f63c80d3c1ac1d6c54a74a40dddc5339ef",
     "indexes/windows/videolan.vlc.json": "2e92cb39f711ec3adf485928ff4a968728c40aa265126d7ca2df38fd4aa2758e",
     "indexes/windows/zoom.zoom.json": "dcd73ca4b5523b001f0f0bfa772aad4943769fd5b548ff8252d09e4754702757",
@@ -42,12 +42,12 @@
     "installers/windows/x64/microsoft.visualstudiocode.json": "64f60d309f2a3fa7a34e479cb0cc628168e790e0a03771a0160a23a8b4bd2e62",
     "installers/windows/x64/mozilla.firefox.json": "67d50bf8e5453c972966d1c9396b5d62c5ba7e280d51d27db646798975b947c0",
     "installers/windows/x64/videolan.vlc.json": "488a700a1821d49b2f921484ca08e2f55d7623a06328899b8a62e8bfc4f55cb3",
-    "releases/windows.json": "2ed56ca6bce1344a8df26314836d40bc2d4071c59a6e451f4edc1ba2ce844c92",
-    "vulnerabilities/google.chrome.json": "fd7835b16456354ffd7b02b729dc298550dabfc648e10e4a1fe862cf60066196",
-    "vulnerabilities/microsoft.visualstudiocode.json": "3e16b8493f1f905e14f8e919d6bb8d87a9bf0caa8b02ad283655195f15fd4834",
-    "vulnerabilities/mozilla.firefox.json": "d7eab5783e34988d6cdf3e39e8f578154267bd1f9b7ae44edcce23d5cc7dc5e0"
+    "releases/windows.json": "5310177da49dd6e8f3973a7150f134005c8f1988d051a8989218bb3011fa78e5",
+    "vulnerabilities/google.chrome.json": "f4c7bb7ea83d419e7533d501135fc25a296d0c5ad5f5ef439302336960c29380",
+    "vulnerabilities/microsoft.visualstudiocode.json": "ae2a2446c60bdf2e65fe57be3ad57a77e1a9cba29e929282e2ddb166fecc217b",
+    "vulnerabilities/mozilla.firefox.json": "e610c9c4736202a7af1aedc630289d7ee4ddc309c20c60934462e30c939a55b0"
   },
-  "issued": 1798150629,
+  "issued": 1798669124,
   "schema": 1,
-  "sequence": 10
+  "sequence": 11
 }

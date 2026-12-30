@@ -25,9 +25,9 @@
   },
   {
     "id": "obsproject.obsstudio",
-    "version": "33.0.3",
-    "date": "2026-11-22",
-    "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/o/OBSProject/OBSStudio/33.0.3/OBSProject.OBSStudio.installer.yaml"
+    "version": "33.1.0",
+    "date": "2026-12-29",
+    "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/o/OBSProject/OBSStudio/33.1.0/OBSProject.OBSStudio.installer.yaml"
   },
   {
     "id": "discord.discord",
@@ -49,9 +49,9 @@
   },
   {
     "id": "obsidian.obsidian",
-    "version": "1.15.1",
-    "date": "2026-11-12",
-    "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/o/Obsidian/Obsidian/1.15.1/Obsidian.Obsidian.installer.yaml"
+    "version": "1.16.2",
+    "date": "2026-12-22",
+    "source": "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/o/Obsidian/Obsidian/1.16.2/Obsidian.Obsidian.installer.yaml"
   },
   {
     "id": "videolan.vlc",

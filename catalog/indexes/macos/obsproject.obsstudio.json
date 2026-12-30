@@ -4,8 +4,8 @@
   "name": "OBS Studio",
   "platform": "macos",
   "alias": "obs",
-  "version": "33.0.3",
+  "version": "33.1.0",
   "channel": "stable",
   "url": "https://formulae.brew.sh/api/cask/obs.json",
-  "retrieved_unix": 1797703717
+  "retrieved_unix": 1798639202
 }
